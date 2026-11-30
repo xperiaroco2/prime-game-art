@@ -286,6 +286,16 @@ def motion_config(spec, meas, blend: str) -> dict:
             "flat": g2["flat"], "stretch": g2["stretch"]}
 
 
+def poke_clip(poke: dict, clip: str) -> dict | None:
+    """poke.json's clip by its name, else by its stem: the spec names the M8's clips `Walk_Loop`, clothes_proof.py
+    takes and writes them as `Walk` (r7: 16 clips' pokes read unmeasured)."""
+    clips = poke.get("clips") or {}
+    if clip in clips:
+        return clips[clip]
+    stem = clip.split("|")[-1].split("_Loop")[0]
+    return clips.get(stem)
+
+
 def motion_rows(spec, motion: dict, poke: dict | None) -> list[dict]:
     """One row per part (its vertices: a part with none fails) and per clip and check: value, tolerance, pass."""
     g2, rows = spec["gate2"], []
@@ -309,7 +319,7 @@ def motion_rows(spec, motion: dict, poke: dict | None) -> list[dict]:
             v = None if m is None else m["stretch_p95_pct"].get(s["part"])   # judged: one torn edge shows in the max
             rows.append({"clip": clip, "check": f"stretch p95: {s['part']} (max {mx})", "value": v, "unit": "%",
                          "tol": s["tol_pct"], "pass": G.verdict(v, s["tol_pct"])})
-        pk = None if poke is None else (poke.get("clips") or {}).get(clip)
+        pk = None if poke is None else poke_clip(poke, clip)
         v = None if pk is None else pk.get("max_count")
         depth = None if pk is None else round(1000 * pk.get("max_depth_m", 0.0), 1)
         rows.append({"clip": clip, "check": f"pokes (deepest {depth} mm)", "value": v, "unit": "verts",
