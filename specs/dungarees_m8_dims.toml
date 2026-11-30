@@ -87,6 +87,7 @@ what = "the bib's top edge (front, straight across)"
 between = ["bust", "collarbone"]
 ratio = 0.7713
 cm = 129.0
+tol_cm = 1.0
 note = """r12 (art #199, the engineer's r11 review: "the bib hangs far too low"): re-read on the concept against marks that hold on the hunched M8 in Idle (the crew collar's front, the stripes, the armpit, the trunk's width). The concept: the collar's front 336 px, the bib
 top 372-374: 37 px, 3.5 stripe periods (10-11 px) under the collar, the buckles' sliders just over it. The M8 in Idle's
 first frame (tools/out/s12/idleprobe.py): the collar front 132.4, the front-view armpit about 122.5; the bib rides
@@ -100,6 +101,7 @@ what = "the bib's width at its top edge"
 of = "bust_w"
 ratio = 1.2014
 cm = 27.5
+tol_cm = 0.8
 note = """r12 (art #199, the engineer's r11 review: "the bib hangs far too low"): re-read on the concept against marks that hold on the hunched M8 in Idle (the crew collar's front, the stripes, the armpit, the trunk's width). The concept's bib top is 125 px (27 cm) wide,
 the straps on its outer edges, about 0.95 of its trunk at the armpits: a broad panel with only a sliver of shirt beside
 it. The M8's top is 27 cm wide at the Idle armpit row; the corners at +/-13.75 (rest) sit on the chest's front at the
@@ -110,6 +112,7 @@ what = "the bib's width where it meets the waistband"
 of = "waist_w"
 ratio = 1.3274
 cm = 24.0
+tol_cm = 0.8
 note = """r12: the concept's bib meets its band at about 0.97 of
 the band's width (128 of 131 px); on the M8's 24.0 band 24.0 (the old taste point 2's option B narrowed it to 21.5 under a
 24.0 top: the bib's sides now flare 1.75 cm a side from the band to the chest, as the M8's V trunk does)."""
@@ -138,6 +141,7 @@ what = "the bib pocket's top (hem line)"
 between = ["bust", "collarbone"]
 ratio = 0.3632
 cm = 121.9
+tol_cm = 1.0
 note = """r12: the concept's pocket hem (402-405 px) lies 30 % of
 the bib's height (100 px, band to top) under its top; on the M8's 23.7 cm bib 7.1 cm under 129.0"""
 
@@ -146,6 +150,7 @@ what = "the bib pocket's bottom (at its centre; the corners 1 cm higher, a shall
 between = ["waist", "bust"]
 ratio = 0.2024
 cm = 107.7
+tol_cm = 1.0
 note = """r12: the concept's pocket bottom (462 px) is 10 % of
 the bib's height over the band (472); on the M8 2.4 cm over the band's top (105.3)"""
 
@@ -154,6 +159,7 @@ what = "the bib pocket's width, centred"
 of = "bust_w"
 ratio = 0.7208
 cm = 16.5
+tol_cm = 0.6
 note = """r12: the concept's 80 px of its 125-128 px bib (0.64); on the
 M8's 27.5-24.0 bib 16.5. Its hem and sides topstitched in the orange thread, as the bib's border"""
 
@@ -168,6 +174,7 @@ what = "a strap's centre line from the body's centre, front and over the shoulde
 of = "bust_w"
 ratio = 0.5024
 cm = 11.5
+tol_cm = 0.6
 note = """r12: the straps' outer edges on the bib's top corners (11.5 + 2.0
 = 13.5, the corners 13.75), as on the concept; vertical in front view; the inner edges (9.5) clear the crew collar
 (dims_top.neck_w / 2 = 8.0)"""
@@ -177,12 +184,14 @@ what = "the strap buckle's button on the bib (centre), its ring and slider over 
 between = ["bust", "collarbone"]
 ratio = 0.6736
 cm = 127.3
+tol_cm = 0.8
 note = """r12: the concept's buckle buttons (380-382 px) 8 px (1.7 cm) under
 the bib's top, the steel sliders just over it; on the M8 1.7 cm under 129.0"""
 
 [dims.buckle_d]
 what = "the buckle button's diameter"
 cm = 2.2
+tol_cm = 0.3
 note = """r12: the concept's buttons are about 10 px (2.2 cm) across, the hardware reads
 clearly at a distance; the old 1.8 read as a dot (the sliders made larger too: clothes_dress --buckle-size)"""
 
