@@ -1,0 +1,139 @@
+"""The stiff parts' skin weights, the plain maths (art #199, r6).
+
+The dungarees' bib, back panel and waistband took the body's per-vertex weights and moved like skin in motion (r5's
+Gate 2: the bib bent 45-57 mm and stretched 20-35 % in Jog, Strafe, Crouch and Jump). Here each stiff part takes one
+weight set for all its vertices, so it moves as a plate (one blend of bones is one affine motion: no fold, almost no
+stretch), and the joins between the plates ramp from one set to the next where the gate measures neither part:
+
+- band: the waistband, its side buttons and the legs' top tucked under it (ramped in below `legs` z0..z1);
+- bib / back: the front bib with its pocket and buckles, the back panel with its patch; under the band's top
+  (`hinge` z0) they take the band's set, ramping to their own over hinge z0..z1 (the seam's fold);
+- straps: their ends on the bib and the back panel (z under `strap_end`) take that plate's set, ramping to `peak`
+  over the shoulder (at `strap_top`), so a strap stretches along its length only by its ramp; `peak=own` ramps
+  to the strap's own (the body's) weights instead, so the strap's top keeps riding the neck and shoulders;
+  `strap_smooth=N` (optional) then smooths the straps' weights along their mesh N rounds between their plate ends and strap_top
+  (both pinned: the crest keeps the body's weights, the neck poked through a smoothed one, r6):
+  the body's weights change fast over the shoulder, and a strap riding them stretched 9-26 % in places.
+
+A set is written "Chest:0.6+UpperChest:0.25+Spine:0.15"; "@Shoulder" names the vertex's side's bone (LeftShoulder
+for x > 0, the M8's left). Plain Python: the Blender side is clothes_denim.stiff_weights.
+"""
+from __future__ import annotations
+
+
+def parse_set(text: str) -> dict[str, float]:
+    """'Chest:0.6+UpperChest:0.4' -> {'Chest': 0.6, 'UpperChest': 0.4}, normalised; a bone without ':w' weighs 1."""
+    out: dict[str, float] = {}
+    for part in text.split("+"):
+        part = part.strip()
+        if not part:
+            continue
+        name, _, w = part.partition(":")
+        out[name.strip()] = out.get(name.strip(), 0.0) + (float(w) if w else 1.0)
+    if not out or any(v < 0 for v in out.values()):
+        raise ValueError(f"bad weight set {text!r}")
+    return normalise(out)
+
+
+def sided(w: dict[str, float], x: float) -> dict[str, float]:
+    """'@Bone' -> 'LeftBone' for x > 0 (the M8's left), else 'RightBone'."""
+    side = "Left" if x > 0 else "Right"
+    out: dict[str, float] = {}
+    for n, v in w.items():
+        k = side + n[1:] if n.startswith("@") else n
+        out[k] = out.get(k, 0.0) + v
+    return out
+
+
+def normalise(w: dict[str, float]) -> dict[str, float]:
+    tot = sum(v for v in w.values() if v > 0)
+    if tot <= 0:
+        raise ValueError("an empty weight set")
+    return {n: v / tot for n, v in w.items() if v > 0}
+
+
+def smoothstep(t: float) -> float:
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def ramp(z: float, z0: float, z1: float) -> float:
+    """0 at or under z0, 1 at or over z1, smooth between (a step at z0 when z1 <= z0)."""
+    if z1 <= z0:
+        return 1.0 if z >= z0 else 0.0
+    return smoothstep((z - z0) / (z1 - z0))
+
+
+def mix(a: dict[str, float], b: dict[str, float], t: float) -> dict[str, float]:
+    """(1 - t) a + t b, normalised."""
+    out = {n: v * (1 - t) for n, v in a.items()}
+    for n, v in b.items():
+        out[n] = out.get(n, 0.0) + v * t
+    return normalise({n: v for n, v in out.items() if v > 1e-6})
+
+
+def top(w: dict[str, float], most: int = 4) -> dict[str, float]:
+    """The `most` largest weights, normalised (the GLB carries 4)."""
+    return normalise(dict(sorted(w.items(), key=lambda kv: -kv[1])[:most]))
+
+
+def parse_config(text: str) -> dict:
+    """'bib=SET;back=SET;band=SET;peak=SET;hinge=z0,z1;legs=z0,z1;strap_end=zf,zb;strap_top=z' -> a config with the
+    sets parsed and the numbers as floats. Every key is required."""
+    raw = {}
+    for item in text.split(";"):
+        if item.strip():
+            k, _, v = item.partition("=")
+            raw[k.strip()] = v.strip()
+    need = ("bib", "back", "band", "peak", "hinge", "legs", "strap_end", "strap_top")
+    miss = [k for k in need if k not in raw]
+    if miss:
+        raise ValueError(f"stiff config lacks {miss}")
+    cfg = {k: parse_set(raw[k]) for k in ("bib", "back", "band")}
+    cfg["peak"] = None if raw["peak"] == "own" else parse_set(raw["peak"])
+    for k in ("hinge", "legs", "strap_end"):
+        a, b = (float(x) for x in raw[k].split(","))
+        cfg[k] = (a, b)
+    cfg["strap_top"] = float(raw["strap_top"])
+    cfg["strap_smooth"] = int(raw.get("strap_smooth", 0))
+    return cfg
+
+
+def smooth_weights(ws: list[dict[str, float]], nb: list[list[int]], free: list[bool], rounds: int) -> list[dict]:
+    """Laplacian smoothing of per-vertex weight sets over a mesh's neighbours: each round a free vertex takes half
+    its own and half its neighbours' mean; the pinned keep theirs. The result cut to 4 bones and normalised."""
+    cur = [dict(w) for w in ws]
+    for _ in range(rounds):
+        nxt = []
+        for i, w in enumerate(cur):
+            if not free[i] or not nb[i]:
+                nxt.append(w)
+                continue
+            acc = {n: v * 0.5 for n, v in w.items()}
+            for j in nb[i]:
+                for n, v in cur[j].items():
+                    acc[n] = acc.get(n, 0.0) + v * 0.5 / len(nb[i])
+            nxt.append(acc)
+        cur = nxt
+    return [top(w) if f else w for w, f in zip(cur, free)]
+
+
+def plan(kind: str, x: float, y: float, z: float, own: dict[str, float], cfg: dict) -> dict[str, float] | None:
+    """The new weights of a garment vertex of part `kind` ('band', 'bib', 'back', 'legs', 'strap'; anything else:
+    None, keep its own) at (x, y, z) m, rest pose, front -y; at most 4 bones, normalised."""
+    band = sided(cfg["band"], x)
+    if kind == "band":
+        return top(band)
+    if kind == "legs":
+        t = ramp(z, *cfg["legs"])
+        return None if t <= 0 else top(mix(own, band, t))
+    if kind in ("bib", "back"):
+        plate = sided(cfg[kind], x)
+        return top(mix(band, plate, ramp(z, *cfg["hinge"])))
+    if kind == "strap":
+        front = y < 0
+        plate = sided(cfg["bib" if front else "back"], x)
+        z_end = cfg["strap_end"][0 if front else 1]
+        t = ramp(z, z_end, cfg["strap_top"])
+        return top(mix(plate, own if cfg["peak"] is None else sided(cfg["peak"], x), t))
+    return None

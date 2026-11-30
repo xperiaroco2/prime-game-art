@@ -19,7 +19,7 @@ if IN_BLENDER:
     import numpy as np
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
-    import clothes_denim_tex as D
+    import clothes_denim_tex as D  # noqa: E402
 
     def blender_side(out: Path) -> None:
         r = {}
@@ -61,7 +61,33 @@ if IN_BLENDER:
         tn, cnt = D.tame_normals(np.array([[0.9, 0.5, 0.55], [0.9, 0.5, 0.55], [0.5, 0.5, 1.0]]),
                                  np.array([True, True, True]), np.array([True, False, False]), 50.0)
         r["tame"] = [tn.round(4).tolist(), cnt]
+        r["stiff"], r["lift"] = stiff_and_lift()
         (out / "denim.json").write_text(json.dumps(r), encoding="utf-8")
+
+    def stiff_and_lift():
+        """r6: clothes_denim.stiff_weights on a bib quad and a band quad, lift_onto a patch sunk behind the bib."""
+        import bpy
+        import clothes_denim as CD
+        import clothes_stiff_geom as S
+        vs = [(-0.1, -0.1, 1.10), (0.1, -0.1, 1.10), (0.1, -0.1, 1.20), (-0.1, -0.1, 1.20),   # bib, facing -y
+              (-0.1, -0.1, 1.00), (0.1, -0.1, 1.00), (0.1, -0.1, 1.05), (-0.1, -0.1, 1.05),   # band
+              (-0.02, -0.099, 1.14), (0.02, -0.099, 1.14), (0.02, -0.099, 1.16), (-0.02, -0.099, 1.16)]  # patch, sunk
+        me = bpy.data.meshes.new("stiff_t")
+        me.from_pydata(vs, [], [(0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10, 11)])
+        me.update()
+        ob = bpy.data.objects.new("stiff_t", me)
+        bpy.context.scene.collection.objects.link(ob)
+        for n in ("Spine", "Chest"):
+            ob.vertex_groups.new(name=n).add(list(range(12)), 0.5, "REPLACE")
+        cfg = S.parse_config("bib=UpperChest:1;back=UpperChest:1;band=Hips:1;peak=UpperChest:1;hinge=1.054,1.064;"
+                             "legs=0.95,1.0;strap_end=1.246,1.287;strap_top=1.40")
+        cnt = CD.stiff_weights(ob, [[0], [1]], ["bib_front", "band"], [], cfg)
+        gn = {g.index: g.name for g in ob.vertex_groups}
+        w = [{gn[g.group]: round(g.weight, 4) for g in me.vertices[i].groups if g.weight > 0} for i in (0, 4, 8)]
+        flip = me.polygons[0].normal.y > 0   # the patch is lifted along the bib's own normal
+        lift = CD.lift_onto(ob, [0], [2], 0.002)
+        ys = [round(me.vertices[i].co.y, 5) for i in (8, 9, 10, 11)]
+        return [cnt, w], [lift, ys, flip]
 
     blender_side(Path(sys.argv[sys.argv.index("--") + 1]))
 
@@ -140,6 +166,20 @@ else:
             self.assertAlmostEqual(tn[1][1], 0.5, places=4)  # in its own direction
             self.assertEqual(tn[2], [0.5, 0.5, 1.0])
             self.assertEqual(cnt, {"flat": 1, "flat_were_steep": 1, "clamped": 1})
+
+        def test_stiff_weights(self) -> None:
+            cnt, w = self.r["stiff"]
+            self.assertEqual(cnt, {"bib": 4, "band": 4})
+            self.assertEqual(w[0], {"UpperChest": 1.0})   # a bib vertex: the plate's one bone
+            self.assertEqual(w[1], {"Hips": 1.0})         # a band vertex
+            self.assertEqual(w[2], {"Spine": 0.5, "Chest": 0.5})   # the patch's quad was not a stiff part here
+
+        def test_lift_onto(self) -> None:
+            lift, ys, flip = self.r["lift"]
+            self.assertEqual(lift["moved"], 4)
+            want = -0.1 + (0.002 if flip else -0.002)
+            for y in ys:
+                self.assertAlmostEqual(y, want, places=5)
 
         def test_chain_length(self) -> None:
             self.assertAlmostEqual(self.r["chain_length"], 0.07, places=9)

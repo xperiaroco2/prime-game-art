@@ -11,6 +11,9 @@ What it does to the `garment` object's `trousers` faces (clothes_dress.py's outp
 2b. --panels (r5): the built bibs' side columns smoothed (their rows followed the body's bumps and drew a jagged
    edge with slivers of the top beside it) and kept off the top; --tuck: the legs' top under the band pushed inside
    the band (they stood 1-3 mm outside its lower edge: a thin light line and a dark ridge at the hips).
+2b'. --stiff (r6): the stiff parts' skin weights (clothes_stiff_geom): the bib, the back panel and the band each
+   take one weight set and move as plates, the straps' ends ride on their plate; before --follow, so the top under
+   the plates follows the new weights.
 2c. --follow (r5): the top's vertices under the bibs and the band take the panel's skin weights (blended in from the
    panel's rim), so the striped top moves with the panel over it and no longer shows through it in the clips.
 3. --button: every hardware island this wide (a button) scaled to the spec's diameter.
@@ -39,6 +42,7 @@ from mathutils.kdtree import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clothes_denim_tex as D  # noqa: E402
+import clothes_stiff_geom as S  # noqa: E402
 import clothes_texture as T  # noqa: E402
 
 PARTS = ("legs", "cuff_out", "cuff_in", "band", "strap", "pocket", "patch", "bib_front", "bib_back")
@@ -246,10 +250,13 @@ def tuck_legs(gar, legs, bands, depth, below, reach=0.008) -> dict:
     return {"band_low_z": round(zb, 4), "moved": moved, "most_mm": round(most * 1000, 1)}
 
 
-def follow_panels(top, gar, faces, ramp, depth) -> dict:
+def follow_panels(top, gar, faces, ramp, depth, sink: float = 0.0) -> dict:
     """The top's vertices under the panel faces take the skin weights of their nearest panel vertex: fully at ramp m
     and more inside the panel's rim, none at the rim, none deeper than depth m under it (+ a 1 cm fade); at most 4
-    bones each, normalised. The top kept the body's weights and poked through the stiff bib in Idle (r4/r5 shards)."""
+    bones each, normalised. The top kept the body's weights and poked through the stiff bib in Idle (r4/r5 shards).
+    sink (r6): each followed vertex also moves sink * t m inward, against the nearest panel face's normal: the top's
+    long triangles under the bib reach from the band to the chest, bend between the two in pose and crossed the bib
+    where they lay 2-5 mm under it (r5/r6's white shards beside the pocket)."""
     mw, tw = gar.matrix_world, top.matrix_world
     me = gar.data
     fs = set(faces)
@@ -266,6 +273,14 @@ def follow_panels(top, gar, faces, ramp, depth) -> dict:
         kr.insert(mw @ me.vertices[i].co, i)
     kd.balance()
     kr.balance()
+    pvs, pps = [], []
+    for fi in faces:
+        k = len(pvs)
+        pvs += [mw @ me.vertices[i].co for i in me.polygons[fi].vertices]
+        pps.append(tuple(range(k, k + len(me.polygons[fi].vertices))))
+    ptree = BVHTree.FromPolygons(pvs, pps) if pps else None
+    if ptree is None:
+        sink = 0.0
     gnames = {g.index: g.name for g in gar.vertex_groups}
     tg = {g.name: g for g in top.vertex_groups}
     changed, full = 0, 0
@@ -290,9 +305,101 @@ def follow_panels(top, gar, faces, ramp, depth) -> dict:
             if n not in tg:
                 tg[n] = top.vertex_groups.new(name=n)
             tg[n].add([v.index], x / tot, "REPLACE")
+        if sink > 0:
+            _l, nor, _i, _d = ptree.find_nearest(p)
+            if nor is not None:
+                v.co = tw.inverted() @ (p - nor.normalized() * sink * t)
         changed += 1
         full += t >= 1.0
     return {"faces": len(fs), "top_verts": changed, "full": int(full)}
+
+
+def lift_onto(gar, faces_on, faces_up, lift) -> dict:
+    """Every vertex of faces_up kept at least `lift` m outside the surface of faces_on (along its normal at the
+    nearest point): the back's diamond patch sank into the back panel and only a stitched hook of it showed (r5)."""
+    me, mw, mi = gar.data, gar.matrix_world, gar.matrix_world.inverted()
+    vs, ps = [], []
+    for fi in faces_on:
+        k = len(vs)
+        vs += [mw @ me.vertices[i].co for i in me.polygons[fi].vertices]
+        ps.append(tuple(range(k, k + len(me.polygons[fi].vertices))))
+    tree = BVHTree.FromPolygons(vs, ps)
+    moved, most = 0, 0.0
+    for i in sorted({i for fi in faces_up for i in me.polygons[fi].vertices}):
+        p = mw @ me.vertices[i].co
+        loc, nor, _f, _d = tree.find_nearest(p, 0.03)
+        if loc is None:
+            continue
+        d = (p - loc).dot(nor)
+        if d < lift:
+            me.vertices[i].co = mi @ (p + nor * (lift - d))
+            moved += 1
+            most = max(most, lift - d)
+    return {"moved": moved, "most_mm": round(most * 1000, 1)}
+
+
+STIFF_KIND = {"bib_front": "bib", "pocket": "bib", "bib_back": "back", "patch": "back", "band": "band",
+              "legs": "legs", "strap": "strap"}
+
+
+def stiff_weights(gar, isl, kinds, hw_islands, cfg) -> dict:
+    """The stiff parts' vertices take clothes_stiff_geom.plan's weights (see there): the trousers islands by their
+    part, a hardware island by its place (under 1.10 m the band's buttons, else the bib's or the back's by y)."""
+    me, mw = gar.data, gar.matrix_world
+    kind_of = {}
+    for comp, kind in zip(isl, kinds):
+        k = STIFF_KIND.get(kind)
+        if k:
+            for fi in comp:
+                for i in me.polygons[fi].vertices:
+                    kind_of[i] = k
+    for comp in hw_islands:
+        vs = {i for fi in comp for i in me.polygons[fi].vertices}
+        c = sum((mw @ me.vertices[i].co for i in vs), Vector()) / len(vs)
+        k = "band" if c.z < 1.10 else ("bib" if c.y < 0 else "back")
+        for i in vs:
+            kind_of[i] = k
+    gnames = {g.index: g.name for g in gar.vertex_groups}
+    groups = {g.name: g for g in gar.vertex_groups}
+    count: dict[str, int] = {}
+    for i, k in kind_of.items():
+        v = me.vertices[i]
+        p = mw @ v.co
+        own = {gnames[g.group]: g.weight for g in v.groups if g.weight > 0}
+        w = S.plan(k, p.x, p.y, p.z, own or {"Hips": 1.0}, cfg)
+        if w is None:
+            continue
+        for g in list(v.groups):
+            gar.vertex_groups[g.group].remove([i])
+        for n, x in w.items():
+            if n not in groups:
+                groups[n] = gar.vertex_groups.new(name=n)
+            groups[n].add([i], x, "REPLACE")
+        count[k] = count.get(k, 0) + 1
+    if cfg.get("strap_smooth"):
+        # the straps' weights smoothed along them, their ends on the plates pinned (clothes_stiff_geom)
+        sv = sorted(i for i, k in kind_of.items() if k == "strap")
+        at = {i: n for n, i in enumerate(sv)}
+        nb = [[] for _ in sv]
+        for e in me.edges:
+            a, b = e.vertices
+            if a in at and b in at:
+                nb[at[a]].append(at[b])
+                nb[at[b]].append(at[a])
+        gnames = {g.index: g.name for g in gar.vertex_groups}
+        ws = [{gnames[g.group]: g.weight for g in me.vertices[i].groups if g.weight > 0} for i in sv]
+        ends = cfg["strap_end"]
+        zs = [(mw @ me.vertices[i].co) for i in sv]   # free between the plate's end and strap_top: both pinned
+        free = [ends[0 if p.y < 0 else 1] < p.z < cfg["strap_top"] for p in zs]
+        for i, w in zip(sv, S.smooth_weights(ws, nb, free, cfg["strap_smooth"])):
+            for g in list(me.vertices[i].groups):
+                gar.vertex_groups[g.group].remove([i])
+            for n, x in w.items():
+                if n not in groups:
+                    groups[n] = gar.vertex_groups.new(name=n)
+                groups[n].add([i], x, "REPLACE")
+        count["strap_smoothed"] = sum(free)
+    return count
 
 
 def limit_influences(obj, most: int = 4) -> int:
@@ -422,7 +529,11 @@ def main() -> int:
                     help="the legs under the band: depth inside it, the fade under its lower edge (m); empty: off")
     ap.add_argument("--follow", default="0.015,0.02",
                     help="the top under the bibs and the band takes their weights: the ramp in from the rim, the "
-                         "depth under the panel (m); empty: off")
+                         "depth under the panel (m), optionally how far the followed top sinks inward (m); empty: off")
+    ap.add_argument("--patch-lift", type=float, default=0.0,
+                    help="the back's patch kept this far (m) outside the back panel; 0: off")
+    ap.add_argument("--stiff", default="",
+                    help="the stiff parts' weight sets (clothes_stiff_geom.parse_config); empty: the body's weights")
     ap.add_argument("--lip", default="0.013,bib_back=0.03",
                     help="a crease counts as a stitched edge within this of the rim (m), per part with part=m")
     ap.add_argument("--min-crease", type=float, default=0.05, help="a stitched crease chain at least this long (m)")
@@ -494,6 +605,24 @@ def main() -> int:
                      if k.startswith("bib")}
             rep["panels"] = smooth_panels(gar, comps, under, cl, int(rr), (xa, xb), zt)
             say("panels", rep["panels"])
+    if args.patch_lift > 0:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        isl = [[f.index for f in c] for c in islands(bm, ti)]
+        bm.free()
+        on = [fi for c, k in zip(isl, kinds) if k == "bib_back" for fi in c]
+        up = [fi for c, k in zip(isl, kinds) if k == "patch" for fi in c]
+        rep["patch_lift"] = lift_onto(gar, on, up, args.patch_lift)
+        say("patch lift", rep["patch_lift"])
+    if args.stiff:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        isl = [[f.index for f in c] for c in islands(bm, ti)]
+        hwi = [[f.index for f in c] for h in hw for c in islands(bm, h)]
+        bm.free()
+        rep["stiff"] = stiff_weights(gar, isl, kinds, hwi, S.parse_config(args.stiff))
+        say("stiff", rep["stiff"])
     top = bpy.data.objects.get("top")
     rep["influences_cut"] = {o.name: limit_influences(o) for o in (gar, top, bpy.data.objects.get("shoes")) if o}
     say("influences cut to 4", rep["influences_cut"])
@@ -502,8 +631,9 @@ def main() -> int:
         bm.from_mesh(me)
         isl = [[f.index for f in c] for c in islands(bm, ti)]
         bm.free()
-        ramp, depth = floats(args.follow)
-        rep["follow"] = {k: follow_panels(top, gar, c, ramp, depth) for k, c in zip(kinds, isl)
+        ramp, depth, *sk = floats(args.follow)
+        sink = sk[0] if sk else 0.0
+        rep["follow"] = {k: follow_panels(top, gar, c, ramp, depth, sink) for k, c in zip(kinds, isl)
                          if k in ("bib_front", "bib_back")}
         rep["follow"]["band"] = follow_panels(top, gar, [fi for c, k in zip(isl, kinds) if k == "band" for fi in c],
                                               ramp, depth)
