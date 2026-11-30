@@ -238,6 +238,7 @@ tests = ["test_alien_lively_*"]
 [area.clothes]
 sources = [
   "tools/blender/clothes_texture.py",  # the cloth maps' fill and the denim's shift (#196, C1d)
+  "tools/blender/clothes_denim_tex.py",  # the code-made denim: twill, noise, stitching, outseam (#199, r4)
   "tools/blender/clothes_strap.py",  # the new straps' strip maths (#196, C1e)
   "tools/blender/clothes_shell.py",  # the shell top's, panels' and new straps' maths (#196, C1f)
   "tools/blender/sneaker_geom.py",  # the code-built sneakers' maths and the toes' cap (#196, S1)
@@ -245,7 +246,7 @@ sources = [
   "tools/blender/garment_gate2_geom.py",  # Gate 2's maths: masks, silhouettes, overlap, stretch (#196)
   "tools/blender/clothes_bibmove_geom.py",  # the bib-in-motion measure's maths, Gate 2's slip (#196, M2m)
 ]
-tests = ["test_clothes_texture_*", "test_clothes_strap*", "test_clothes_shell*", "test_sneaker_geom*", "test_clothes_spec*",
+tests = ["test_clothes_texture_*", "test_clothes_denim_*", "test_clothes_strap*", "test_clothes_shell*", "test_sneaker_geom*", "test_clothes_spec*",
          "test_clothes_gate2*", "test_clothes_bibmove*"]
 
 [area.lobby]
