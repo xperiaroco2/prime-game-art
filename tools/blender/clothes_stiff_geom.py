@@ -13,7 +13,9 @@ stretch), and the joins between the plates ramp from one set to the next where t
   to the strap's own (the body's) weights instead, so the strap's top keeps riding the neck and shoulders;
   `strap_smooth=N` (optional) then smooths the straps' weights along their mesh N rounds between their plate ends and strap_top
   (both pinned: the crest keeps the body's weights, the neck poked through a smoothed one, r6):
-  the body's weights change fast over the shoulder, and a strap riding them stretched 9-26 % in places.
+  the body's weights change fast over the shoulder, and a strap riding them stretched 9-26 % in places;
+  `neck=x0,x1,z0` (optional, r7): over z0 the straps' vertices nearer the centre than x0 keep the body's weights,
+  fading to the plan's by x1 (the neck's base pokes through a crest that rides the plates alone).
 
 A set is written "Chest:0.6+UpperChest:0.25+Spine:0.15"; "@Shoulder" names the vertex's side's bone (LeftShoulder
 for x > 0, the M8's left). Plain Python: the Blender side is clothes_denim.stiff_weights.
@@ -96,6 +98,9 @@ def parse_config(text: str) -> dict:
         cfg[k] = (a, b)
     cfg["strap_top"] = float(raw["strap_top"])
     cfg["strap_smooth"] = int(raw.get("strap_smooth", 0))
+    cfg["neck"] = tuple(float(x) for x in raw["neck"].split(",")) if raw.get("neck") else None
+    if cfg["neck"] is not None and len(cfg["neck"]) != 3:
+        raise ValueError("neck=x0,x1,z0")
     return cfg
 
 
@@ -135,5 +140,53 @@ def plan(kind: str, x: float, y: float, z: float, own: dict[str, float], cfg: di
         plate = sided(cfg["bib" if front else "back"], x)
         z_end = cfg["strap_end"][0 if front else 1]
         t = ramp(z, z_end, cfg["strap_top"])
-        return top(mix(plate, own if cfg["peak"] is None else sided(cfg["peak"], x), t))
+        w = mix(plate, own if cfg["peak"] is None else sided(cfg["peak"], x), t)
+        if cfg.get("neck"):
+            # r7: by the neck's base the strap's inner edge keeps the body's weights (a rigid crest let the neck
+            # poke through 15-20 mm in Jog_Bwd and Jump_Land), fading to the peak's set from |x| x0 to x1 over z0
+            x0, x1, z0 = cfg["neck"]
+            tn = (1.0 - ramp(abs(x), x0, x1)) * ramp(z, z0, z0 + 0.02)
+            if tn > 0:
+                w = mix(w, own, tn)
+        return top(w)
     return None
+
+
+# The stiff parts' rest re-solved at the stand (r7). A plate on one bone keeps its rest (T-pose) shape and turns with
+# that bone; in Idle the spine bends between Hips, Spine, Chest and UpperChest, so the plate stood off the belly like
+# a board (r6: lifted corners, the top showing behind its edge). Re-solving each re-weighted vertex's rest so that in
+# the stand (Idle's first frame) it lands where its old (the body's) weights put it keeps the stand's fit and the
+# plate's motion: every frame is still one bone's rigid motion of the new rest shape.
+
+def blend_affine(mats: dict[str, list[list[float]]], w: dict[str, float]) -> list[list[float]]:
+    """sum w_i M_i of 3x4 affine matrices (rows) by bone name; the linear blend skinning's matrix."""
+    out = [[0.0] * 4 for _ in range(3)]
+    for n, x in w.items():
+        m = mats[n]
+        for r in range(3):
+            for c in range(4):
+                out[r][c] += x * m[r][c]
+    return out
+
+
+def apply_affine(m: list[list[float]], p) -> tuple[float, float, float]:
+    return tuple(m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + m[r][3] for r in range(3))
+
+
+def solve_affine(m: list[list[float]], q) -> tuple[float, float, float]:
+    """The p with m p = q (m a 3x4 affine matrix): the 3x3 part inverted by its adjugate; ValueError if singular."""
+    a = [row[:3] for row in m]
+    b = [q[r] - m[r][3] for r in range(3)]
+    det = (a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+           + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]))
+    if abs(det) < 1e-9:
+        raise ValueError("a singular blend")
+    inv = [[(a[(c + 1) % 3][(r + 1) % 3] * a[(c + 2) % 3][(r + 2) % 3]
+             - a[(c + 1) % 3][(r + 2) % 3] * a[(c + 2) % 3][(r + 1) % 3]) / det for c in range(3)] for r in range(3)]
+    return tuple(sum(inv[r][k] * b[k] for k in range(3)) for r in range(3))
+
+
+def rest_at_pose(p, old: dict[str, float], new: dict[str, float], mats: dict[str, list[list[float]]]):
+    """The new rest of a vertex at rest p re-weighted from `old` to `new`: in the pose of `mats` (bone name -> the
+    skinning matrix, rest to posed) it lands where `old` put it."""
+    return solve_affine(blend_affine(mats, new), apply_affine(blend_affine(mats, old), p))

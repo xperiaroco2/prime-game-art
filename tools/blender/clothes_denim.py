@@ -14,6 +14,8 @@ What it does to the `garment` object's `trousers` faces (clothes_dress.py's outp
 2b'. --stiff (r6): the stiff parts' skin weights (clothes_stiff_geom): the bib, the back panel and the band each
    take one weight set and move as plates, the straps' ends ride on their plate; before --follow, so the top under
    the plates follows the new weights.
+2b''. --pose-rest (r7): after --stiff and --follow, the re-weighted vertices' rest re-solved so that in the stand
+   (Idle's first frame) they land where the body's weights put them: the plates fit the stand and still move rigidly.
 2c. --follow (r5): the top's vertices under the bibs and the band take the panel's skin weights (blended in from the
    panel's rim), so the striped top moves with the panel over it and no longer shows through it in the clips.
 3. --button: every hardware island this wide (a button) scaled to the spec's diameter.
@@ -402,6 +404,56 @@ def stiff_weights(gar, isl, kinds, hw_islands, cfg) -> dict:
     return count
 
 
+def weights_of(obj) -> list[dict]:
+    names = {g.index: g.name for g in obj.vertex_groups}
+    return [{names[g.group]: g.weight for g in v.groups if g.weight > 0} for v in obj.data.vertices]
+
+
+def pose_rest(arm, before: dict, clip: str) -> dict:
+    """--pose-rest (r7): every vertex of the objects in `before` (name -> its weights before --stiff/--follow) whose
+    weights changed gets the rest at which, in `clip`'s first frame (the stand), it lands where its old weights put
+    it (clothes_stiff_geom.rest_at_pose). The plates then fit the stand as the body's weights did and still move as
+    plates: r6's plates kept the T-pose's shape and stood off the belly in Idle."""
+    import garment_motion as GM
+    act = GM.action_for(clip)
+    if act is None:
+        raise SystemExit(f"--pose-rest: no clip {clip}")
+    ad = arm.animation_data or arm.animation_data_create()
+    keep, keep_pos = ad.action, arm.data.pose_position
+    ad.action = act
+    arm.data.pose_position = "POSE"
+    bpy.context.scene.frame_set(int(round(act.frame_range[0])))
+    bpy.context.view_layer.update()
+    aw = arm.matrix_world
+    mats = {pb.name: [list(r) for r in (aw @ pb.matrix @ pb.bone.matrix_local.inverted() @ aw.inverted())[:3]]
+            for pb in arm.pose.bones}
+    ad.action = keep
+    arm.data.pose_position = keep_pos
+    bpy.context.view_layer.update()
+    rep = {}
+    for name, old_all in before.items():
+        obj = bpy.data.objects[name]
+        mw, mi = obj.matrix_world, obj.matrix_world.inverted()
+        moved, most, skipped = 0, 0.0, 0
+        for v, old, new in zip(obj.data.vertices, old_all, weights_of(obj)):
+            old = {n: x for n, x in old.items() if n in mats}   # groups that are no bones do not deform
+            new = {n: x for n, x in new.items() if n in mats}
+            if set(old) == set(new) and all(abs(old[n] - new[n]) < 1e-5 for n in old):
+                continue
+            if not old or not new:
+                skipped += 1
+                continue
+            p = mw @ v.co
+            r = Vector(S.rest_at_pose(p, S.normalise(old), S.normalise(new), mats))
+            most = max(most, (r - p).length)
+            v.co = mi @ r
+            moved += 1
+        obj.data.update()
+        rep[name] = {"moved": moved, "most_mm": round(most * 1000, 1), "skipped": skipped}
+    rep["clip"] = act.name
+    return rep
+
+
 def limit_influences(obj, most: int = 4) -> int:
     """Each vertex's skin weights cut to its `most` largest, normalised, as the GLB carries them (the exporter keeps
     4): Blender then deforms the mesh as Godot does. Returns the vertices cut (r5: the bib bent differently in
@@ -534,6 +586,9 @@ def main() -> int:
                     help="the back's patch kept this far (m) outside the back panel; 0: off")
     ap.add_argument("--stiff", default="",
                     help="the stiff parts' weight sets (clothes_stiff_geom.parse_config); empty: the body's weights")
+    ap.add_argument("--pose-rest", default="",
+                    help="r7: a clip (Idle): the re-weighted vertices' rest re-solved so that in its first frame they "
+                         "land where the body's weights put them (pose_rest); empty: off")
     ap.add_argument("--lip", default="0.013,bib_back=0.03",
                     help="a crease counts as a stitched edge within this of the rim (m), per part with part=m")
     ap.add_argument("--min-crease", type=float, default=0.05, help="a stitched crease chain at least this long (m)")
@@ -614,6 +669,9 @@ def main() -> int:
         up = [fi for c, k in zip(isl, kinds) if k == "patch" for fi in c]
         rep["patch_lift"] = lift_onto(gar, on, up, args.patch_lift)
         say("patch lift", rep["patch_lift"])
+    before = {}
+    if args.pose_rest:
+        before = {o.name: weights_of(o) for o in (gar, bpy.data.objects.get("top")) if o is not None}
     if args.stiff:
         bm = bmesh.new()
         bm.from_mesh(me)
@@ -638,6 +696,9 @@ def main() -> int:
         rep["follow"]["band"] = follow_panels(top, gar, [fi for c, k in zip(isl, kinds) if k == "band" for fi in c],
                                               ramp, depth)
         say("follow", rep["follow"])
+    if args.pose_rest:
+        rep["pose_rest"] = pose_rest(arm, before, args.pose_rest)
+        say("pose rest", rep["pose_rest"])
 
     # per face: island index, part code, the normal map's strength
     bm = bmesh.new()
