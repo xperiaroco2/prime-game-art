@@ -1078,6 +1078,18 @@ fit run on her own body, her head kept on it:
   moved) made 271 faces but 130-180 skin vertices then poke 9-13 mm through them in every clip, and the cyan lines
   at the front armpits stayed: they are holes in the top's near side (dense rays: skin first, the top's far side
   25-30 cm behind), not the seams it found.
+- r10 (art #199): `--hide-under reach,erode,min_hits,frames_per_clip` removes the body's faces under the top at
+  `--hide-bones` (default shoulders, upper arms, chest; the M8 build adds `LowerArm`) after the polish: a vertex
+  goes when its normal's ray and at least min_hits of the five cover rays meet the top or the garment within reach
+  (at rest and in `--hide-clips`' frames), the mask's pinholes filled, eroded by `erode` rings; the faces join
+  `body_removed`. Through the top's sub-mm holes one then sees the top's inside, not the cyan skin. Tried on the
+  M8: the cover required in every frame of six clips (r10/a) or of all five rays (r10/d) kept the skin under the
+  sleeves and the cyan lines with it; 3 of 5 rays without the normal's (r10/b) took skin seen through the cuffs
+  (about 290 removed vertices open in every frame). `--top-flip z0,z1,xmax` turns over the top's faces wound against
+  the skin under them (`flip_inverted`): it leaves the bib's dark side edges as they were (r10/b against r10/c) and
+  on the left armpit lit the top's crumpled fold as a flat bright shard (r10/a), so the M8 build leaves it off. The
+  proof's gap check leaves out removed vertices within `--opening` of an open edge, and the top's open seams count
+  as such, so the new cut's motion check is the same rule without that exclusion (the step-3 handoff, r10).
 - Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
   `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
 
