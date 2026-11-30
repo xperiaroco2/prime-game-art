@@ -104,6 +104,8 @@ def lines(spec: dict, sec: S.Sections, view: str, shirt: float = 0.5, legc=None)
     def poly(pts, c=SPEC, dashed=False):
         out.append((c, dashed, pts))
     legc = legc or (lambda z: leg_centre(sec, z))
+    cross = view == "back" and "patch_w" in d          # a cross-back (the M8's dungarees) or the shallow U
+    top_d = {k: v["cm"] for k, v in spec.get("dims_top", {}).items()}
     bt, bb = d["bib_top_z"], d["waistband_top_z"]
     wb = bb - d["waistband_h"]
     hem, tu = d["hem_z"], d["hem_z"] + d["turnup_h"]
@@ -122,16 +124,34 @@ def lines(spec: dict, sec: S.Sections, view: str, shirt: float = 0.5, legc=None)
                       for a in range(17)])
             notes += [(top, f"BIB TOP {top:.1f} W {tw:.1f}"), (d["pocket_top_z"], f"POCKET {pt:.1f}-{pb:.1f} W {pw:.1f}"),
                       (d["buckle_z"], f"BUCKLE {d['buckle_z']:.1f}")]
+        elif cross:
+            # a cross-back: the straps run from the shoulders to their crossing at the back's top over a diamond
+            # patch; the panel's sides rise to back_side_top_z
+            pb, pw, zs_, sw = d["patch_bottom_z"], d["patch_w"], d["back_side_top_z"], d["back_side_w"]
+            pm = (top + pb) / 2
+            poly([(0, top), (pw / 2, pm), (0, pb), (-pw / 2, pm), (0, top)])
+            poly([(-pw / 2, pm), (-sw / 2, zs_), (-bw / 2, bb), (bw / 2, bb), (sw / 2, zs_), (pw / 2, pm)])
+            notes += [(top, f"STRAPS CROSS {top:.1f}"), (pb, f"PATCH {pb:.1f}-{top:.1f} W {pw:.1f}"),
+                      (zs_, f"BACK SIDES {zs_:.1f} W {sw:.1f}")]
         else:
             xs = d["strap_x"] - d["strap_w"] / 2
             poly([(-tw / 2, top + 3), (-bw / 2, bb), (bw / 2, bb), (tw / 2, top + 3), (xs, top + 3), (0, top),
                   (-xs, top + 3), (-tw / 2, top + 3)])
             notes += [(top, f"BACK TOP {top:.1f} W {tw:.1f}")]
+        sh = spec["body"]["landmarks_cm"]["shoulder_top"] + 1.0
         for s in (-1, 1):
             cx, hw = s * d["strap_x"], d["strap_w"] / 2
+            if cross:
+                poly([(cx - hw, sh), (cx + hw, sh), (hw, top), (-hw, top), (cx - hw, sh)])
+                continue
             st = top + (3 if view == "back" else 0)
-            sh = spec["body"]["landmarks_cm"]["shoulder_top"] + 1.0
             poly([(cx - hw, st), (cx - hw, sh), (cx + hw, sh), (cx + hw, st)])
+        if top_d:                          # the top's crew neck (front: the dip to its lowest point; back: shallow)
+            nw, nb = top_d["neck_w"], top_d["neck_back_z"]
+            nz = top_d["neck_front_z"] if view == "front" else nb - 1.0
+            poly([(nw / 2 * math.cos(a / 16 * math.pi), nz + (nb - nz) * (1 - math.sin(a / 16 * math.pi)) ** 2)
+                  for a in range(17)], OPT)
+            notes += [(nz, f"TOP: CREW NECK {nz:.1f} W {nw:.1f}, STRIPES {top_d['stripe_period']:.1f}")]
         ww = d["waistband_w"]
         poly([(-ww / 2, bb), (ww / 2, bb), (ww / 2 + 0.6, wb), (-ww / 2 - 0.6, wb), (-ww / 2, bb)])
         for s in (-1, 1):
@@ -251,8 +271,8 @@ def view_sheet(spec: dict, probe: dict, sec: S.Sections, concept_rows, view: str
     oy_c = sole_y - (c["rows"]["sole"] - box[1]) * f          # the concept's sole on her sole line
     xs = [30, 30 + cw + 30, 30 + cw + 30 + cw + callw]
     cv.text(30, 12, f"{spec['garment']['id']} SPEC - {view} - concept | spec over the concept | spec over "
-                     f"{what or 'her body ' + spec['body']['id']} (5 PX/CM)", k=2)
-    cv.text(30, 34, "red: the spec (option B)   blue dashed: option A / the sneaker rim   cm on her body", k=2)
+                     f"{what or 'the body ' + spec['body']['id']} (5 PX/CM)", k=2)
+    cv.text(30, 34, "red: the spec   blue: option A, the sneaker rim (dashed), the top   cm on the body", k=2)
     for i in (0, 1):
         cv.blit(concept_rows, box, (xs[i], int(oy_c)), f, fade=0.0 if i == 0 else 0.25)
     ls, notes = lines(spec, sec, view)
