@@ -200,6 +200,21 @@ def covered_faces(faces: list[list[int]], vert_covered: list[bool], face_nbrs: l
     return cov
 
 
+def fill_pinholes(covered: list[bool], zone: list[bool], vert_nbrs: list[list[int]], rounds: int = 2) -> list[bool]:
+    """r10: the cover mask's pinholes filled: a zone vertex left uncovered whose neighbours are all covered becomes
+    covered (rounds times). One outward ray slipping through a sub-mm hole in the top would otherwise keep that
+    vertex's faces and, by the erosion, a skin patch right under the hole: the cyan that showed through it."""
+    cov = list(covered)
+    for _ in range(rounds):
+        add = [i for i, c in enumerate(cov)
+               if not c and zone[i] and vert_nbrs[i] and all(cov[j] for j in vert_nbrs[i])]
+        if not add:
+            break
+        for i in add:
+            cov[i] = True
+    return cov
+
+
 def frame_max(per_frame: list[tuple[int, float]]) -> dict[str, float]:
     """A clip's poke-through numbers from its frames' (count of body vertices outside the cloth, the deepest in m):
     the frame maximum of each and the frame where the count peaks."""
