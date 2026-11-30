@@ -1030,7 +1030,17 @@ fit run on her own body, her head kept on it:
     clearance, never in. On the M8 (art #199 r12a3) the dress stage builds the front bib to clear the dress stage's
     top, and `--top-body` then rebuilds the top as a tight offset of the body: the bib's lower half is left 2.3-3.1 cm
     off the new shirt at the centre in Idle's first frame (measured at |x| < 1 cm; `--panels 0,...` changes nothing
-    there). A pull-in onto the rebuilt top (with the pocket lifted along) is the missing step;
+    there);
+  - `--pull-in` (r12a4, after `--panels`, before `--patch-lift`): that missing step. The bib and the back panel are
+    moved in along the skin's normal to the spec's standoff off the skin (`clothes_stiff_geom.PULL_IN`: the shirt's
+    0.5 cm plus the bust standoff rising to the top's, the back's flat), as whole plates: the inward amounts are
+    smoothed over the plate (`rounds`), then faded in over `z0..z1` above the band's hinge (after the smoothing: a
+    pinned row inside it drained the whole plate's pull in the first try) and held `min` off the top; every other
+    garment vertex near a plate (pocket, buttons, buckles, strap ends, patch) takes its nearest plate vertex's move,
+    fading out from `reach0` to `reach1`. Positions only: the stiff weights come after. The gaps that remain come
+    from the room off the top (the rebuilt top lies about 6 mm off the skin) and the pocket's own offset; the report
+    `pull_in.<plate>.centre` lists the centre column's gap, target, move and room by height. `tools/out/s12/standoff.py`
+    measures the result at rest and in Idle;
   - `--tuck`: the legs' top under the band pushed 2 mm inside it (they stood 1-3 mm outside its lower edge);
   - `--follow`: the top's vertices under the bibs and the band take the panel's skin weights, ramped in from the rim;
     `limit_influences`: every mesh cut to 4 bones a vertex before the export, so Blender's checks deform as Godot does;
