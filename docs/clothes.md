@@ -983,7 +983,11 @@ above it again from Blender's rest matrices.
     import gives every material `texture_filter` 3 (linear with mipmaps, not anisotropic; checked with a run-time
     `GLTFDocument` load), so the game should set the trousers' material to `LINEAR_WITH_MIPMAPS_ANISOTROPIC`;
   - `--panels`: the built bibs' side columns Taubin-smoothed (`smooth_points`; their rows followed the body's bumps,
-    up to 37 mm of zigzag at the lower corner) and kept 2 mm off the top;
+    up to 37 mm of zigzag at the lower corner) and kept 2 mm off the top; it only pushes a panel *out* to the
+    clearance, never in. On the M8 (art #199 r12a3) the dress stage builds the front bib to clear the dress stage's
+    top, and `--top-body` then rebuilds the top as a tight offset of the body: the bib's lower half is left 2.3-3.1 cm
+    off the new shirt at the centre in Idle's first frame (measured at |x| < 1 cm; `--panels 0,...` changes nothing
+    there). A pull-in onto the rebuilt top (with the pocket lifted along) is the missing step;
   - `--tuck`: the legs' top under the band pushed 2 mm inside it (they stood 1-3 mm outside its lower edge);
   - `--follow`: the top's vertices under the bibs and the band take the panel's skin weights, ramped in from the rim;
     `limit_influences`: every mesh cut to 4 bones a vertex before the export, so Blender's checks deform as Godot does;
@@ -992,7 +996,9 @@ above it again from Blender's rest matrices.
   - stitching: a crease counts within `--lip` of the rim (the back panel's fold lies up to 3 cm in), crease chains
     shorter than `--min-crease` 5 cm dropped; `--cuff-light 1.5` lights the turn-ups' outside;
   - `garment_drawing.measure_build`: the bib widths over the front's whole half (y < -0.5 cm: a built bib wraps the
-    chest's flanks), the band's top from its own separate piece (`band_top`; r3 and r4 read the legs' top, 101.3).
+    chest's flanks), the band's top from its own separate piece (`band_top`; r3 and r4 read the legs' top, 101.3),
+    and `waistband_h` that same piece's height (`band_piece`; until r12a3 it took the piece of the side's highest
+    vertex, the legs' top under a band cinched at its top, and read "absent").
 - r6 (art #199): the stiff parts as plates. With the body's per-vertex weights the bib bent 45-57 mm and stretched
   20-35 % in Jog, Strafe, Crouch and Jump; a blend of two bones is no plate either (Chest + UpperChest at 0.5 each
   still bent 12 mm and stretched 7 % in Strafe). The denim pass's `--stiff` (`clothes_stiff_geom`) gives each plate
