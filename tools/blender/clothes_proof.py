@@ -173,6 +173,9 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--clips", default=CLIPS)
     ap.add_argument("--near", type=float, default=0.06)
+    ap.add_argument("--beyond", type=float, default=0.02,
+                    help="a body vertex this far (m) past its nearest cloth point's face, across it, is beyond the "
+                         "cloth's edge, not under it (0: off)")
     ap.add_argument("--tol", type=float, default=0.001)
     ap.add_argument("--opening", type=float, default=0.04, help="body vertices this near an opening are left out")
     ap.add_argument("--tile", type=int, default=213)
@@ -214,13 +217,16 @@ def main() -> int:
     side0 = ClothSide(None, co=world_all(cloth), polys=polys, edge_check=True) if args.tie_side else None
     # the body vertices the cloth is meant to hide: within --near of the cloth, inside it, or outside it at rest
     # (already poking through) where the nearest cloth point is no opening
-    near, s0, locs = [], [], []
+    near, s0, locs, beyond = [], [], [], 0
     for i, p in enumerate(rest):
         if side0 is not None:
             loc, nor, _fi, sd = side0.find(Vector(p), args.near)
         else:
             loc, nor, _fi, d = tree.find_nearest(Vector(p), args.near)
             sd = (Vector(p) - loc).dot(nor) if loc is not None else None
+        if loc is not None and args.beyond > 0 and F.beyond_edge((Vector(p) - loc)[:], nor[:], args.beyond):
+            beyond += 1
+            continue
         if loc is not None:
             near.append(i)
             s0.append(sd)
@@ -238,6 +244,7 @@ def main() -> int:
                         for i, s, loc in zip(near, s0, locs)], dtype=bool)
     rest_poke = F.rest_poke([s * 1000 for s in s0], at_open.tolist(), args.tol * 1000)
     near = np.array(near)[~at_open] if len(near) else np.array(near)
+    say("beyond the cloth's edge at rest, left out:", beyond)
     say("hidden by the cloth at rest:", len(near), "body vertices,", rest_poke, "of them outside it;",
         int(at_open.sum()), "more by an opening, left out")
     def bone_of(o, k: int) -> str:  # a poking vertex's strongest bone, to say where it is

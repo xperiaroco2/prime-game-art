@@ -327,6 +327,19 @@ def rest_poke(signed_mm: list[float], at_opening: list[bool], tol_mm: float = 1.
     return sum(1 for s, o in zip(signed_mm, at_opening) if s > tol_mm and not o)
 
 
+def beyond_edge(offset, normal, limit: float) -> bool:
+    """A body vertex beyond the cloth's edge, not under it (art #199, r4): its offset from its nearest cloth point
+    (x, y, z, m) leaves that point's face more than limit (m) along the face (across the normal), so the nearest
+    point is on the cloth's border and the vertex lies past it: the neck's skin 5 cm above the straps' and the top's
+    upper edge, whose signed side along a border face's normal flips as the neck turns (r1-r3's 18-61 mm "pokes")."""
+    n2 = sum(c * c for c in normal)
+    if n2 <= 0:
+        return False
+    along = sum(a * c for a, c in zip(offset, normal)) / n2
+    tang = [a - along * c for a, c in zip(offset, normal)]
+    return sum(t * t for t in tang) ** 0.5 > limit
+
+
 def exposed_skin(depth: float, cloth_z: float, cloth_nz: float, above_z: float, deep: float = 0.02,
                  up: float = 0.3) -> bool:
     """A watched body vertex outside the cloth that is exposed skin, not poke-through: more than deep (m) outside,
