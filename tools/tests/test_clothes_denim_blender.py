@@ -1,6 +1,7 @@
 """The code-made denim (tools/blender/clothes_denim_tex.py, art #199 r4) in headless Blender's numpy: the noise is
 smooth and repeatable, the twill's lines run at its pitch, the denim's median is its base colour, the edge chains
-walk open and closed edges, the stitching's rows and dashes land where asked, and the outseam's arc distance.
+walk open and closed edges, the stitching's rows and dashes land where asked, and the outseam's arc distance; r8:
+the top's seams welded and its pokes cleared.
 
 This file is also the Blender side of the test: run inside Blender it writes its numbers to <out>/denim.json, which
 the unittest reads. Skipped when Blender is missing."""
@@ -62,6 +63,7 @@ if IN_BLENDER:
                                  np.array([True, True, True]), np.array([True, False, False]), 50.0)
         r["tame"] = [tn.round(4).tolist(), cnt]
         r["stiff"], r["lift"] = stiff_and_lift()
+        r["weld"], r["clear"] = weld_and_clear()
         (out / "denim.json").write_text(json.dumps(r), encoding="utf-8")
 
     def stiff_and_lift():
@@ -88,6 +90,49 @@ if IN_BLENDER:
         lift = CD.lift_onto(ob, [0], [2], 0.002)
         ys = [round(me.vertices[i].co.y, 5) for i in (8, 9, 10, 11)]
         return [cnt, w], [lift, ys, flip]
+
+    def weld_and_clear():
+        """r8: weld_seams on two split quads (welded) and a folded layer (kept); clear_pokes on a closed box with
+        skin poking 5 mm out of its top (pushed) and skin facing the other way there (left alone)."""
+        import bpy
+        import bmesh
+        import clothes_denim as CD
+        vs = [(0, 0, 0), (0.1, 0, 0), (0.1, 0.1, 0), (0, 0.1, 0),            # quad A, facing +z
+              (0.1, 0, 0), (0.2, 0, 0), (0.2, 0.1, 0), (0.1, 0.1, 0),        # quad B, split from A at x 0.1
+              (0, 0, 0), (0, 0.1, 0), (-0.1, 0.1, 0), (-0.1, 0, 0)]          # quad C, A's fold: facing -z
+        me = bpy.data.meshes.new("weld_t")
+        me.from_pydata(vs, [], [(0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10, 11)])
+        me.update()
+        ob = bpy.data.objects.new("weld_t", me)
+        bpy.context.scene.collection.objects.link(ob)
+        weld = CD.weld_seams(ob, 0.0005)
+        gv = [(0, 0, 0), (0.1, 0, 0), (0.1, 0.1, 0), (0, 0.1, 0),            # quad D, facing +z
+              (0.103, 0, 0), (0.2, 0, 0), (0.2, 0.1, 0), (0.103, 0.1, 0)]    # quad E, 3 mm away: an open seam
+        mg = bpy.data.meshes.new("gap_t")
+        mg.from_pydata(gv, [], [(0, 1, 2, 3), (4, 5, 6, 7)])
+        mg.update()
+        og = bpy.data.objects.new("gap_t", mg)
+        bpy.context.scene.collection.objects.link(og)
+        gapw = CD.weld_seams(og, 0.0005, gap=0.004)
+        gapw["xs"] = sorted({round(v.co.x, 4) for v in mg.vertices})
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=0.2)
+        me2 = bpy.data.meshes.new("box_t")
+        bm.to_mesh(me2)
+        bm.free()
+        top = bpy.data.objects.new("box_t", me2)
+        bpy.context.scene.collection.objects.link(top)
+        skin = [(-0.01, -0.01, 0.105), (0.01, -0.01, 0.105), (0.0, 0.01, 0.105),
+                (-0.01, -0.01, 0.104), (0.0, 0.01, 0.104), (0.01, -0.01, 0.104)]
+        me3 = bpy.data.meshes.new("skin_t")
+        me3.from_pydata(skin, [], [(0, 1, 2), (3, 4, 5)])
+        me3.update()
+        body = bpy.data.objects.new("skin_t", me3)
+        bpy.context.scene.collection.objects.link(body)
+        bpy.context.view_layer.update()
+        clear = CD.clear_pokes(top, body, 0.2, 0.003)
+        zs = sorted(round(v.co.z, 4) for v in me2.vertices)
+        return [weld, len(me.vertices), gapw], [clear, zs[0], zs[-1]]
 
     blender_side(Path(sys.argv[sys.argv.index("--") + 1]))
 
@@ -180,6 +225,20 @@ else:
             want = -0.1 + (0.002 if flip else -0.002)
             for y in ys:
                 self.assertAlmostEqual(y, want, places=5)
+
+        def test_weld_seams(self) -> None:
+            weld, verts, gapw = self.r["weld"]
+            self.assertEqual(weld["welded"], 2)   # B's two split vertices onto A's; C's folded layer kept
+            self.assertEqual(verts, 10)
+            self.assertEqual(gapw["gaps_closed"], 2)   # the 3 mm seam closed at its middle, its far sides kept
+            self.assertEqual(gapw["xs"], [0.0, 0.1015, 0.2])
+
+        def test_clear_pokes(self) -> None:
+            clear, z_low, z_high = self.r["clear"]
+            self.assertEqual(clear["body_pokes"], 3)   # the outward skin triangle; the inward one left alone
+            self.assertEqual(clear["moved"], 4)        # the box's top corners, within the radius
+            self.assertEqual(z_low, -0.1)
+            self.assertGreater(z_high, 0.1)
 
         def test_chain_length(self) -> None:
             self.assertAlmostEqual(self.r["chain_length"], 0.07, places=9)
