@@ -826,17 +826,52 @@ def strip_grid(path: list[tuple[float, float]], width: float, n_across: int = 3)
     if len(path) < 2 or n_across < 2 or width <= 0:
         raise ValueError("bad strip")
     pts, uvs, along = [], [], 0.0
+    def seg_n(i: int) -> tuple[float, float]:
+        (ax, az), (bx, bz) = path[i], path[i + 1]
+        ln = math.hypot(bx - ax, bz - az)
+        return -(bz - az) / ln, (bx - ax) / ln
+
     for i, (x, z) in enumerate(path):
-        a, b = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
-        tx, tz = b[0] - a[0], b[1] - a[1]
-        ln = math.hypot(tx, tz)
-        nx, nz = -tz / ln, tx / ln
+        # r12 A5: a mitred offset (each side line keeps its distance from both segments at a corner): offset along the
+        # plain central difference's normal, the V's bottom point's across stood half a width up and down while the
+        # arms' inner lines met higher, so the tip's quads folded over (the dark notch under the back patch's V)
+        n0, n1 = seg_n(max(0, i - 1)), seg_n(min(len(path) - 2, i))
+        mx, mz = n0[0] + n1[0], n0[1] + n1[1]
+        ml = math.hypot(mx, mz)
+        if ml < 1e-9:
+            raise ValueError("bad strip: the path turns back on itself")
+        nx, nz = mx / ml, mz / ml
+        scale = 1.0 / max(0.25, nx * n1[0] + nz * n1[1])
+        nx, nz = nx * scale, nz * scale
         if i:
             along += math.hypot(x - path[i - 1][0], z - path[i - 1][1])
         for k in range(n_across):
             s = -width / 2 + width * k / (n_across - 1)
             pts.append((x + nx * s, z + nz * s))
             uvs.append((max(1e-4, width * k / (n_across - 1)), along))
+    # a short V (the M8's back patch: 6.8 mm arms under a 10 mm strip) offsets its inner side past the corner, the
+    # arms' inner lines crossing: a point beyond a corner's bisector goes back onto its own side line, near the mitre
+    n_p = len(path)
+    for i in range(1, n_p - 1):
+        (ax, az), (cx, cz), (bx, bz) = path[i - 1], path[i], path[i + 1]
+        l0, l1 = math.hypot(cx - ax, cz - az), math.hypot(bx - cx, bz - cz)
+        tx, tz = (cx - ax) / l0 + (bx - cx) / l1, (cz - az) / l0 + (bz - cz) / l1
+        if abs(((cx - ax) * (bz - cz) - (cz - az) * (bx - cx)) / (l0 * l1)) < 1e-3 or math.hypot(tx, tz) < 1e-9:
+            continue  # straight on: nothing to cross
+        for k in range(n_across):
+            mx, mz = pts[i * n_across + k]
+            for sj in (-1, 1):
+                past = [j for j in range(n_p) if (j - i) * sj > 0
+                        and sj * ((pts[j * n_across + k][0] - cx) * tx + (pts[j * n_across + k][1] - cz) * tz) < 0]
+                if not past:
+                    continue
+                m = max(abs(j - i) for j in past)  # rows i+sj .. i+sj*m spread evenly from the mitre to the next row
+                u = i + sj * (m + 1)
+                ux, uz = pts[u * n_across + k] if 0 <= u < n_p else (mx + (path[i + sj * m][0] - cx),
+                                                                      mz + (path[i + sj * m][1] - cz))
+                for d in range(1, m + 1):
+                    f = d / (m + 1)
+                    pts[(i + sj * d) * n_across + k] = (mx + f * (ux - mx), mz + f * (uz - mz))
     faces = []
     for i in range(len(path) - 1):
         for k in range(n_across - 1):
