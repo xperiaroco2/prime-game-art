@@ -64,8 +64,9 @@ def say(*a) -> None:
 
 
 def action_for(clip: str):
-    names = [a for a in bpy.data.actions if a.name.startswith(PREFIX)
-             and a.name[len(PREFIX):].split("_Loop")[0] == clip]
+    # the loco builds' actions carry the armature's prefix; a game package's GLB imported as is does not (art #199)
+    names = [a for a in bpy.data.actions if a.name.removeprefix(PREFIX).split("_Loop")[0] == clip]
+    names.sort(key=lambda a: not a.name.startswith(PREFIX))
     return names[0] if names else None
 
 
