@@ -1389,8 +1389,10 @@ def limit_influences(obj, most: int = 4) -> int:
     return cut
 
 
-def resize_buttons(gar, hw: int, span, to: float) -> dict:
-    """Every hardware island whose widest span is within span (m) scaled about its centre to `to` wide."""
+def resize_buttons(gar, hw: int, span, to: float, band_to: float | None = None) -> dict:
+    """Every hardware island whose widest span is within span (m) scaled about its centre to `to` wide; with
+    band_to, one centred under 1.10 m (the waistband's side buttons, as stiff_weights tells them) to band_to (art #199
+    r12: the bib's buckle buttons grew to 22 mm and took the side buttons with them, the spec's 18)."""
     bm = bmesh.new()
     bm.from_mesh(gar.data)
     done = []
@@ -1400,12 +1402,14 @@ def resize_buttons(gar, hw: int, span, to: float) -> dict:
         ext = float(max(np.linalg.norm(c[:, None] - c[None], axis=2).max(), 1e-9))
         if span[0] <= ext <= span[1]:
             mid = Vector(c.mean(0))
+            d = band_to if band_to and (gar.matrix_world @ mid).z < 1.10 else to
             for v in vs:
-                v.co = mid + (v.co - mid) * (to / ext)
+                v.co = mid + (v.co - mid) * (d / ext)
             done.append(round(ext * 1000, 1))
     bm.to_mesh(gar.data)
     bm.free()
-    return {"resized": len(done), "from_mm": done, "to_mm": to * 1000}
+    return {"resized": len(done), "from_mm": done, "to_mm": to * 1000,
+            "band_to_mm": band_to * 1000 if band_to else None}
 
 
 def corner_attr(me, name: str, per_face: list[tuple[float, float, float]]) -> None:
@@ -1547,7 +1551,8 @@ def main() -> int:
     ap.add_argument("--hips", default="0.87,0.94,0.005,16",
                     help="the hips' smoothing: z from (weight 0), z full, clearance off the body (m), rounds; empty: off")
     ap.add_argument("--button", default="0.011,0.0145,0.018",
-                    help="hardware islands spanning from..to (m) scaled to this diameter (m); empty: off")
+                    help="hardware islands spanning from..to (m) scaled to this diameter (m)[,the band's side buttons' (under "
+                         "1.10 m)]; empty: off")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -1589,8 +1594,8 @@ def main() -> int:
         rep["hips"] = smooth_hips(gar, body, legs, (z0, z1), clear, int(rounds))
         say("hips", rep["hips"])
     if args.button and hw:
-        a, b, to = floats(args.button)
-        rep["buttons"] = resize_buttons(gar, hw[0], (a, b), to)
+        a, b, to, *band = floats(args.button)
+        rep["buttons"] = resize_buttons(gar, hw[0], (a, b), to, band[0] if band else None)
         say("buttons", rep["buttons"])
     if args.panels or args.tuck:
         bm = bmesh.new()
