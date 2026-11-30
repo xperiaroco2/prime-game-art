@@ -375,7 +375,7 @@ def pull_in(gar, kinds, body, top, cfg) -> dict:
             most.append(max(0.0, room))
         amt = S.pull_amounts(gap, target, most, fade, nbrs, int(cfg["rounds"]))
         for v, a, n in zip(vs, amt, nor):
-            move[v] = -n * a
+            move[v] = Vector(S.pull_dir(tuple(n), int(cfg["axis"]))) * a
         # the carried vertices: everything but the plates, the legs, the band and the turn-ups
         kd = KDTree(len(vs))
         for i, v in enumerate(vs):
