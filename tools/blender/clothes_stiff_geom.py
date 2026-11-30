@@ -23,6 +23,29 @@ for x > 0, the M8's left). Plain Python: the Blender side is clothes_denim.stiff
 from __future__ import annotations
 
 
+POCKET_AREA = 0.035  # m2: a front island under this is the bib pocket whatever its top (the M8's bib 0.05-0.06)
+
+
+def island_part(k: int, lo, hi, area: float) -> str:
+    """A dressed build's garment island's part by its place (clothes_denim.classify): k its index (0: the legs),
+    lo/hi its bounds (x, y, z; m, -y the front), area in m2. art #199 r12: the bib pocket, re-read on the concept, rises
+    over 1.2 m; it is told from the bib by its area."""
+    if k == 0:
+        return "legs"
+    if hi[2] < 0.3:
+        return "cuff"
+    if area < 0.003:
+        return "patch"
+    if lo[2] > 1.15:
+        return "strap"
+    if hi[2] < 1.07:
+        return "band"
+    if hi[1] < -0.04 and (hi[2] < 1.2 or area < POCKET_AREA):
+        return "pocket"
+    if hi[1] < 0.03:
+        return "bib_front"
+    return "bib_back"
+
 def parse_set(text: str) -> dict[str, float]:
     """'Chest:0.6+UpperChest:0.4' -> {'Chest': 0.6, 'UpperChest': 0.4}, normalised; a bone without ':w' weighs 1."""
     out: dict[str, float] = {}

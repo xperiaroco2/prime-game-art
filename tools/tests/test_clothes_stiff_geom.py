@@ -10,6 +10,24 @@ CFG = ("bib=Chest:0.6+UpperChest:0.4;back=Chest:1;band=Hips:0.8+Spine:0.2;peak=U
        "hinge=1.054,1.064;legs=0.95,1.0;strap_end=1.246,1.287;strap_top=1.40")
 
 
+class Islands(unittest.TestCase):
+    def test_parts(self):
+        self.assertEqual(S.island_part(0, (0, 0, 0.2), (0, 0, 1.1), 0.5), "legs")
+        self.assertEqual(S.island_part(3, (0, 0, 0.1), (0, 0, 0.25), 0.01), "cuff")
+        self.assertEqual(S.island_part(3, (0, 0, 1.2), (0, 0, 1.25), 0.002), "patch")
+        self.assertEqual(S.island_part(3, (0, 0, 1.28), (0, 0, 1.45), 0.01), "strap")
+        self.assertEqual(S.island_part(3, (0, 0, 1.0), (0, 0, 1.06), 0.02), "band")
+        self.assertEqual(S.island_part(3, (0, -0.09, 1.05), (0, 0.02, 1.29), 0.06), "bib_front")
+        self.assertEqual(S.island_part(3, (0, 0.05, 1.05), (0, 0.12, 1.22), 0.05), "bib_back")
+
+    def test_pocket_by_height_or_area(self):
+        # r3-r11's pocket (top 1.184) and r12's re-read one (top 1.219, 0.16 x 0.14 m): both the pocket
+        self.assertEqual(S.island_part(4, (-0.075, -0.1, 1.073), (0.075, -0.08, 1.184), 0.0165), "pocket")
+        self.assertEqual(S.island_part(4, (-0.08, -0.1, 1.077), (0.08, -0.08, 1.219), 0.0227), "pocket")
+        # a front island as big as a bib reaching over 1.2 stays the bib
+        self.assertEqual(S.island_part(4, (-0.13, -0.1, 1.06), (0.13, -0.05, 1.29), 0.06), "bib_front")
+
+
 class Sets(unittest.TestCase):
     def test_parse_normalises(self):
         self.assertEqual(S.parse_set("Chest:3+Spine:1"), {"Chest": 0.75, "Spine": 0.25})
