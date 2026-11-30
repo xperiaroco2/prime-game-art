@@ -770,6 +770,172 @@ def smooth_normals(obj, keep_face) -> int:
     return k
 
 
+def _world_bm(objs, dg):
+    """One bmesh of the objects' evaluated meshes in world space (normals updated)."""
+    bm = bmesh.new()
+    for o in objs:
+        ev = o.evaluated_get(dg)
+        m = ev.to_mesh()
+        tmp = m.copy()
+        ev.to_mesh_clear()
+        tmp.transform(o.matrix_world)
+        bm.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+    bm.normal_update()
+    return bm
+
+
+def _rays(n: Vector) -> list[Vector]:
+    """The normal and four rays tilted 40 deg round it (clothes_dress's cover rays)."""
+    t1 = n.cross(Vector((0, 0, 1)))
+    if t1.length < 0.3:
+        t1 = n.cross(Vector((1, 0, 0)))
+    t1.normalize()
+    t2 = n.cross(t1).normalized()
+    k = math.tan(math.radians(40))
+    return [n] + [(n + k * s * t).normalized() for t in (t1, t2) for s in (1, -1)]
+
+
+def flip_inverted(obj, body, keep, against: float = -0.17, near: float = 0.04) -> dict:
+    """r10: the top's faces wound against the skin under them (their normal against the nearest skin's by more than
+    100 deg, the skin within near m) turned over where keep(world centre) holds; no vertex moves. Double-sided, such a
+    face showed its back, and Godot shades a back face with the flipped smooth normal: it pointed into the body and
+    the face read black (r9's bib_L/bib_R dark side edges, the top's folded follow ramp beside the bib's rim)."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    bb = _world_bm([body], dg)
+    tree = BVHTree.FromBMesh(bb)
+    mw = obj.matrix_world
+    rot = mw.to_3x3()
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    flips = []
+    for f in bm.faces:
+        c = mw @ f.calc_center_median()
+        if not keep(c):
+            continue
+        loc, nor, _fi, _d = tree.find_nearest(c, near)
+        if loc is not None and (rot @ f.normal).normalized().dot(nor) < against:
+            flips.append(f)
+    for f in flips:
+        f.normal_flip()
+    bm.to_mesh(obj.data)
+    bm.free()
+    bb.free()
+    obj.data.update()
+    return {"flipped": len(flips)}
+
+
+def hide_under(body, covers, arm, clips: list[str], per_clip: int, reach: float, erode: int, min_hits: int,
+               bones: tuple[str, ...]) -> dict:
+    """r10: the body's faces under the top at the shoulders, armpits and upper arms removed (the dress step's
+    under-cloth removal, extended where its cover rays fell short): a vertex of those bones (its strongest weight)
+    counts as covered when its normal's ray and at least min_hits of its five rays (the normal and four tilted 40
+    deg) meet the covers within reach (r10/b: 3 of 5 without the normal took skin seen
+    through the cuffs), at rest and in per_clip frames of each clip; the mask's pinholes filled
+    (clothes_fit_geom.fill_pinholes); a face goes when its vertices are covered, eroded by erode rings so the cut
+    stays clear of the cuffs and the collar. The removed faces join body_removed, so the proof's gap check follows
+    them through every clip. Through a pinhole or an open seam of the top one then sees the top's own inside, not
+    the cyan skin."""
+    import clothes_fit_geom as F
+    me = body.data
+    gname = {g.index: g.name for g in body.vertex_groups}
+    zone = [bool(v.groups) and gname.get(max(v.groups, key=lambda g: g.weight).group, "").endswith(bones)
+            for v in me.vertices]
+    cov = list(zone)
+    old_act = arm.animation_data.action if arm.animation_data else None
+    poses = [(None, 0)]
+    for name in clips:
+        act = bpy.data.actions.get(name) or next((x for x in bpy.data.actions if x.name.startswith(name)), None)
+        if act is None:
+            continue
+        f0, f1 = (int(x) for x in act.frame_range)
+        poses += [(act, f0 + round((f1 - f0) * k / max(per_clip - 1, 1))) for k in range(per_clip)]
+    lost_in = {}
+    mw = body.matrix_world
+    rot = mw.to_3x3()
+    for act, frame in poses:
+        if act is None:
+            arm.data.pose_position = "REST"
+        else:
+            arm.animation_data.action = act
+            bpy.context.scene.frame_set(frame)
+            arm.data.pose_position = "POSE"
+        bpy.context.view_layer.update()
+        dg = bpy.context.evaluated_depsgraph_get()
+        cb = _world_bm(covers, dg)
+        tree = BVHTree.FromBMesh(cb)
+        ev = body.evaluated_get(dg)
+        em = ev.to_mesh()
+        lost = 0
+        for i, v in enumerate(em.vertices):
+            if not cov[i]:
+                continue
+            p = mw @ v.co
+            n = (rot @ v.normal).normalized()
+            hit = [tree.ray_cast(p + d * 1e-4, d, reach)[0] is not None for d in _rays(n)]
+            if not hit[0] or sum(hit) < min_hits:   # the normal's ray must hit: a miss looks out through a cuff
+                cov[i] = False
+                lost += 1
+        ev.to_mesh_clear()
+        cb.free()
+        lost_in[f"{act.name if act else 'rest'}@{frame}"] = lost
+    if old_act is not None:
+        arm.animation_data.action = old_act
+    arm.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    vn: list[list[int]] = [[] for _ in me.vertices]
+    for e in me.edges:
+        a, b = e.vertices
+        vn[a].append(b)
+        vn[b].append(a)
+    before = sum(cov)
+    cov = F.fill_pinholes(cov, zone, vn)
+    faces = [list(p.vertices) for p in me.polygons]
+    by_edge: dict = {}
+    for fi, p in enumerate(me.polygons):
+        for ek in p.edge_keys:
+            by_edge.setdefault(ek, []).append(fi)
+    nbrs = [sorted({j for ek in p.edge_keys for j in by_edge[ek] if j != fi}) for fi, p in enumerate(me.polygons)]
+    gone = F.covered_faces(faces, cov, nbrs, erode=erode)
+    n_gone = sum(gone)
+    if n_gone:
+        part = body.copy()
+        part.data = body.data.copy()
+        bpy.context.scene.collection.objects.link(part)
+        for o, drop in ((part, [not g for g in gone]), (body, gone)):
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[bm.faces[i] for i, g in enumerate(drop) if g], context="FACES")
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+            bm.to_mesh(o.data)
+            bm.free()
+            o.data.update()
+        rem = bpy.data.objects.get("body_removed")
+        if rem is not None:
+            for o in bpy.context.view_layer.objects:
+                o.select_set(False)
+            rem.hide_viewport = False
+            rem.hide_set(False)
+            rem.select_set(True)
+            part.select_set(True)
+            bpy.context.view_layer.objects.active = rem
+            with bpy.context.temp_override(active_object=rem, object=rem, selected_objects=[rem, part],
+                                           selected_editable_objects=[rem, part]):
+                bpy.ops.object.join()
+            rem.hide_render = True
+        else:
+            mwc = part.matrix_world.copy()
+            part.parent = None
+            part.matrix_world = mwc
+            part.name = part.data.name = "body_removed"
+            part.hide_render = True
+    return {"zone_verts": sum(zone), "poses": len(poses), "covered": before, "after_fill": sum(cov),
+            "faces_removed": n_gone, "tris_left": sum(len(p.vertices) - 2 for p in me.polygons),
+            "lost_per_pose": lost_in}
+
+
 def polish(args, rep: dict, gar, body, ti: int, arm) -> None:
     """r9 (--polish), last before the export, at rest: the top's open seams bridged, the top's folds at the armpits
     and beside the bibs and the legs' folds at the hips flattened, smooth normals on the top and the hips."""
@@ -798,6 +964,10 @@ def polish(args, rep: dict, gar, body, ti: int, arm) -> None:
                 bpy.context.view_layer.update()
             rep["polish_bridge"] = bridge_seams(top, gap, at=at)
             say("polish bridge", rep["polish_bridge"])
+        if args.top_flip:
+            z0, z1, xm = floats(args.top_flip)
+            rep["polish_top_flip"] = flip_inverted(top, body, lambda c: z0 < c.z < z1 and abs(c.x) < xm)
+            say("polish top flip", rep["polish_top_flip"])
         rep["polish_top_normals"] = smooth_normals(top, lambda p: True)
     bm = bmesh.new()
     bm.from_mesh(gar.data)
@@ -958,6 +1128,15 @@ def main() -> int:
                     help="r9: bridge,top_rounds,hip_rounds,hip_z0,hip_z1 (m): the top's open seams bridged up to "
                          "bridge wide, the top's folds (|x| over 0.06 m) and the legs' folds between the hips' z "
                          "flattened, smooth normals on the top and the hips (polish); empty: off")
+    ap.add_argument("--top-flip", default="",
+                    help="r10, with --polish: z0,z1,xmax (m): the top's faces wound against the skin under them "
+                         "turned over within z0..z1 and |x| < xmax (flip_inverted); empty: off")
+    ap.add_argument("--hide-under", default="",
+                    help="r10: reach,erode,min_hits,frames_per_clip: the body's faces under the top at "
+                         "--hide-bones removed where covered at rest and in --hide-clips (hide_under); empty: off")
+    ap.add_argument("--hide-clips", default="Walk,Jog_Fwd,Strafe_Right,Crouch_Fwd,Sprint_Fwd,Jump_Land")
+    ap.add_argument("--hide-bones", default="Shoulder,UpperArm,UpperChest,Chest",
+                    help="a body vertex is in hide_under's zone when its strongest weight's bone ends with one")
     ap.add_argument("--lip", default="0.013,bib_back=0.03",
                     help="a crease counts as a stitched edge within this of the rim (m), per part with part=m")
     ap.add_argument("--min-crease", type=float, default=0.05, help="a stitched crease chain at least this long (m)")
@@ -1345,6 +1524,13 @@ def main() -> int:
         say("pose rest", rep["pose_rest"])
     if args.polish:
         polish(args, rep, gar, body, ti, arm)
+    if args.hide_under:
+        reach, erode, hits, per_clip = floats(args.hide_under)
+        covers = [o for o in (bpy.data.objects.get("top"), gar) if o is not None]
+        rep["hide_under"] = hide_under(body, covers, arm, [c for c in args.hide_clips.split(",") if c],
+                                       int(per_clip), reach, int(erode), int(hits),
+                                       tuple(b for b in args.hide_bones.split(",") if b))
+        say("hide under", {k: v for k, v in rep["hide_under"].items() if k != "lost_per_pose"})
     arm.data.pose_position = "POSE"
     blend = out / f"{args.name}_char.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)

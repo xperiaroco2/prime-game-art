@@ -101,6 +101,19 @@ class Covered(unittest.TestCase):
         cov[0] = False
         self.assertEqual(F.covered_faces(faces, cov, nbrs, erode=1), [False, False, True])
 
+    def test_fill_pinholes(self):
+        # a strip 0-1-2-3-4-5: vertex 2 uncovered between covered ones is a pinhole; 4 beside the uncovered 5 is
+        # the cover's rim, not a hole
+        nbrs = [[1], [0, 2], [1, 3], [2, 4], [3, 5], [4]]
+        cov = [True, True, False, True, False, False]
+        self.assertEqual(F.fill_pinholes(cov, [True] * 6, nbrs), [True, True, True, True, False, False])
+        # outside the zone a pinhole stays; a vertex without neighbours stays
+        self.assertEqual(F.fill_pinholes(cov, [True, True, False, True, True, True], nbrs), cov)
+        self.assertEqual(F.fill_pinholes([False], [True], [[]]), [False])
+        # two adjacent holes: neither has all neighbours covered, so both stay
+        self.assertEqual(F.fill_pinholes([True, False, False, True], [True] * 4, [[1], [0, 2], [1, 3], [2]]),
+                         [True, False, False, True])
+
     def test_frame_max(self):
         r = F.frame_max([(0, 0.0), (5, 0.002), (3, 0.004)])
         self.assertEqual((r["max_count"], r["max_depth_m"], r["worst_frame"]), (5, 0.004, 1))

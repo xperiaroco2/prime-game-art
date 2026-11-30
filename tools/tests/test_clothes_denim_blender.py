@@ -65,7 +65,73 @@ if IN_BLENDER:
         r["stiff"], r["lift"] = stiff_and_lift()
         r["weld"], r["clear"] = weld_and_clear()
         r["polish"] = bridge_and_unfold()
+        r["hide"] = flip_and_hide()
         (out / "denim.json").write_text(json.dumps(r), encoding="utf-8")
+
+    def flip_and_hide():
+        """r10: flip_inverted on two quads over a skin plane (the one wound into the skin turned over, no vertex
+        moved); hide_under on a skin grid weighted to LeftUpperArm under a cover square, at rest and in a two-frame
+        clip: the covered middle goes (into body_removed), the rim beyond the cover and the erosion stays."""
+        import bpy
+        import bmesh
+        import clothes_denim as CD
+        ms = bpy.data.meshes.new("skin3_t")
+        ms.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
+        ms.update()
+        os_ = bpy.data.objects.new("skin3_t", ms)
+        bpy.context.scene.collection.objects.link(os_)
+        mc = bpy.data.meshes.new("flip_t")
+        mc.from_pydata([(0, 0, 0.01), (0.1, 0, 0.01), (0.1, 0.1, 0.01), (0, 0.1, 0.01),
+                        (0.2, 0, 0.01), (0.3, 0, 0.01), (0.3, 0.1, 0.01), (0.2, 0.1, 0.01),
+                        (0.5, 0, 0.01), (0.6, 0, 0.01), (0.6, 0.1, 0.01), (0.5, 0.1, 0.01)], [],
+                       [(0, 1, 2, 3), (7, 6, 5, 4), (11, 10, 9, 8)])   # up, down, down (the last outside keep)
+        mc.update()
+        oc = bpy.data.objects.new("flip_t", mc)
+        bpy.context.scene.collection.objects.link(oc)
+        bpy.context.view_layer.update()
+        fl = CD.flip_inverted(oc, os_, lambda c: c.x < 0.4)
+        ups = [round(p.normal.z, 3) for p in mc.polygons]
+        arm_d = bpy.data.armatures.new("hide_arm_t")
+        arm = bpy.data.objects.new("hide_arm_t", arm_d)
+        bpy.context.scene.collection.objects.link(arm)
+        bpy.context.view_layer.objects.active = arm
+        bpy.ops.object.mode_set(mode="EDIT")
+        b = arm_d.edit_bones.new("LeftUpperArm")
+        b.head, b.tail = (0, 0, -0.2), (0, 0, -0.1)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        arm.animation_data_create()
+        act = bpy.data.actions.new("Walk_t")
+        arm.animation_data.action = act
+        pb = arm.pose.bones["LeftUpperArm"]
+        for f, dz in ((1, 0.0), (5, 0.005)):
+            pb.location = (0, dz, 0)
+            pb.keyframe_insert("location", frame=f)
+        pb.location = (0, 0, 0)
+
+        def skinned(name, bm):
+            me = bpy.data.meshes.new(name)
+            bm.to_mesh(me)
+            bm.free()
+            ob = bpy.data.objects.new(name, me)
+            bpy.context.scene.collection.objects.link(ob)
+            ob.parent = arm
+            ob.vertex_groups.new(name="LeftUpperArm").add(list(range(len(me.vertices))), 1.0, "REPLACE")
+            ob.modifiers.new("arm", "ARMATURE").object = arm
+            return ob
+
+        bm = bmesh.new()
+        bmesh.ops.create_grid(bm, x_segments=12, y_segments=12, size=0.06)   # 0.12 m, 1 cm cells, normals +z
+        body = skinned("hide_body_t", bm)
+        bm = bmesh.new()
+        bmesh.ops.create_grid(bm, x_segments=4, y_segments=4, size=0.04)     # the cover: 8 cm square
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, 0.01))
+        cover = skinned("hide_cover_t", bm)
+        n0 = len(body.data.polygons)
+        bpy.context.view_layer.update()
+        hd = CD.hide_under(body, [cover], arm, ["Walk_t"], 2, 0.03, 1, 4, ("UpperArm",))
+        rem = bpy.data.objects.get("body_removed")
+        return [fl, ups, hd["faces_removed"], n0, len(body.data.polygons), len(rem.data.polygons) if rem else -1,
+                max(abs(v.co.x) for v in rem.data.vertices) if rem else -1, hd["poses"]]
 
     def bridge_and_unfold():
         """r9: bridge_seams on two quads 3 mm apart (one new face, no vertex moved); unfold on a grid with a row
@@ -280,6 +346,16 @@ else:
             self.assertEqual(clear["moved"], 4)        # the box's top corners, within the radius
             self.assertEqual(z_low, -0.1)
             self.assertGreater(z_high, 0.1)
+
+        def test_flip_and_hide(self) -> None:
+            fl, ups, gone, n0, left, rem, xmax, poses = self.r["hide"]
+            self.assertEqual(fl["flipped"], 1)          # only the quad wound into the skin within keep
+            self.assertEqual(ups, [1.0, 1.0, -1.0])     # it now faces out; the one outside keep stays
+            self.assertEqual(poses, 3)                  # rest and two frames of the clip
+            self.assertGreater(gone, 0)
+            self.assertEqual(left + gone, n0)           # the body lost exactly the removed faces
+            self.assertEqual(rem, gone)                 # and body_removed holds them
+            self.assertLess(xmax, 0.04)                 # all under the cover square (8 cm), inside the erosion
 
         def test_bridge_and_unfold(self) -> None:
             br, nv, nf, xs, ups, uf, zmin, n = self.r["polish"]
