@@ -513,6 +513,12 @@ def main() -> int:
                          "it, none within lo of an opening, all from hi on (the turn-up's ankle, the crotch); '': off")
     ap.add_argument("--bronze", default="0.60,0.42,0.20,0.85,0.38",
                     help="the buckles' metal: sRGB R,G,B, metallic, roughness")
+    ap.add_argument("--bib-widen", default="",
+                    help="art #199: the Meshy bib's front widened, x times a factor by height: z:f knots, comma "
+                         "separated (clothes_top.widen; '': off)")
+    ap.add_argument("--leg-widen", default="",
+                    help="art #199: the legs under the highest knot moved out from their bones' axis by a factor by "
+                         "height: z:f knots (clothes_top.widen; '': off)")
     ap.add_argument("--slots", default="",
                     help="art #199: the material slots by cloth piece, e.g. garment=trousers,top=top,shoes=shoes,"
                          "hardware=hardware (the buckles' and buttons' metal); '': the materials keep their names")
@@ -617,7 +623,9 @@ def main() -> int:
         rep["planes"] = {k: (round(v, 4) if isinstance(v, float) else [round(x, 4) for x in v]) for k, v in pl.items()}
         say("planes from the bones", rep["planes"])
     if args.back_bib:  # M2f: the straps end on the built back bib's top corners, with either kind of planes
-        args.strap_back_z = float(args.back_bib.split(",")[0]) - args.strap_back_below
+        bb = [float(v) for v in args.back_bib.split(",")]
+        # art #199: a cross-back (8 values, a peak) has the straps cross over its peak z_v
+        args.strap_back_z = (bb[1] if len(bb) > 7 else bb[0]) - args.strap_back_below
     if args.sneakers == "on" or (args.sneakers == "auto" and args.shell):
         import sneaker_build as SB
         old = next((o for o in cloth if o.name == "shoes"), None)
@@ -717,6 +725,8 @@ def main() -> int:
             say("REFUSED", e)
             return 3
         rep["garment_cut"] = TOP.cut_garment(garment, args)
+        if args.bib_widen or args.leg_widen:
+            rep["widen"] = TOP.widen(garment, arm, args)
         if args.flat_bib:  # E1i: her bib a flat, stiff panel over the chest (the concept), before the top and straps
             rep["flat_bib"] = TOP.flat_bib(garment, char, args)
         if args.flat_back:  # M2d: the back panel's top one stiff panel (no apex fold), before the top and straps
