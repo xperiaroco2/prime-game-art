@@ -1040,7 +1040,13 @@ fit run on her own body, her head kept on it:
     fading out from `reach0` to `reach1`. Positions only: the stiff weights come after. The gaps that remain come
     from the room off the top (the rebuilt top lies about 6 mm off the skin) and the pocket's own offset; the report
     `pull_in.<plate>.centre` lists the centre column's gap, target, move and room by height. `tools/out/s12/standoff.py`
-    measures the result at rest and in Idle;
+    measures the result at rest and in Idle. Since r12a5 the move is along y only (`axis` 1; the plates are flat
+    boards): along the skin's normal (`axis=0`) the flank vertices went sideways and the plates' bottoms narrowed
+    (bib_bottom_w 24.26 -> 21.29, back_bottom_w 23.01 -> 19.68; along y 24.35 and 21.84);
+  - The back patch's stitched V (`--back-patch`, `clothes_shell.strip_grid`): the M8's V has 6.8 mm arms under a
+    10 mm strip, so the arms' inner side lines crossed past the centre and the tip's quads folded over (one face
+    wound against the skin, its normals 97 degrees off: the dark notch under the V, r12a3-a4). Since r12a5 the strip
+    is offset mitred and its points past a corner's bisector are spread between the mitre and the next row;
   - `--tuck`: the legs' top under the band pushed 2 mm inside it (they stood 1-3 mm outside its lower edge);
   - `--follow`: the top's vertices under the bibs and the band take the panel's skin weights, ramped in from the rim;
     `limit_influences`: every mesh cut to 4 bones a vertex before the export, so Blender's checks deform as Godot does;
