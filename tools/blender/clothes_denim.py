@@ -14,7 +14,7 @@ What it does to the `garment` object's `trousers` faces (clothes_dress.py's outp
 2b'. --stiff (r6): the stiff parts' skin weights (clothes_stiff_geom): the bib, the back panel and the band each
    take one weight set and move as plates, the straps' ends ride on their plate; before --follow, so the top under
    the plates follows the new weights.
-2b''. --pose-rest (r7): after --stiff and --follow, the re-weighted vertices' rest re-solved so that in the stand
+2b''. --pose-rest (r7): last of all (after the bake), the re-weighted vertices' rest re-solved so that in the stand
    (Idle's first frame) they land where the body's weights put them: the plates fit the stand and still move rigidly.
 2c. --follow (r5): the top's vertices under the bibs and the band take the panel's skin weights (blended in from the
    panel's rim), so the striped top moves with the panel over it and no longer shows through it in the clips.
@@ -696,9 +696,6 @@ def main() -> int:
         rep["follow"]["band"] = follow_panels(top, gar, [fi for c, k in zip(isl, kinds) if k == "band" for fi in c],
                                               ramp, depth)
         say("follow", rep["follow"])
-    if args.pose_rest:
-        rep["pose_rest"] = pose_rest(arm, before, args.pose_rest)
-        say("pose rest", rep["pose_rest"])
 
     # per face: island index, part code, the normal map's strength
     bm = bmesh.new()
@@ -964,6 +961,11 @@ def main() -> int:
     for img in (img_pos, img_part, img_nrm, dummy):
         bpy.data.images.remove(img)
     bpy.data.materials.remove(bake)
+    if args.pose_rest:
+        # last, after the UVs, the bake and the stitching: they read the rest's shape and creases (r7/a re-solved
+        # before them and stitched the hinge's folds at the back panel's foot)
+        rep["pose_rest"] = pose_rest(arm, before, args.pose_rest)
+        say("pose rest", rep["pose_rest"])
     arm.data.pose_position = "POSE"
     blend = out / f"{args.name}_char.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)

@@ -375,5 +375,14 @@ class BandTopTest(unittest.TestCase):
         self.assertIn("highest garment vertex", how)
 
 
+class PokeClipTest(unittest.TestCase):
+    def test_by_name_or_stem(self):
+        poke = {"clips": {"Walk": {"max_count": 1}, "Jump_Land": {"max_count": 2}, "Idle_Loop": {"max_count": 3}}}
+        self.assertEqual(GG.poke_clip(poke, "Walk_Loop"), {"max_count": 1})
+        self.assertEqual(GG.poke_clip(poke, "Jump_Land"), {"max_count": 2})
+        self.assertEqual(GG.poke_clip(poke, "Idle_Loop"), {"max_count": 3})
+        self.assertIsNone(GG.poke_clip(poke, "Crouch_Fwd_Loop"))
+        self.assertIsNone(GG.poke_clip({}, "Walk_Loop"))
+
 if __name__ == "__main__":
     unittest.main()
