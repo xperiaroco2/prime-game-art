@@ -39,9 +39,14 @@ def say(*a) -> None:
     print("GARMENT_MOTION", *a, flush=True)
 
 
+def clip_stem(name: str) -> str:
+    """An action's or a spec's clip name without the `CharacterArmature|` prefix and the `_Loop` suffix (the M8's
+    actions carry no prefix; its spec names them `Walk_Loop`, r5)."""
+    return (name[len(PREFIX):] if name.startswith(PREFIX) else name).split("_Loop")[0]
+
+
 def action_for(clip: str):
-    names = [a for a in bpy.data.actions if a.name.startswith(PREFIX)
-             and a.name[len(PREFIX):].split("_Loop")[0] == clip]
+    names = [a for a in bpy.data.actions if clip_stem(a.name) == clip_stem(clip)]
     return names[0] if names else None
 
 
