@@ -50,6 +50,17 @@ if IN_BLENDER:
         a, rr = D.around_leg(pp, cen)
         r["around"] = [a.round(5).tolist(), rr.round(5).tolist()]
         r["stretch"] = D.to_srgb(D.stretch_to(D.to_linear([0.2, 0.2, 0.2]), [0.4, 0.4, 0.4], [0.2, 0.3, 0.4])).round(4).tolist()
+        zz = np.array([[k * 0.01, 0.0, 0.004 * (-1) ** k] for k in range(12)])  # a zigzag row, both ends pinned
+        nb = [np.array([j for j in (k - 1, k + 1) if 0 <= j < 12]) for k in range(12)]
+        w = np.ones(12)
+        w[[0, 11]] = 0
+        sm = D.smooth_points(zz, nb, w, 12)
+        r["smooth"] = [float(np.abs(zz[1:-1, 2]).max()), float(np.abs(sm[1:-1, 2]).max()), sm[0].tolist(),
+                       float(np.abs(sm[:, 0] - zz[:, 0]).max())]
+        r["chain_length"] = D.chain_length(np.array([[0, 0, 0], [0.03, 0, 0], [0.03, 0.04, 0]], float))
+        tn, cnt = D.tame_normals(np.array([[0.9, 0.5, 0.55], [0.9, 0.5, 0.55], [0.5, 0.5, 1.0]]),
+                                 np.array([True, True, True]), np.array([True, False, False]), 50.0)
+        r["tame"] = [tn.round(4).tolist(), cnt]
         (out / "denim.json").write_text(json.dumps(r), encoding="utf-8")
 
     blender_side(Path(sys.argv[sys.argv.index("--") + 1]))
@@ -115,6 +126,23 @@ else:
             self.assertGreater(a[1], 0.0)  # toward the back
             self.assertLess(a[2], 0.0)  # toward the front
             self.assertAlmostEqual(r[0], 0.05, places=5)
+
+        def test_smooth_points(self) -> None:
+            before, after, first, along = self.r["smooth"]
+            self.assertLess(after, before * 0.5)  # the zigzag mostly gone
+            self.assertEqual(first, [0.0, 0.0, 0.004])  # a pinned end stays
+            self.assertLess(along, 0.002)  # the row keeps its spacing (Taubin: no shrink)
+
+        def test_tame_normals(self) -> None:
+            tn, cnt = self.r["tame"]
+            self.assertEqual(tn[0], [0.5, 0.5, 1.0])  # a built panel's texel: flat
+            self.assertAlmostEqual(tn[1][2], (0.6428 + 1) / 2, places=3)  # clamped to 50 degrees
+            self.assertAlmostEqual(tn[1][1], 0.5, places=4)  # in its own direction
+            self.assertEqual(tn[2], [0.5, 0.5, 1.0])
+            self.assertEqual(cnt, {"flat": 1, "flat_were_steep": 1, "clamped": 1})
+
+        def test_chain_length(self) -> None:
+            self.assertAlmostEqual(self.r["chain_length"], 0.07, places=9)
 
         def test_stretch(self) -> None:
             self.assertAlmostEqual(self.r["stretch"][0], 0.0879, delta=0.002)  # 0.2 * 0.2 / 0.4 in linear
