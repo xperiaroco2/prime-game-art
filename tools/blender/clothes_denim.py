@@ -826,6 +826,44 @@ def flip_inverted(obj, body, keep, against: float = -0.17, near: float = 0.04) -
     return {"flipped": len(flips)}
 
 
+def move_to_removed(body, gone: list[bool]) -> None:
+    """The body's faces marked in gone moved into the unexported body_removed object (joined to it when it exists),
+    so the proof's gap check follows them through every clip (r10's hide_under, r11's body-top)."""
+    if not any(gone):
+        return
+    part = body.copy()
+    part.data = body.data.copy()
+    bpy.context.scene.collection.objects.link(part)
+    for o, drop in ((part, [not g for g in gone]), (body, gone)):
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i, g in enumerate(drop) if g], context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
+    rem = bpy.data.objects.get("body_removed")
+    if rem is not None:
+        for o in bpy.context.view_layer.objects:
+            o.select_set(False)
+        rem.hide_viewport = False
+        rem.hide_set(False)
+        rem.select_set(True)
+        part.select_set(True)
+        bpy.context.view_layer.objects.active = rem
+        with bpy.context.temp_override(active_object=rem, object=rem, selected_objects=[rem, part],
+                                       selected_editable_objects=[rem, part]):
+            bpy.ops.object.join()
+        rem.hide_render = True
+    else:
+        mwc = part.matrix_world.copy()
+        part.parent = None
+        part.matrix_world = mwc
+        part.name = part.data.name = "body_removed"
+        part.hide_render = True
+
+
 def hide_under(body, covers, arm, clips: list[str], per_clip: int, reach: float, erode: int, min_hits: int,
                bones: tuple[str, ...]) -> dict:
     """r10: the body's faces under the top at the shoulders, armpits and upper arms removed (the dress step's
@@ -899,41 +937,406 @@ def hide_under(body, covers, arm, clips: list[str], per_clip: int, reach: float,
     nbrs = [sorted({j for ek in p.edge_keys for j in by_edge[ek] if j != fi}) for fi, p in enumerate(me.polygons)]
     gone = F.covered_faces(faces, cov, nbrs, erode=erode)
     n_gone = sum(gone)
-    if n_gone:
-        part = body.copy()
-        part.data = body.data.copy()
-        bpy.context.scene.collection.objects.link(part)
-        for o, drop in ((part, [not g for g in gone]), (body, gone)):
-            bm = bmesh.new()
-            bm.from_mesh(o.data)
-            bm.faces.ensure_lookup_table()
-            bmesh.ops.delete(bm, geom=[bm.faces[i] for i, g in enumerate(drop) if g], context="FACES")
-            bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-            bm.to_mesh(o.data)
-            bm.free()
-            o.data.update()
-        rem = bpy.data.objects.get("body_removed")
-        if rem is not None:
-            for o in bpy.context.view_layer.objects:
-                o.select_set(False)
-            rem.hide_viewport = False
-            rem.hide_set(False)
-            rem.select_set(True)
-            part.select_set(True)
-            bpy.context.view_layer.objects.active = rem
-            with bpy.context.temp_override(active_object=rem, object=rem, selected_objects=[rem, part],
-                                           selected_editable_objects=[rem, part]):
-                bpy.ops.object.join()
-            rem.hide_render = True
-        else:
-            mwc = part.matrix_world.copy()
-            part.parent = None
-            part.matrix_world = mwc
-            part.name = part.data.name = "body_removed"
-            part.hide_render = True
+    move_to_removed(body, gone)
     return {"zone_verts": sum(zone), "poses": len(poses), "covered": before, "after_fill": sum(cov),
             "faces_removed": n_gone, "tris_left": sum(len(p.vertices) - 2 for p in me.polygons),
             "lost_per_pose": lost_in}
+
+
+TOP_ALLOWED = ("Hips", "Spine", "Chest", "UpperChest", "Neck", "LeftShoulder", "RightShoulder", "LeftUpperArm",
+               "RightUpperArm", "LowerArm", "UpperLeg")
+
+
+def _cfg(spec: str, defaults: dict) -> dict:
+    out = dict(defaults)
+    for kv in (x for x in spec.split(",") if x):
+        k, v = kv.split("=")
+        if k not in out:
+            raise SystemExit(f"--top-body-cfg: unknown key {k}")
+        out[k] = float(v)
+    return out
+
+
+BODY_TOP = {"off": 0.006, "hem_off": 0.002, "full": 1.02, "hem": 0.96, "gap": 0.003, "floor": 0.002,
+            "weld": 1e-4, "nrounds": 6, "relax": 3, "relax_k": 0.3, "lip_clear": 0.0012, "keep": 0.02,
+            "neck_r": 0.09, "per_m": 1.29, "follow": 0.04, "follow_tilt": 0.6, "follow_zmax": 1.06, "fix": 8,
+            "idle_v": 1, "ao": 0.0}
+
+
+def body_top(args, rep: dict, body, gar, arm):
+    """r11 (--top-body SRC_BLEND): the striped top rebuilt as a welded offset of the body's own faces. The source is the
+    undressed character (SRC_BLEND, its body whole); its faces over the torso and the arms (the strongest bone one of
+    the top's, from the hem up to the crew neck and out to the cuffs, the dress step's planes from dress.json beside
+    --blend) are welded by position first (glTF splits vertices at UV seams; r1-r10's top kept those splits as open
+    seams, and the cyan skin showed through them), cut at the hem, the cuffs and the neck, pushed out along smoothed
+    normals by the top's clearance (less under a kept panel or a strap: the dress step's rule), relaxed lightly, the
+    collar's and cuffs' rims given a lip in toward the skin; fresh UVs as the dress step's (the torso a cylinder, each
+    sleeve round its arm, set-in at the seam planes), so the top's stripe image fits; the weights the body's own at
+    the same vertex; the dress step's follow under the trousers' waist (up to follow_zmax). The old top's object,
+    material and modifiers stay; its mesh is replaced. The body's faces under the new top (the skin left under each
+    opening for `keep` m) go to body_removed."""
+    import clothes_shell as H
+    import clothes_top as TOP
+    from types import SimpleNamespace
+    c = _cfg(args.top_body_cfg, BODY_TOP)
+    pl = json.loads((Path(args.blend).parent / "dress.json").read_text(encoding="utf-8"))["planes"]
+    cuff_x, seam_x, arm_z = pl["cuff_x"], pl["seam_x"], pl["arm_z"]
+    axis_y, axis_z = pl["arm_axis"]
+    yf, zf, yb, zb = pl["neck"]
+    nco, nno = H.neck_plane(yf, zf, yb, zb)
+    old = bpy.data.objects["top"]
+    with bpy.data.libraries.load(str(Path(args.top_body).resolve())) as (src, dst):
+        dst.meshes = list(src.meshes)
+    me = max((m for m in dst.meshes if m is not None), key=lambda m: len(m.vertices))
+    for m in dst.meshes:
+        if m is not None and m != me:
+            bpy.data.meshes.remove(m)
+    new = old.copy()
+    new.data = me
+    bpy.context.scene.collection.objects.link(new)
+    if me.shape_keys:
+        new.shape_key_clear()
+    gnames = [g.name for g in new.vertex_groups]
+    mw = body.matrix_world.copy()
+    out: dict = {"src_mesh": me.name, "src_verts": len(me.vertices), "groups": len(gnames)}
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.transform(mw)
+    dl = bm.verts.layers.deform.active
+    sx, sy, sz = (bm.verts.layers.float.new(n) for n in ("src_x", "src_y", "src_z"))
+    for v in bm.verts:
+        v[sx], v[sy], v[sz] = v.co
+
+    def ok(v) -> bool:
+        d = v[dl] if dl is not None else None
+        if not d:
+            return False
+        return gnames[max(d.items(), key=lambda kv: kv[1])[0]].endswith(TOP_ALLOWED)
+
+    def keep_face(f) -> bool:
+        m = f.calc_center_median()
+        if not all(ok(v) for v in f.verts) or m.z < c["hem"] - 0.03 or abs(m.x) > cuff_x + 0.03:
+            return False
+        return not (abs(m.x) < c["neck_r"] and H.plane_side(tuple(m), nco, nno) > 0.03)
+
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep_face(f)], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    n0 = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=c["weld"])
+    out["welded_verts"] = n0 - len(bm.verts)
+    eye = mw.copy()
+    eye.identity()
+    TOP._bisect(bm, eye, lambda m: True, (0, 0, c["hem"]), (0, 0, 1), outer=False)
+    for sgn in (1, -1):
+        TOP._bisect(bm, eye, lambda m: True, (sgn * cuff_x, 0, 0), (sgn, 0, 0))
+    TOP._bisect(bm, eye, lambda m: abs(m.x) < c["neck_r"] and m.z > zf - 0.06, nco, nno)
+    # one piece: the largest connected part (a stray fan the cuts left goes)
+    seen, parts = set(), []
+    for v0 in bm.verts:
+        if v0 in seen:
+            continue
+        comp, stack = [], [v0]
+        seen.add(v0)
+        while stack:
+            v = stack.pop()
+            comp.append(v)
+            for e in v.link_edges:
+                u = e.other_vert(v)
+                if u not in seen:
+                    seen.add(u)
+                    stack.append(u)
+        parts.append(comp)
+    parts.sort(key=len, reverse=True)
+    stray = [v for p in parts[1:] for v in p]
+    bmesh.ops.delete(bm, geom=stray, context="VERTS")
+    out["stray_verts"] = len(stray)
+    bm.verts.ensure_lookup_table()
+    bm.verts.index_update()
+    loops = H.edge_loops([(e.verts[0].index, e.verts[1].index) for e in bm.edges if e.is_boundary])
+    out["openings"] = [len(r) for r in loops]
+    out["non_manifold_edges"] = sum(len(e.link_faces) > 2 for e in bm.edges)
+    rim = {v for e in bm.edges if e.is_boundary for v in e.verts}
+    # the skin under the new top: its source points and its rims, before any move
+    src_pts = [Vector((v[sx], v[sy], v[sz])) for v in bm.verts]
+    kd_src, kd_rim = KDTree(len(src_pts)), KDTree(max(1, len(rim)))
+    for i, p in enumerate(src_pts):
+        kd_src.insert(p, i)
+    for v in rim:
+        kd_rim.insert(v.co, v.index)
+    kd_src.balance()
+    kd_rim.balance()
+    bm.normal_update()
+    src_fn = {f: f.normal.copy() for f in bm.faces}
+    nbrs = [[e.other_vert(v).index for e in v.link_edges] for v in bm.verts]
+    dirs = H.smooth_dirs([tuple(v.normal) for v in bm.verts], nbrs, int(c["nrounds"]))
+    gtree = TOP.tree_of([gar])
+    btree = BVHTree.FromBMesh(bm)  # the source surface (the body), world
+    offs = []
+    for v, d in zip(bm.verts, dirs):
+        p, n = v.co.copy(), Vector(d)
+        want = H.taper(p.z, c["hem"], c["full"], c["hem_off"], c["off"])
+        loc = gtree.ray_cast(p + n * 1e-4, n, 0.05)[0]
+        offs.append(H.clearance(want, None if loc is None else (loc - p).length, c["gap"], c["floor"]))
+    pts = [tuple(v.co + Vector(d) * o) for v, d, o in zip(bm.verts, dirs, offs)]
+    pts = H.relax_points(pts, nbrs, {v.index for v in rim}, int(c["relax"]), c["relax_k"])
+    pushed = 0
+    for v, p, d in zip(bm.verts, pts, dirs):
+        q = Vector(p)
+        loc, _n, _i, dist = btree.find_nearest(q)
+        if loc is not None and dist < c["floor"]:
+            q = q + Vector(d) * (c["floor"] - dist)
+            pushed += 1
+        v.co = q
+    out["relax_pushed_out"] = pushed
+    out["offset_mm_min_median_max"] = [round(1000 * min(offs), 2), round(1000 * sorted(offs)[len(offs) // 2], 2),
+                                       round(1000 * max(offs), 2)]
+    bm.normal_update()
+
+    def folds() -> tuple[list, int]:
+        bm.faces.ensure_lookup_table()
+        bad = {f for f in bm.faces if f in src_fn and f.normal.dot(src_fn[f]) < 0}
+        tree = BVHTree.FromBMesh(bm)
+        cross = 0
+        for a, b in tree.overlap(tree):
+            fa, fb = bm.faces[a], bm.faces[b]
+            if a < b and not set(fa.verts) & set(fb.verts):
+                cross += 1
+                bad |= {fa, fb}
+        return list(bad), cross
+
+    def where(fs) -> list:
+        return [[round(x, 3) for x in f.calc_center_median()] for f in fs[:8]]
+
+    bad, cross = folds()
+    out["folds_before"] = {"faces": len(bad), "crossing_pairs": cross, "where": where(bad)}
+    for _ in range(int(c["fix"])):  # a fold or a crossing: its vertices and one ring round them relaxed harder
+        if not bad:
+            break
+        zone = {v for f in bad for v in f.verts}
+        zone |= {e.other_vert(v) for v in list(zone) for e in v.link_edges}
+        zone -= rim
+        for v in zone:
+            m = sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges)
+            v.co = v.co.lerp(m, 0.6)
+            loc, nrm, _i, _dist = btree.find_nearest(v.co)
+            if loc is not None and (v.co - loc).dot(nrm) < c["floor"]:
+                v.co = loc + nrm * c["floor"]
+        bm.normal_update()
+        bad, cross = folds()
+    out["folds_after"] = {"faces": len(bad), "crossing_pairs": cross, "where": where(bad)}
+    # the lip: the collar's and the cuffs' rims folded in toward the skin (the hem is tucked under the trousers)
+    edges = [e for e in bm.edges if e.is_boundary and ((e.verts[0].co + e.verts[1].co) / 2).z > c["hem"] + 0.02]
+    rim_n = {v: Vector(dirs[v.index]) for e in edges for v in e.verts}
+    rim_d = {v: offs[v.index] for v in rim_n}
+    rl = list(rim_n)
+    kd = KDTree(max(1, len(rl)))
+    for i, v in enumerate(rl):
+        kd.insert(v.co, i)
+    kd.balance()
+    res = bmesh.ops.extrude_edge_only(bm, edges=edges)
+    for v in (g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)):
+        _co, i, _d = kd.find(v.co)
+        v.co = v.co - rim_n[rl[i]] * H.lip_depth(rim_d[rl[i]], c["lip_clear"])
+    out["lip_edges"] = len(edges)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    # the set-in sleeves' seams cut, then the UVs (clothes_top.shell's)
+    for sgn in (1, -1):
+        TOP._bisect(bm, eye, lambda m: m.z > arm_z - 0.03, (sgn * seam_x, 0, 0), (sgn, 0, 0), outer=None)
+        TOP._bisect(bm, eye, lambda m, s=sgn: s * m.x > seam_x - 0.03, (0, 0, arm_z), (0, 0, 1), outer=None)
+    for lay in list(bm.loops.layers.uv)[1:]:
+        bm.loops.layers.uv.remove(lay)
+    uv = bm.loops.layers.uv.active or bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        m = f.calc_center_median()
+        reg = H.region(m.x, m.z, seam_x, arm_z)
+        u0, wd = TOP.ISLANDS[reg]
+        pf = [lp.vert.co for lp in f.loops]
+        if reg == H.TORSO:
+            uvs = [H.torso_uv(p.x, p.y, p.z, axis_y - 0.04, u0, wd, TOP.V0[reg], c["per_m"], zf) for p in pf]
+        else:
+            uvs = [H.arm_uv(p.x, p.y, p.z, cuff_x, axis_y, axis_z, u0, wd, TOP.V0[reg], c["per_m"]) for p in pf]
+        us = H.unwrap([a for a, _b in uvs], u0, wd)
+        for lp, uu, (_a, vv) in zip(f.loops, us, uvs):
+            lp[uv].uv = (uu, vv)
+        f.material_index = 0
+        f.smooth = True
+    bm.verts.index_update()
+    vsrc = [Vector((v[sx], v[sy], v[sz])) for v in bm.verts]  # each vertex's point on the body
+    for lay in (sx, sy, sz):
+        bm.verts.layers.float.remove(lay)
+    bm.transform(mw.inverted())
+    bm.to_mesh(me)
+    bm.free()
+    for a in list(me.color_attributes):
+        me.color_attributes.remove(a)
+    if me.has_custom_normals:
+        for o in bpy.context.view_layer.objects:
+            o.select_set(o == new)
+        bpy.context.view_layer.objects.active = new
+        with bpy.context.temp_override(active_object=new, object=new):
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    me.materials.clear()
+    me.materials.append(old.data.materials[0])
+    me.update()
+    # the weights: the dressed body's own at the same rest point (the dress step re-weighted some skin)
+    have = [o for o in (body, bpy.data.objects.get("body_removed")) if o is not None]
+    kd_b = KDTree(sum(len(o.data.vertices) for o in have))
+    rows, k = [], 0
+    for o in have:
+        gn = {g.index: g.name for g in o.vertex_groups}
+        for v in o.data.vertices:
+            kd_b.insert(o.matrix_world @ v.co, k)
+            rows.append({gn[g.group]: g.weight for g in v.groups if g.group in gn and g.weight > 0})
+            k += 1
+    kd_b.balance()
+    groups = {g.name: g for g in new.vertex_groups}
+    same = taken = 0
+    # a vertex the cuts made inside a body edge keeps the weights interpolated along it
+    for v in me.vertices:
+        co, bi, d = kd_b.find(vsrc[v.index])
+        if co is None or d > 2e-4 or not rows[bi]:
+            continue
+        cur = {new.vertex_groups[g.group].name: g.weight for g in v.groups}
+        if set(cur) == set(rows[bi]) and all(abs(cur[n] - rows[bi][n]) < 1e-4 for n in cur):
+            same += 1
+            continue
+        for g in list(v.groups):
+            new.vertex_groups[g.group].remove([v.index])
+        for n, x in rows[bi].items():
+            if n not in groups:
+                groups[n] = new.vertex_groups.new(name=n)
+            groups[n].add([v.index], x, "REPLACE")
+        taken += 1
+    out["weights"] = {"as_source": same, "taken_from_the_dressed_body": taken}
+    if c["idle_v"] and arm is not None and args.pose_rest:
+        out["idle_v"] = idle_stripes(new, arm, args.pose_rest, (seam_x, arm_z), c["per_m"], zf, cuff_x,
+                                     torso=c["idle_v"] >= 2)
+    name = old.name
+    bpy.data.objects.remove(old)
+    new.name = name
+    me.name = name
+    if c["follow"] > 0:
+        ns = SimpleNamespace(shell_follow=c["follow"], shell_hide_tilt=c["follow_tilt"])
+        out["follow_waist"] = TOP.follow_panels(new, gar, ns, zmax=c["follow_zmax"])
+    out["tris"] = sum(len(p.vertices) - 2 for p in me.polygons)
+    # the body's faces under it
+    bw = body.matrix_world
+    inside = []
+    for v in body.data.vertices:
+        p = bw @ v.co
+        ds = kd_src.find(p)[2]
+        dr = kd_rim.find(p)[2]
+        inside.append(H.under_top(1.0 if ds is None else ds, 1.0 if dr is None else dr, 2e-4, c["keep"]))
+    gone = [all(inside[i] for i in p.vertices) for p in body.data.polygons]
+    out["body_faces_removed"] = sum(gone)
+    move_to_removed(body, gone)
+    out["body_tris_left"] = sum(len(p.vertices) - 2 for p in body.data.polygons)
+    if c["ao"] > 0:
+        # the old top's stripes carried its AO baked on its own UVs: on the new UVs (the stand's v) its shadows
+        # fell beside their folds and panels (r11/d's smears): the stripes and the AO made again (clothes_top's)
+        mat0 = json.loads((Path(args.blend).parent / "dress.json").read_text(encoding="utf-8"))["shell"]["material"]
+        ns = SimpleNamespace(stripe_cols=(np.array(mat0["navy_srgb"]) / 255.0, np.array(mat0["white_srgb"]) / 255.0),
+                             stripe=f"{mat0['stripe_period_m']},{mat0['navy_share']}", shell_per_m=c["per_m"],
+                             shell_ao=c["ao"], shell_ao_dist=0.06, shell_ao_samples=24)
+        slot = me.materials[0]
+        nm = slot.name
+        slot.name = nm + "_old"
+        olds = [im for im in bpy.data.images if im.name in ("top_diffuse", "top_normal")]
+        for im in olds:
+            im.name += "_old"
+        me.materials.clear()
+        out["material"] = TOP.material(new, gar, ns, {})
+        new.data.materials[0].name = nm
+        if slot.users == 0:
+            bpy.data.materials.remove(slot)
+        for im in olds:
+            if im.users == 0:
+                bpy.data.images.remove(im)
+    rep["top_body"] = out
+    say("top body", out)
+    return new
+
+
+
+def idle_stripes(top, arm, clip: str, seam: tuple[float, float], per_m: float, zf: float, cuff_x: float,
+                 blend: tuple[float, float] = (1.25, 1.31), torso: bool = False) -> dict:
+    """r11: the stripes' v from the stand (clip's first frame), u kept from the rest: on the sleeves always, on the torso
+    with torso=True (idle_v=2; off: r11/e's upper back came out ragged): there v by the height in the stand, on a sleeve by the arc along the arm's bones in the stand (shoulder, elbow, wrist) from the cuff. The
+    rest's rings (the T-pose's |x| planes) cut the body's big triangles at the shoulders and armpits, which the
+    skinning bends apart, so in the stand every stripe edge kinked at each triangle edge (r11/b's close-ups); a plane
+    of the stand cuts each triangle straight."""
+    import clothes_shell as H
+    import clothes_top as TOP
+    import garment_motion as GM
+    act = GM.action_for(clip)
+    if act is None:
+        return {"skipped": f"no clip {clip}"}
+    ad = arm.animation_data or arm.animation_data_create()
+    keep, keep_pos = ad.action, arm.data.pose_position
+    ad.action = act
+    arm.data.pose_position = "POSE"
+    bpy.context.scene.frame_set(int(round(act.frame_range[0])))
+    bpy.context.view_layer.update()
+    aw = arm.matrix_world
+    chains = {}
+    for side, sg in (("Left", 1), ("Right", -1)):
+        pb = arm.pose.bones
+        chains[sg] = [aw @ pb[f"{side}UpperArm"].head, aw @ pb[f"{side}LowerArm"].head, aw @ pb[f"{side}Hand"].head]
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = top.evaluated_get(dg)
+    em = ev.to_mesh()
+    tw = top.matrix_world
+    idle = [tw @ v.co for v in em.vertices]
+    ev.to_mesh_clear()
+    ad.action = keep
+    arm.data.pose_position = keep_pos
+    bpy.context.view_layer.update()
+    me = top.data
+    rest = [tw @ v.co for v in me.vertices]
+
+    def arc(q, ch) -> float:
+        """The arc along the arm: the upper arm's and the forearm's own measures blended over the elbow (r11/d-e:
+        switching at the elbow's plane jumped on the bend's outside and drew white teeth there)."""
+        s, e, w = ch
+        l1 = (e - s).length
+        t1 = (q - s).dot(e - s) / (l1 * l1)
+        a1, a2 = t1 * l1, l1 + (q - e).dot((w - e).normalized())
+        k = min(1.0, max(0.0, (t1 - 0.85) / 0.3))
+        k = k * k * (3 - 2 * k)
+        return a1 * (1 - k) + a2 * k
+
+    seam_x, arm_z = seam
+    # the cuff: its rim's mean arc in the stand is v's start, as at the rest's cuff plane
+    cuff = {sg: [arc(idle[i], chains[sg]) for i, r in enumerate(rest) if abs(r.x * sg - cuff_x) < 0.004 and r.x * sg > 0]
+            for sg in (1, -1)}
+    a0 = {sg: (sum(v) / len(v) if v else 0.0) for sg, v in cuff.items()}
+    uv = me.uv_layers.active.data
+    # the front collar's move into the stand (the stripes' phase at the collar stays)
+    fc = sorted(idle[i].z - r.z for i, r in enumerate(rest) if abs(r.x) < 0.03 and r.y < 0 and r.z > zf - 0.02)
+    dz = zf + (fc[len(fc) // 2] if fc else 0.0)
+    n, low = 0, {"torso": 0, "arms": 0}
+    for poly in me.polygons:
+        m = sum((rest[i] for i in poly.vertices), Vector()) / len(poly.vertices)
+        reg = H.region(m.x, m.z, seam_x, arm_z)
+        for li, vi in zip(poly.loop_indices, poly.vertices):
+            q = idle[vi]
+            if reg == H.TORSO and not torso:
+                continue  # r11/e: the stand's v on the torso (with the crest's blend) left the upper back ragged
+            if reg == H.TORSO:
+                # r11/c: the shoulders' crest rises over the collar's height in the stand and took the white above
+                # the first stripe in blotches: up there (rest z over the blend) v stays the rest's
+                r = rest[vi]
+                w = min(1.0, max(0.0, (r.z - blend[0]) / (blend[1] - blend[0])))
+                v = TOP.V0[reg] + (dz - q.z) * per_m * (1 - w) + (zf - r.z) * per_m * w
+                low["torso"] += v < TOP.V0[reg] and r.z < zf - 0.03
+            else:
+                sg = 1 if reg == H.LEFT else -1
+                v = TOP.V0[reg] + (a0[sg] - arc(q, chains[sg])) * per_m
+                low["arms"] += v < TOP.V0[reg] and abs(rest[vi].x) < cuff_x - 0.03
+            uv[li].uv = (uv[li].uv[0], v)
+            n += 1
+    return {"clip": act.name, "loops": n, "cuff_arc_m": {k: round(x, 4) for k, x in a0.items()},
+            "collar_dz_mm": round((dz - zf) * 1000, 1), "loops_above_the_first_stripe": low}
 
 
 def polish(args, rep: dict, gar, body, ti: int, arm) -> None:
@@ -1128,6 +1531,10 @@ def main() -> int:
                     help="r9: bridge,top_rounds,hip_rounds,hip_z0,hip_z1 (m): the top's open seams bridged up to "
                          "bridge wide, the top's folds (|x| over 0.06 m) and the legs' folds between the hips' z "
                          "flattened, smooth normals on the top and the hips (polish); empty: off")
+    ap.add_argument("--top-body", default="",
+                    help="r11: the undressed character's .blend: the striped top rebuilt as a welded offset of its "
+                         "body's faces (body_top), the body's faces under it removed")
+    ap.add_argument("--top-body-cfg", default="", help="r11: body_top's settings, key=value,... (BODY_TOP)")
     ap.add_argument("--top-flip", default="",
                     help="r10, with --polish: z0,z1,xmax (m): the top's faces wound against the skin under them "
                          "turned over within z0..z1 and |x| < xmax (flip_inverted); empty: off")
@@ -1182,6 +1589,8 @@ def main() -> int:
     rep["islands"] = [{"part": k, "faces": len(c)} for k, c in zip(kinds, isl)]
     legs = [f.index for f in isl[0]]
     bm.free()
+    if args.top_body:
+        body_top(args, rep, body, gar, arm)
     top0 = bpy.data.objects.get("top")
     if args.weld_top > 0 and top0 is not None:
         rep["weld_top"] = weld_seams(top0, args.weld_top, gap=args.weld_gap)

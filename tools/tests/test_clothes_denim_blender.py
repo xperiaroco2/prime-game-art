@@ -66,7 +66,73 @@ if IN_BLENDER:
         r["weld"], r["clear"] = weld_and_clear()
         r["polish"] = bridge_and_unfold()
         r["hide"] = flip_and_hide()
+        r["body_top"] = body_top_case(out)
         (out / "denim.json").write_text(json.dumps(r), encoding="utf-8")
+
+
+    def body_top_case(out: Path):
+        """r11: body_top on a sphere split along a meridian (as glTF splits at a UV seam), weighted to Chest, cut at
+        a hem below and a neck above: one welded piece with two openings, every vertex out of the skin, no fold, the
+        weights the body's, the skin under it gone except near the openings."""
+        import bpy
+        import bmesh
+        from types import SimpleNamespace
+        import clothes_denim as CD
+        from mathutils import Vector
+        for n in ("top", "body_removed"):
+            if bpy.data.objects.get(n):
+                bpy.data.objects.remove(bpy.data.objects[n])
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=0.1)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, 1.0))
+        seam = [e for e in bm.edges if all(v.co.x > 1e-6 and abs(v.co.y) < 1e-6 for v in e.verts)]
+        bmesh.ops.split_edges(bm, edges=seam)
+        n_split = len(bm.verts)
+        me = bpy.data.meshes.new("bt_body_t")
+        bm.to_mesh(me)
+        bm.free()
+        body = bpy.data.objects.new("bt_body_t", me)
+        bpy.context.scene.collection.objects.link(body)
+        body.vertex_groups.new(name="Chest").add(list(range(len(me.vertices))), 1.0, "REPLACE")
+        src = out / "bt_src.blend"
+        bpy.data.libraries.write(str(src), {me})
+        (out / "bt").mkdir(exist_ok=True)
+        (out / "bt" / "dress.json").write_text(json.dumps({"planes": {
+            "cuff_x": 10.0, "seam_x": 10.0, "arm_z": 10.0, "arm_axis": [0.0, 1.0], "neck": [-0.1, 1.07, 0.1, 1.07]}}))
+        mt = bpy.data.meshes.new("top")
+        mt.from_pydata([(5, 0, 0), (5.1, 0, 0), (5, 0.1, 0)], [], [(0, 1, 2)])
+        mt.materials.append(bpy.data.materials.new("top_cotton_t"))
+        old = bpy.data.objects.new("top", mt)
+        bpy.context.scene.collection.objects.link(old)
+        mg = bpy.data.meshes.new("bt_gar_t")
+        mg.from_pydata([(9, 0, 0), (9.1, 0, 0), (9, 0.1, 0)], [], [(0, 1, 2)])
+        gar = bpy.data.objects.new("bt_gar_t", mg)
+        bpy.context.scene.collection.objects.link(gar)
+        bpy.context.view_layer.update()
+        n_faces = len(me.polygons)
+        args = SimpleNamespace(top_body=str(src), blend=str(out / "bt" / "x.blend"),
+                               top_body_cfg="hem=0.93,full=0.94,neck_r=1,follow=0,ao=0")
+        rep = {}
+        top = CD.body_top(args, rep, body, gar, None)
+        t = rep["top_body"]
+        tm = top.data
+        radii = [(v.co - Vector((0, 0, 1.0))).length for v in tm.vertices]
+        chest = top.vertex_groups["Chest"].index
+        ws = [sum(g.weight for g in v.groups if g.group == chest) for v in tm.vertices]
+        edges = {}
+        for pg in tm.polygons:
+            for ek in pg.edge_keys:
+                edges[ek] = edges.get(ek, 0) + 1
+        import clothes_shell as H
+        loops = H.edge_loops([ek for ek, c in edges.items() if c == 1])
+        rem = bpy.data.objects.get("body_removed")
+        return {"welded": t["welded_verts"], "split_extra": n_split - (24 * 15 + 2), "openings": t["openings"],
+                "non_manifold": t["non_manifold_edges"], "folds": t["folds_after"]["faces"],
+                "min_r": min(radii), "max_r": max(radii), "w_min": min(ws), "loops_after_lip": len(loops),
+                "name": top.name, "mat": tm.materials[0].name, "removed": t["body_faces_removed"],
+                "body_left": len(me.polygons), "body_n0": n_faces, "rem": len(rem.data.polygons) if rem else -1,
+                "body_zs": [min((body.matrix_world @ pg.center).z for pg in me.polygons),
+                            max((body.matrix_world @ pg.center).z for pg in me.polygons)]}
 
     def flip_and_hide():
         """r10: flip_inverted on two quads over a skin plane (the one wound into the skin turned over, no vertex
@@ -356,6 +422,23 @@ else:
             self.assertEqual(left + gone, n0)           # the body lost exactly the removed faces
             self.assertEqual(rem, gone)                 # and body_removed holds them
             self.assertLess(xmax, 0.04)                 # all under the cover square (8 cm), inside the erosion
+
+        def test_body_top(self) -> None:
+            r = self.r["body_top"]
+            self.assertGreater(r["welded"], 0)                 # the meridian's split vertices welded back
+            self.assertEqual(len(r["openings"]), 2)            # the hem and the neck, no seam
+            self.assertEqual(r["loops_after_lip"], 2)
+            self.assertEqual(r["non_manifold"], 0)
+            self.assertEqual(r["folds"], 0)
+            self.assertGreater(r["min_r"], 0.1 + 0.0010)       # out of the skin everywhere (the lip ends 1.2 mm over)
+            self.assertLess(r["max_r"], 0.1 + 0.0065)
+            self.assertAlmostEqual(r["w_min"], 1.0)             # the body's weights
+            self.assertEqual((r["name"], r["mat"]), ("top", "top_cotton_t"))
+            self.assertGreater(r["removed"], 0)
+            self.assertEqual(r["body_left"] + r["removed"], r["body_n0"])
+            self.assertEqual(r["rem"], r["removed"])
+            self.assertLess(r["body_zs"][0], 0.95)              # the skin below the hem and above the neck stays
+            self.assertGreater(r["body_zs"][1], 1.05)
 
         def test_bridge_and_unfold(self) -> None:
             br, nv, nf, xs, ups, uf, zmin, n = self.r["polish"]
