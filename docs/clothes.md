@@ -998,8 +998,26 @@ fit run on her own body, her head kept on it:
   against the leg bones' axis); the close-ups show dark smudges baked into the Meshy map on the right thigh.
 - **The crouch gaps** (r2, up to 278 vertices a frame) are the toes' skin at the shoe's toe box (RightToes,
   RightFoot at z 0.004 to 0.04): the uncapped Toes bone bends the foot inside the sneaker.
+- **The built upper parts** (r3; the October lesson again: r2's patched Meshy bib broke into crumpled shards at the
+  hips and beside the back panel). Meshy keeps only the trousers under the waistband; everything over it is code:
+  - `--bib-fix 0.001,1.06 --back-fix 0.03,1.12,0.0005,0.0005`: the cut keeps no Meshy bib, back panel or band
+    (`--back-fix` gives `--back`'s four values under `--planes bones`);
+  - `--front-bib z_top,hw_b,hw_t,off,border` (`clothes_top.front_bib`): the bib built like the back one
+    (`_bib_panel`, the shared builder: rows of one quadratic, off clear, a stitched border from the straps' patch);
+    with it the top is built first and both bibs clear the top, not the body; `--front-pocket z0,z1,hw,lift,border`
+    a pocket panel lift over the bib;
+  - `--back-patch z_bot,z_side,hw,width`: the cross-back's diamond patch, a stitched V seam strip from its bottom
+    point up to the straps' lower legs (`clothes_shell.v_seam_end`, `strip_grid`);
+  - `--strap-over lift,inner,ramp`: the left back strap lifted that much more where the straps cross
+    (`clothes_shell.cross_weight`), lips and all clear of the right one (r2's crumpled knot);
+  - `--shell-hide 0`: no top face is hidden under the panels, so the top is one clean shell (r2's torn striped
+    shards were the hidden faces' edges); `--strap-front 0` (no Meshy bib under the straps to clear);
+  - the dress reports `shirt_left` (`clothes_top.shirt_left`): the garment faces still showing a Meshy shirt texel.
+- **The turn-up's fold is the hem's opening** (r3): the built cuff ring is closed, so its lowest point per station
+  goes on the garment as `hem_openings` and `clothes_open.opening_points` adds it; r2's 24.8 mm "poke" in every clip
+  was the bare ankle under the turn-up, 9 cm from the only boundary (the leg's cut inside the ring).
 - Rounds r1 and r2's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
-  `<raw>/clothes-m8/dress/r1/` and `<raw>/clothes-m8/dress/r2/b/`.
+  `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/` and `<raw>/clothes-m8/dress/r3/`.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
