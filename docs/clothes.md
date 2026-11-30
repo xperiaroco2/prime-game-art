@@ -991,6 +991,18 @@ cd tools/blender && $PYTHON_BIN garment_drawing.py --spec ../../specs/dungarees_
   off her upper chest (d80-d82's board); (B, the spec's choice) straight across with one smooth side-view bend over
   the bust, the top edge 0.8 cm off the shirt. The d79 build is off in 14 of 21 measured sizes (bib top -8.9 cm,
   band -6.5, hem -5.2). Her rest is a T-pose: her armpit landmark is a T-pose armpit, higher than an A-pose one.
+- **The dungarees outfit on the M8** (`specs/dungarees_m8_dims.toml`, art #199): the chameleon concept
+  (`ch_overall.png`, drawn on the older, chunkier base body) on the slender M8 (waist 18.1 under hips of 31.3,
+  1.94 m). One scale both ways on the concept (`px_per_cm` 4.64, its height scale, which also matches the M8's hips
+  and bust depth), so the spec's lines show where it is slimmer than the concept: the band 24.0 against the
+  concept's 28.2, the seat depth 21.4. Bib top 124.1, 24.0 wide to 21.5 at the band; straps 4.0 wide at 10.0 from
+  the centre; a cross-back (the straps cross at 124.3 over a diamond patch down to 115.6; the drawing draws it when
+  the spec has `patch_w`); legs 17.0 / 12.5 / 10.5; turn-ups 23.3-16.8; a 3.3 cm bare ankle over the sneaker rim
+  at 13.5. Four taste points are marked `TASTE POINT` in the file. Besides `[dims]` (the dungarees, which Gate 2
+  measures) a spec may hold `[dims_<part>]` tables for the outfit's other garments (`[dims_top]`, `[dims_shoes]`):
+  the same format and checks (`garment_spec.all_dims`), not measured by `measure_build`. Its dims that
+  `measure_build` does not measure yet (the cross-back's patch and sides, `band_d`, `seat_w`, `seat_d`) count as
+  unmeasured, so Gate 2 cannot pass before it learns them.
 - **Placing the spec on the concept** (`garment_spec.concept_pairs`, `garment_drawing.concept_map`): heights go
   piecewise through the concept's landmark rows, except those in `[concept] unmapped`. The armpit is unmapped: her
   T-pose armpit (118.05) against the concept's A-pose one (367 px) made the band 113-125 cm 1 px/cm under it and

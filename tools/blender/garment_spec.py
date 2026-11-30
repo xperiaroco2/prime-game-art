@@ -63,6 +63,16 @@ def ratio_of(lm: dict, d: dict, value: float) -> float:
     return value / d["cm"]
 
 
+def all_dims(spec: dict) -> list[tuple[str, dict]]:
+    """Every dimension of the spec: [dims] (the garment Gate 2 measures) by its own names, then each [dims_<part>]
+    table (another garment of the outfit, such as the top or the shoes: same format and checks, not measured by
+    garment_drawing.measure_build) as '<part>.<name>'."""
+    out = list(spec["dims"].items())
+    for key in sorted(k for k in spec if k.startswith("dims_")):
+        out += [(f"{key[5:]}.{n}", d) for n, d in spec[key].items()]
+    return out
+
+
 def load_spec(path) -> dict:
     """The spec file, validated: every dimension has cm and tol_cm, a known landmark and a ratio unless fixed."""
     spec = tomllib.loads(Path(path).read_text(encoding="utf-8"))
@@ -73,7 +83,7 @@ def load_spec(path) -> dict:
     for name in HEIGHTS + SIZES:
         if name not in lm:
             raise SpecError(f"{path}: body.landmarks_cm has no {name}")
-    for name, d in spec["dims"].items():
+    for name, d in all_dims(spec):
         for f in ("what", "cm", "tol_cm"):
             if f not in d:
                 raise SpecError(f"{path}: dims.{name} has no {f}")
@@ -94,7 +104,7 @@ def check_spec(spec: dict) -> list[str]:
     """Dimensions whose cm and ratio disagree on the spec's own body (empty when the file is consistent)."""
     lm = spec["body"]["landmarks_cm"]
     bad = []
-    for name, d in spec["dims"].items():
+    for name, d in all_dims(spec):
         v = at_ratio(lm, d)
         if abs(v - d["cm"]) > AGREE_CM:
             bad.append(f"{name}: cm {d['cm']} but ratio {d.get('ratio')} gives {v:.2f}")
