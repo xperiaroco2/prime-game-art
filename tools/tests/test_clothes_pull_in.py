@@ -1,0 +1,74 @@
+"""The pull-in pass's plain maths (tools/blender/clothes_stiff_geom.py, art #199 r12 step A4): the bib and the back
+panel brought in to the spec's standoff from the body as whole plates (the Blender side: clothes_denim.pull_in)."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
+import clothes_stiff_geom as S  # noqa: E402
+
+CFG = dict(S.PULL_IN)
+
+
+def chain(n: int) -> list[list[int]]:
+    return [[j for j in (i - 1, i + 1) if 0 <= j < n] for i in range(n)]
+
+
+class Target(unittest.TestCase):
+    def test_front_rises_from_bust_to_top(self):
+        self.assertAlmostEqual(S.pull_target(1.0, False, CFG), 0.009)
+        self.assertAlmostEqual(S.pull_target(CFG["z_bust"], False, CFG), 0.009)
+        self.assertAlmostEqual(S.pull_target(1.30, False, CFG), 0.011)
+        mid = (CFG["z_bust"] + CFG["z_top"]) / 2
+        self.assertAlmostEqual(S.pull_target(mid, False, CFG), 0.010)
+
+    def test_back_is_flat(self):
+        self.assertAlmostEqual(S.pull_target(1.1, True, CFG), 0.010)
+        self.assertAlmostEqual(S.pull_target(1.25, True, CFG), 0.010)
+
+
+class Amounts(unittest.TestCase):
+    def test_uniform_standoff_moves_the_plate_whole(self):
+        # r12a3: the bib 25 mm off the skin everywhere; it comes in by the same amount at every vertex
+        n = 9
+        a = S.pull_amounts([0.034] * n, [0.009] * n, [1.0] * n, [1.0] * n, chain(n), 12)
+        for x in a:
+            self.assertAlmostEqual(x, 0.025)
+
+    def test_only_pulls_in(self):
+        a = S.pull_amounts([0.005, 0.006], [0.009, 0.009], [1.0, 1.0], [1.0, 1.0], chain(2), 4)
+        self.assertEqual(a, [0.0, 0.0])
+
+    def test_pinned_hinge_stays_and_the_rest_ramps(self):
+        n = 6
+        a = S.pull_amounts([0.03] * n, [0.01] * n, [1.0] * n, [0.0] + [1.0] * (n - 1), chain(n), 30)
+        self.assertEqual(a[0], 0.0)
+        self.assertTrue(all(a[i] <= a[i + 1] + 1e-12 for i in range(n - 1)))
+        self.assertAlmostEqual(a[-1], 0.02)  # the pinned row does not drain the plate's pull
+
+    def test_a_bump_under_the_plate_does_not_dent_it(self):
+        # one vertex's skin 10 mm nearer (a bump): smoothed, its neighbours share it; the dent is far less than 10 mm
+        n = 11
+        gap = [0.03] * n
+        gap[5] = 0.04
+        a = S.pull_amounts(gap, [0.01] * n, [1.0] * n, [1.0] * n, chain(n), 12)
+        self.assertLess(a[5] - a[0], 0.004)
+        self.assertGreater(a[5], a[4])
+
+    def test_held_off_the_top(self):
+        a = S.pull_amounts([0.03, 0.03], [0.01, 0.01], [0.012, 0.5], [1.0, 1.0], chain(2), 0)
+        self.assertAlmostEqual(a[0], 0.012)
+        self.assertAlmostEqual(a[1], 0.02)
+
+
+class Carry(unittest.TestCase):
+    def test_weight(self):
+        self.assertEqual(S.carry_weight(0.005, 0.012, 0.045), 1.0)
+        self.assertEqual(S.carry_weight(0.05, 0.012, 0.045), 0.0)
+        w = S.carry_weight(0.0285, 0.012, 0.045)
+        self.assertAlmostEqual(w, 0.5)
+        self.assertEqual(S.carry_weight(0.01, 0.02, 0.02), 1.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

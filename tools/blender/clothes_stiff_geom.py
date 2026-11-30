@@ -213,3 +213,41 @@ def rest_at_pose(p, old: dict[str, float], new: dict[str, float], mats: dict[str
     """The new rest of a vertex at rest p re-weighted from `old` to `new`: in the pose of `mats` (bone name -> the
     skinning matrix, rest to posed) it lands where `old` put it."""
     return solve_affine(blend_affine(mats, new), apply_affine(blend_affine(mats, old), p))
+
+
+# --- the pull-in pass (art #199 r12 step A4) ------------------------------------------------------------------------
+# The dress stage builds the bib and the back panel to clear the dress stage's own top; the denim stage's --top-body
+# rebuilds the top as a tight offset of the body, and --panels only pushes a panel out: the plates stood 2-3 cm off
+# the new top (r12a3: bib_standoff_bust 2.65, back_standoff 3.39). The pull-in brings each plate in to the spec's
+# standoff from the body (her skin + the shirt, as garment_drawing.measure_build reads it), as a whole: the inward
+# amounts are smoothed over the plate before they are applied, so the plate keeps its shape and its weights.
+PULL_IN = {"shirt": 0.005, "bust": 0.004, "top": 0.006, "z_bust": 1.1558, "z_top": 1.28, "back": 0.005,
+           "z0": 1.06, "z1": 1.075, "min": 0.002, "rounds": 12, "reach0": 0.012, "reach1": 0.045}
+
+
+def pull_target(z: float, back: bool, cfg: dict) -> float:
+    """The wanted distance (m) from the body's skin to a plate's vertex at height z: the shirt plus the spec's
+    standoff (the front: `bust` up to z_bust, rising to `top` at z_top; the back: `back`)."""
+    if back:
+        return cfg["shirt"] + cfg["back"]
+    t = 0.0 if cfg["z_top"] <= cfg["z_bust"] else min(1.0, max(0.0, (z - cfg["z_bust"]) / (cfg["z_top"] - cfg["z_bust"])))
+    return cfg["shirt"] + cfg["bust"] + (cfg["top"] - cfg["bust"]) * t
+
+
+def pull_amounts(gap: list[float], target: list[float], most: list[float], fade: list[float], nbrs: list[list[int]],
+                 rounds: int) -> list[float]:
+    """Each plate vertex's inward move (m) along its normal to the body: its excess over the target (gap - target,
+    never negative: the pass only pulls in), smoothed `rounds` Jacobi rounds over the plate (each vertex half-way to
+    the mean of its neighbours), so the plate moves as a whole and a bump of the skin under it does not dent it; then
+    times its fade (0 pinned: the hinge at the band; after the smoothing, so the pinned rows do not drain the plate's
+    pull) and held to `most` (its gap to the top less the least clearance) and to 0."""
+    a = [max(0.0, g - t) for g, t in zip(gap, target)]
+    for _ in range(rounds):
+        a = [(ai + sum(a[j] for j in nb) / len(nb)) / 2 if nb else ai for ai, nb in zip(a, nbrs)]
+    return [max(0.0, min(ai * f, m)) for ai, f, m in zip(a, fade, most)]
+
+
+def carry_weight(d: float, r0: float, r1: float) -> float:
+    """How much of its nearest plate vertex's move a vertex off the plate takes (the pocket, the buttons, the buckles,
+    the straps' ends), by its distance d (m) to that vertex: 1 within r0, 0 from r1, smooth between."""
+    return 1.0 - smoothstep((d - r0) / (r1 - r0)) if r1 > r0 else float(d <= r0)

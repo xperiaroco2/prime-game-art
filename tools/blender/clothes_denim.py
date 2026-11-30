@@ -325,6 +325,91 @@ def lift_onto(gar, faces_on, faces_up, lift) -> dict:
     return {"moved": moved, "most_mm": round(most * 1000, 1)}
 
 
+def pull_in(gar, kinds, body, top, cfg) -> dict:
+    """r12 A4 (--pull-in): the bib and the back panel brought in to the spec's standoff from the body (the skin and the
+    body_removed faces under the top; clothes_stiff_geom.PULL_IN), each as a whole (pull_amounts: the inward amounts
+    smoothed over the plate, held off the top by `min`), after --top-body, which rebuilt the top tight on the body
+    while the plates kept clearing the dress stage's looser top. Every other garment vertex near a plate (the pocket,
+    the buttons and buckles, the straps' ends, the patch) takes its nearest plate vertex's move by carry_weight; the
+    legs, the band and the turn-ups stay. Only positions move: the weights come later (--stiff)."""
+    me, mw, mi = gar.data, gar.matrix_world, gar.matrix_world.inverted()
+    ti = [i for i, m in enumerate(me.materials) if m and m.name == "trousers"][0]
+    btree = _world_tree([body] + [x for x in (bpy.data.objects.get("body_removed"),) if x is not None])
+    ttree = _world_tree([top]) if top is not None else None
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    isl = islands(bm, ti)
+    owner = {}
+    for c, k in zip(isl, kinds):
+        for f in c:
+            for v in f.verts:
+                owner[v.index] = k
+    co0 = {v.index: mw @ v.co for v in bm.verts}
+    move: dict[int, Vector] = {}
+    rep: dict = {}
+    for kind in ("bib_front", "bib_back"):
+        faces = [f for c, k in zip(isl, kinds) if k == kind for f in c]
+        if not faces:
+            continue
+        vs = sorted({v.index for f in faces for v in f.verts})
+        at = {v: i for i, v in enumerate(vs)}
+        fs = {f.index for f in faces}
+        nbrs = [[at[e.other_vert(bm.verts[v]).index] for e in bm.verts[v].link_edges
+                 if any(g.index in fs for g in e.link_faces)] for v in vs]
+        gap, target, most, fade, nor = [], [], [], [], []
+        for v in vs:
+            p = co0[v]
+            loc, _n, _f, d = btree.find_nearest(p)
+            n = (p - loc).normalized() if loc is not None and d > 1e-6 else Vector((0.0, 0.0, 0.0))
+            gap.append(d if loc is not None else 0.0)
+            nor.append(n)
+            target.append(S.pull_target(p.z, kind == "bib_back", cfg))
+            fade.append(S.ramp(p.z, cfg["z0"], cfg["z1"]) if loc is not None else 0.0)
+            room = 1.0
+            if ttree is not None:
+                lt, nt, _ft, dt = ttree.find_nearest(p, 0.08)
+                if lt is not None:
+                    room = abs((p - lt).dot(nt)) - cfg["min"]
+            most.append(max(0.0, room))
+        amt = S.pull_amounts(gap, target, most, fade, nbrs, int(cfg["rounds"]))
+        for v, a, n in zip(vs, amt, nor):
+            move[v] = -n * a
+        # the carried vertices: everything but the plates, the legs, the band and the turn-ups
+        kd = KDTree(len(vs))
+        for i, v in enumerate(vs):
+            kd.insert(co0[v], i)
+        kd.balance()
+        carried, cmost = 0, 0.0
+        for v in bm.verts:
+            if owner.get(v.index) in ("bib_front", "bib_back", "legs", "band", "cuff"):
+                continue
+            _c, i, d = kd.find(co0[v.index])
+            w = S.carry_weight(d, cfg["reach0"], cfg["reach1"]) if i is not None else 0.0
+            if w <= 0:
+                continue
+            m = move[vs[i]] * w
+            if m.length > 1e-7:
+                move[v.index] = move.get(v.index, Vector()) + m
+                carried += 1
+                cmost = max(cmost, m.length)
+        a = np.array(amt)
+        rep[kind] = {"verts": len(vs), "moved": int((a > 1e-4).sum()), "most_mm": round(float(a.max()) * 1000, 1),
+                     "mean_mm": round(float(a.mean()) * 1000, 1),
+                     "held_by_top": int(sum(1 for x, m in zip(amt, most) if x >= m - 1e-6)),
+                     "carried": carried, "carried_most_mm": round(cmost * 1000, 1),
+                     # the centre column (|x| < 1.5 cm) by height: z, gap to the skin, target, move, room (mm)
+                     "centre": [[round(co0[v].z, 3)] + [round(x * 1000, 1) for x in (g, t, a_, m_)]
+                                for v, g, t, a_, m_ in sorted(zip(vs, gap, target, amt, most), key=lambda r: co0[r[0]].z)
+                                if abs(co0[v].x) < 0.015]}
+    for v, m in move.items():
+        bm.verts[v].co = mi @ (co0[v] + m)
+    bm.to_mesh(me)
+    bm.free()
+    return rep
+
+
 STIFF_KIND = {"bib_front": "bib", "pocket": "bib", "bib_back": "back", "patch": "back", "band": "band",
               "legs": "legs", "strap": "strap"}
 
@@ -1497,6 +1582,9 @@ def main() -> int:
     ap.add_argument("--panels", default="0.075,0.10,1.215,0.002,12",
                     help="the built bibs' smoothing: |x| from (weight 0), |x| full, z top (fades out above), "
                          "clearance off the top (m), rounds; empty: off")
+    ap.add_argument("--pull-in", default="",
+                    help="r12 A4: the bib and the back panel pulled in to the spec's standoff off the body after "
+                         "--top-body: 'on' or key=value,... over clothes_stiff_geom.PULL_IN; empty: off")
     ap.add_argument("--tuck", default="0.002,0.006",
                     help="the legs under the band: depth inside it, the fade under its lower edge (m); empty: off")
     ap.add_argument("--follow", default="0.015,0.02",
@@ -1615,6 +1703,10 @@ def main() -> int:
                      if k.startswith("bib")}
             rep["panels"] = smooth_panels(gar, comps, under, cl, int(rr), (xa, xb), zt)
             say("panels", rep["panels"])
+    if args.pull_in:
+        rep["pull_in"] = pull_in(gar, kinds, body, bpy.data.objects.get("top"),
+                                 _cfg("" if args.pull_in == "on" else args.pull_in, S.PULL_IN))
+        say("pull in", rep["pull_in"])
     if args.patch_lift > 0:
         bm = bmesh.new()
         bm.from_mesh(me)
