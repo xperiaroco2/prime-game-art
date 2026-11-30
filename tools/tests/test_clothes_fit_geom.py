@@ -518,5 +518,21 @@ class SkinFollow(unittest.TestCase):  # M2d: the skin under the garment moves wi
             F.blend_rows([{"a": 1.0}], [1.0, 2.0])
 
 
+
+class BeyondEdge(unittest.TestCase):
+    """art #199 r4: a body vertex past the cloth's border is no hidden skin (the neck above the straps)."""
+
+    def test_under_the_face(self):
+        self.assertFalse(F.beyond_edge((0.0, 0.0, -0.004), (0.0, 0.0, 1.0), 0.02))  # 4 mm under, straight below
+
+    def test_past_the_edge(self):
+        # r3's worst neck vertex: 62 mm from the strap's top edge, 41 mm of it across the face's normal
+        self.assertTrue(F.beyond_edge((0.041, -0.007, 0.050), (0.0, 0.0, 1.0), 0.02))
+
+    def test_unnormalised_normal_and_off(self):
+        self.assertFalse(F.beyond_edge((0.01, 0.0, 0.0), (0.0, 0.0, 2.0), 0.02))
+        self.assertFalse(F.beyond_edge((0.05, 0.0, 0.0), (0.0, 0.0, 0.0), 0.02))
+
+
 if __name__ == "__main__":
     unittest.main()
