@@ -72,3 +72,22 @@ class Carry(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Direction(unittest.TestCase):
+    def test_default_moves_along_y_towards_the_body(self):
+        self.assertEqual(CFG["axis"], 1)
+        self.assertEqual(S.pull_dir((0.0, -1.0, 0.0), 1), (0.0, 1.0, 0.0))    # the bib (front, -y): in is +y
+        self.assertEqual(S.pull_dir((0.0, 1.0, 0.0), 1), (0.0, -1.0, 0.0))    # the back panel: in is -y
+
+    def test_a_flank_vertex_keeps_its_x(self):
+        d = S.pull_dir((0.8, -0.6, 0.0), 1)
+        self.assertEqual(d[0], 0.0)
+        self.assertEqual(d[2], 0.0)
+        self.assertEqual(d[1], 1.0)
+
+    def test_no_y_part_stays(self):
+        self.assertEqual(S.pull_dir((1.0, 0.0, 0.0), 1), (0.0, 0.0, 0.0))
+
+    def test_axis_0_is_the_normal(self):
+        self.assertEqual(S.pull_dir((0.6, -0.8, 0.0), 0), (-0.6, 0.8, -0.0))

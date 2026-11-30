@@ -222,7 +222,7 @@ def rest_at_pose(p, old: dict[str, float], new: dict[str, float], mats: dict[str
 # standoff from the body (her skin + the shirt, as garment_drawing.measure_build reads it), as a whole: the inward
 # amounts are smoothed over the plate before they are applied, so the plate keeps its shape and its weights.
 PULL_IN = {"shirt": 0.005, "bust": 0.004, "top": 0.006, "z_bust": 1.1558, "z_top": 1.28, "back": 0.005,
-           "z0": 1.06, "z1": 1.075, "min": 0.002, "rounds": 12, "reach0": 0.012, "reach1": 0.045}
+           "z0": 1.06, "z1": 1.075, "min": 0.002, "rounds": 12, "reach0": 0.012, "reach1": 0.045, "axis": 1}
 
 
 def pull_target(z: float, back: bool, cfg: dict) -> float:
@@ -245,6 +245,16 @@ def pull_amounts(gap: list[float], target: list[float], most: list[float], fade:
     for _ in range(rounds):
         a = [(ai + sum(a[j] for j in nb) / len(nb)) / 2 if nb else ai for ai, nb in zip(a, nbrs)]
     return [max(0.0, min(ai * f, m)) for ai, f, m in zip(a, fade, most)]
+
+
+def pull_dir(n: tuple[float, float, float], axis: int) -> tuple[float, float, float]:
+    """The unit direction a plate vertex moves in, from n, the unit normal from the body out to it. axis 1 (r12 A5, the
+    default): along y only, towards the body (the plates are flat boards: along the skin's normal the flank vertices
+    went sideways and the plates' bottoms narrowed, r12a4 bib_bottom_w 24.26 -> 21.29); a vertex whose normal has no
+    y part stays. axis 0: along -n (r12 A4)."""
+    if not axis:
+        return (-n[0], -n[1], -n[2])
+    return (0.0, -1.0 if n[1] > 1e-9 else 1.0 if n[1] < -1e-9 else 0.0, 0.0)
 
 
 def carry_weight(d: float, r0: float, r1: float) -> float:
