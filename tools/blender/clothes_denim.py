@@ -591,6 +591,227 @@ def clear_pokes(top, body, radius: float, extra: float, reach: float = 0.015) ->
             "most_mm": round(1000 * max(push.values()), 1) if push else 0.0}
 
 
+def bridge_seams(obj, gap: float, min_dot: float = 0.7, at=None) -> dict:
+    """r9: the top's seams still open at rest (sleeves, armpits, shoulders: the two sides up to gap apart) closed by
+    new faces between their edges, at the top's own place: no vertex moves and none changes its weights (r8's
+    --weld-gap welded them at their midpoint and pulled the top into the body). Each open edge takes, for both its
+    ends, the nearest open vertex across it (on its open side, the step across the seam rather than along it, normals
+    agreeing, no face shared: a folded hem's layers face opposite ways, along a hem the next vertex lies along it); a
+    quad or a triangle joins them, wound as its neighbours face. The new corners take their own side's UVs.
+    at: (positions, normals) per vertex in a pose (polish: Idle's first frame, where the sleeve's and the trunk's
+    edges meet at the armpit; at rest they lie apart over the skin and a bridge there is pierced in motion)."""
+    me = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    bm.normal_update()
+    opens = [v for v in bm.verts if any(e.is_boundary for e in v.link_edges)]
+    if not opens:
+        bm.free()
+        return {"bridged": 0, "open_verts": 0}
+    if at is None:
+        at = ([v.co.copy() for v in bm.verts], [v.normal.copy() for v in bm.verts])
+    P, NO = at[0], at[1]
+    kd = KDTree(len(opens))
+    for k, v in enumerate(opens):
+        kd.insert(P[v.index], k)
+    kd.balance()
+    uvl = bm.loops.layers.uv.active
+
+    def partner(v, t, side):
+        best = None
+        near = {x for f in v.link_faces for x in f.verts}
+        for _c, j, d in kd.find_range(P[v.index], gap):
+            w = opens[j]
+            if w in near or d < 1e-6 or NO[v.index].dot(NO[w.index]) < min_dot:
+                continue
+            step = (P[w.index] - P[v.index]) / d
+            if abs(step.dot(t)) > 0.5 or step.dot(side) <= 0:
+                continue
+            if best is None or d < best[0]:
+                best = (d, w)
+        return best[1] if best else None
+
+    made = 0
+    for e in sorted((e for e in bm.edges if e.is_boundary), key=lambda e: e.calc_length()):
+        if not e.is_valid or not e.is_boundary:
+            continue
+        a, b = e.verts
+        f0 = e.link_faces[0]
+        t = (P[b.index] - P[a.index]).normalized()
+        side = (P[a.index] + P[b.index]) / 2 - sum((P[x.index] for x in f0.verts), Vector()) / len(f0.verts)
+        side = (side - t * side.dot(t)).normalized()
+        pa, pb = partner(a, t, side), partner(b, t, side)
+        vs = [x for x in (a, b, pb, pa) if x is not None]
+        vs = [x for k, x in enumerate(vs) if x not in vs[:k]]
+        if len(vs) < 3 or bm.faces.get(vs) is not None:
+            continue
+        try:
+            f = bm.faces.new(vs)
+        except ValueError:
+            continue
+        f.material_index = f0.material_index
+        f.smooth = True
+        q = [P[x.index] for x in f.verts]
+        fn = (q[1] - q[0]).cross(q[2] - q[0])
+        if fn.dot(NO[a.index] + NO[b.index]) < 0:
+            f.normal_flip()
+        if uvl is not None:
+            own = {l.vert: l[uvl].uv.copy() for l in f0.loops}
+            for l in f.loops:
+                src = l.vert if l.vert in own else (a if l.vert is pa else b)
+                l[uvl].uv = own.get(src, own[a])
+        made += 1
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return {"bridged": made, "open_verts": len(opens)}
+
+
+def unfold(obj, body, keep, rounds: int = 12, clear: float = 0.002, fold_deg: float = 90.0,
+           faces_only=None) -> dict:
+    """r9: folded and crumpled patches flattened at rest: a face counts as folded when it faces against the body
+    under it (its normal against the nearest skin's by more than 100 deg) or meets a neighbour at fold_deg or more;
+    its vertices and their ring (not on an open edge) move halfway to their neighbours' mean per round, then out of
+    the skin to clear. keep(world point) -> bool limits the zone; faces_only: the face indices allowed (an island).
+    The Meshy trousers' flaps at the hips, the top's crumples at the armpits and the bib's edges (r8 shoulder_L,
+    bib_L, hip_R)."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    be = body.evaluated_get(dg)
+    bme = be.to_mesh()
+    bb = bmesh.new()
+    bb.from_mesh(bme)
+    be.to_mesh_clear()
+    bb.transform(body.matrix_world)
+    bb.normal_update()
+    tree = BVHTree.FromBMesh(bb)
+    mw, inv = obj.matrix_world, obj.matrix_world.inverted()
+    rot = mw.to_3x3()
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    allowed = set(faces_only) if faces_only is not None else None
+    cos_fold = math.cos(math.radians(fold_deg))
+
+    def folded():
+        bad = set()
+        bm.normal_update()
+        for f in bm.faces:
+            if allowed is not None and f.index not in allowed:
+                continue
+            c = mw @ f.calc_center_median()
+            if not keep(c):
+                continue
+            loc, nor, _fi, _d = tree.find_nearest(c, 0.08)
+            if loc is not None and (rot @ f.normal).normalized().dot(nor) < -0.17:
+                bad.add(f)
+                continue
+            for e in f.edges:
+                if len(e.link_faces) == 2 and e.link_faces[0].normal.dot(e.link_faces[1].normal) < cos_fold:
+                    bad.add(f)
+                    break
+        return bad
+
+    first = len(folded())
+    moved = set()
+    left = first
+    for _ in range(rounds):
+        bad = folded()
+        left = len(bad)
+        if not bad:
+            break
+        vs = {v for f in bad for v in f.verts}
+        vs |= {e.other_vert(v) for v in list(vs) for e in v.link_edges}
+        vs = {v for v in vs if not any(e.is_boundary for e in v.link_edges)}
+        new = {}
+        for v in vs:
+            nb = [e.other_vert(v).co for e in v.link_edges]
+            new[v] = v.co * 0.5 + sum(nb, Vector()) / len(nb) * 0.5
+        for v, c in new.items():
+            w = mw @ c
+            loc, nor, _fi, _d = tree.find_nearest(w, 0.05)
+            if loc is not None and (w - loc).dot(nor) < clear:
+                w = w + nor * (clear - (w - loc).dot(nor))
+            v.co = inv @ w
+            moved.add(v.index)
+    else:
+        left = len(folded())
+    bm.to_mesh(obj.data)
+    bm.free()
+    bb.free()
+    obj.data.update()
+    return {"folded_faces": first, "left": left, "moved": len(moved)}
+
+
+def smooth_normals(obj, keep_face) -> int:
+    """r9: the custom normals replaced, on the faces keep_face(polygon) picks, by smooth normals merged over the
+    vertices at one place (split seams shade as one): Meshy's and the shell's custom normals stayed with the old shape
+    after the smoothing, folds and moves (r5-r8: hip_R's shards were shading, not folds). Returns the corners set."""
+    me = obj.data
+    me.update()
+    old = [Vector(n.vector) for n in me.corner_normals]
+    acc: dict = {}
+    key = [tuple(round(c, 4) for c in v.co) for v in me.vertices]
+    for p in me.polygons:
+        n = p.normal * p.area
+        for vi in p.vertices:
+            acc[key[vi]] = acc.get(key[vi], Vector()) + n
+    out, k = list(old), 0
+    for p in me.polygons:
+        if not keep_face(p):
+            continue
+        for li in p.loop_indices:
+            n = acc[key[me.loops[li].vertex_index]]
+            if n.length > 0:
+                out[li] = n.normalized()
+                k += 1
+    me.normals_split_custom_set([n[:] for n in out])
+    me.update()
+    return k
+
+
+def polish(args, rep: dict, gar, body, ti: int, arm) -> None:
+    """r9 (--polish), last before the export, at rest: the top's open seams bridged, the top's folds at the armpits
+    and beside the bibs and the legs' folds at the hips flattened, smooth normals on the top and the hips."""
+    gap, trounds, hrounds, hz0, hz1 = floats(args.polish)
+    arm.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    top = bpy.data.objects.get("top")
+    if top is not None:
+        if trounds > 0:  # r9/a: it warped the stripes (the UVs stay) and left the armpits' faces: off by default
+            rep["polish_top_unfold"] = unfold(top, body, lambda c: abs(c.x) > 0.06 and c.z > 0.95, int(trounds))
+            say("polish top unfold", rep["polish_top_unfold"])
+        if gap > 0:
+            at = None
+            if args.pose_rest:
+                act = bpy.data.actions.get(args.pose_rest) or next(
+                    x for x in bpy.data.actions if x.name.startswith(args.pose_rest))
+                arm.animation_data.action = act
+                bpy.context.scene.frame_set(int(act.frame_range[0]))
+                arm.data.pose_position = "POSE"
+                bpy.context.view_layer.update()
+                ev = top.evaluated_get(bpy.context.evaluated_depsgraph_get())
+                em = ev.to_mesh()
+                at = ([v.co.copy() for v in em.vertices], [v.normal.copy() for v in em.vertices])
+                ev.to_mesh_clear()
+                arm.data.pose_position = "REST"
+                bpy.context.view_layer.update()
+            rep["polish_bridge"] = bridge_seams(top, gap, at=at)
+            say("polish bridge", rep["polish_bridge"])
+        rep["polish_top_normals"] = smooth_normals(top, lambda p: True)
+    bm = bmesh.new()
+    bm.from_mesh(gar.data)
+    legs = [f.index for f in islands(bm, ti)[0]]
+    bm.free()
+    rep["polish_hips"] = unfold(gar, body, lambda c: hz0 < c.z < hz1, int(hrounds), clear=0.003, faces_only=legs)
+    say("polish hips", rep["polish_hips"])
+    mw = gar.matrix_world
+    legset = set(legs)
+    rep["polish_hip_normals"] = smooth_normals(
+        gar, lambda p: p.index in legset and hz0 - 0.03 < (mw @ p.center).z < hz1)
+    say("polish normals", rep["polish_top_normals"] if top is not None else 0, rep["polish_hip_normals"])
+
+
 def limit_influences(obj, most: int = 4) -> int:
     """Each vertex's skin weights cut to its `most` largest, normalised, as the GLB carries them (the exporter keeps
     4): Blender then deforms the mesh as Godot does. Returns the vertices cut (r5: the bib bent differently in
@@ -733,6 +954,10 @@ def main() -> int:
     ap.add_argument("--top-clear", default="",
                     help="r8: radius,extra (m): the top pushed out where the body pokes through it at rest "
                          "(clear_pokes); empty: off")
+    ap.add_argument("--polish", default="",
+                    help="r9: bridge,top_rounds,hip_rounds,hip_z0,hip_z1 (m): the top's open seams bridged up to "
+                         "bridge wide, the top's folds (|x| over 0.06 m) and the legs' folds between the hips' z "
+                         "flattened, smooth normals on the top and the hips (polish); empty: off")
     ap.add_argument("--lip", default="0.013,bib_back=0.03",
                     help="a crease counts as a stitched edge within this of the rim (m), per part with part=m")
     ap.add_argument("--min-crease", type=float, default=0.05, help="a stitched crease chain at least this long (m)")
@@ -1118,6 +1343,8 @@ def main() -> int:
         # before them and stitched the hinge's folds at the back panel's foot)
         rep["pose_rest"] = pose_rest(arm, before, args.pose_rest)
         say("pose rest", rep["pose_rest"])
+    if args.polish:
+        polish(args, rep, gar, body, ti, arm)
     arm.data.pose_position = "POSE"
     blend = out / f"{args.name}_char.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)

@@ -64,7 +64,46 @@ if IN_BLENDER:
         r["tame"] = [tn.round(4).tolist(), cnt]
         r["stiff"], r["lift"] = stiff_and_lift()
         r["weld"], r["clear"] = weld_and_clear()
+        r["polish"] = bridge_and_unfold()
         (out / "denim.json").write_text(json.dumps(r), encoding="utf-8")
+
+    def bridge_and_unfold():
+        """r9: bridge_seams on two quads 3 mm apart (one new face, no vertex moved); unfold on a grid with a spike
+        pushed 3 cm down over a skin plane (flattened)."""
+        import bpy
+        import bmesh
+        import clothes_denim as CD
+        gv = [(0, 0, 0), (0.1, 0, 0), (0.1, 0.1, 0), (0, 0.1, 0),
+              (0.103, 0, 0), (0.2, 0, 0), (0.2, 0.1, 0), (0.103, 0.1, 0)]
+        mg = bpy.data.meshes.new("bridge_t")
+        mg.from_pydata(gv, [], [(0, 1, 2, 3), (4, 5, 6, 7)])
+        mg.update()
+        mg.uv_layers.new(name="UVMap")
+        og = bpy.data.objects.new("bridge_t", mg)
+        bpy.context.scene.collection.objects.link(og)
+        br = CD.bridge_seams(og, 0.008)
+        xs = sorted({round(v.co.x, 4) for v in mg.vertices})
+        ups = [round(p.normal.z, 3) for p in mg.polygons]
+        bm = bmesh.new()
+        bmesh.ops.create_grid(bm, x_segments=6, y_segments=6, size=0.03)
+        bm.verts.ensure_lookup_table()
+        mid = min(bm.verts, key=lambda v: v.co.length)
+        mid.co.z = -0.03
+        mu = bpy.data.meshes.new("fold_t")
+        bm.to_mesh(mu)
+        bm.free()
+        ou = bpy.data.objects.new("fold_t", mu)
+        bpy.context.scene.collection.objects.link(ou)
+        mb = bpy.data.meshes.new("skin2_t")
+        mb.from_pydata([(-1, -1, -0.05), (1, -1, -0.05), (1, 1, -0.05), (-1, 1, -0.05)], [], [(0, 1, 2, 3)])
+        mb.update()
+        ob = bpy.data.objects.new("skin2_t", mb)
+        bpy.context.scene.collection.objects.link(ob)
+        bpy.context.view_layer.update()
+        uf = CD.unfold(ou, ob, lambda c: True, 12)
+        zmin = min(v.co.z for v in mu.vertices)
+        n = CD.smooth_normals(ou, lambda p: True)
+        return [br, len(mg.vertices), len(mg.polygons), xs, ups, uf, round(zmin, 4), [n, 4 * len(mu.polygons)]]
 
     def stiff_and_lift():
         """r6: clothes_denim.stiff_weights on a bib quad and a band quad, lift_onto a patch sunk behind the bib."""
@@ -101,7 +140,7 @@ if IN_BLENDER:
               (0.1, 0, 0), (0.2, 0, 0), (0.2, 0.1, 0), (0.1, 0.1, 0),        # quad B, split from A at x 0.1
               (0, 0, 0), (0, 0.1, 0), (-0.1, 0.1, 0), (-0.1, 0, 0)]          # quad C, A's fold: facing -z
         me = bpy.data.meshes.new("weld_t")
-        me.from_pydata(vs, [], [(0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10, 11)])
+        me.from_pydata(vs, [], [(0, 1, 2, 3), (4, 5, 6, 7), (8, 11, 10, 9)])
         me.update()
         ob = bpy.data.objects.new("weld_t", me)
         bpy.context.scene.collection.objects.link(ob)
@@ -239,6 +278,17 @@ else:
             self.assertEqual(clear["moved"], 4)        # the box's top corners, within the radius
             self.assertEqual(z_low, -0.1)
             self.assertGreater(z_high, 0.1)
+
+        def test_bridge_and_unfold(self) -> None:
+            br, nv, nf, xs, ups, uf, zmin, n = self.r["polish"]
+            self.assertEqual(br["bridged"], 1)          # one quad across the 3 mm seam
+            self.assertEqual((nv, nf), (8, 3))          # no vertex added or welded
+            self.assertEqual(xs, [0.0, 0.1, 0.103, 0.2])  # none moved
+            self.assertEqual(ups, [1.0, 1.0, 1.0])      # the bridge faces as its neighbours
+            self.assertGreater(uf["folded_faces"], 0)
+            self.assertEqual(uf["left"], 0)
+            self.assertGreater(zmin, -0.012)            # the spike flattened
+            self.assertEqual(n[0], n[1])                # every corner's normal set (quads)
 
         def test_chain_length(self) -> None:
             self.assertAlmostEqual(self.r["chain_length"], 0.07, places=9)
