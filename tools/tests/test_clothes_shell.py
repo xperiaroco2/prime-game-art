@@ -716,3 +716,57 @@ class SlotNames(unittest.TestCase):
     def test_two_metals_merge_into_hardware(self):
         got = H.slot_names({"garment": ["d", "buckle_bronze", "buckle_bronze.001"]}, self.SLOTS)
         self.assertEqual(set(got.values()), {"trousers", "hardware"})
+
+
+class BuiltBibs(unittest.TestCase):
+    """art #199 r3: the front bib, the diamond patch's seam, the straps' crossing."""
+
+    def test_panel_depth_is_outward_both_sides(self):
+        self.assertAlmostEqual(H.panel_depth(1, 0.12), 0.12)
+        self.assertAlmostEqual(H.panel_depth(-1, -0.12), 0.12)
+
+    def test_v_seam_meets_the_legs_inner_edge(self):
+        # bottom 1.156, corner (0.055, 1.199): k = 0.782; legs' inner edge from 1.1825 down at 0.889 per m
+        x = H.v_seam_end(1.156, 1.199, 0.055, 1.1825, 0.889)
+        self.assertAlmostEqual(1.156 + 0.043 / 0.055 * x, 1.1825 - 0.889 * x, places=6)
+        self.assertLess(x, 0.055)
+
+    def test_v_seam_stops_at_its_corner(self):
+        self.assertAlmostEqual(H.v_seam_end(1.10, 1.12, 0.05, 1.30, 0.1), 0.05)
+
+    def test_v_seam_under_the_legs_is_empty(self):
+        self.assertEqual(H.v_seam_end(1.20, 1.25, 0.05, 1.18, 0.9), 0.0)
+
+    def test_v_seam_refuses_a_flat_diamond(self):
+        with self.assertRaises(ValueError):
+            H.v_seam_end(1.2, 1.2, 0.05, 1.3, 0.9)
+
+    def test_cross_weight(self):
+        self.assertEqual(H.cross_weight(0.01, 0.03, 0.04), 1.0)
+        self.assertEqual(H.cross_weight(-0.08, 0.03, 0.04), 0.0)
+        self.assertAlmostEqual(H.cross_weight(0.05, 0.03, 0.04), 0.5)
+        self.assertEqual(H.cross_weight(0.05, 0.03, 0.0), 0.0)
+
+    def test_strip_grid_quads_and_stitch_uv(self):
+        g = H.strip_grid([(-0.02, 1.18), (0.0, 1.16), (0.02, 1.18)], 0.01)
+        self.assertEqual(len(g["points"]), 9)
+        self.assertEqual(len(g["faces"]), 4)
+        self.assertAlmostEqual(g["border_uv"][0][0], 1e-4)
+        self.assertAlmostEqual(g["border_uv"][2][0], 0.01)
+        self.assertAlmostEqual(g["border_uv"][-1][1], 2 * math.hypot(0.02, 0.02))
+        # at the V's bottom point the strip's across runs vertically, centred on the path
+        mid = g["points"][3:6]
+        self.assertAlmostEqual(mid[1][0], 0.0)
+        self.assertAlmostEqual(mid[0][1] + mid[2][1], 2 * 1.16)
+
+    def test_strip_grid_refuses_a_point(self):
+        with self.assertRaises(ValueError):
+            H.strip_grid([(0.0, 1.0)], 0.01)
+
+    def test_front_bib_outline_is_a_flat_topped_trapezoid(self):
+        g = H.back_bib_grid(1.045, 1.241, 1.241, 0.1075, 0.12, 0.12, 0.012)
+        top = [p for p, e in zip(g["points"], g["edge"]) if abs(p[1] - 1.241) < 1e-9]
+        self.assertEqual(len(top), g["cols"])
+        self.assertAlmostEqual(max(abs(p[0]) for p in top), 0.12)
+        bottom = g["points"][:g["cols"]]
+        self.assertAlmostEqual(max(abs(p[0]) for p in bottom), 0.1075)

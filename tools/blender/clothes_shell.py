@@ -786,3 +786,60 @@ def fill_row_misses(ys: list, cols: int, default: float) -> list[float]:
         for c, y in enumerate(row):
             out.append(y if y is not None else (min(hits, key=lambda h: abs(h[0] - c))[1] if hits else default))
     return out
+
+
+def panel_depth(side: int, y: float) -> float:
+    """art #199 r3: a built panel's depth outward from the body, front (side -1, -y) or back (side +1, +y)."""
+    return side * y
+
+
+def v_seam_end(z_bot: float, z_side: float, hw: float, z_inner: float, inner_slope: float) -> float:
+    """art #199 r3, the cross-back's diamond patch: the |x| where its lower edge, a straight line up from the bottom
+    point (0, z_bot) toward its side corner (hw, z_side), meets the straps' lower legs' inner edge, the line down from
+    (0, z_inner) with inner_slope metres of height per metre across; hw when they do not meet before the corner."""
+    if hw <= 0 or z_side <= z_bot:
+        raise ValueError("bad diamond patch")
+    k = (z_side - z_bot) / hw
+    if z_inner <= z_bot:
+        return 0.0
+    x = (z_inner - z_bot) / (k + inner_slope)
+    return min(hw, x)
+
+
+def cross_weight(x: float, inner: float, ramp: float) -> float:
+    """art #199 r3: the share of the upper strap's extra lift where the two back straps cross: 1 within |x| inner of
+    the centre line, falling to 0 over ramp beyond it (smooth), so the strap over lies clear of the strap under,
+    lips and all, and nowhere else stands off more."""
+    a = abs(x)
+    if a <= inner:
+        return 1.0
+    if ramp <= 0 or a >= inner + ramp:
+        return 0.0
+    t = (a - inner) / ramp
+    return 1.0 - t * t * (3 - 2 * t)
+
+
+def strip_grid(path: list[tuple[float, float]], width: float, n_across: int = 3) -> dict:
+    """art #199 r3: a narrow stitched strip in a panel's (x, z) plane along a polyline (the diamond patch's seam):
+    per path point n_across points across, row-major along the path; quads between them; each corner's (across,
+    along) for the stitched patch (across from 1e-4 at one edge to width, along the distance on the path)."""
+    if len(path) < 2 or n_across < 2 or width <= 0:
+        raise ValueError("bad strip")
+    pts, uvs, along = [], [], 0.0
+    for i, (x, z) in enumerate(path):
+        a, b = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+        tx, tz = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(tx, tz)
+        nx, nz = -tz / ln, tx / ln
+        if i:
+            along += math.hypot(x - path[i - 1][0], z - path[i - 1][1])
+        for k in range(n_across):
+            s = -width / 2 + width * k / (n_across - 1)
+            pts.append((x + nx * s, z + nz * s))
+            uvs.append((max(1e-4, width * k / (n_across - 1)), along))
+    faces = []
+    for i in range(len(path) - 1):
+        for k in range(n_across - 1):
+            r0, r1 = i * n_across, (i + 1) * n_across
+            faces.append([r0 + k, r0 + k + 1, r1 + k + 1, r1 + k])
+    return {"points": pts, "faces": faces, "border_uv": uvs, "cols": n_across, "rows": len(path)}

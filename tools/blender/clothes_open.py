@@ -65,6 +65,10 @@ def opening_points(cloth, arm) -> tuple[list[tuple[float, float, float]], dict]:
         for i in taken:
             pts += [co[k] for k in runs[i]]
         rep[f"{o.name}_loops"] = len(runs)
+        folds = list(o.get("hem_openings", []))  # art #199 r3: a built turn-up's fold (clothes_top.cuff_ring)
+        if folds and "LeftFoot" in want:
+            pts += [tuple(float(x) for x in folds[i:i + 3]) for i in range(0, len(folds) - 2, 3)]
+            rep[f"{o.name}_hem_folds"] = len(folds) // 3
     return pts, rep
 
 
