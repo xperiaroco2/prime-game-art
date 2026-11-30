@@ -172,11 +172,11 @@ note = "the concept's 20-22 px (4.5 cm) on its chunkier shoulders; 4.0 on the M8
 [dims.strap_x]
 what = "a strap's centre line from the body's centre, front and over the shoulder"
 of = "bust_w"
-ratio = 0.5024
-cm = 11.5
+ratio = 0.5133
+cm = 11.75
 tol_cm = 0.6
-note = """r12: the straps' outer edges on the bib's top corners (11.5 + 2.0
-= 13.5, the corners 13.75), as on the concept; vertical in front view; the inner edges (9.5) clear the crew collar
+note = """r12: the straps' outer edges on the bib's top corners (11.75 + 2.0
+= 13.75), as on the concept; vertical in front view; the inner edges (9.75) clear the crew collar
 (dims_top.neck_w / 2 = 8.0)"""
 
 [dims.buckle_z]
