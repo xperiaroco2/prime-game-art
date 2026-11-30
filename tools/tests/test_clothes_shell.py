@@ -758,6 +758,31 @@ class BuiltBibs(unittest.TestCase):
         mid = g["points"][3:6]
         self.assertAlmostEqual(mid[1][0], 0.0)
         self.assertAlmostEqual(mid[0][1] + mid[2][1], 2 * 1.16)
+        # r12 A5: mitred: the tip's side points lie on both arms' side lines (half a width off each), so the inner
+        # line does not cross itself at the tip (the dark notch under the back patch's V)
+        self.assertAlmostEqual(mid[2][1] - 1.16, 0.005 * math.sqrt(2))
+        for (px, pz) in (g["points"][2], mid[2], g["points"][8]):
+            self.assertAlmostEqual(abs(pz - 1.16 - abs(px)) / math.sqrt(2), 0.005)
+
+    def test_strip_grid_straight_path_is_unchanged(self):
+        g = H.strip_grid([(0.0, 1.0), (0.01, 1.0), (0.02, 1.0)], 0.01)
+        self.assertEqual([round(z, 6) for _x, z in g["points"][3:6]], [0.995, 1.0, 1.005])
+
+    def test_strip_grid_tip_quads_do_not_fold(self):
+        # the back patch's V as the M8 builds it: 6.8 mm arms under a 10 mm strip; unclamped, the left arm's inner
+        # side line ran past the centre (x +1.9 mm) and the tip's quads folded over (the dark notch)
+        k, xe = 0.78, 0.0068
+        g = H.strip_grid([(x, 1.156 + k * abs(x)) for x in (-xe + xe * i / 6 for i in range(13))], 0.010)
+        P = g["points"]
+        for j in range(6):  # the left arm's points stay left of the centre, the right arm's right of it
+            for k_ in range(3):
+                self.assertLessEqual(P[j * 3 + k_][0], 1e-12)
+                self.assertGreaterEqual(P[(12 - j) * 3 + k_][0], -1e-12)
+        for q in g["faces"]:
+            p = [P[j] for j in q]
+            cr = [(p[(i + 1) % 4][0] - p[i][0]) * (p[(i + 2) % 4][1] - p[(i + 1) % 4][1])
+                  - (p[(i + 1) % 4][1] - p[i][1]) * (p[(i + 2) % 4][0] - p[(i + 1) % 4][0]) for i in range(4)]
+            self.assertTrue(all(c > -1e-12 for c in cr) or all(c < 1e-12 for c in cr), (q, cr))
 
     def test_strip_grid_refuses_a_point(self):
         with self.assertRaises(ValueError):
