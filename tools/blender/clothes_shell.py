@@ -668,16 +668,24 @@ def join_rows(hits: list[float | None], along: list[float], blend: float) -> lis
 
 
 def back_bib_grid(z0: float, z_c: float, z_v: float, hw_b: float, hw_t: float, x_v: float, border: float,
-                  cols: int = 14, rows: int = 14) -> dict:
+                  cols: int = 14, rows: int = 14, border_top: float = 0.0) -> dict:
     """M2f, her back bib (the turnaround's back view): the panel's grid in the back view (x, z), row-major from the
     bottom. Its outline: the sides straight from half width hw_b at z0 to hw_t at the top corners' height z_c, the
     top flat at z_c out from |x| = x_v and a V down to z_v at x = 0 between. cols (even, so a column runs up the V's
     tip) interior divisions across inside a border of width border along each side, rows divisions up to border
     under the top edge, then the top edge itself. Per vertex: x, z, whether it is on the outline's sides or top (the
     lip), and per face whether it is in the side or top border (the stitched edge) with each corner's (across,
-    along): across 0 at the outline growing inward to border, along in metres up a side or across the top."""
-    if cols % 2 or cols < 2 or rows < 1 or not (z0 < z_v <= z_c) or border <= 0 or not (0 < x_v <= hw_t):
+    along): across 0 at the outline growing inward to border, along in metres up a side or across the top.
+
+    art #199, the cross-back: with border_top > 0 the top is a peak instead (z_v over z_c: a Λ from the top corners
+    up to z_v at x = 0, rising from |x| = x_v inward), its top border border_top wide across the slope (the straps'
+    lower legs, crossing over the peak), its along the distance along the slope."""
+    peak = border_top > 0
+    ok_top = (z0 < z_c < z_v) if peak else (z0 < z_v <= z_c)
+    if cols % 2 or cols < 2 or rows < 1 or not ok_top or border <= 0 or not (0 < x_v <= hw_t):
         raise ValueError("bad back bib")
+    slope = math.hypot(x_v, z_v - z_c) / x_v  # the top edge's length per metre across (1 when flat)
+    bt = border_top * slope if peak else border  # the top border's height: its width across the slope
 
     def hw(z):
         return hw_b + (hw_t - hw_b) * (z - z0) / (z_c - z0)
@@ -694,7 +702,7 @@ def back_bib_grid(z0: float, z_c: float, z_v: float, hw_b: float, hw_t: float, x
             gi = max(-1.0, min(1.0, g))
             x_top = math.copysign(hw(z_c), g) if side else (hw(z_c) - border) * gi
             zt = top(x_top)
-            z = zt if r == nr - 1 else z0 + (zt - border - z0) * r / rows
+            z = zt if r == nr - 1 else z0 + (zt - bt - z0) * r / rows
             x = math.copysign(hw(z), g) if side else (hw(z) - border) * gi
             pts.append((x, z))
             edge.append(side or r == nr - 1)
@@ -708,7 +716,12 @@ def back_bib_grid(z0: float, z_c: float, z_v: float, hw_b: float, hw_t: float, x
                 uvs.append([(border if abs(gs[k % nc]) <= 1.0 else 0.0, pts[k][1] - z0) for k in q])
             elif r == nr - 2:
                 kind.append("top")
-                uvs.append([(0.0 if k // nc == nr - 1 else border, pts[k][0]) for k in q])
+                if peak:
+                    uvs.append([(0.0 if k // nc == nr - 1 else border_top,
+                                 math.copysign(min(abs(pts[k][0]), x_v) * slope + max(0.0, abs(pts[k][0]) - x_v),
+                                               pts[k][0])) for k in q])
+                else:
+                    uvs.append([(0.0 if k // nc == nr - 1 else border, pts[k][0]) for k in q])
             else:
                 kind.append("inner")
                 uvs.append(None)
@@ -740,4 +753,36 @@ def slot_names(pieces: dict[str, list[str]], slots: dict[str, str]) -> dict[str,
     dup = sorted({n for n in news if news.count(n) > 1})
     if dup:
         raise ValueError(f"two materials to one slot: {dup}")
+    return out
+
+
+def widen_factor(z: float, knots: list[tuple[float, float]]) -> float:
+    """art #199: a garment part's width factor at height z, piecewise linear through knots (z, factor) sorted by z,
+    held at the ends (the bib's or the legs' widening to the spec's sizes)."""
+    ks = sorted(knots)
+    if not ks:
+        return 1.0
+    if z <= ks[0][0]:
+        return ks[0][1]
+    for (za, fa), (zb, fb) in zip(ks, ks[1:]):
+        if z <= zb:
+            return fa + (fb - fa) * (z - za) / (zb - za) if zb > za else fb
+    return ks[-1][1]
+
+
+def widen_point(p: tuple[float, float], axis: tuple[float, float], f: float) -> tuple[float, float]:
+    """A point (x, y) moved f times its distance from axis (x, y) (f > 1 widens)."""
+    return (axis[0] + (p[0] - axis[0]) * f, axis[1] + (p[1] - axis[1]) * f)
+
+
+def fill_row_misses(ys: list, cols: int, default: float) -> list[float]:
+    """art #199: a back bib grid's body depths (row-major, None where the ray missed the body): a miss takes its row's
+    nearest hit (the panel goes on straight past a narrow body's sides; the M8's waist is 18 cm under a 23 cm panel),
+    default when the row has none. The old fill, the whole panel's deepest hit, stood the M8's waist rows 13 cm off."""
+    out = []
+    for r in range(0, len(ys), cols):
+        row = ys[r:r + cols]
+        hits = [(c, y) for c, y in enumerate(row) if y is not None]
+        for c, y in enumerate(row):
+            out.append(y if y is not None else (min(hits, key=lambda h: abs(h[0] - c))[1] if hits else default))
     return out

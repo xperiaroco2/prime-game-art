@@ -914,21 +914,51 @@ def pixels(img) -> np.ndarray:
     return np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
 
 
+def auto_strap_uv(gar, args):
+    """art #199: --strap-uv auto[,w,h] (default 44 x 92 texels): the plainest denim rectangle of the garment's diffuse
+    map wholly inside its UV islands (clothes_texture.clean_rect; the M8 map's default rectangle is dark), written
+    back into args.strap_uv as u0,u1,v0,v1 for every later user (the straps, the back bib, the --plain boxes).
+    Returns the rectangle in texels (x, y, w, h), or None (the default rectangle then)."""
+    if not args.strap_uv.startswith("auto"):
+        return getattr(args, "strap_uv_auto_px", None)
+    aw, ah = (int(v) for v in (args.strap_uv.split(",")[1:] or ["44", "92"]))
+    args.strap_uv, args.strap_uv_auto_px = "0.4725,0.4935,0.784,0.829", None
+    dif = garment_maps(gar).get("diffuse")
+    if dif is None:
+        return None
+    w, h = dif.size
+    me = gar.data
+    me.calc_loop_triangles()
+    uvl = me.uv_layers.active.data
+    tri = np.array([[uvl[t.loops[k]].uv[:] for k in range(3)] for t in me.loop_triangles], dtype=np.float64)
+    at0 = T.clean_rect(T.island_mask(tri, w, h), pixels(dif)[..., :3].mean(axis=2), aw, ah)
+    if at0 is not None:
+        args.strap_uv = f"{at0[0] / w:.5f},{(at0[0] + aw) / w:.5f},{at0[1] / h:.5f},{(at0[1] + ah) / h:.5f}"
+        args.strap_uv_auto_px = [int(at0[0]), int(at0[1]), aw, ah]
+    say("strap uv auto", args.strap_uv, args.strap_uv_auto_px)
+    return args.strap_uv_auto_px
+
+
 def strap_patch(gar, args, ufr) -> tuple[tuple[float, float, float, float], dict]:
     """A free patch of the garment's texture as the straps' own: a copy of its plain denim (args.strap_uv: the
     diffuse, normal and roughness texels) with two dashed stitch lines along v in the sketch's orange, args.stitch's
     inset from the strap's edges. Returns its UV rectangle (u0, u1, v0, v1), half a texel in, and its numbers; the
     plain rectangle itself when no room is free."""
-    u0, u1, v0, v1 = floats(args.strap_uv)
     maps = garment_maps(gar)
     dif = maps.get("diffuse")
+    auto = args.strap_uv.startswith("auto")
     if dif is None:
+        if auto:
+            args.strap_uv = "0.4725,0.4935,0.784,0.829"
+        u0, u1, v0, v1 = floats(args.strap_uv)
         return (u0, u1, v0, v1), {"patch": "none: no diffuse map"}
     w, h = dif.size
     me = gar.data
     me.calc_loop_triangles()
     uvl = me.uv_layers.active.data
     tri = np.array([[uvl[t.loops[k]].uv[:] for k in range(3)] for t in me.loop_triangles], dtype=np.float64)
+    picked = auto_strap_uv(gar, args) if auto else getattr(args, "strap_uv_auto_px", None)
+    u0, u1, v0, v1 = floats(args.strap_uv)
     used = T.island_mask(tri, w, h, grow=1)
     x0, x1, y0, y1 = int(u0 * w), int(np.ceil(u1 * w)), int(v0 * h), int(np.ceil(v1 * h))
     pw, ph = x1 - x0, y1 - y0
@@ -957,7 +987,7 @@ def strap_patch(gar, args, ufr) -> tuple[tuple[float, float, float, float], dict
         img.pixels[:] = px.ravel()
         img.update()
     rect = ((rx + 0.5) / w, (rx + pw - 0.5) / w, (ry + 0.5) / h, (ry + ph - 0.5) / h)
-    return rect, {"patch_px": [int(rx), int(ry), pw, ph], "stitch_srgb": [round(255 * c) for c in col],
+    return rect, {"strap_uv": args.strap_uv, "auto_px": picked, "patch_px": [int(rx), int(ry), pw, ph], "stitch_srgb": [round(255 * c) for c in col],
                   "stitch_u": [round(c, 3) for c in cols]}
 
 
@@ -2199,11 +2229,13 @@ def back_bib(gar, char, args) -> dict:
     'bib_kind' face flag for back_bib_uv, which lays the straps' stitched patch on them once straps() has made it;
     the inner faces get plain texels from a --plain box. The straps' back ends are aimed at its top corners
     (clothes_dress: strap_back_z)."""
-    z_c, z_v, hw_b, hw_t, x_v, off, border = floats(args.back_bib)
+    vals = floats(args.back_bib)
+    z_c, z_v, hw_b, hw_t, x_v, off, border = vals[:7]
+    border_top = vals[7] if len(vals) > 7 else 0.0  # art #199: the cross-back's peak and the straps' lower legs
     z_w = args.waist
     back_y = floats(args.back)[0]
     z0 = z_w - 0.008
-    g = H.back_bib_grid(z0, z_c, z_v, hw_b, hw_t, x_v, border)
+    g = H.back_bib_grid(z0, z_c, z_v, hw_b, hw_t, x_v, border, border_top=border_top)
     mw = gar.matrix_world
     inv = mw.inverted()
     me = gar.data
@@ -2232,7 +2264,7 @@ def back_bib(gar, char, args) -> dict:
     if not known:
         bm.free()
         return {"skipped": "no body behind the panel"}
-    by = [y if y is not None else max(known) for y in by]
+    by = H.fill_row_misses(by, nc, max(known))
     ys = [0.0] * len(pts)
     tucked = 0
     for r in range(nr):
@@ -2277,6 +2309,7 @@ def back_bib(gar, char, args) -> dict:
     uv = bm.loops.layers.uv.active
     bord = bm.loops.layers.uv.new("bib_border")
     kind = bm.faces.layers.int.new("bib_kind")
+    auto_strap_uv(gar, args)
     pu0, pu1, pv0, pv1 = floats(args.strap_uv)
     centre = ((pu0 + pu1) / 2, (pv0 + pv1) / 2)
     faces = []
@@ -2297,7 +2330,7 @@ def back_bib(gar, char, args) -> dict:
     bm.to_mesh(me)
     bm.free()
     me.update()
-    args.back_bib_top = z_c
+    args.back_bib_top = max(z_c, z_v)
     gap = [yf[i] - by[i] for i in range(len(pts))]
     worst = sorted(range(len(pts)), key=lambda i: -gap[i])[:4]  # M2k: where the panel stands farthest off
     rep = {"meshy_faces_removed": len(gone), "verts": len(pts), "tris": 2 * len(faces), "tucked_verts": tucked,
@@ -2336,3 +2369,47 @@ def back_bib_uv(gar, args) -> dict:
     me.attributes.remove(me.attributes["bib_kind"])
     me.update()
     return {"border_faces": n, "patch": list(rect) if rect else None}
+
+
+def widen(gar, arm, args) -> dict:
+    """art #199: the Meshy bib and legs widened to the spec's sizes, before the straps and the top are built. Each
+    'z:f' knot list (clothes_shell.widen_factor, held at the ends):
+    - args.bib_widen: the garment's front (y < 0) over the lowest knot: x times the factor at its height
+      (the M8's Meshy bib is 19 cm wide at the top and 15 at the band, the spec's 24.0 and 21.5);
+    - args.leg_widen: the garment under the crotch, each vertex on its side's leg bones' axis (UpperLeg, LowerLeg,
+      Foot heads at its height) moved out by the factor (the knee and hem 11 and 8 cm, the spec's 12.5 and 10.5).
+    Returns the vertices moved."""
+    from mathutils.geometry import intersect_point_line
+
+    def knots(spec):
+        return [tuple(float(v) for v in k.split(":")) for k in spec.split(",") if k]
+    bk, lk = sorted(knots(getattr(args, "bib_widen", ""))), sorted(knots(getattr(args, "leg_widen", "")))
+    mw = gar.matrix_world
+    inv = mw.inverted()
+    head = lambda n: arm.matrix_world @ arm.data.bones[n].head_local
+    chains = {}
+    if lk:
+        for side in ("Left", "Right"):
+            chains[side] = [head(side + n) for n in ("UpperLeg", "LowerLeg", "Foot")]
+    crotch = max(z for z, _f in lk) if lk else 0.0
+    nb = nl = 0
+    for v in gar.data.vertices:
+        p = mw @ v.co
+        if bk and p.y < 0 and p.z > bk[0][0]:
+            f = H.widen_factor(p.z, bk)
+            p = Vector((p.x * f, p.y, p.z))
+            nb += 1
+        elif lk and p.z < crotch:
+            ch = chains["Left" if p.x > 0 else "Right"]
+            seg = (ch[0], ch[1]) if p.z > ch[1].z else (ch[1], ch[2])
+            q, _t = intersect_point_line(p, *seg)
+            x, y = H.widen_point((p.x, p.y), (q.x, q.y), H.widen_factor(p.z, lk))
+            p = Vector((x, y, p.z))
+            nl += 1
+        else:
+            continue
+        v.co = inv @ p
+    gar.data.update()
+    rep = {"bib_verts": nb, "leg_verts": nl, "bib_knots": bk, "leg_knots": lk}
+    say("widen", rep)
+    return rep

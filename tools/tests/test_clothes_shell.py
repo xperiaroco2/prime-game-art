@@ -605,6 +605,65 @@ class BackBib(unittest.TestCase):  # M2f: her back bib's grid
             H.back_bib_grid(0.92, 1.05, 1.10, 0.075, 0.10, 0.06, 0.012)
 
 
+
+class CrossBack(unittest.TestCase):  # art #199: the back bib's peak under the crossing straps
+    def grid(self, **kw):
+        return H.back_bib_grid(0.95, 1.136, 1.262, 0.115, 0.1125, 0.1125, 0.012, cols=6, rows=4,
+                               border_top=0.04, **kw)
+
+    def test_outline_is_a_peak(self):
+        g = self.grid()
+        nc, nr, pts = g["cols"], g["rows"], g["points"]
+        top = pts[(nr - 1) * nc:]
+        mid = top[nc // 2]
+        self.assertAlmostEqual(mid[0], 0.0, places=9)
+        self.assertAlmostEqual(mid[1], 1.262, places=9)
+        self.assertAlmostEqual(top[0][1], 1.136, places=9)  # the corners
+        zs = [z for _x, z in top[: nc // 2 + 1]]
+        self.assertEqual(zs, sorted(zs))  # rising to the peak
+
+    def test_top_border_is_its_width_across_the_slope(self):
+        g = self.grid()
+        nc, nr, pts = g["cols"], g["rows"], g["points"]
+        slope = math.hypot(0.1125, 0.126) / 0.1125
+        c = nc // 2
+        self.assertAlmostEqual(pts[(nr - 1) * nc + c][1] - pts[(nr - 2) * nc + c][1], 0.04 * slope, places=9)
+        tops = [u for u, k in zip(g["border_uv"], g["kind"]) if k == "top"]
+        self.assertEqual(sorted({a for q in tops for a, _s in q}), [0.0, 0.04])
+        # along is the length along the slope: the peak's two sides meet at 0, the corner's |along| is the edge's
+        alongs = [s for q in tops for _a, s in q]
+        self.assertLessEqual(max(abs(s) for s in alongs), 0.1125 * slope + 1e-9)
+
+    def test_refuses_a_peak_under_the_corners(self):
+        with self.assertRaises(ValueError):
+            H.back_bib_grid(0.95, 1.136, 1.10, 0.115, 0.1125, 0.1125, 0.012, border_top=0.04)
+
+    def test_the_v_is_unchanged_without_border_top(self):
+        a = H.back_bib_grid(0.92, 1.15, 1.10, 0.075, 0.10, 0.06, 0.012, cols=6, rows=4)
+        b = H.back_bib_grid(0.92, 1.15, 1.10, 0.075, 0.10, 0.06, 0.012, cols=6, rows=4, border_top=0.0)
+        self.assertEqual(a, b)
+
+
+class Widen(unittest.TestCase):  # art #199: the bib and legs to the spec's widths
+    def test_factor_is_piecewise_linear_and_held(self):
+        ks = [(0.17, 1.27), (0.53, 1.14), (0.78, 1.0)]
+        self.assertAlmostEqual(H.widen_factor(0.0, ks), 1.27)
+        self.assertAlmostEqual(H.widen_factor(0.9, ks), 1.0)
+        self.assertAlmostEqual(H.widen_factor(0.35, ks), 1.205)
+        self.assertAlmostEqual(H.widen_factor(0.53, list(reversed(ks))), 1.14)
+        self.assertEqual(H.widen_factor(0.5, []), 1.0)
+
+    def test_point_moves_out_from_the_axis(self):
+        self.assertEqual(H.widen_point((0.2, 0.1), (0.1, 0.0), 1.5), (0.25, 0.15000000000000002))
+        self.assertEqual(H.widen_point((0.1, 0.0), (0.1, 0.0), 2.0), (0.1, 0.0))
+
+
+class FillRowMisses(unittest.TestCase):  # art #199: the back bib's rays past a narrow waist
+    def test_a_miss_takes_its_rows_nearest_hit(self):
+        ys = [None, 0.08, 0.07, 0.09, None, None, None, None, None, None]
+        self.assertEqual(H.fill_row_misses(ys, 5, 0.2), [0.08, 0.08, 0.07, 0.09, 0.09] + [0.2] * 5)
+
+
 class SeamUnwrap(unittest.TestCase):  # M2l: a cuff laid on its leg's own axis
     def test_a_face_off_the_seam_kept(self):
         self.assertEqual(H.seam_unwrap([-0.01, 0.0, 0.01], 0.06), [-0.01, 0.0, 0.01])
