@@ -2383,7 +2383,12 @@ def _bib_panel(gar, char, args, g, off, side, over=None, seams=(), onto=False, n
         f.material_index = mat
         f[kind] = {"inner": 0, "side": 1, "top": 2}[k]
         for n, loop in enumerate(f.loops):
-            loop[uv].uv = centre
+            # art #199 r3: the inner faces tile the plain strap rectangle (mirrored both ways at the straps' scale):
+            # its twill and its flat normals, not a --plain window of the legs (their wrinkles read crumpled on a
+            # stiff bib)
+            x, z = pts[q[n]]
+            loop[uv].uv = (S.mirror_v(x + 1.0, pu0, pu1, args.strap_texels),
+                           S.mirror_v(z, pv0, pv1, args.strap_texels)) if k == "inner" else centre
             loop[bord].uv = buv[n] if buv else (0.0, 0.0)
         faces.append(f)
     n_seam = 0
