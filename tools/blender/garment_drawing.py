@@ -377,8 +377,9 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
         if absent:
             res[k]["absent"] = True   # looked for on the mesh and not there: a failure, never "unmeasured"
     zw = lm["waist"] + 4.5
-    # y < -4 cm: a built bib's top edge lies 6-7 cm in front of her (r3-r5 read 122.9 under a 124.1 top at -9 cm)
-    front_pts = [p for p in g.pts if abs(p[0]) < 0.06 and p[1] < -0.04]
+    # y < -9 cm kept: the -4 cm window read r5's bib top right (124.1) but made mesh_hardware take the bib itself
+    # for the pocket (r5's try); a built bib's top edge 6-7 cm in front of her still reads 122.9
+    front_pts = [p for p in g.pts if abs(p[0]) < 0.06 and p[1] < -0.09]
     side = [p for p in g.pts if 0.12 < abs(p[0]) < 0.15 and p[1] < 0 and p[2] < zw / 100]
     if not front_pts or not side:
         why = f"absent: no '{mesh}' vertex " + ("in front within 6 cm of the centre" if not front_pts else
