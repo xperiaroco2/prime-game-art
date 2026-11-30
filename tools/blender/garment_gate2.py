@@ -129,6 +129,8 @@ def check_gate2(spec) -> list[str]:
         for key in ("x_abs", "y", "z"):
             for e in p[key]:
                 expr(f"parts.{name}.{key}", e)
+        if p.get("select_in", "rest") not in ("rest", "reference"):
+            bad.append(f"parts.{name}.select_in: {p['select_in']!r} is neither 'rest' nor 'reference'")
     expr("classify.over_z", g2["classify"]["over_z"])
     for v, zs in g2.get("overlap_z", {}).items():
         for e in zs:
@@ -279,7 +281,7 @@ def motion_config(spec, meas, blend: str) -> dict:
     parts = {}
     for name, p in g2["parts"].items():
         parts[name] = {"classes": p["classes"], "x_abs": [r(v) for v in p["x_abs"]], "y": [r(v) for v in p["y"]],
-                       "z": [r(v) for v in p["z"]]}
+                       "z": [r(v) for v in p["z"]], "select_in": p.get("select_in", "rest")}
     return {"blend": blend, "clips": g2["clips"], "parts": parts, "reference_clip": g2.get("reference_clip"),
             "classify": {"over_z": r(g2["classify"]["over_z"]), "hardware_max_verts": g2["classify"]["hardware_max_verts"]},
             "joins": [{**j, "reach_m": j["reach_mm"] / 1000} for j in g2["joins"]],

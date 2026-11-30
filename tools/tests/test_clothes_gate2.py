@@ -162,6 +162,16 @@ class Gate2SpecTest(unittest.TestCase):
         for word in ("'bib_top'", "bib_topz", "'bibb'"):
             self.assertIn(word, bad)
 
+    def test_select_in_passed_and_checked(self):
+        spec = S.load_spec(SPEC)
+        spec["gate2"]["parts"]["bib"]["select_in"] = "reference"
+        self.assertEqual(GG.check_gate2(spec), [])
+        cfg = GG.motion_config(spec, {}, "x.blend")
+        self.assertEqual(cfg["parts"]["bib"]["select_in"], "reference")
+        self.assertEqual(cfg["parts"]["waistband"]["select_in"], "rest")
+        spec["gate2"]["parts"]["bib"]["select_in"] = "stand"
+        self.assertIn("select_in", " ".join(GG.check_gate2(spec)))
+
     def test_a_part_with_no_vertices_fails(self):
         spec = S.load_spec(SPEC)
         motion = {"parts": {n: {"verts": 0 if n == "bib" else 10} for n in spec["gate2"]["parts"]}, "clips": {}}
