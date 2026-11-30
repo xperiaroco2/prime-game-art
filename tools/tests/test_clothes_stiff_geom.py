@@ -90,6 +90,37 @@ class Plan(unittest.TestCase):
     def test_other_parts_keep_their_weights(self):
         self.assertIsNone(S.plan("cuff", 0.1, 0.0, 0.2, self.own, self.cfg))
 
+    def test_strap_neck_keeps_the_body_weights_inside(self):
+        cfg = S.parse_config(CFG + ";neck=0.08,0.10,1.36")
+        self.assertEqual(cfg["neck"], (0.08, 0.10, 1.36))
+        self.assertEqual(S.plan("strap", 0.07, 0.05, 1.42, self.own, cfg), S.top(self.own))
+        self.assertEqual(S.plan("strap", 0.11, 0.05, 1.42, self.own, cfg), S.plan("strap", 0.11, 0.05, 1.42, self.own, self.cfg))
+        self.assertEqual(S.plan("strap", 0.07, -0.05, 1.30, self.own, cfg), S.plan("strap", 0.07, -0.05, 1.30, self.own, self.cfg))
+        with self.assertRaises(ValueError):
+            S.parse_config(CFG + ";neck=0.08,0.10")
+
+    def test_solve_affine_inverts(self):
+        m = [[0.0, -2.0, 0.0, 1.0], [1.0, 0.0, 0.0, -3.0], [0.0, 0.0, 0.5, 2.0]]
+        p = (0.3, -1.2, 4.0)
+        q = S.apply_affine(m, p)
+        for a, b in zip(S.solve_affine(m, q), p):
+            self.assertAlmostEqual(a, b)
+        with self.assertRaises(ValueError):
+            S.solve_affine([[1, 0, 0, 0], [2, 0, 0, 0], [0, 0, 1, 0]], (0, 0, 0))
+
+    def test_rest_at_pose_lands_where_the_old_weights_did(self):
+        # A: identity; B: a quarter turn about z and a shift. A vertex moved from A/B 0.5/0.5 to B alone keeps its
+        # posed place; unchanged weights keep the rest.
+        mats = {"A": [[1.0, 0, 0, 0], [0, 1.0, 0, 0], [0, 0, 1.0, 0]],
+                "B": [[0.0, -1.0, 0, 0.1], [1.0, 0.0, 0, 0], [0, 0, 1.0, 0.2]]}
+        p, old, new = (0.2, 0.1, 1.0), {"A": 0.5, "B": 0.5}, {"B": 1.0}
+        r = S.rest_at_pose(p, old, new, mats)
+        want = S.apply_affine(S.blend_affine(mats, old), p)
+        for a, b in zip(S.apply_affine(mats["B"], r), want):
+            self.assertAlmostEqual(a, b)
+        for a, b in zip(S.rest_at_pose(p, old, old, mats), p):
+            self.assertAlmostEqual(a, b)
+
 
 if __name__ == "__main__":
     unittest.main()
