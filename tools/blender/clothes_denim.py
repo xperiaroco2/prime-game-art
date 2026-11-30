@@ -454,6 +454,143 @@ def pose_rest(arm, before: dict, clip: str) -> dict:
     return rep
 
 
+def weld_seams(obj, dist: float, min_dot: float = 0.5, gap: float = 0.0) -> dict:
+    """r8: the top's seam vertices welded. The shell copies the body's split seams (sleeves, armpits, shoulders) as
+    separate vertices at one place; their weights differ after the influence cut, follow and pose-rest, so in a pose
+    they part by up to 3 mm and thin lines of skin show through. Pairs closer than dist whose normals agree (not a
+    folded hem's two layers) are welded; the loops keep their UVs, so the exporter splits them again at one place.
+    gap > 0: the seams already open at rest are closed too (close_gaps)."""
+    me = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    bm.normal_update()
+    kd = KDTree(len(bm.verts))
+    for v in bm.verts:
+        kd.insert(v.co, v.index)
+    kd.balance()
+    target = {}
+    for v in bm.verts:
+        if v in target:
+            continue
+        for _co, j, _d in kd.find_range(v.co, dist):
+            w = bm.verts[j]
+            if j <= v.index or w in target or v.normal.dot(w.normal) < min_dot:
+                continue
+            target[w] = v
+    n = len(target)
+    if n:
+        bmesh.ops.weld_verts(bm, targetmap=target)
+    closed = close_gaps(bm, gap, min_dot) if gap > 0 else 0
+    if n or closed:
+        bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return {"welded": n, "gaps_closed": closed, "verts": len(me.vertices)}
+
+
+def close_gaps(bm, gap: float, min_dot: float) -> int:
+    """r8: the seams that opened at rest (the two sides up to gap apart, both open): each open vertex is paired with
+    the nearest open vertex across its seam (normals agreeing, no face shared, the step across the seam rather than
+    along it, the same strongest bone: not a sleeve onto the trunk at the armpit), nearest pairs first, and both are
+    welded at their midpoint raised to the outer one's height. Hems are left alone: along a hem the next
+    open vertex lies along the edge, a folded hem's layers face opposite ways."""
+    bm.verts.ensure_lookup_table()
+    bm.normal_update()
+    opens = [v for v in bm.verts if any(e.is_boundary for e in v.link_edges)]
+    if not opens:
+        return 0
+    dl = bm.verts.layers.deform.active
+
+    def bone(v):
+        return max(v[dl].items(), key=lambda gw: gw[1])[0] if dl is not None and len(v[dl]) else None
+    kd = KDTree(len(opens))
+    for k, v in enumerate(opens):
+        kd.insert(v.co, k)
+    kd.balance()
+    cands = []
+    for k, v in enumerate(opens):
+        t = Vector()
+        for e in v.link_edges:
+            if e.is_boundary:
+                d = e.other_vert(v).co - v.co
+                t += d if d.dot(t) >= 0 else -d
+        t = t.normalized() if t.length > 0 else t
+        faces = set(v.link_faces)
+        for _co, j, d in kd.find_range(v.co, gap):
+            w = opens[j]
+            if j == k or d < 1e-7 or faces & set(w.link_faces) or v.normal.dot(w.normal) < min_dot:
+                continue
+            if abs((w.co - v.co).normalized().dot(t)) > 0.5 or bone(v) != bone(w):
+                continue
+            cands.append((d, k, j))
+    cands.sort()
+    used, target = set(), {}
+    for d, k, j in cands:
+        if k in used or j in used:
+            continue
+        used.update((k, j))
+        v, w = opens[k], opens[j]
+        n = (v.normal + w.normal).normalized()
+        mid = (v.co + w.co) / 2 + n * abs((w.co - v.co).dot(n)) / 2
+        v.co = mid
+        w.co = mid
+        target[w] = v
+    if target:
+        bmesh.ops.weld_verts(bm, targetmap=target)
+    return len(target)
+
+
+def clear_pokes(top, body, radius: float, extra: float, reach: float = 0.015) -> dict:
+    """r8: the top pushed out where the body pokes through it at rest (the left armpit's 5-6 mm rest fault under the
+    back strap's side). A body vertex counts when its nearest top point lies inside a closed face (not past a hem)
+    within reach, on the top's outer side, facing as the face does; the top's vertices within radius of it move out along their normals by its
+    depth plus extra, fading with distance."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    be = body.evaluated_get(dg)
+    bme = be.to_mesh()
+    bco = [body.matrix_world @ v.co for v in bme.vertices]
+    rot = body.matrix_world.to_3x3()
+    bno = [(rot @ v.normal).normalized() for v in bme.vertices]
+    be.to_mesh_clear()
+    mw, inv = top.matrix_world, top.matrix_world.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(top.data)
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    bm.normal_update()
+    tree = BVHTree.FromBMesh(bm)
+    kd = KDTree(len(bm.verts))
+    for v in bm.verts:
+        kd.insert(mw @ v.co, v.index)
+    kd.balance()
+    push = {}
+    pokes = 0
+    trot = mw.to_3x3()
+    for c, bn in zip(bco, bno):
+        loc, nor, fi, d = tree.find_nearest(inv @ c, reach)
+        if loc is None or any(e.is_boundary for e in bm.faces[fi].edges):
+            continue
+        if (trot @ nor).normalized().dot(bn) < 0.5:  # skin facing another way: an arm by the trunk's side
+            continue
+        depth = (inv @ c - loc).dot(nor)
+        if depth <= 0:
+            continue
+        pokes += 1
+        for _co, j, dd in kd.find_range(c, radius):
+            fall = 1.0 - dd / radius
+            push[j] = max(push.get(j, 0.0), (depth + extra) * fall * fall * (3 - 2 * fall))
+    for j, a in push.items():
+        v = bm.verts[j]
+        v.co += v.normal * a
+    if push:
+        bm.to_mesh(top.data)
+    bm.free()
+    top.data.update()
+    return {"body_pokes": pokes, "moved": len(push),
+            "most_mm": round(1000 * max(push.values()), 1) if push else 0.0}
+
+
 def limit_influences(obj, most: int = 4) -> int:
     """Each vertex's skin weights cut to its `most` largest, normalised, as the GLB carries them (the exporter keeps
     4): Blender then deforms the mesh as Godot does. Returns the vertices cut (r5: the bib bent differently in
@@ -589,6 +726,13 @@ def main() -> int:
     ap.add_argument("--pose-rest", default="",
                     help="r7: a clip (Idle): the re-weighted vertices' rest re-solved so that in its first frame they "
                          "land where the body's weights put them (pose_rest); empty: off")
+    ap.add_argument("--weld-top", type=float, default=0.0,
+                    help="r8: the top's split seam vertices closer than this (m) welded (weld_seams); 0: off")
+    ap.add_argument("--weld-gap", type=float, default=0.0,
+                    help="r8: with --weld-top, the top's seams open at rest up to this wide (m) closed too; 0: off")
+    ap.add_argument("--top-clear", default="",
+                    help="r8: radius,extra (m): the top pushed out where the body pokes through it at rest "
+                         "(clear_pokes); empty: off")
     ap.add_argument("--lip", default="0.013,bib_back=0.03",
                     help="a crease counts as a stitched edge within this of the rim (m), per part with part=m")
     ap.add_argument("--min-crease", type=float, default=0.05, help="a stitched crease chain at least this long (m)")
@@ -634,6 +778,14 @@ def main() -> int:
     rep["islands"] = [{"part": k, "faces": len(c)} for k, c in zip(kinds, isl)]
     legs = [f.index for f in isl[0]]
     bm.free()
+    top0 = bpy.data.objects.get("top")
+    if args.weld_top > 0 and top0 is not None:
+        rep["weld_top"] = weld_seams(top0, args.weld_top, gap=args.weld_gap)
+        say("weld top", rep["weld_top"])
+    if args.top_clear and top0 is not None:
+        rad, extra = floats(args.top_clear)
+        rep["top_clear"] = clear_pokes(top0, body, rad, extra)
+        say("top clear", rep["top_clear"])
     if args.hips:
         z0, z1, clear, rounds = floats(args.hips)
         rep["hips"] = smooth_hips(gar, body, legs, (z0, z1), clear, int(rounds))

@@ -1056,6 +1056,18 @@ fit run on her own body, her head kept on it:
   most, but the neck's base pokes 19 mm through in Jog_Bwd and Jump_Land; the body's weights by the neck
   (`neck=x0,x1,z0`) stretch them 23-44 %; the crest on the body's weights (kept) about 20 %. The straps can only
   pass with a path further from the neck (the dress), not by weights.
+- r8 (art #199): the strap path off the neck. The dress's `--shell-strap-t`/`--shell-strap-x` take any number of
+  stations: over the shoulder's flatter top at |x| 11.6 cm (inner edge 9.6 cm, the neck's base at 7.75), then
+  stations along the cosine of the angle so each back strap runs straight in z down to the crossing (at about 82
+  degrees), past it to x 3.1 cm the other side, under the back panel's lowered peak (`--back-bib` peak 1.215, no
+  `--back-patch`: its V seam was the stitched hook). Off the neck, the crest's weights work: UpperChest 0.9 with the
+  shoulder 0.1 stretches the straps 2.6 % at most (0.8/0.2: 5.2 %, UpperChest 1: 0 % but one vertex 4.4 mm through
+  under the right back strap); the body's weights there still 17.9 %. The top kept the body's split seams as
+  separate vertices whose weights part in motion: `--weld-top 0.0005` welds the coincident pairs whose normals agree
+  (119 on the M8), which also ended the left armpit's 5-6 mm rest poke. The thin cyan lines on the sleeves are the
+  seams already open at rest (about 1300 open edges); `--weld-gap` closes them across (286 on the M8) but pulls the
+  top 9-13 mm into the body in every clip: do not use it as is. `--top-clear radius,extra` pushes the top out over
+  skin through it at rest (none left on the M8 after the weld).
 - Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
   `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
 
