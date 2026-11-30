@@ -1025,6 +1025,16 @@ above it again from Blender's rest matrices.
   seams already open at rest (about 1300 open edges); `--weld-gap` closes them across (286 on the M8) but pulls the
   top 9-13 mm into the body in every clip: do not use it as is. `--top-clear radius,extra` pushes the top out over
   skin through it at rest (none left on the M8 after the weld).
+- r9 (art #199): `--polish bridge,top_rounds,hip_rounds,hip_z0,hip_z1`, last before the export, at rest. The garment
+  and the top carry custom normals (Meshy's, the shell's) that stayed with the old shape after the hips' smoothing:
+  hip_R's dark and light shards were those normals, not folds. The polish flattens the legs' folded faces between
+  hip_z0 and hip_z1 (`unfold`: a face against the skin's normal or at 90 degrees to a neighbour; 28 on the M8, 6
+  left) and gives the hips and the top smooth normals merged over split seams (`smooth_normals`): hip_R reads clean.
+  Two parts are off on the M8 (both 0): the top's unfold (`top_rounds`) warps the stripes into chevrons, since the
+  UVs stay; `bridge` (`bridge_seams`: new faces across the top's open seams, paired in Idle's first frame, no vertex
+  moved) made 271 faces but 130-180 skin vertices then poke 9-13 mm through them in every clip, and the cyan lines
+  at the front armpits stayed: they are holes in the top's near side (dense rays: skin first, the top's far side
+  25-30 cm behind), not the seams it found.
 - Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
   `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
 
