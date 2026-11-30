@@ -85,30 +85,34 @@ stripes' period 10-11 px, navy 4-5 px."""
 [dims.bib_top_z]
 what = "the bib's top edge (front, straight across)"
 between = ["bust", "collarbone"]
-ratio = 0.4891
-cm = 124.09
-tol_cm = 1.0
-note = "the concept's bib top (374 px) by its bust (420) and collarbone (326) rows: 8.9 cm under the collarbone, 1.3 cm under the T-pose armpit, 8.5 cm over the bust row"
+ratio = 0.7713
+cm = 129.0
+note = """r12 (art #199, the engineer's r11 review: "the bib hangs far too low"): re-read on the concept against marks that hold on the hunched M8 in Idle (the crew collar's front, the stripes, the armpit, the trunk's width). The concept: the collar's front 336 px, the bib
+top 372-374: 37 px, 3.5 stripe periods (10-11 px) under the collar, the buckles' sliders just over it. The M8 in Idle's
+first frame (tools/out/s12/idleprobe.py): the collar front 132.4, the front-view armpit about 122.5; the bib rides
+UpperChest, which Idle tips forward, so its top drops 4.4-5.0 cm from rest. 3.5 periods (7.7 cm) under the collar in
+Idle is 124.7, 129.0 at rest (the old 124.1 came out at 119.4 in Idle: 5.9 periods, about 10 stripes in the frames).
+Its height over the armpit cannot hold too: the concept's top is 6.7 cm over its A-pose pit, 14.6 cm under its collar;
+the M8's collar is 9.9 cm over its Idle pit, so the stripe count (the engineer's reading) wins: 2.2 cm over it."""
 
 [dims.bib_top_w]
 what = "the bib's width at its top edge"
 of = "bust_w"
-ratio = 1.0485
-cm = 24.0
-tol_cm = 0.8
-note = "the straps' outer edges flush with its corners, as on the concept (strap_x + strap_w / 2 = 12.0); the M8's chest is 26.5 wide at 120 (T-pose), so the corners stay 1.2 cm inside its sides"
+ratio = 1.2014
+cm = 27.5
+note = """r12 (art #199, the engineer's r11 review: "the bib hangs far too low"): re-read on the concept against marks that hold on the hunched M8 in Idle (the crew collar's front, the stripes, the armpit, the trunk's width). The concept's bib top is 125 px (27 cm) wide,
+the straps on its outer edges, about 0.95 of its trunk at the armpits: a broad panel with only a sliver of shirt beside
+it. The M8's top is 27 cm wide at the Idle armpit row; the corners at +/-13.75 (rest) sit on the chest's front at the
+armpit's front fold. The old 24.0 (straps 1.2 cm inside the chest's sides) read as a narrow strip."""
 
 [dims.bib_bottom_w]
 what = "the bib's width where it meets the waistband"
 of = "waist_w"
-ratio = 1.1892
-cm = 21.5
-tol_cm = 0.8
-note = """TASTE POINT 2 (the bib's outline). The concept's bib widens downwards (105 px at the top, 120 at the band: a
-trapezoid on its straight torso). The M8 is a V: 26.5 wide at 120, 18.1 at the waist. (A) the concept's ratios on
-the M8's band (top 19.8, bottom 22.0): the straps' line then falls 2 cm inward, onto the neck's base, and the corners
-lie inside the chest's flat. (B, the spec's choice) a near rectangle narrowing 2.5 cm downwards (24.0 -> 21.5), the
-straps over the shoulders' slope, the bib's sides parallel to the chest's: reads as the concept's bib on this body."""
+ratio = 1.3274
+cm = 24.0
+note = """r12: the concept's bib meets its band at about 0.97 of
+the band's width (128 of 131 px); on the M8's 24.0 band 24.0 (the old taste point 2's option B narrowed it to 21.5 under a
+24.0 top: the bib's sides now flare 1.75 cm a side from the band to the chest, as the M8's V trunk does)."""
 
 [dims.bib_lean_deg]
 what = "the bib's side-view chord (band to top edge), degrees from vertical; + = top forward"
@@ -132,24 +136,26 @@ tol_cm = 0.3
 [dims.pocket_top_z]
 what = "the bib pocket's top (hem line)"
 between = ["bust", "collarbone"]
-ratio = 0.1598
-cm = 118.36
-tol_cm = 1.0
+ratio = 0.3632
+cm = 121.9
+note = """r12: the concept's pocket hem (402-405 px) lies 30 % of
+the bib's height (100 px, band to top) under its top; on the M8's 23.7 cm bib 7.1 cm under 129.0"""
 
 [dims.pocket_bottom_z]
 what = "the bib pocket's bottom (at its centre; the corners 1 cm higher, a shallow point)"
 between = ["waist", "bust"]
-ratio = 0.1599
-cm = 107.28
-tol_cm = 1.0
+ratio = 0.2024
+cm = 107.7
+note = """r12: the concept's pocket bottom (462 px) is 10 % of
+the bib's height over the band (472); on the M8 2.4 cm over the band's top (105.3)"""
 
 [dims.pocket_w]
 what = "the bib pocket's width, centred"
 of = "bust_w"
-ratio = 0.6553
-cm = 15.0
-tol_cm = 0.6
-note = "the concept's 80 px of a 105-120 px bib (0.7); on the M8's 21.5-24.0 bib 15.0"
+ratio = 0.7208
+cm = 16.5
+note = """r12: the concept's 80 px of its 125-128 px bib (0.64); on the
+M8's 27.5-24.0 bib 16.5. Its hem and sides topstitched in the orange thread, as the bib's border"""
 
 [dims.strap_w]
 what = "a strap's width (front and back)"
@@ -160,22 +166,25 @@ note = "the concept's 20-22 px (4.5 cm) on its chunkier shoulders; 4.0 on the M8
 [dims.strap_x]
 what = "a strap's centre line from the body's centre, front and over the shoulder"
 of = "bust_w"
-ratio = 0.4369
-cm = 10.0
-tol_cm = 0.6
-note = "vertical in front view, as on the concept; the inner edge (8.0) just outside the crew collar (dims_top.neck_w / 2 = 8.0), the neck 11.3 wide at 145"
+ratio = 0.5024
+cm = 11.5
+note = """r12: the straps' outer edges on the bib's top corners (11.5 + 2.0
+= 13.5, the corners 13.75), as on the concept; vertical in front view; the inner edges (9.5) clear the crew collar
+(dims_top.neck_w / 2 = 8.0)"""
 
 [dims.buckle_z]
 what = "the strap buckle's button on the bib (centre), its ring and slider over the bib's top edge"
 between = ["bust", "collarbone"]
-ratio = 0.404
-cm = 122.61
-tol_cm = 0.8
+ratio = 0.6736
+cm = 127.3
+note = """r12: the concept's buckle buttons (380-382 px) 8 px (1.7 cm) under
+the bib's top, the steel sliders just over it; on the M8 1.7 cm under 129.0"""
 
 [dims.buckle_d]
 what = "the buckle button's diameter"
-cm = 1.8
-tol_cm = 0.3
+cm = 2.2
+note = """r12: the concept's buttons are about 10 px (2.2 cm) across, the hardware reads
+clearly at a distance; the old 1.8 read as a dot (the sliders made larger too: clothes_dress --buckle-size)"""
 
 [dims.waistband_top_z]
 what = "the waistband's top (front and back level)"

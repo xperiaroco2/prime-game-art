@@ -1107,6 +1107,15 @@ fit run on her own body, her head kept on it:
   v there (`idle_v=2`) left the upper back's stripes ragged. The body's faces under the top, all but the skin within
   `keep` (2 cm) of an opening, join `body_removed`. The old top's material stays (`ao=0`; a rebake with `ao>0`
   makes the stripes and AO again on the new UVs).
+- r12 (art #199, the engineer on r11: "the bib hangs far too low"): read a panel's heights off the concept against
+  marks that hold in the game's stand, not only at rest. The M8 hunches in Idle: the stiff bib rides UpperChest, which
+  Idle tips forward, so its top drops 4.4-5.0 cm from rest while the crew collar drops 3.4; a bib top matched to the
+  concept's bust and collarbone rows at rest showed about 10 stripes over it in the frames, the concept 3.5.
+  Measure the dressed build in Idle's first frame (the evaluated meshes: the collar's front, the bib top, the stripe
+  periods between, the front-view armpit, the hardware), then set the rest number that lands there. The spec's bib rows now say
+  what they were read against (`specs/dungarees_m8_dims.toml`). The denim pass tells the bib pocket by
+  `clothes_stiff_geom.island_part`: a front island whose top is under 1.2 m or whose area is under 0.035 m2 (the
+  re-read pocket's top is 1.219 m).
 - Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
   `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
 
