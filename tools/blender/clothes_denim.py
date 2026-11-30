@@ -84,22 +84,7 @@ def classify(isl, mw) -> list[str]:
         c = np.array([(mw @ v.co)[:] for f in comp for v in f.verts])
         lo, hi = c.min(0), c.max(0)
         area = sum(f.calc_area() for f in comp)
-        if k == 0:
-            names.append("legs")
-        elif hi[2] < 0.3:
-            names.append("cuff")
-        elif area < 0.003:
-            names.append("patch")
-        elif lo[2] > 1.15:
-            names.append("strap")
-        elif hi[2] < 1.07:
-            names.append("band")
-        elif hi[1] < -0.04 and hi[2] < 1.2:
-            names.append("pocket")
-        elif hi[1] < 0.03:
-            names.append("bib_front")
-        else:
-            names.append("bib_back")
+        names.append(S.island_part(k, lo, hi, area))
     return names
 
 
