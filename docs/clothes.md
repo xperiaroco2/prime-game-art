@@ -1002,6 +1002,17 @@ above it again from Blender's rest matrices.
   UpperChest let the neck's base through by 15-20 mm), smoothed between (`strap_smooth`). `--follow`'s third number
   sinks the followed top inward (its long triangles under the bib reached from the band to the chest and crossed the
   bib in pose: the white shards); `--patch-lift` keeps the back's diamond patch over the panel.
+- r7 (art #199): the plates fitted to the stand. A plate on UpperChest kept the T-pose's shape; in Idle the spine
+  bends below UpperChest, so the bib stood off the belly like a board (lifted lower corners, the top showing behind
+  its side). `--pose-rest Idle` re-solves every re-weighted vertex's rest (the garment's and the followed top's) so
+  that in Idle's first frame it lands where the body's weights put it (`clothes_stiff_geom.rest_at_pose`): Idle
+  looks as with the body's weights, and every frame is still one bone's rigid motion of the new rest (bib, back,
+  band 0.0 mm / 0.0 %). The rest pose itself moves by up to 3 cm: measures taken at rest (the spec probe, the
+  proof's rest) see that shape. The bib on Chest instead of UpperChest gives the same stand, but the straps' fronts
+  slip 7.8 mm and stretch 31 %. The straps' crest on UpperChest (0.8, the clavicle 0.2) stretches them 5.8 % at
+  most, but the neck's base pokes 19 mm through in Jog_Bwd and Jump_Land; the body's weights by the neck
+  (`neck=x0,x1,z0`) stretch them 23-44 %; the crest on the body's weights (kept) about 20 %. The straps can only
+  pass with a path further from the neck (the dress), not by weights.
 - Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
   `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
 

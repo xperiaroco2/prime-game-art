@@ -94,8 +94,8 @@ class Plan(unittest.TestCase):
         cfg = S.parse_config(CFG + ";neck=0.08,0.10,1.36")
         self.assertEqual(cfg["neck"], (0.08, 0.10, 1.36))
         self.assertEqual(S.plan("strap", 0.07, 0.05, 1.42, self.own, cfg), S.top(self.own))
-        self.assertEqual(S.plan("strap", 0.11, 0.05, 1.42, self.own, cfg), S.plan("strap", 0.11, 0.05, 1.42, self.own, self.cfg))
-        self.assertEqual(S.plan("strap", 0.07, -0.05, 1.30, self.own, cfg), S.plan("strap", 0.07, -0.05, 1.30, self.own, self.cfg))
+        for x, y, z in ((0.11, 0.05, 1.42), (0.07, -0.05, 1.30)):   # outside x1, under z0: as without neck=
+            self.assertEqual(S.plan("strap", x, y, z, self.own, cfg), S.plan("strap", x, y, z, self.own, self.cfg))
         with self.assertRaises(ValueError):
             S.parse_config(CFG + ";neck=0.08,0.10")
 
