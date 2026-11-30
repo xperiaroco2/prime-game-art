@@ -534,7 +534,7 @@ def table(spec: dict, meas: dict, tag: str) -> tuple[str, list]:
 
 def table_sheet(rows, tag: str, out: Path) -> Path:
     cv = D.Canvas(1500, 60 + 26 * (len(rows) + 2))
-    cv.text(20, 16, f"SPEC VS {tag}: CM ON HER BODY B13 (ANGLE IN DEG FOR BIB_LEAN)", k=2)
+    cv.text(20, 16, f"SPEC VS {tag}: CM ON THE BODY (ANGLE IN DEG FOR BIB_LEAN)", k=2)
     cols = [20, 360, 500, 580, 720, 880, 980]
     for x, h in zip(cols, ("DIMENSION", "SPEC", "TOL", tag, "DIFF", "WITHIN", "HOW")):
         cv.text(x, 44, h, k=2)
