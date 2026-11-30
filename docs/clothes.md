@@ -921,6 +921,22 @@ above it again from Blender's rest matrices.
   studio sky's ambient and reflections, SSAO, soft shadows, MSAA 4x, the approved lights); the default `studio` is
   the linear review light.
 
+## The dungarees on the M8 avatar (art #199)
+- **The character .blend** for `--char` is the M8 package's GLB imported as is (`chameleon_char` on
+  `CharacterArmature`, the 18 game clips as `Walk_Loop` and so on, the packaged GLB's stray `Icosphere` dropped);
+  the fit's body .blend is the same import with the actions cleared, so the rests match. `clothes_proof.py` finds
+  the clips with or without the `CharacterArmature|` prefix. The clips stay the game's: `--toes-cap= --sole-floor=`.
+- **The slots**: `--slots garment=trousers,top=top,shoes=shoes,hardware=hardware` renames each cloth piece's
+  material to its slot (`clothes_shell.slot_names`) and merges every `buckle_*` metal into one untinted `hardware`
+  material, so a tint of the trousers leaves the buttons alone; the body keeps `chameleon_body_skin` and
+  `chameleon_static_skin` (the game's look swaps them by name). The hardware is cold steel, `--bronze
+  0.66,0.68,0.72,0.9,0.32` (no copper or bronze in new work).
+- **The bib's top**: `--bib-fix hw,top` keeps the bib's half width and top as given under `--planes bones` (the M8's
+  Meshy bib reaches 1.24 m, its spec's 1.241; the mapped top was 1.19). `--waist-z 1.053` and `--waistband
+  0.049,0.006` put the built band at the spec's 100.4 to 105.3 cm.
+- Round r1's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
+  `<raw>/clothes-m8/dress/r1/`.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
