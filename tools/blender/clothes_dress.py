@@ -438,6 +438,9 @@ def main() -> int:
                          "the reference torso (the M8's Meshy bib reaches its spec's top, 1.24 m; mapped: 1.19)")
     ap.add_argument("--back", default="0.03,1.12,0.12,0.03",
                     help="the back panel: least y, apex z, half width at the waist and at the apex (m)")
+    ap.add_argument("--back-fix", default="",
+                    help="art #199 r3: with --planes bones, the back panel as given (--back's four values; a built back "
+                         "bib with half widths near 0: no Meshy back panel or band kept)")
     ap.add_argument("--shell-strap-t", default="-118,20,134",
                     help="the new straps' angles round the shoulder axis: front, shoulder, back (degrees)")
     ap.add_argument("--shell-strap-x", default="0.078,0.10,0.015", help="the new straps' |x| at those angles (m)")
@@ -504,6 +507,18 @@ def main() -> int:
                          "height, the V's tip, half widths at the waist and the top, the V's half width, clearance off "
                          "the body, the stitched border; clothes_top.back_bib; empty: off). The straps' back ends then "
                          "reach --strap-back-below under z_c")
+    ap.add_argument("--front-bib", default="",
+                    help="art #199 r3: the front bib built from code (Meshy's goes): z_top,hw_b,hw_t,off,border (m; its "
+                         "straight top edge, half widths at the waist and the top, clearance off the top, the stitched "
+                         "border); the top is then built first and both bibs clear it (clothes_top.front_bib; '': off)")
+    ap.add_argument("--front-pocket", default="",
+                    help="art #199 r3: the bib pocket on the built front bib: z0,z1,hw,lift,border (m; '': none)")
+    ap.add_argument("--back-patch", default="",
+                    help="art #199 r3: the cross-back's diamond patch, its stitched lower V: z_bot,z_side,hw,width (m; "
+                         "bottom point, side corners' height and half width, the seam strip's width; '': none)")
+    ap.add_argument("--strap-over", default="",
+                    help="art #199 r3: lift,inner,ramp (m): the left back strap lifted this much more within |x| inner "
+                         "of the centre line, eased out over ramp, so it crosses over the right one cleanly ('': off)")
     ap.add_argument("--band-follow", type=float, default=None,
                     help="M2e: after the waistband is built, the top's vertices up to this far over the waist take "
                          "the garment's weights again by their rays' share (clothes_top.follow_panels; unset: off)")
@@ -615,7 +630,8 @@ def main() -> int:
         args.arm_axis = ",".join(f"{v:.4f}" for v in pl["arm_axis"])
         args.bib = args.bib_fix or ",".join(f"{v:.4f}" for v in pl["bib"])
         pl["bib"] = tuple(float(v) for v in args.bib.split(","))
-        args.back = ",".join(f"{v:.4f}" for v in pl["back"])
+        args.back = args.back_fix or ",".join(f"{v:.4f}" for v in pl["back"])  # art #199 r3: or as given
+        pl["back"] = tuple(float(v) for v in args.back.split(","))
         # E1d: the straps' back ends reach strap_back_below under the back panel's apex on every body (the shorter
         # body's straps met over it: a flat bar of shirt and panel under their V)
         args.strap_back_z = pl["back"][1] - args.strap_back_below
@@ -731,9 +747,13 @@ def main() -> int:
             rep["flat_bib"] = TOP.flat_bib(garment, char, args)
         if args.flat_back:  # M2d: the back panel's top one stiff panel (no apex fold), before the top and straps
             rep["flat_back"] = TOP.flat_back(garment, char, args)
-        if args.back_bib:  # M2f: the back bib to the turnaround, before the top (hidden under it) and straps
+        if args.back_bib and not args.front_bib:  # M2f: the back bib, before the top (hidden under it) and straps
             rep["back_bib"] = TOP.back_bib(garment, char, args)
         top, rep["shell"] = TOP.shell(char, arm, garment, args)
+        if args.front_bib:  # art #199 r3: both bibs built over the finished top, clear of it
+            rep["front_bib"] = TOP.front_bib(garment, char, args, over=top)
+            if args.back_bib:
+                rep["back_bib"] = TOP.back_bib(garment, char, args, over=top)
         rep["straps"] = TOP.straps(garment, char, [garment, top], args)
         if args.back_bib:
             rep["back_bib_uv"] = TOP.back_bib_uv(garment, args)
@@ -747,6 +767,8 @@ def main() -> int:
             rep["cuff_ring"] = TOP.cuff_ring(garment, char, shoe_ob, args)
         if args.plain:  # E1h: plain denim texels over the areas whose own texels are wrong
             rep["plain_denim"] = TOP.plain_denim(garment, args)
+        rep["shirt_left"] = TOP.shirt_left(garment)
+        say("shirt texels left", rep["shirt_left"])
         cloth.append(top)
     gname = {g.index: g.name for g in char.vertex_groups}
     # the covered faces
