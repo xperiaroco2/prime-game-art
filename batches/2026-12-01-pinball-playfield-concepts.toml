@@ -1,0 +1,41 @@
+# xperiaroco2/prime-game#1741, the lobby pinball's playfield made fun (the engineer, 2026-12-01, relayed by the
+# director: the pinball redone with research, concept arts scored and picked, a blueprint, then 3D;
+# xperiaroco2/prime-game#507 c7293213555 is the M8 bar). Round 1: four playfield layouts, top-down, one image per
+# concept, medium (exploration). The cabinet stays the approved one (art#399, pick B, no copper); only the field
+# inside it is new. Forms, lights and layout only; no game, film, studio or brand names; no people; no text.
+id = "2026-12-01-pinball-playfield-concepts"
+service = "openai-images"
+purpose = "prime-game#1741: four playfield layout concepts for the lobby pinball (top-down), for a critic's score and the engineer's pick."
+plan = "OpenAI API, prepaid balance (topped up by the engineer, 2026-10-20)"
+terms_url = "https://openai.com/policies/services-agreement/"
+licence = "owned by the customer: OpenAI assigns to the customer all its rights in the Output (OpenAI Services Agreement, section 4.1, read 2026-10-20); no attribution required"
+cost_cap_usd = 1.0
+approved_by = "xperiaroco2 (the engineer)"
+approved_at = "2026-12-01"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/196#issuecomment-6291187194 (the standing permission of 2026-10-20: OpenAI images within a batch's cost_cap_usd); the step: https://github.com/xperiaroco2/prime-game/issues/1741"
+model = "gpt-image-2.5-sunburst"
+quality = "medium"
+
+[defaults]
+size = "1024x1536"
+n = 1
+
+[[items]]
+id = "l1_orbits"
+kind = "generate"
+prompt = "A stylised game-art concept sheet: a pinball playfield seen exactly from above, orthographic, filling the frame top to bottom, for a modern adult-cartoon multiplayer game set on a space station orbiting Earth at night. Clean bold readable shapes, crisp bevels, rich materials, cool and stylish, never childish. The playfield is a long rectangle 72 cm wide and 130 cm long, the two flippers at the bottom, a narrow drain gap between their tips. Its art: the night Earth seen from orbit, dark blue oceans and warm city lights, under smoked glass; dark graphite-teal rails with thin glowing teal edges and cold brushed-steel trims; round insert lights set into the field glowing teal, white and warm amber, some lit, some dark, to show progress. No copper, no text, no letters, no numbers, no logos, no people. LAYOUT 'ORBITS': two smooth orbit lanes sweep up the left and right sides and meet in an arc across the top, so a ball shot into one comes back down the other to the opposite flipper; inside the arc a triangle of three pop bumpers with glowing rings; above the bumpers three short rollover lanes, each with a light; a spinner gate across the left orbit's entrance; in the centre a straight bank of three standup targets with an arrow of lights pointing to it; two triangular slingshots above the flippers; an inlane and an outlane on each side with a small guide post; a launch lane down the right edge."
+
+[[items]]
+id = "l2_dock"
+kind = "generate"
+prompt = "A stylised game-art concept sheet: a pinball playfield seen exactly from above, orthographic, filling the frame top to bottom, for a modern adult-cartoon multiplayer game set on a space station orbiting Earth at night. Clean bold readable shapes, crisp bevels, rich materials, cool and stylish, never childish. The playfield is a long rectangle 72 cm wide and 130 cm long, the two flippers at the bottom, a narrow drain gap between their tips. Its art: the night Earth seen from orbit, dark blue oceans and warm city lights, under smoked glass; dark graphite-teal rails with thin glowing teal edges and cold brushed-steel trims; round insert lights set into the field glowing teal, white and warm amber, some lit, some dark, to show progress. No copper, no text, no letters, no numbers, no logos, no people. LAYOUT 'DOCK': at the top centre a round docking saucer, a shallow lit cup that catches the ball and kicks it back out, framed by a small steel docking ring like a spaceship's hatch, with a ring of lights around it; on its left a bank of three drop targets that sink into the field when hit; on its right a bank of three standup targets; three pop bumpers clustered in the upper right corner; one orbit lane up the left side; two triangular slingshots above the flippers; an inlane and an outlane on each side; a launch lane down the right edge feeding three rollover lanes at the top."
+
+[[items]]
+id = "l3_ramp"
+kind = "generate"
+prompt = "A stylised game-art concept sheet: a pinball playfield seen exactly from above, orthographic, filling the frame top to bottom, for a modern adult-cartoon multiplayer game set on a space station orbiting Earth at night. Clean bold readable shapes, crisp bevels, rich materials, cool and stylish, never childish. The playfield is a long rectangle 72 cm wide and 130 cm long, the two flippers at the bottom, a narrow drain gap between their tips. Its art: the night Earth seen from orbit, dark blue oceans and warm city lights, under smoked glass; dark graphite-teal rails with thin glowing teal edges and cold brushed-steel trims; round insert lights set into the field glowing teal, white and warm amber, some lit, some dark, to show progress. No copper, no text, no letters, no numbers, no logos, no people. LAYOUT 'RAMP': one clear teal-tinted plastic ramp starts left of centre, climbs over the upper field in a curve and returns as a steel wire rail down the right side into the right inlane, casting soft shadows; three pop bumpers in the upper right under the ramp's curve; a bank of three drop targets on the left side; one standup target in the centre between the ramp's mouth and the bumpers; three rollover lanes at the top; two triangular slingshots above the flippers; an inlane and an outlane on each side; a launch lane down the right edge."
+
+[[items]]
+id = "l4_bumpers"
+kind = "generate"
+prompt = "A stylised game-art concept sheet: a pinball playfield seen exactly from above, orthographic, filling the frame top to bottom, for a modern adult-cartoon multiplayer game set on a space station orbiting Earth at night. Clean bold readable shapes, crisp bevels, rich materials, cool and stylish, never childish. The playfield is a long rectangle 72 cm wide and 130 cm long, the two flippers at the bottom, a narrow drain gap between their tips. Its art: the night Earth seen from orbit, dark blue oceans and warm city lights, under smoked glass; dark graphite-teal rails with thin glowing teal edges and cold brushed-steel trims; round insert lights set into the field glowing teal, white and warm amber, some lit, some dark, to show progress. No copper, no text, no letters, no numbers, no logos, no people. LAYOUT 'BUMPER FIELD': five big pop bumpers with glowing rings spread in a W across the upper half like a small constellation, lines of light joining them; three rollover lanes at the very top; a curved top arch; two triangular slingshots above the flippers; a short kickback post in the left outlane with a lit arrow; an inlane and an outlane on each side; a launch lane down the right edge; the lower middle left open, with a big round lit centre medallion of the Earth's horizon."
