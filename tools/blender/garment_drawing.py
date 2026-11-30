@@ -377,9 +377,9 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
         if absent:
             res[k]["absent"] = True   # looked for on the mesh and not there: a failure, never "unmeasured"
     zw = lm["waist"] + 4.5
-    # y < -9 cm kept: the -4 cm window read r5's bib top right (124.1) but made mesh_hardware take the bib itself
-    # for the pocket (r5's try); a built bib's top edge 6-7 cm in front of her still reads 122.9
-    front_pts = [p for p in g.pts if abs(p[0]) < 0.06 and p[1] < -0.09]
+    # y < -4 cm: a built bib's top edge lies 6-7 cm in front of her (r3-r5's -9 cm window read 122.9 under a 124.1
+    # top); mesh_hardware's pocket must then sit on a wider piece, else it took the bib itself for the pocket (r6)
+    front_pts = [p for p in g.pts if abs(p[0]) < 0.06 and p[1] < -0.04]
     side = [p for p in g.pts if 0.12 < abs(p[0]) < 0.15 and p[1] < 0 and p[2] < zw / 100]
     if not front_pts or not side:
         why = f"absent: no '{mesh}' vertex " + ("in front within 6 cm of the centre" if not front_pts else
@@ -500,7 +500,8 @@ def mesh_hardware(spec: dict, probe: dict, bib_top_cm: float, band_cm: float, me
     and disc diameter (S.disc_size); the buckle buttons in front over the band's top + 5 cm, the side buttons over
     6 cm off the centre within 10 cm under to 3 cm over the band's top. The pocket: the triangles of a material
     named '*pocket*', else a piece on the bib's front (centred within 4 cm, 5-25 cm wide, between the band's top and
-    the bib's top, 1 cm slack) that is not the garment's largest piece; None when there is none."""
+    the bib's top, 1 cm slack) that is not the garment's largest piece and lies inside a wider piece's x-z box
+    (its bib: a built bib qualifies itself, r6); None when there is none."""
     hw_max = spec.get("gate2", {}).get("classify", {}).get("hardware_max_verts", 60)
     g = next((m for m in probe["meshes"] if m["name"] == mesh), None)
     res = {"buckle_buttons": [], "side_buttons": [], "pocket": None}
@@ -524,10 +525,14 @@ def mesh_hardware(spec: dict, probe: dict, bib_top_cm: float, band_cm: float, me
         ids = {v for t in g["tris"] if t[3] in mi for v in t[:3]}
         pts, how = [tuple(g["vertices"][i]) for i in ids], f"the '{g['materials'][mi[0]]}' triangles"
     else:
+        def on_wider(p):   # a pocket lies on its bib: inside a wider piece's x-z box (1 cm slack)
+            return any(q is not p and q["hi"][0] - q["lo"][0] > p["hi"][0] - p["lo"][0]
+                       and q["lo"][0] <= p["lo"][0] + 0.01 and q["hi"][0] >= p["hi"][0] - 0.01
+                       and q["lo"][2] <= p["lo"][2] + 0.01 and q["hi"][2] >= p["hi"][2] - 0.01 for q in pieces)
         for p in pieces[1:]:
             w = p["hi"][0] - p["lo"][0]
             if (p["centre"][1] < 0 and abs(p["centre"][0]) < 0.04 and 0.05 <= w <= 0.25
-                    and p["lo"][2] >= band - 0.01 and p["hi"][2] <= bt + 0.01):
+                    and p["lo"][2] >= band - 0.01 and p["hi"][2] <= bt + 0.01 and on_wider(p)):
                 pts, how = p["pts"], f"a {p['verts']}-vertex piece on the bib"
                 break
     if pts:

@@ -319,6 +319,17 @@ class HardwareTest(unittest.TestCase):
         none = GD.mesh_hardware(spec, {"meshes": [mesh([bib])]}, 112.0, 93.0)
         self.assertEqual((none["buckle_buttons"], none["side_buttons"], none["pocket"]), ([], [], None))
 
+    def test_built_bib_is_not_its_pocket(self):
+        # r6: the legs the largest piece, the built bib a smaller one that fits the pocket's window too
+        legs = (*panel(-0.2, 0.2, -0.1, 0.2, 1.0, n=8), 0)
+        bib = (*panel(-0.12, 0.12, -0.11, 1.04, 1.24), 0)
+        pocket = (*panel(-0.075, 0.075, -0.115, 1.07, 1.18, n=3), 0)
+        hw = GD.mesh_hardware({}, {"meshes": [mesh([legs, bib, pocket], ("cloth",))]}, 124.1, 105.4)
+        self.assertAlmostEqual(hw["pocket"]["w"], 0.15, places=6)
+        self.assertAlmostEqual(hw["pocket"]["top"], 1.18, places=6)
+        alone = GD.mesh_hardware({}, {"meshes": [mesh([legs, bib], ("cloth",))]}, 124.1, 105.4)
+        self.assertIsNone(alone["pocket"])
+
     def test_pocket_by_material(self):
         bib = (*panel(-0.11, 0.11, -0.12, 0.92, 1.12), 0)
         pocket = (*panel(-0.06, 0.06, -0.12, 1.0, 1.06, n=2), 1)
