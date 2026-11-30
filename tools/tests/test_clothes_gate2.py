@@ -341,5 +341,28 @@ class HardwareTest(unittest.TestCase):
         self.assertEqual([r[5] for r in rows], [False, None])
 
 
+
+class BandTopTest(unittest.TestCase):
+    """measure_build's band top (r5): a built band cinched at its top is read on its own piece, not the legs."""
+
+    def piece(self, pts):
+        return {"pts": pts, "pts_set": set(pts), "lo": tuple(min(p[k] for p in pts) for k in range(3)),
+                "hi": tuple(max(p[k] for p in pts) for k in range(3))}
+
+    def test_band_piece(self) -> None:
+        legs = self.piece([(0.13, -0.05, 0.2), (0.13, -0.05, 1.01)])
+        band = self.piece([(0.125, -0.02, 1.001), (0.11, -0.05, 1.054)])
+        side = [(0.13, -0.05, 1.01), (0.125, -0.02, 1.001)]
+        z, how = GD.band_top([legs, band], side, 110.2)
+        self.assertAlmostEqual(z, 105.4)
+        self.assertIn("separate band piece", how)
+
+    def test_fused_falls_back(self) -> None:
+        legs = self.piece([(0.13, -0.05, 0.2), (0.13, -0.05, 1.01)])
+        z, how = GD.band_top([legs], [(0.13, -0.05, 1.01)], 110.2)
+        self.assertAlmostEqual(z, 101.0)
+        self.assertIn("highest garment vertex", how)
+
+
 if __name__ == "__main__":
     unittest.main()

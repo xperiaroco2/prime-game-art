@@ -1016,8 +1016,28 @@ fit run on her own body, her head kept on it:
 - **The turn-up's fold is the hem's opening** (r3): the built cuff ring is closed, so its lowest point per station
   goes on the garment as `hem_openings` and `clothes_open.opening_points` adds it; r2's 24.8 mm "poke" in every clip
   was the bare ankle under the turn-up, 9 cm from the only boundary (the leg's cut inside the ring).
-- Rounds r1 and r2's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
-  `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/` and `<raw>/clothes-m8/dress/r3/`.
+- **One denim made in code** (r4, `tools/blender/clothes_denim.py` on the dressed .blend, numpy maths in
+  `clothes_denim_tex.py`): a fresh UV at one texel scale, the texels' rest positions baked, and the colour computed
+  per texel in 3D (twill, slubs, fibre, fade, the orange stitching along the built pieces' edges and the legs'
+  outseams). The M8's colour is `--denim 0.118,0.153,0.220` (Godot's legs then read the concept's 45, 56, 74).
+- **The denim pass's r5 fixes**:
+  - the twill's moire: `--weft-share 0.07` (r4's 0.16 drew wavy bands in close-ups), `--pitch 0.003`, the roughness
+    swing 0.02. The GLB's sampler is LINEAR_MIPMAP_LINEAR and the extracted textures get mipmaps, but Godot's glTF
+    import gives every material `texture_filter` 3 (linear with mipmaps, not anisotropic; checked with a run-time
+    `GLTFDocument` load), so the game should set the trousers' material to `LINEAR_WITH_MIPMAPS_ANISOTROPIC`;
+  - `--panels`: the built bibs' side columns Taubin-smoothed (`smooth_points`; their rows followed the body's bumps,
+    up to 37 mm of zigzag at the lower corner) and kept 2 mm off the top;
+  - `--tuck`: the legs' top under the band pushed 2 mm inside it (they stood 1-3 mm outside its lower edge);
+  - `--follow`: the top's vertices under the bibs and the band take the panel's skin weights, ramped in from the rim;
+    `limit_influences`: every mesh cut to 4 bones a vertex before the export, so Blender's checks deform as Godot does;
+  - the normal map: a built panel's texels flat, every other one's tilt at most `--max-tilt` 50 degrees (`tame_normals`;
+    18,256 panel texels were steeper);
+  - stitching: a crease counts within `--lip` of the rim (the back panel's fold lies up to 3 cm in), crease chains
+    shorter than `--min-crease` 5 cm dropped; `--cuff-light 1.5` lights the turn-ups' outside;
+  - `garment_drawing.measure_build`: the bib widths over the front's whole half (y < -0.5 cm: a built bib wraps the
+    chest's flanks), the band's top from its own separate piece (`band_top`; r3 and r4 read the legs' top, 101.3).
+- Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
+  `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the

@@ -8,6 +8,11 @@ What it does to the `garment` object's `trousers` faces (clothes_dress.py's outp
    band, the straps, the pocket, the back patch, the front and back bibs.
 2. --hips: the legs' vertices in a band below the waistband smoothed (Taubin) and kept --hip-clear off the body,
    so Meshy's crumpled folds there meet the built band cleanly; the Meshy normal map fades out there too.
+2b. --panels (r5): the built bibs' side columns smoothed (their rows followed the body's bumps and drew a jagged
+   edge with slivers of the top beside it) and kept off the top; --tuck: the legs' top under the band pushed inside
+   the band (they stood 1-3 mm outside its lower edge: a thin light line and a dark ridge at the hips).
+2c. --follow (r5): the top's vertices under the bibs and the band take the panel's skin weights (blended in from the
+   panel's rim), so the striped top moves with the panel over it and no longer shows through it in the clips.
 3. --button: every hardware island this wide (a button) scaled to the spec's diameter.
 4. A fresh UV (smart project, one texel scale), then three Cycles bakes on it at the rest pose: the texels' 3D
    position, their part, and the normal map (Meshy's map through the old UV, its strength per part: the legs and
@@ -143,6 +148,172 @@ def smooth_hips(gar, body, legs, zr, clear, rounds) -> dict:
     return {"moved": moved, "pushed_out": pushed, "most_mm": round(most * 1000, 1)}
 
 
+def _world_tree(objs):
+    co, pl = [], []
+    for o in objs:
+        k = len(co)
+        co += [o.matrix_world @ v.co for v in o.data.vertices]
+        pl += [tuple(i + k for i in p.vertices) for p in o.data.polygons]
+    return BVHTree.FromPolygons(co, pl)
+
+
+def smooth_panels(gar, comps, under, clear, rounds, xr, ztop) -> dict:
+    """Each built panel's (comps: name -> face indices) vertices Taubin-smoothed with a weight rising from |x| xr[0]
+    to xr[1] (the plain middle and the pocket stay) and fading out above ztop (the buckles); a boundary vertex moves
+    along the rim only (its rim neighbours); then any closer than `clear` to the objects under it pushed out."""
+    me = gar.data
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+    tree = _world_tree(under)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    rep = {}
+    for name, faces in comps.items():
+        fs = set(faces)
+        vs = sorted({v.index for fi in faces for v in bm.faces[fi].verts})
+        at = {v: i for i, v in enumerate(vs)}
+        rim = {v.index for fi in faces for e in bm.faces[fi].edges
+               if sum(g.index in fs for g in e.link_faces) == 1 for v in e.verts}
+        nbrs = []
+        for v in vs:
+            bv = bm.verts[v]
+            es = [e for e in bv.link_edges if any(g.index in fs for g in e.link_faces)]
+            if v in rim:
+                es = [e for e in es if sum(g.index in fs for g in e.link_faces) == 1]
+            nbrs.append(np.array([at[e.other_vert(bv).index] for e in es], dtype=int))
+        co = np.array([(mw @ bm.verts[v].co)[:] for v in vs])
+        t = np.clip((np.abs(co[:, 0]) - xr[0]) / (xr[1] - xr[0]), 0.0, 1.0)
+        w = t * t * (3 - 2 * t) * np.clip((ztop - co[:, 2]) / 0.01, 0.0, 1.0)
+        new = D.smooth_points(co, nbrs, w, rounds)
+        pushed = 0
+        for i, v in enumerate(vs):
+            p = Vector(new[i])
+            loc, nor, _f, d = tree.find_nearest(p)
+            if loc is None or d > 0.03:
+                continue
+            if (Vector(co[i]) - loc).dot(nor) < 0:  # the top's inner face: its outside is where the panel was
+                nor = -nor
+            if (p - loc).dot(nor) < clear:
+                p = loc + nor * clear
+                pushed += 1
+            bm.verts[v].co = mi @ p
+        mv = np.linalg.norm(np.array([(mw @ bm.verts[v].co)[:] for v in vs]) - co, axis=1)
+        rep[name] = {"verts": len(vs), "pushed_out": pushed, "most_mm": round(float(mv.max()) * 1000, 1),
+                     "smooth_most_mm": round(float(np.linalg.norm(new - co, axis=1).max()) * 1000, 1)}
+    bm.to_mesh(me)
+    bm.free()
+    return rep
+
+
+def tuck_legs(gar, legs, bands, depth, below, reach=0.008) -> dict:
+    """The legs' vertices from `below` m under the band's lowest point up and within `reach` m of the band, pushed to
+    `depth` m inside the band (along its nearest face's normal turned away from the trunk's axis; under the band's
+    edge the push fades in over `below`)."""
+    me = gar.data
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    vs, ps = [], []
+    for fi in bands:
+        k = len(vs)
+        vs += [mw @ v.co for v in bm.faces[fi].verts]
+        ps.append(tuple(range(k, k + len(bm.faces[fi].verts))))
+    tree = BVHTree.FromPolygons(vs, ps)
+    zb = min(v.z for v in vs)
+    moved, most = 0, 0.0
+    for v in {v for fi in legs for v in bm.faces[fi].verts}:
+        p = mw @ v.co
+        if p.z < zb - below:
+            continue
+        loc, nor, _f, d = tree.find_nearest(p)
+        if loc is None or d > reach:
+            continue
+        out_ = Vector((p.x, p.y, 0.0))
+        if nor.dot(out_) < 0:  # the band's inner lip: its outside is away from the trunk's axis
+            nor = -nor
+        s = (p - loc).dot(nor)
+        if s > -depth:
+            ramp = min(1.0, (p.z - (zb - below)) / below)
+            q = p + nor * (-depth - s) * ramp
+            most = max(most, (q - p).length)
+            v.co = mi @ q
+            moved += 1
+    bm.to_mesh(me)
+    bm.free()
+    return {"band_low_z": round(zb, 4), "moved": moved, "most_mm": round(most * 1000, 1)}
+
+
+def follow_panels(top, gar, faces, ramp, depth) -> dict:
+    """The top's vertices under the panel faces take the skin weights of their nearest panel vertex: fully at ramp m
+    and more inside the panel's rim, none at the rim, none deeper than depth m under it (+ a 1 cm fade); at most 4
+    bones each, normalised. The top kept the body's weights and poked through the stiff bib in Idle (r4/r5 shards)."""
+    mw, tw = gar.matrix_world, top.matrix_world
+    me = gar.data
+    fs = set(faces)
+    pv = sorted({i for fi in faces for i in me.polygons[fi].vertices})
+    edges = {}
+    for fi in faces:
+        for ek in me.polygons[fi].edge_keys:
+            edges[ek] = edges.get(ek, 0) + 1
+    rimv = {i for ek, c in edges.items() if c == 1 for i in ek}
+    kd, kr = KDTree(len(pv)), KDTree(max(1, len(rimv)))
+    for k, i in enumerate(pv):
+        kd.insert(mw @ me.vertices[i].co, k)
+    for i in rimv:
+        kr.insert(mw @ me.vertices[i].co, i)
+    kd.balance()
+    kr.balance()
+    gnames = {g.index: g.name for g in gar.vertex_groups}
+    tg = {g.name: g for g in top.vertex_groups}
+    changed, full = 0, 0
+    for v in top.data.vertices:
+        p = tw @ v.co
+        co, k, d = kd.find(p)
+        if co is None or d > depth + 0.01:
+            continue
+        _c, _i, dr = kr.find(co)
+        t = min(1.0, (dr or 0.0) / ramp) * min(1.0, max(0.0, (depth + 0.01 - d) / 0.01))
+        if t <= 0:
+            continue
+        w = {top.vertex_groups[g.group].name: g.weight * (1 - t) for g in v.groups}
+        for g in me.vertices[pv[k]].groups:
+            n = gnames[g.group]
+            w[n] = w.get(n, 0.0) + g.weight * t
+        best = sorted(((x, n) for n, x in w.items() if x > 1e-4), reverse=True)[:4]
+        tot = sum(x for x, _n in best) or 1.0
+        for g in list(v.groups):
+            top.vertex_groups[g.group].remove([v.index])
+        for x, n in best:
+            if n not in tg:
+                tg[n] = top.vertex_groups.new(name=n)
+            tg[n].add([v.index], x / tot, "REPLACE")
+        changed += 1
+        full += t >= 1.0
+    return {"faces": len(fs), "top_verts": changed, "full": int(full)}
+
+
+def limit_influences(obj, most: int = 4) -> int:
+    """Each vertex's skin weights cut to its `most` largest, normalised, as the GLB carries them (the exporter keeps
+    4): Blender then deforms the mesh as Godot does. Returns the vertices cut (r5: the bib bent differently in
+    Godot than in the Blender checks)."""
+    cut = 0
+    for v in obj.data.vertices:
+        gs = sorted(((g.weight, g.group) for g in v.groups if g.weight > 0), reverse=True)
+        if len(gs) <= most:
+            continue
+        keep = gs[:most]
+        tot = sum(w for w, _g in keep) or 1.0
+        for w, g in gs[most:]:
+            obj.vertex_groups[g].remove([v.index])
+        for w, g in keep:
+            obj.vertex_groups[g].add([v.index], w / tot, "REPLACE")
+        cut += 1
+    return cut
+
+
 def resize_buttons(gar, hw: int, span, to: float) -> dict:
     """Every hardware island whose widest span is within span (m) scaled about its centre to `to` wide."""
     bm = bmesh.new()
@@ -185,9 +356,11 @@ def pixels(img) -> np.ndarray:
     return a.reshape(img.size[1], img.size[0], 4)
 
 
-def edge_samples(bm, comp, mw, kind: str, crease_deg: float, step: float, lip: float = 0.013):
-    """The stitch lines' source of one island: its boundary edges and its creases sharper than crease_deg, as dense
-    points with their arc lengths; a band's or a turn-up's only where they run round (not up)."""
+def edge_samples(bm, comp, mw, kind: str, crease_deg: float, step: float, lip: float = 0.013,
+                 min_crease: float = 0.0):
+    """The stitch lines' source of one island: its boundary edges and its creases sharper than crease_deg within lip
+    of the rim, as dense points with their arc lengths; a band's or a turn-up's only where they run round (not up); a
+    crease chain shorter than min_crease m dropped (r4/f: a stitched hairpin at the back panel's bottom centre)."""
     fs = {f.index for f in comp}
     rim = KDTree(sum(1 for f in comp for e in f.edges if sum(g.index in fs for g in e.link_faces) == 1) * 2 + 1)
     for f in comp:
@@ -196,7 +369,7 @@ def edge_samples(bm, comp, mw, kind: str, crease_deg: float, step: float, lip: f
                 for v in e.verts:
                     rim.insert(mw @ v.co, v.index)
     rim.balance()
-    sel = []
+    sel, creased = [], set()
     for f in comp:
         for e in f.edges:
             inner = [g for g in e.link_faces if g.index in fs]
@@ -212,9 +385,13 @@ def edge_samples(bm, comp, mw, kind: str, crease_deg: float, step: float, lip: f
             if kind in ("band", "cuff") and abs(a.z - b.z) > 0.5 * (a - b).length:
                 continue
             sel.append((e.verts[0].index, e.verts[1].index))
+            if len(inner) == 2:
+                creased.add(tuple(sorted(sel[-1])))
     sel = list(set(tuple(sorted(x)) for x in sel))
+    rim_e = [x for x in sel if x not in creased]
     pts, arcs = [], []
-    for ch in D.chains(sel):
+    for ch in D.chains(rim_e) + [c for c in D.chains(sorted(creased)) if D.chain_length(
+            np.array([(mw @ bm.verts[i].co)[:] for i in c])) >= min_crease]:
         q = np.array([(mw @ bm.verts[i].co)[:] for i in ch])
         s_pts, s_arc = D.sample_chain(q, step)
         pts.append(s_pts)
@@ -233,14 +410,32 @@ def main() -> int:
     ap.add_argument("--denim", default="0.157,0.192,0.259", help="the denim's albedo median (sRGB)")
     ap.add_argument("--weft", default="0.62,0.66,0.72", help="the twill's weft colour (sRGB)")
     ap.add_argument("--light-denim", default="0.50,0.57,0.66", help="the turn-ups' inside: the denim's back (sRGB)")
-    ap.add_argument("--pitch", type=float, default=0.0025, help="the twill's line spacing along TWILL_DIR (m)")
+    ap.add_argument("--weft-share", type=float, default=0.07,
+                    help="the twill's weft show in the albedo (r4's 0.16 drew moire bands)")
+    ap.add_argument("--cuff-light", type=float, default=1.0,
+                    help="the turn-ups' outside: a linear gain over the denim (r5: the concept's turn-ups read lighter "
+                         "than the legs; 1: the one denim)")
+    ap.add_argument("--panels", default="0.075,0.10,1.215,0.002,12",
+                    help="the built bibs' smoothing: |x| from (weight 0), |x| full, z top (fades out above), "
+                         "clearance off the top (m), rounds; empty: off")
+    ap.add_argument("--tuck", default="0.002,0.006",
+                    help="the legs under the band: depth inside it, the fade under its lower edge (m); empty: off")
+    ap.add_argument("--follow", default="0.015,0.02",
+                    help="the top under the bibs and the band takes their weights: the ramp in from the rim, the "
+                         "depth under the panel (m); empty: off")
+    ap.add_argument("--lip", default="0.013,bib_back=0.03",
+                    help="a crease counts as a stitched edge within this of the rim (m), per part with part=m")
+    ap.add_argument("--min-crease", type=float, default=0.05, help="a stitched crease chain at least this long (m)")
+    ap.add_argument("--max-tilt", type=float, default=50.0,
+                    help="the normal map's steepest tilt (deg); the built panels' texels flat (r5: white shards)")
+    ap.add_argument("--pitch", type=float, default=0.003, help="the twill's line spacing along TWILL_DIR (m)")
     ap.add_argument("--stitch-colour", default="0.78,0.48,0.22")
     ap.add_argument("--stitch", default="0.0045,0.0014,0.0032,0.0018",
                     help="the edges' stitching: offset from the edge, width, dash, gap (m)")
     ap.add_argument("--outseam", default="-0.004,0.0014",
                     help="the legs' outseam row: offset around the leg (m, -: toward the front), width (m)")
     ap.add_argument("--crease", type=float, default=45.0, help="an island's fold this sharp (deg) is an edge too")
-    ap.add_argument("--rough", default="0.88,0.04,0.72", help="the denim's roughness, its twill swing, the thread's")
+    ap.add_argument("--rough", default="0.88,0.02,0.72", help="the denim's roughness, its twill swing, the thread's")
     ap.add_argument("--normal", default="legs=1,cuff_out=0.6,cuff_in=0.6",
                     help="the Meshy normal map's strength per part (the rest flat)")
     ap.add_argument("--hips", default="0.87,0.94,0.005,16",
@@ -281,6 +476,38 @@ def main() -> int:
         a, b, to = floats(args.button)
         rep["buttons"] = resize_buttons(gar, hw[0], (a, b), to)
         say("buttons", rep["buttons"])
+    if args.panels or args.tuck:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        isl = [[f.index for f in c] for c in islands(bm, ti)]  # indices: the faces die with the bmesh
+        bm.free()
+        if args.tuck:
+            dep, bel = floats(args.tuck)
+            bands = [fi for c, k in zip(isl, kinds) if k == "band" for fi in c]
+            rep["tuck"] = tuck_legs(gar, isl[0], bands, dep, bel)
+            say("tuck", rep["tuck"])
+        if args.panels:
+            xa, xb, zt, cl, rr = floats(args.panels)
+            under = [o for o in (bpy.data.objects.get("top"),) if o is not None]
+            comps = {f"{k}{i}": c for i, (c, k) in enumerate(zip(isl, kinds))
+                     if k.startswith("bib")}
+            rep["panels"] = smooth_panels(gar, comps, under, cl, int(rr), (xa, xb), zt)
+            say("panels", rep["panels"])
+    top = bpy.data.objects.get("top")
+    rep["influences_cut"] = {o.name: limit_influences(o) for o in (gar, top, bpy.data.objects.get("shoes")) if o}
+    say("influences cut to 4", rep["influences_cut"])
+    if args.follow and top is not None:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        isl = [[f.index for f in c] for c in islands(bm, ti)]
+        bm.free()
+        ramp, depth = floats(args.follow)
+        rep["follow"] = {k: follow_panels(top, gar, c, ramp, depth) for k, c in zip(kinds, isl)
+                         if k in ("bib_front", "bib_back")}
+        rep["follow"]["band"] = follow_panels(top, gar, [fi for c, k in zip(isl, kinds) if k == "band" for fi in c],
+                                              ramp, depth)
+        say("follow", rep["follow"])
 
     # per face: island index, part code, the normal map's strength
     bm = bmesh.new()
@@ -419,10 +646,13 @@ def main() -> int:
     part = np.rint(pm[:, 1]).astype(int)
     idx = np.nonzero(valid)[0]
     col = np.zeros((n * n, 3))
-    col[idx] = D.denim(pos[idx], floats(args.denim), floats(args.weft), args.pitch)
+    col[idx] = D.denim(pos[idx], floats(args.denim), floats(args.weft), args.pitch, weft=args.weft_share)
     inn = idx[part[idx] == PARTS.index("cuff_in")]
     if len(inn):
-        col[inn] = D.denim(pos[inn], floats(args.light_denim), floats(args.weft), args.pitch, weft=0.15)
+        col[inn] = D.denim(pos[inn], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share)
+    cout = idx[part[idx] == PARTS.index("cuff_out")]
+    if len(cout):
+        col[cout] *= args.cuff_light
     off, width, dash, gap = floats(args.stitch)
     cov = np.zeros(n * n)
     bm = bmesh.new()
@@ -433,7 +663,9 @@ def main() -> int:
     for k, (comp, kind) in enumerate(zip(isl, kinds)):
         if kind == "legs":
             continue
-        pts, arc = edge_samples(bm, comp, mw, kind, args.crease, texel * 0.5)
+        lips = dict(kv.split("=") for kv in args.lip.split(",")[1:])
+        pts, arc = edge_samples(bm, comp, mw, kind, args.crease, texel * 0.5,
+                                float(lips.get(kind, args.lip.split(",")[0])), args.min_crease)
         lines[f"{k}:{kind}"] = round(float(arc.max()) if len(arc) else 0.0, 3)
         sel = idx[isl_id[idx] == k]
         if not len(pts) or not len(sel):
@@ -500,6 +732,10 @@ def main() -> int:
     alb = save(f"{args.name}_denim_albedo", srgb, "sRGB")
     rgh = save(f"{args.name}_denim_roughness", rough_img, "Non-Color")
     nrm_px = pixels(img_nrm)[..., :3]
+    nrm_px, rep["normal_fix"] = D.tame_normals(nrm_px.reshape(-1, 3), valid, np.array(
+        [strength.get(PARTS[k], 0.0) if 0 <= k < len(PARTS) else 1.0 for k in part]) <= 0.0, args.max_tilt)
+    nrm_px = nrm_px.reshape(n, n, 3)
+    say("normal fix", rep["normal_fix"])
     nrm = save(f"{args.name}_denim_normal_map", T.fill(nrm_px.copy(), mask), "Non-Color")
 
     # 7. the new UV becomes UVMap (the hardware keeps its own), the material

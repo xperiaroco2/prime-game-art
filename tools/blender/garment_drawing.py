@@ -348,6 +348,21 @@ def _piece_height(pieces: list[dict], q, max_h_cm: float = 15.0):
     return None
 
 
+def band_top(pieces: list[dict], side: list, zw_cm: float, max_h_cm: float = 15.0) -> tuple[float, str]:
+    """The waistband's top (cm) and how it was found: the top of the separate piece (no taller than max_h_cm, under
+    zw_cm) holding a vertex of side (the garment 12-15 cm off the centre in front, under her waist + 4.5 cm), else
+    side's highest vertex. A built band is cinched narrower at its top than 12 cm off the centre, so side's highest
+    vertex was the legs' top under it (r3/r4 read 101.3 for a band built up to 105.4)."""
+    best = None
+    for p in pieces:
+        h = (p["hi"][2] - p["lo"][2]) * 100
+        if h <= max_h_cm and p["hi"][2] * 100 < zw_cm and any(q in p["pts_set"] for q in side):
+            best = p["hi"][2] * 100 if best is None else max(best, p["hi"][2] * 100)
+    if best is not None:
+        return best, "top of the separate band piece holding the garment 12-15 cm off the centre, in front"
+    return _top(side) * 100, "highest garment vertex 12-15 cm off the centre, in front, under her waist + 4.5 cm"
+
+
 def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5, mesh: str = "garment",
                   shoes: str = "shoes") -> dict:
     """Each spec dimension measured on the dressed character's meshes (cm), or None with the reason; a part looked
@@ -374,10 +389,16 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
     put("bib_top_z", bt, "highest garment vertex within 6 cm of the centre front")
 
     def width(z, back=False):
-        pts = [q for q in g.at(z / 100) if (q[1] > 0.02 if back else q[1] < -0.07) and abs(q[0]) < 0.16]
+        # the front's whole half (y < -0.5 cm): a built bib wraps the chest's flanks back to y -1 to -4 cm, and the
+        # old cut at y -7 cm read r3's 24 cm bib as 20.9 / 14.5 (r5)
+        pts = [q for q in g.at(z / 100) if (q[1] > 0.02 if back else q[1] < -0.005) and abs(q[0]) < 0.16]
         return _span(pts) * 100 if pts else None
     put("bib_top_w", width(bt - 1.5), "front garment section 1.5 cm under the bib top (straps included)")
-    band = _top(side) * 100
+    gm = next((m for m in probe["meshes"] if m["name"] == mesh), None)
+    pieces = S.mesh_pieces(gm) if gm else []
+    for p in pieces:
+        p["pts_set"] = set(p["pts"])
+    band, band_how = band_top(pieces, side, zw)
     put("bib_bottom_w", width(band + 2.5), "front garment section 2.5 cm over the band's top")
 
     def centre(z, back=False):
@@ -419,11 +440,7 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
         absent=not bb)
     put("buckle_d", sum(b["d"] for b in bb) / len(bb) * 100 if bb else None, how + ": mean disc diameter",
         absent=not bb)
-    put("waistband_top_z", band, "highest garment vertex 12-15 cm off the centre, in front, under her waist + 4.5 cm")
-    gm = next((m for m in probe["meshes"] if m["name"] == mesh), None)
-    pieces = S.mesh_pieces(gm) if gm else []
-    for p in pieces:
-        p["pts_set"] = set(p["pts"])
+    put("waistband_top_z", band, band_how)
     bh = _piece_height(pieces, max(side, key=lambda q: q[2]))
     put("waistband_h", bh, "the height of the separate piece holding the band's top" if bh is not None else
         "absent: the band's top is on no separate piece 15 cm tall or less", absent=bh is None)

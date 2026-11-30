@@ -65,9 +65,9 @@ def twill(p: np.ndarray, pitch: float) -> np.ndarray:
 
 
 def denim(p: np.ndarray, base_srgb, weft_srgb, pitch: float = 0.0025, seed: int = 7,
-          weft: float = 0.16, slub: float = 0.10, fibre: float = 0.07, fade: float = 0.10) -> np.ndarray:
+          weft: float = 0.07, slub: float = 0.10, fibre: float = 0.07, fade: float = 0.10) -> np.ndarray:
     """The denim's linear colour (n x 3) at points p (n x 3, m): the base blue with the twill's lighter weft lines
-    (weft share), vertical warp slubs, fibre noise and a slow fade; its median is the base colour."""
+    (weft share: r4's 0.16 drew moire bands in close-ups, r5 0.07), vertical warp slubs, fibre noise and a slow fade; its median is the base colour."""
     base, wcol = to_linear(base_srgb), to_linear(weft_srgb)
     t = twill(p, pitch)[:, None]
     col = base * (1 - weft * t) + wcol * weft * t
@@ -76,6 +76,50 @@ def denim(p: np.ndarray, base_srgb, weft_srgb, pitch: float = 0.0025, seed: int 
     g = value_noise(p, 0.12, seed + 2)
     col = col * (1 + slub * (s - 0.5))[:, None] * (1 + fibre * (n - 0.5))[:, None] * (1 + fade * (g - 0.5))[:, None]
     return col * (base / np.maximum(np.median(col, axis=0), 1e-9))
+
+
+def tame_normals(rgb: np.ndarray, valid: np.ndarray, flat: np.ndarray, max_tilt_deg: float):
+    """A baked tangent-space normal map's texels (n x 3, 0..1) with the flat ones' (flat: a built panel's, whose
+    strength is 0) set to straight up and every other tilted more than max_tilt_deg brought back to it (r5: a bake's
+    stray texels on the bib drew white specular shards). Returns the texels and the counts."""
+    n = np.asarray(rgb, dtype=np.float64) * 2 - 1
+    out = n.copy()
+    f = valid & flat
+    out[f] = (0.0, 0.0, 1.0)
+    cz = math.cos(math.radians(max_tilt_deg))
+    ln = np.linalg.norm(out, axis=1)
+    ln[ln < 1e-9] = 1.0
+    u = out / ln[:, None]
+    steep = valid & ~flat & (u[:, 2] < cz)
+    xy = u[steep, :2]
+    r = np.linalg.norm(xy, axis=1)
+    r[r < 1e-9] = 1.0
+    sz = math.sin(math.radians(max_tilt_deg))
+    u[steep] = np.column_stack([xy / r[:, None] * sz, np.full(len(xy), cz)])
+    out[valid & ~flat] = u[valid & ~flat]
+    bad = valid & flat & (n[:, 2] < cz)
+    return ((out + 1) / 2).astype(np.float32), {"flat": int(f.sum()), "flat_were_steep": int(bad.sum()),
+                                                "clamped": int(steep.sum())}
+
+
+def chain_length(q: np.ndarray) -> float:
+    """A polyline's length (m), points n x 3."""
+    q = np.asarray(q, dtype=np.float64)
+    return float(np.linalg.norm(np.diff(q, axis=0), axis=1).sum()) if len(q) > 1 else 0.0
+
+
+def smooth_points(co: np.ndarray, nbrs: list, w: np.ndarray, rounds: int, lam: float = 0.5,
+                  mu: float = -0.53) -> np.ndarray:
+    """Taubin smoothing (no shrink) of points co (n x 3): each round moves every point toward its neighbours' mean
+    (nbrs: one index array per point; an empty one keeps it) by lam then mu, scaled by its weight w (0: pinned). r5:
+    a built bib's side rows followed the body's bumps row by row and drew a jagged edge."""
+    co = np.array(co, dtype=np.float64)
+    w = np.asarray(w, dtype=np.float64)[:, None]
+    for _ in range(rounds):
+        for f in (lam, mu):
+            avg = np.array([co[nb].mean(axis=0) if len(nb) else co[i] for i, nb in enumerate(nbrs)])
+            co = co + (avg - co) * f * w
+    return co
 
 
 def chains(edges: list[tuple[int, int]]) -> list[list[int]]:
