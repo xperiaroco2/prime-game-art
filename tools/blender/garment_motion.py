@@ -99,7 +99,6 @@ def main() -> int:
     rep = {"blend": cfg["blend"], "blend_sha256": G.file_sha256(cfg["blend"]), "pieces": [
         {"verts": n, "class": c, "z_max": round(s[0], 4), "y": [round(s[1], 4), round(s[2], 4)]}
         for n, c, s in zip(sizes, classes, spans)], "parts": {}, "clips": {}}
-    parts = {name: select(co0, cls_of_vert, p) for name, p in cfg["parts"].items()}
     # the reference the motion is measured from: her rest (the T-pose) or a clip's first frame (the stand the game
     # shows: from the T-pose to arms down every panel and strap moves, which is no fault of the garment)
     ref, sc = co0, bpy.context.scene
@@ -114,6 +113,11 @@ def main() -> int:
         rep["reference"] = f"{rc} frame {int(round(act.frame_range[0]))}"
     else:
         rep["reference"] = "rest"
+    # a part with select_in = "reference" is cut out of the stand, not the rest (art #199 r12: the stiff pass
+    # re-solves the plates' rest for the stand, which lifted the bib's hinge row 1-3 cm over the band at rest:
+    # the rest box took that join in, and the join's ramp read as a 12-33 mm fold of the bib)
+    parts = {name: select(ref if p.get("select_in") == "reference" else co0, cls_of_vert, p)
+             for name, p in cfg["parts"].items()}
     tri_all = [t for p in polys for t in ([p] if len(p) == 3 else [[p[0], p[i], p[i + 1]] for i in range(1, len(p) - 1)])]
     edges = {}
     for name, ids in parts.items():

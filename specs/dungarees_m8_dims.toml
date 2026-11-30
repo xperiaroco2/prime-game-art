@@ -484,6 +484,9 @@ classes = ["panel"]
 x_abs = [0, 12.5]
 y = [-40, 0]
 z = ["waistband_top_z+1", "bib_top_z+1"]
+# cut out of the stand (reference_clip), where the hinge row lands on the band: the stiff pass re-solves the bib's
+# rest for the stand, which lifts that row 1-3 cm over the band at rest (r12: its ramp read as a 12-33 mm fold)
+select_in = "reference"
 [gate2.parts.strap_fronts]
 classes = ["strap", "hardware"]
 x_abs = [0, 15]

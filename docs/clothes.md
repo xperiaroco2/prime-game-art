@@ -1216,7 +1216,9 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
 - **Motion** (`garment_motion.py`, headless Blender, every frame of each clip, measured from `reference_clip`'s first
   frame, the stand; from the T-pose rest every panel moves as the arms come down): the garment's pieces are classed as
   `strap` (over the collarbone with points in front and behind), `hardware` (at most 60 vertices) or `panel`; a part
-  is those classes inside a box. Slip at a join is clothes_bibmove's (each moving vertex tied at rest to its nearest
+  is those classes inside a box, cut out of the rest or, with `select_in = "reference"`, out of the stand (the
+  M8's bib, r12: `--pose-rest` re-solves a plate's rest for the stand, which lifted the bib's hinge row 1-3 cm over
+  the band at rest, and the rest box took that join's ramp in as a 12-33 mm fold). Slip at a join is clothes_bibmove's (each moving vertex tied at rest to its nearest
   point on the other part, turned back by that part's best fit), flatness the largest distance from the part's own
   rest shape moved rigidly onto it (change from rest: lean B's drawn bend is the rest shape, only a new bend counts),
   stretch the edges' |length / rest - 1|, judged on the 95th percentile (the largest beside it: one torn edge;
