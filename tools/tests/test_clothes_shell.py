@@ -770,3 +770,33 @@ class BuiltBibs(unittest.TestCase):
         self.assertAlmostEqual(max(abs(p[0]) for p in top), 0.12)
         bottom = g["points"][:g["cols"]]
         self.assertAlmostEqual(max(abs(p[0]) for p in bottom), 0.1075)
+
+
+class BodyTop(unittest.TestCase):
+    """art #199 r11: the body-top's offset directions, relax, cover rule and lip."""
+
+    def test_smooth_dirs_closes_a_crease(self):
+        a, b = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+        out = H.smooth_dirs([a, b], [[1], [0]], 3)
+        self.assertGreater(sum(x * y for x, y in zip(out[0], out[1])), 0.99)
+        for d in out:
+            self.assertAlmostEqual(math.sqrt(sum(x * x for x in d)), 1.0)
+
+    def test_smooth_dirs_keeps_a_lone_vertex(self):
+        self.assertEqual(H.smooth_dirs([(0.0, 0.0, 1.0)], [[]], 4), [(0.0, 0.0, 1.0)])
+
+    def test_relax_moves_the_free_point_only(self):
+        pts = [(0.0, 0.0, 0.0), (1.0, 1.0, 0.0), (2.0, 0.0, 0.0)]
+        out = H.relax_points(pts, [[1], [0, 2], [1]], {0, 2}, 1, 0.5)
+        self.assertEqual(out[0], pts[0])
+        self.assertEqual(out[2], pts[2])
+        self.assertAlmostEqual(out[1][1], 0.5)
+
+    def test_under_top(self):
+        self.assertTrue(H.under_top(0.0, 0.03, 1e-4, 0.02))
+        self.assertFalse(H.under_top(0.0, 0.01, 1e-4, 0.02))   # near an opening: the skin stays
+        self.assertFalse(H.under_top(0.002, 0.05, 1e-4, 0.02))  # not of the top's region
+
+    def test_lip_depth(self):
+        self.assertAlmostEqual(H.lip_depth(0.006, 0.0012), 0.0048)
+        self.assertEqual(H.lip_depth(0.001, 0.0012), 0.0)

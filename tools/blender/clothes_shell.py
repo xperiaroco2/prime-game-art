@@ -843,3 +843,53 @@ def strip_grid(path: list[tuple[float, float]], width: float, n_across: int = 3)
             r0, r1 = i * n_across, (i + 1) * n_across
             faces.append([r0 + k, r0 + k + 1, r1 + k + 1, r1 + k])
     return {"points": pts, "faces": faces, "border_uv": uvs, "cols": n_across, "rows": len(path)}
+
+
+def smooth_dirs(dirs: list[tuple[float, float, float]], nbrs: list[list[int]], rounds: int,
+                own: float = 0.5) -> list[tuple[float, float, float]]:
+    """art #199 r11: unit directions each averaged with its neighbours' mean (its own share `own`) `rounds` times and
+    normalised: the body-top's offset directions, so a crease's two sides (the armpit) do not fan apart or cross."""
+    cur = [tuple(d) for d in dirs]
+    for _ in range(rounds):
+        nxt = []
+        for i, d in enumerate(cur):
+            ns = nbrs[i]
+            if not ns:
+                nxt.append(d)
+                continue
+            m = [sum(cur[j][k] for j in ns) / len(ns) for k in range(3)]
+            v = [own * d[k] + (1 - own) * m[k] for k in range(3)]
+            ln = math.sqrt(sum(x * x for x in v))
+            nxt.append(tuple(x / ln for x in v) if ln > 1e-12 else d)
+        cur = nxt
+    return cur
+
+
+def relax_points(pts: list[tuple[float, float, float]], nbrs: list[list[int]], fixed: set[int], rounds: int,
+                 k: float) -> list[tuple[float, float, float]]:
+    """art #199 r11: a light Laplacian relax: each free point moves k of the way to its neighbours' mean, `rounds`
+    times; the fixed ones (the openings' rims) stay."""
+    cur = [tuple(p) for p in pts]
+    for _ in range(rounds):
+        nxt = list(cur)
+        for i, p in enumerate(cur):
+            if i in fixed or not nbrs[i]:
+                continue
+            ns = nbrs[i]
+            m = [sum(cur[j][c] for j in ns) / len(ns) for c in range(3)]
+            nxt[i] = tuple(p[c] + k * (m[c] - p[c]) for c in range(3))
+        cur = nxt
+    return cur
+
+
+def under_top(src_dist: float, rim_dist: float, tol: float, margin: float) -> bool:
+    """art #199 r11: whether a body vertex lies under the body-top: the top was made of the body's own faces, so a
+    vertex of its region has a top source within tol, and it lies at least margin from the top's openings (the skin
+    goes on under the collar's, cuffs' and hem's edge)."""
+    return src_dist <= tol and rim_dist >= margin
+
+
+def lip_depth(offset: float, clear: float) -> float:
+    """art #199 r11: how far a rim vertex's lip reaches in toward the body: down to `clear` over the skin (never
+    outward)."""
+    return max(0.0, offset - clear)
