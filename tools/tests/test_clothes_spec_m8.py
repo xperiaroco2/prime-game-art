@@ -84,9 +84,18 @@ class M8ConceptMapTest(unittest.TestCase):
 
     def test_tops_on_the_concepts_rows(self):
         dims = self.spec["dims"]
-        for view, name, row in (("front", "bib_top_z", 374), ("back", "back_top_z", 373), ("front", "hem_z", 871),
+        for view, name, row in (("back", "back_top_z", 373), ("front", "hem_z", 871),
                                 ("front", "waistband_top_z", 472), ("back", "patch_bottom_z", 420)):
             self.assertAlmostEqual(GD.concept_map(self.spec, view)(0, dims[name]["cm"])[1], row, delta=1.0, msg=name)
+
+    def test_bib_top_read_in_the_stand(self):
+        # art #199 r12: the bib top is read in Idle (3.5 stripe periods under the collar's front), not on the rest
+        # line: at rest it maps 20-30 px over the concept's 374, as the stiff bib drops 4.4-5.0 cm when Idle hunches
+        dims, top = self.spec["dims"], self.spec["dims_top"]
+        row = GD.concept_map(self.spec, "front")(0, dims["bib_top_z"]["cm"])[1]
+        self.assertTrue(340 <= row <= 360, row)
+        self.assertAlmostEqual(3.5 * top["stripe_period"]["cm"], 7.7, delta=0.05)
+        self.assertIn("Idle", dims["bib_top_z"]["note"])
 
 
 class M8DrawingTest(unittest.TestCase):
