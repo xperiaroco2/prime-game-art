@@ -1090,6 +1090,23 @@ fit run on her own body, her head kept on it:
   on the left armpit lit the top's crumpled fold as a flat bright shard (r10/a), so the M8 build leaves it off. The
   proof's gap check leaves out removed vertices within `--opening` of an open edge, and the top's open seams count
   as such, so the new cut's motion check is the same rule without that exclusion (the step-3 handoff, r10).
+- r11 (art #199): `--top-body <undressed character .blend>` rebuilds the striped top as a welded offset of the body's
+  own faces (`body_top`, first in the denim pass; `--top-body-cfg key=value,...`, the keys in `BODY_TOP`). The
+  source body's faces of the top's bones over the hem (the dress step's planes, read from `dress.json` beside
+  `--blend`) are welded by position first: glTF splits the body's vertices at its UV seams, and r1-r10's top kept
+  those splits as open seams (about 1300 open edges), through which the cyan skin showed along the sleeves and at the
+  armpits. Then the hem, cuffs and crew neck are cut (`neck_r` 0.16 on the M8, so the cut runs straight across the
+  shoulders' slope and not along the bones' jagged border), leaving one piece with exactly four openings; it is
+  pushed out along smoothed normals (`clothes_shell.smooth_dirs`) by the dress step's clearance (6 mm, 2 mm at the
+  hem, kept 3 mm under a panel or strap, at least 2 mm), relaxed lightly (`relax_points`), checked for flipped or
+  crossing faces (none on the M8), and the collar's and cuffs' rims get a lip down to 1.2 mm over the skin. The
+  weights are the dressed body's own at each source vertex; the dress step's follow runs under the trousers' waist.
+  The UVs are the dress step's islands; the sleeves' v comes from the stand (`idle_stripes`: the arc along the arm's
+  bones in Idle's first frame, blended over the elbow), because rings of the T-pose cut the body's big shoulder
+  triangles and the skinning bent each stripe edge at every triangle edge. The torso keeps the rest's v: the stand's
+  v there (`idle_v=2`) left the upper back's stripes ragged. The body's faces under the top, all but the skin within
+  `keep` (2 cm) of an opening, join `body_removed`. The old top's material stays (`ao=0`; a rebake with `ao>0`
+  makes the stripes and AO again on the new UVs).
 - Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
   `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
 
