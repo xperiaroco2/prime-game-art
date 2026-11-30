@@ -934,8 +934,29 @@ above it again from Blender's rest matrices.
 - **The bib's top**: `--bib-fix hw,top` keeps the bib's half width and top as given under `--planes bones` (the M8's
   Meshy bib reaches 1.24 m, its spec's 1.241; the mapped top was 1.19). `--waist-z 1.053` and `--waistband
   0.049,0.006` put the built band at the spec's 100.4 to 105.3 cm.
-- Round r1's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
-  `<raw>/clothes-m8/dress/r1/`.
+- **The straps' denim** (r2): `--strap-uv auto[,w,h]` (default 44 x 92 texels, `clothes_top.auto_strap_uv`) takes
+  the plainest denim rectangle inside the garment's islands (`clothes_texture.clean_rect`) for the straps, the back
+  bib and the `--plain` boxes; the default rectangle lies on near-black texels of the M8 map (r1's black straps).
+- **The cross-back** (r2): `--back-bib` takes an 8th value, border_top: the panel's top is then a peak (a Λ from
+  the top corners at z_c up to z_v, `clothes_shell.back_bib_grid`), its top border border_top wide across the slope
+  and laid with the straps' stitched patch: the crossing straps' lower legs. The straps' back ends then reach
+  `--strap-back-below` under z_v, and with a negative last `--shell-strap-x` (`=`-form, e.g.
+  `--shell-strap-x=0.10,0.10,-0.014`) they cross over the peak, the left 1.5 mm over the right. r2:
+  `--back-bib 1.136,1.258,0.115,0.1125,0.1125,0.005,0.012,0.04 --shell-strap-t=-94,20,60 --strap-back-below 0.022`.
+  A back-bib ray that misses the body (the M8's waist is 18 cm under the 23 cm panel) takes its row's nearest hit
+  (`clothes_shell.fill_row_misses`); the panel's deepest hit stood the waist rows 13 cm off.
+- **The widths** (r2): `--bib-widen` and `--leg-widen`, `z:f` knots (`clothes_top.widen`, after the cut): the Meshy
+  bib's x, and the legs' distance from their bones' axis, times the factor at the height. r2: `--bib-widen
+  1.053:1.40,1.24:1.25 --leg-widen 0.20:1.22,0.53:1.14,0.70:1.04,0.78:1.0` gave bib 24.75 / 21.03, knee 12.45; the
+  bib widen also stretched Meshy's side walls over the waist (shards at the hips, the measured band 32 cm wide).
+- **The turn-ups** (r2): `--cuff-ring 0.233,0.065,0.005,0.003,24,0.008,0.004 --ankle-top 0.200` with a light
+  `--plain` box cut at 0.233: hem 16.8, turn-up 6.45.
+- **The thigh's dark blotch** is in the texture, not the faces: no flipped faces there (r1, a per-face normal test
+  against the leg bones' axis); the close-ups show dark smudges baked into the Meshy map on the right thigh.
+- **The crouch gaps** (r2, up to 278 vertices a frame) are the toes' skin at the shoe's toe box (RightToes,
+  RightFoot at z 0.004 to 0.04): the uncapped Toes bone bends the foot inside the sneaker.
+- Rounds r1 and r2's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
+  `<raw>/clothes-m8/dress/r1/` and `<raw>/clothes-m8/dress/r2/b/`.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
