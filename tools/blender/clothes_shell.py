@@ -713,3 +713,31 @@ def back_bib_grid(z0: float, z_c: float, z_v: float, hw_b: float, hw_t: float, x
                 kind.append("inner")
                 uvs.append(None)
     return {"points": pts, "edge": edge, "rows": nr, "cols": nc, "faces": faces, "kind": kind, "border_uv": uvs}
+
+
+def slot_names(pieces: dict[str, list[str]], slots: dict[str, str]) -> dict[str, str]:
+    """art #199: the dressed build's material slots by name, so a player colour can tint each apart. pieces: per cloth
+    object its materials' names; slots: per object name its slot (`garment` -> `trousers`, ...) and `hardware` -> the
+    slot of the buckles' and buttons' metal (every material named buckle_*, merged into one). Returns old -> new
+    material names; refuses (ValueError) a piece with more than one cloth material, a piece with no slot, or two cloth
+    materials to one name."""
+    out: dict[str, str] = {}
+    for obj, mats in pieces.items():
+        if obj not in slots:
+            raise ValueError(f"no slot for the cloth piece {obj}")
+        metal = [m for m in mats if m.startswith("buckle_")]
+        cloth = [m for m in mats if m not in metal]
+        if len(cloth) > 1:
+            raise ValueError(f"{obj} has {len(cloth)} cloth materials {cloth}: one slot each piece")
+        if metal and "hardware" not in slots:
+            raise ValueError(f"{obj} has the metal {metal} and no hardware slot")
+        for m in cloth:
+            out[m] = slots[obj]
+        for m in metal:
+            out[m] = slots["hardware"]
+    hw = slots.get("hardware")
+    news = [n for n in out.values() if n != hw]  # several metals (buckle_bronze.001) merge into one hardware slot
+    dup = sorted({n for n in news if news.count(n) > 1})
+    if dup:
+        raise ValueError(f"two materials to one slot: {dup}")
+    return out

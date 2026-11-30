@@ -17,9 +17,9 @@ concept = "C:/prime-art-raw/recovered/artifact-MyRfFJRqpX8XzNUYyZgFgt/img/ch_ove
 concept_note = """front, side and back on one baseline, 1536 x 1024 px, on the old chameleon base body (the M8's lineage,
 chunkier); the front view wins. The cut views: C:/prime-art-raw/2026-11-30-clothes-m8-m1/views/{front,left,back}.png"""
 card = "art#199; the engineer's yes: https://github.com/xperiaroco2/prime-game-art/issues/199#issuecomment-7276192800"
-# three material slots, so that a player colour can tint each later: the striped top, the dungarees with their
-# hardware, the sneakers
-slots = ["top", "trousers", "shoes"]
+# four material slots, so that a player colour can tint each later: the striped top, the dungarees, the sneakers,
+# and the buckles' and buttons' cold steel (untinted; step 3: a tint of `trousers` must not tint the buttons)
+slots = ["top", "trousers", "shoes", "hardware"]
 
 [body]
 id = "M8"

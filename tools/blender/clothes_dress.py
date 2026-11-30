@@ -216,6 +216,29 @@ def follow_garment(char, cloth, ekd, args, weights: bool = True) -> dict:
             "tie_flips": gside.flips if gside else None}
 
 
+def slot_materials(cloth, spec: str) -> dict:
+    """art #199: renames the cloth's materials to their slots (clothes_shell.slot_names), every metal into one
+    `hardware` material; refuses (ValueError) a slot name another material already holds."""
+    slots = dict(kv.split("=", 1) for kv in spec.split(","))
+    ren = H.slot_names({o.name: [m.name for m in o.data.materials if m] for o in cloth}, slots)
+    hw_slot, hw = slots.get("hardware"), None
+    for o in cloth:
+        for i, m in enumerate(o.data.materials):
+            if m is not None and ren[m.name] == hw_slot:
+                hw = hw or m
+                o.data.materials[i] = hw
+    done = {}
+    for old, new in ren.items():
+        mat = bpy.data.materials.get(old)
+        if mat is None or (new == hw_slot and mat != hw):
+            continue
+        mat.name = new
+        if mat.name != new:
+            raise ValueError(f"the slot name {new} is taken (got {mat.name})")
+        done[old] = new
+    return {"renamed": done, "per_piece": {o.name: [m.name for m in o.data.materials if m] for o in cloth}}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--char", required=True)
@@ -410,6 +433,9 @@ def main() -> int:
                     help="M2c: the waist plane at this height over --planes bones' (m; a garment whose own band sits "
                          "lower than the bones' waist: the band's edge, so no shirt texels stay over it; default: off)")
     ap.add_argument("--bib", default="0.105,1.166", help="the bib's half width and top (m)")
+    ap.add_argument("--bib-fix", default="",
+                    help="art #199: with --planes bones, the bib's half width and top as given (m), not mapped from "
+                         "the reference torso (the M8's Meshy bib reaches its spec's top, 1.24 m; mapped: 1.19)")
     ap.add_argument("--back", default="0.03,1.12,0.12,0.03",
                     help="the back panel: least y, apex z, half width at the waist and at the apex (m)")
     ap.add_argument("--shell-strap-t", default="-118,20,134",
@@ -487,6 +513,9 @@ def main() -> int:
                          "it, none within lo of an opening, all from hi on (the turn-up's ankle, the crotch); '': off")
     ap.add_argument("--bronze", default="0.60,0.42,0.20,0.85,0.38",
                     help="the buckles' metal: sRGB R,G,B, metallic, roughness")
+    ap.add_argument("--slots", default="",
+                    help="art #199: the material slots by cloth piece, e.g. garment=trousers,top=top,shoes=shoes,"
+                         "hardware=hardware (the buckles' and buttons' metal); '': the materials keep their names")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     out = Path(args.out)
     glb = out / f"{args.name}_char.glb"
@@ -578,7 +607,8 @@ def main() -> int:
         args.cuff_x, args.seam_x, args.arm_z = pl["cuff_x"], pl["seam_x"], pl["arm_z"]
         args.waist = pl["waist"]
         args.arm_axis = ",".join(f"{v:.4f}" for v in pl["arm_axis"])
-        args.bib = ",".join(f"{v:.4f}" for v in pl["bib"])
+        args.bib = args.bib_fix or ",".join(f"{v:.4f}" for v in pl["bib"])
+        pl["bib"] = tuple(float(v) for v in args.bib.split(","))
         args.back = ",".join(f"{v:.4f}" for v in pl["back"])
         # E1d: the straps' back ends reach strap_back_below under the back panel's apex on every body (the shorter
         # body's straps met over it: a flat bar of shirt and panel under their V)
@@ -1201,6 +1231,13 @@ def main() -> int:
                                v["hips_fallback_cm"], v["floated_frames"], v.get("max_lower_cm", 0.0),
                                v.get("floated_after", 0)) for k, v in rep["sole_floor"].items()})
     rep["maps"] = maps(cloth, not args.no_fill, tuple(float(v) for v in args.denim_gain.split(",")))
+    if args.slots:
+        try:
+            rep["slots"] = slot_materials(cloth, args.slots)
+        except ValueError as e:
+            say("REFUSED --slots", e)
+            return 3
+        say("slots", rep["slots"])
     blend = out / f"{args.name}_char.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)
     import alien_loco

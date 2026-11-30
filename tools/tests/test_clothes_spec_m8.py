@@ -37,8 +37,8 @@ class M8SpecTest(unittest.TestCase):
         self.assertEqual(len(S.check_spec(spec)), 1)
         self.assertIn("top.neck_front_z", S.check_spec(spec)[0])
 
-    def test_three_material_slots(self):
-        self.assertEqual(self.spec["garment"]["slots"], ["top", "trousers", "shoes"])
+    def test_four_material_slots(self):
+        self.assertEqual(self.spec["garment"]["slots"], ["top", "trousers", "shoes", "hardware"])
 
     def test_gate2_resolves_with_the_games_clips(self):
         self.assertEqual(GG.check_gate2(self.spec), [])

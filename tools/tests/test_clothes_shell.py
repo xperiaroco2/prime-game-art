@@ -626,3 +626,34 @@ class SeamUnwrap(unittest.TestCase):  # M2l: a cuff laid on its leg's own axis
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SlotNames(unittest.TestCase):
+    """art #199: the dressed build's material slots (top, trousers, shoes, hardware)."""
+    SLOTS = {"garment": "trousers", "top": "top", "shoes": "shoes", "hardware": "hardware"}
+
+    def test_each_piece_its_slot_and_the_metal_hardware(self):
+        got = H.slot_names({"garment": ["Material_0", "buckle_bronze"], "top": ["top_cotton"],
+                            "shoes": ["sneaker_canvas"]}, self.SLOTS)
+        self.assertEqual(got, {"Material_0": "trousers", "buckle_bronze": "hardware", "top_cotton": "top",
+                               "sneaker_canvas": "shoes"})
+
+    def test_refuses_a_piece_with_two_cloth_materials(self):
+        with self.assertRaises(ValueError):
+            H.slot_names({"garment": ["a", "b"]}, self.SLOTS)
+
+    def test_refuses_a_piece_without_a_slot(self):
+        with self.assertRaises(ValueError):
+            H.slot_names({"belt": ["a"]}, self.SLOTS)
+
+    def test_refuses_two_materials_to_one_slot(self):
+        with self.assertRaises(ValueError):
+            H.slot_names({"garment": ["a"], "top": ["b"]}, {"garment": "x", "top": "x"})
+
+    def test_metal_without_a_hardware_slot_refused(self):
+        with self.assertRaises(ValueError):
+            H.slot_names({"garment": ["a", "buckle_steel"]}, {"garment": "trousers"})
+
+    def test_two_metals_merge_into_hardware(self):
+        got = H.slot_names({"garment": ["d", "buckle_bronze", "buckle_bronze.001"]}, self.SLOTS)
+        self.assertEqual(set(got.values()), {"trousers", "hardware"})
