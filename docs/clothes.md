@@ -1036,6 +1036,15 @@ fit run on her own body, her head kept on it:
     shorter than `--min-crease` 5 cm dropped; `--cuff-light 1.5` lights the turn-ups' outside;
   - `garment_drawing.measure_build`: the bib widths over the front's whole half (y < -0.5 cm: a built bib wraps the
     chest's flanks), the band's top from its own separate piece (`band_top`; r3 and r4 read the legs' top, 101.3).
+- r6 (art #199): the stiff parts as plates. With the body's per-vertex weights the bib bent 45-57 mm and stretched
+  20-35 % in Jog, Strafe, Crouch and Jump; a blend of two bones is no plate either (Chest + UpperChest at 0.5 each
+  still bent 12 mm and stretched 7 % in Strafe). The denim pass's `--stiff` (`clothes_stiff_geom`) gives each plate
+  one bone: the bib and the back panel UpperChest, the band and the legs' top tucked under it Hips; the bib's rows
+  under the band's top take the band's bone, with a 1 cm hinge from 105.4 to 106.4 cm (Gate 2 measures neither part
+  there). The straps' ends take their plate's bone; their crest over 1.40 m keeps the body's weights (a crest on
+  UpperChest let the neck's base through by 15-20 mm), smoothed between (`strap_smooth`). `--follow`'s third number
+  sinks the followed top inward (its long triangles under the bib reached from the band to the chest and crossed the
+  bib in pose: the white shards); `--patch-lift` keeps the back's diamond patch over the panel.
 - Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
   `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
 
