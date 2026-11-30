@@ -378,6 +378,16 @@ class BandTopTest(unittest.TestCase):
         self.assertAlmostEqual(z, 105.4)
         self.assertIn("separate band piece", how)
 
+    def test_band_piece_height(self) -> None:
+        """r12a3: waistband_h is the band piece's own height, though side's highest vertex is on the legs."""
+        legs = self.piece([(0.13, -0.05, 0.2), (0.13, -0.05, 1.01)])
+        band = self.piece([(0.125, -0.02, 1.001), (0.11, -0.05, 1.054)])
+        side = [(0.13, -0.05, 1.01), (0.125, -0.02, 1.001)]
+        p = GD.band_piece([legs, band], side, 110.2)
+        self.assertIs(p, band)
+        self.assertAlmostEqual((p["hi"][2] - p["lo"][2]) * 100, 5.3)
+        self.assertIsNone(GD.band_piece([legs], side, 110.2))
+
     def test_fused_falls_back(self) -> None:
         legs = self.piece([(0.13, -0.05, 0.2), (0.13, -0.05, 1.01)])
         z, how = GD.band_top([legs], [(0.13, -0.05, 1.01)], 110.2)

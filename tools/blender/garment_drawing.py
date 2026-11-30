@@ -353,14 +353,22 @@ def band_top(pieces: list[dict], side: list, zw_cm: float, max_h_cm: float = 15.
     zw_cm) holding a vertex of side (the garment 12-15 cm off the centre in front, under her waist + 4.5 cm), else
     side's highest vertex. A built band is cinched narrower at its top than 12 cm off the centre, so side's highest
     vertex was the legs' top under it (r3/r4 read 101.3 for a band built up to 105.4)."""
+    p = band_piece(pieces, side, zw_cm, max_h_cm)
+    if p is not None:
+        return p["hi"][2] * 100, "top of the separate band piece holding the garment 12-15 cm off the centre, in front"
+    return _top(side) * 100, "highest garment vertex 12-15 cm off the centre, in front, under her waist + 4.5 cm"
+
+
+def band_piece(pieces: list[dict], side: list, zw_cm: float, max_h_cm: float = 15.0):
+    """band_top's piece: the separate piece (no taller than max_h_cm, its top under zw_cm) holding a vertex of side
+    with the highest top; None when the band is fused with the rest of the garment."""
     best = None
     for p in pieces:
         h = (p["hi"][2] - p["lo"][2]) * 100
         if h <= max_h_cm and p["hi"][2] * 100 < zw_cm and any(q in p["pts_set"] for q in side):
-            best = p["hi"][2] * 100 if best is None else max(best, p["hi"][2] * 100)
-    if best is not None:
-        return best, "top of the separate band piece holding the garment 12-15 cm off the centre, in front"
-    return _top(side) * 100, "highest garment vertex 12-15 cm off the centre, in front, under her waist + 4.5 cm"
+            if best is None or p["hi"][2] > best["hi"][2]:
+                best = p
+    return best
 
 
 def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5, mesh: str = "garment",
@@ -443,7 +451,10 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
     put("buckle_d", sum(b["d"] for b in bb) / len(bb) * 100 if bb else None, how + ": mean disc diameter",
         absent=not bb)
     put("waistband_top_z", band, band_how)
-    bh = _piece_height(pieces, max(side, key=lambda q: q[2]))
+    # r12a3: the height of band_top's own piece; side's highest vertex is the legs' top under a band cinched at its
+    # top (a tall piece), which read "absent" for a separate band
+    bp = band_piece(pieces, side, zw)
+    bh = (bp["hi"][2] - bp["lo"][2]) * 100 if bp is not None else None
     put("waistband_h", bh, "the height of the separate piece holding the band's top" if bh is not None else
         "absent: the band's top is on no separate piece 15 cm tall or less", absent=bh is None)
     t = S.trunk_x(g, (band - 1) / 100)
