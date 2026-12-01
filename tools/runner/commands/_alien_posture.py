@@ -15,7 +15,8 @@ works on the package GLB's own keys (STEP, one key a frame, on the contract skel
   frame (no slide), `stance_half_cm` either side of the middle at the mean height and depth the clip had, each foot
   turned out by `toe_out_deg` from the body's forward at the mean pitch the mirrored pose has; the Hips moved sideways
   by up to `sway_cm` once to each side over the loop (a sine: the seam stays closed); both legs solved again on every
-  frame (two bones, the knee in the plane of the mirrored pose's own knee).
+  frame (two bones, each knee bending over its own foot's forward: the mirrored pose's knees, out where the old
+  right leg splayed, bowed the legs).
 
 The lower body is untouched in every clip without `symmetric`, so the strides, the foot contacts and the planted
 feet's speeds that the game compensates (prime-game `CharacterProfile.alien()`) stay as they were. `measure` gives
@@ -306,13 +307,15 @@ def two_bone(hip: Vec, knee: Vec, target: Vec, l1: float, l2: float) -> Vec:
     return add(hip, scale(add(scale(u, cos_a), scale(v, math.sqrt(max(0.0, 1.0 - cos_a * cos_a)))), l1))
 
 
-def solve_leg(rig: Rig, frame: dict[str, list], side: str, ankle: Vec, foot_q: Quat) -> None:
-    """The leg's UpperLeg, LowerLeg and Foot so that the ankle is at `ankle` and the foot turned `foot_q` (world)."""
+def solve_leg(rig: Rig, frame: dict[str, list], side: str, ankle: Vec, foot_q: Quat, toward: Vec | None = None) -> None:
+    """The leg's UpperLeg, LowerLeg and Foot so that the ankle is at `ankle` and the foot turned `foot_q` (world); the
+    knee bends toward the horizontal direction `toward` (the foot's forward) or, without it, in its own plane."""
     up, low, foot = f"{side}UpperLeg", f"{side}LowerLeg", f"{side}Foot"
     w = rig.fk(frame)
     l1, l2 = length(frame[low][0]), length(frame[foot][0])
     hip, knee, ank = w[up][0], w[low][0], w[foot][0]
-    new_knee = two_bone(hip, knee, ankle, l1, l2)
+    hint = knee if toward is None else add(scale(add(hip, ankle), 0.5), scale(toward, 0.25))
+    new_knee = two_bone(hip, hint, ankle, l1, l2)
     _turn_world(rig, frame, w, up, q_between(sub(knee, hip), sub(new_knee, hip)))
     w = rig.fk(frame)
     _turn_world(rig, frame, w, low, q_between(sub(w[foot][0], w[low][0]), sub(ankle, w[low][0])))
@@ -338,7 +341,7 @@ def stance(rig: Rig, body: Body, frames: list[dict], half_m: float, toe_out: flo
     side_axis = cross(UP, fwd)  # the body's left... or right: only the signs below use it
     n = len(frames)
     mid = scale(add(_mean([w["LeftFoot"][0] for w in ws]), _mean([w["RightFoot"][0] for w in ws])), 0.5)
-    targets, turns = {}, {}
+    targets, turns, aims = {}, {}, {}
     for side in ("Left", "Right"):
         hip_side = 1.0 if dot(sub(ws[0][f"{side}UpperLeg"][0], mid), side_axis) > 0.0 else -1.0
         p = add(mid, scale(side_axis, hip_side * half_m))
@@ -350,6 +353,7 @@ def stance(rig: Rig, body: Body, frames: list[dict], half_m: float, toe_out: flo
         now = toe_out_deg(wq, side, fwd)
         yaw = (toe_out - now) * (1.0 if hip_side > 0.0 else -1.0)
         turns[side] = q_norm(q_mul(q_axis(UP, yaw), q))
+        aims[side] = horizontal(q_rot(turns[side], frames[0][f"{side}Toes"][0]))
     out = []
     for k, f in enumerate(frames):
         g = {b: list(v) for b, v in f.items()}
@@ -359,7 +363,7 @@ def stance(rig: Rig, body: Body, frames: list[dict], half_m: float, toe_out: flo
             parent_q = wk[rig.parents["Hips"]][1] if rig.parents["Hips"] else (0.0, 0.0, 0.0, 1.0)
             g["Hips"][0] = add(g["Hips"][0], q_rot(q_inv(parent_q), shift))
         for side in ("Left", "Right"):
-            solve_leg(rig, g, side, targets[side], turns[side])
+            solve_leg(rig, g, side, targets[side], turns[side], aims[side])
         out.append(g)
     return out
 
