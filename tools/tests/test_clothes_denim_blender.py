@@ -67,6 +67,8 @@ if IN_BLENDER:
         r["polish"] = bridge_and_unfold()
         r["hide"] = flip_and_hide()
         r["body_top"] = body_top_case(out)
+        import clothes_denim as CDW
+        r["front_weight"] = [round(CDW.front_weight(y), 4) for y in (-0.08, 0.0, 0.03, 0.06, 0.15)]
         (out / "denim.json").write_text(json.dumps(r), encoding="utf-8")
 
 
@@ -453,6 +455,10 @@ else:
 
         def test_chain_length(self) -> None:
             self.assertAlmostEqual(self.r["chain_length"], 0.07, places=9)
+
+        def test_front_weight(self) -> None:
+            # r12 D (idle_v=3): the stand's stripes on the front, the rest's on the back, smooth round the sides
+            self.assertEqual(self.r["front_weight"], [1.0, 1.0, 0.5, 0.0, 0.0])
 
         def test_stretch(self) -> None:
             self.assertAlmostEqual(self.r["stretch"][0], 0.0879, delta=0.002)  # 0.2 * 0.2 / 0.4 in linear
