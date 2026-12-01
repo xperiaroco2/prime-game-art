@@ -1785,8 +1785,43 @@ def pixels(img) -> np.ndarray:
     return a.reshape(img.size[1], img.size[0], 4)
 
 
+def strap_back_end(comp, mw) -> set:
+    """art #199 r12 H: a strap island's back end row, as its boundary edges (sorted vertex pairs): the shortest
+    boundary path between its two back corners (the boundary vertices with two edges, the two of the four furthest
+    back). The ends are cut along the back panel's peaked edge and lie on it; their own stitching crossed the panel's
+    stitched border (r12 G's doubled line)."""
+    fs = {f.index for f in comp}
+    rim = [e for f in comp for e in f.edges if sum(g.index in fs for g in e.link_faces) == 1]
+    nb: dict = {}
+    for e in rim:
+        a, b = e.verts[0].index, e.verts[1].index
+        nb.setdefault(a, set()).add(b)
+        nb.setdefault(b, set()).add(a)
+    vs = {v.index: v for f in comp for v in f.verts}
+    corners = [i for i in nb if len(vs[i].link_edges) == 2]
+    if len(corners) != 4:
+        return set()
+    a, b = sorted(corners, key=lambda i: (mw @ vs[i].co).y)[-2:]
+    prev, todo = {a: None}, [a]
+    while todo and b not in prev:
+        nxt = []
+        for i in todo:
+            for j in nb[i]:
+                if j not in prev:
+                    prev[j] = i
+                    nxt.append(j)
+        todo = nxt
+    if b not in prev:
+        return set()
+    out, i = set(), b
+    while prev[i] is not None:
+        out.add(tuple(sorted((i, prev[i]))))
+        i = prev[i]
+    return out
+
+
 def edge_samples(bm, comp, mw, kind: str, crease_deg: float, step: float, lip: float = 0.013,
-                 min_crease: float = 0.0):
+                 min_crease: float = 0.0, skip: set = frozenset()):
     """The stitch lines' source of one island: its boundary edges and its creases sharper than crease_deg within lip
     of the rim, as dense points with their arc lengths; a band's or a turn-up's only where they run round (not up); a
     crease chain shorter than min_crease m dropped (r4/f: a stitched hairpin at the back panel's bottom centre)."""
@@ -1816,7 +1851,7 @@ def edge_samples(bm, comp, mw, kind: str, crease_deg: float, step: float, lip: f
             sel.append((e.verts[0].index, e.verts[1].index))
             if len(inner) == 2:
                 creased.add(tuple(sorted(sel[-1])))
-    sel = list(set(tuple(sorted(x)) for x in sel))
+    sel = [x for x in set(tuple(sorted(x)) for x in sel) if x not in skip]
     rim_e = [x for x in sel if x not in creased]
     pts, arcs = [], []
     for ch in D.chains(rim_e) + [c for c in D.chains(sorted(creased)) if D.chain_length(
@@ -1898,6 +1933,9 @@ def main() -> int:
                     help="a body vertex is in hide_under's zone when its strongest weight's bone ends with one")
     ap.add_argument("--lip", default="0.013,bib_back=0.03",
                     help="a crease counts as a stitched edge within this of the rim (m), per part with part=m")
+    ap.add_argument("--no-strap-end-stitch", action="store_true",
+                    help="art #199 r12 H: no stitching across the straps' back ends (cut along the back panel's "
+                         "peaked edge, they lie on its stitched border)")
     ap.add_argument("--min-crease", type=float, default=0.05, help="a stitched crease chain at least this long (m)")
     ap.add_argument("--max-tilt", type=float, default=50.0,
                     help="the normal map's steepest tilt (deg); the built panels' texels flat (r5: white shards)")
@@ -2175,7 +2213,8 @@ def main() -> int:
             continue
         lips = dict(kv.split("=") for kv in args.lip.split(",")[1:])
         pts, arc = edge_samples(bm, comp, mw, kind, args.crease, texel * 0.5,
-                                float(lips.get(kind, args.lip.split(",")[0])), args.min_crease)
+                                float(lips.get(kind, args.lip.split(",")[0])), args.min_crease,
+                                strap_back_end(comp, mw) if kind == "strap" and args.no_strap_end_stitch else set())
         lines[f"{k}:{kind}"] = round(float(arc.max()) if len(arc) else 0.0, 3)
         sel = idx[isl_id[idx] == k]
         if not len(pts) or not len(sel):

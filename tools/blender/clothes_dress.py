@@ -526,6 +526,10 @@ def main() -> int:
                     help="art #199 r12 G: z_top,z_corner,z_point,hw,cx,lift,border (m): the seat's two stitched patch "
                          "pockets at |x| cx, pointed at the bottom, lift over the trousers (clothes_top.back_pockets; "
                          "'': none)")
+    ap.add_argument("--strap-cut", type=float, default=None,
+                    help="art #199 r12 H: dz (m): with a peaked --back-bib the straps' back ends are cut along the "
+                         "panel's peaked top edge, dz under it, instead of square (set --strap-back-below so they "
+                         "reach past it; unset: square ends)")
     ap.add_argument("--strap-over", default="",
                     help="art #199 r3: lift,inner,ramp (m): the left back strap lifted this much more within |x| inner "
                          "of the centre line, eased out over ramp, so it crosses over the right one cleanly ('': off)")

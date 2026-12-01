@@ -1128,6 +1128,18 @@ def clear_strap_fronts(bm, gar, plans, rect, args) -> dict:
     return {"faces_cleared_under_the_fronts": len(gone), "hardware_faces_to_denim": recoloured}
 
 
+def strap_cut_line(args):
+    """art #199 r12 H (--strap-cut dz): with a peaked back bib, past(p) for clothes_shell.cut_columns: > 0 once a
+    back point (y > 0) is under the panel's peaked top edge less dz (m), so a strap's back end lies along that edge
+    on the panel; None without a cut or a peak."""
+    dz = getattr(args, "strap_cut", None)
+    bb = floats(args.back_bib) if getattr(args, "back_bib", "") else []
+    if dz is None or len(bb) < 8 or bb[7] <= 0:
+        return None
+    z_c, z_v, x_v = bb[0], bb[1], bb[4]
+    return lambda p: (H.peak_line_z(p[0], z_c, z_v, x_v) - dz - p[2]) if p[1] > 0 else -1.0
+
+
 def straps(gar, char, keep_objs, args) -> dict:
     """Two new strips (see the module) appended to the garment mesh, their stitched patch, the buckles."""
     body = body_weights(char)
@@ -1210,6 +1222,11 @@ def straps(gar, char, keep_objs, args) -> dict:
                 nor = nor if nor.dot(Vector(n)) > 0 else -nor
                 grid.append(loc + nor * (offs[i] + hgt))
                 uvs.append((u0 + (u1 - u0) * ufr[k], S.mirror_v(along[i], v0, v1, args.strap_texels)))
+        cut = strap_cut_line(args)
+        if cut is not None:  # art #199 r12 H: the back end cut along the back panel's peaked edge
+            grid, uvs, n_cut = H.cut_columns(grid, uvs, len(ct), len(lats), cut, max(0, len(ct) - 7))
+            grid = [Vector(q) for q in grid]
+            rep.setdefault("cut_columns", []).append(n_cut)
         plans.append({"grid": grid, "uvs": uvs, "rows": len(ct), "cols": len(lats), "nt": nt, "ct": ct,
                       "sides": sides, "along": along, "offs": offs})
         rep["left" if sgn > 0 else "right"] = {

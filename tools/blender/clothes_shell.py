@@ -136,6 +136,49 @@ def strap_flare_half(t: float, t_end: float, half: float, flare) -> float:
     return half + (flare[1] / 2 - half) * min(1.0, (t - t0) / (t_end - t0))
 
 
+def peak_line_z(x: float, z_c: float, z_v: float, x_v: float) -> float:
+    """The back panel's peaked top edge (back_bib_grid with border_top) at x: z_v at x = 0 falling linearly to z_c
+    at |x| = x_v, flat beyond."""
+    return z_v + (z_c - z_v) * min(1.0, abs(x) / x_v)
+
+
+def cut_columns(grid: list, uvs: list, rows: int, cols: int, past, first: int) -> tuple[list, list, int]:
+    """art #199 r12 H: a strap's back end cut along a line instead of square across it. grid (row-major, rows x cols
+    points) runs from the strap's front end to its back end; past(p) is > 0 once a point is past the cut. Each column
+    is cut where its polyline first crosses the line after row `first` (linear between the two rows), and its rows
+    `first`..last re-spread evenly by arc length between row `first` and that crossing, the UVs with them; a column
+    that never crosses keeps its rows. Returns the new grid, UVs and the number of columns cut."""
+    grid, uvs, n = list(grid), list(uvs), 0
+    first = max(0, min(first, rows - 2))
+
+    def lerp(p, q, s):
+        return tuple(pi + (qi - pi) * s for pi, qi in zip(p, q))
+    for c in range(cols):
+        ids = [r * cols + c for r in range(first, rows)]
+        pts, uv = [tuple(grid[i]) for i in ids], [tuple(uvs[i]) for i in ids]
+        cut = None
+        for k in range(1, len(pts)):
+            a, b = past(pts[k - 1]), past(pts[k])
+            if a <= 0 < b:
+                cut = (k, a / (a - b))
+                break
+        if cut is None:
+            continue
+        k, t = cut
+        line = pts[:k] + [lerp(pts[k - 1], pts[k], t)]
+        uvl = uv[:k] + [lerp(uv[k - 1], uv[k], t)]
+        arc = [0.0]
+        for p, q in zip(line, line[1:]):
+            arc.append(arc[-1] + math.dist(p, q))
+        for j, i in enumerate(ids):
+            s = arc[-1] * j / (len(ids) - 1)
+            m = next((m for m in range(1, len(arc)) if arc[m] >= s - 1e-12), len(arc) - 1)
+            w = 0.0 if arc[m] - arc[m - 1] <= 1e-12 else min(1.0, (s - arc[m - 1]) / (arc[m] - arc[m - 1]))
+            grid[i], uvs[i] = lerp(line[m - 1], line[m], w), lerp(uvl[m - 1], uvl[m], w)
+        n += 1
+    return grid, uvs, n
+
+
 def plane_side(p: tuple[float, float, float], co: tuple[float, float, float], no: tuple[float, float, float]) -> float:
     """The signed distance of p from the plane through co with the unit normal no."""
     return sum((a - b) * n for a, b, n in zip(p, co, no))
