@@ -468,8 +468,9 @@ note = "the concept's sneaker top at 885 px, its ankle row; low white canvas sne
 # --- behaviour ------------------------------------------------------------------------------------------------
 [behaviour]
 bib = "rigid: one flat piece, straight across; never folds or wrinkles; moves with the straps' front ends (the buckles ride on it, slip under 3 mm)"
-straps = "bend along their length only, stay 4.0 cm wide; front ends ride the bib, middles the clavicles (Left/RightShoulder), back ends cross on the patch"
-back_panel = "rigid like the bib with the patch, rides the UpperChest/Chest; the straps cross over the patch's top"
+straps = "bend along their length only; 4.0 cm wide over the front and the shoulders, widening on the back to about 7.5 cm where they meet (r12 G, re-read on the concept's back view: the straps flare toward their meeting point, 28 px across in x at 342 px, 37 at 367, 20-22 over the shoulders); front ends ride the bib, middles the clavicles (Left/RightShoulder), back ends meet on the panel's peak, its stitched top border the X's lower legs"
+back_panel = "rigid like the bib with the patch, rides the UpperChest/Chest; its pointed top under the straps' meeting point, its sides flaring down to the waist (the concept's tall back panel)"
+back_pockets = "two stitched patch pockets on the seat, pointed at the bottom (the concept's back view: 47 px wide, 515-577 px), riding the seat with the trousers (r12 G)"
 waistband = "stiff ring: follows the Hips/Spine, no stretch over 2 %"
 buttons_buckles = "rigid hardware, each on the nearest panel's surface"
 legs = "soft denim: bend at the hips and knees, the turn-up stays a rigid ring over the ankle strip"
