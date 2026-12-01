@@ -857,3 +857,14 @@ class BodyTop(unittest.TestCase):
     def test_lip_depth(self):
         self.assertAlmostEqual(H.lip_depth(0.006, 0.0012), 0.0048)
         self.assertEqual(H.lip_depth(0.001, 0.0012), 0.0)
+
+
+class StrapFlare(unittest.TestCase):
+    def test_widens_linearly_past_t0(self):
+        # r12 G: 4 cm up to t0, then linearly to the back end's 7.5 cm; off without a flare
+        t_end = math.radians(100)
+        self.assertEqual(H.strap_flare_half(math.radians(20), t_end, 0.02, (40, 0.075)), 0.02)
+        self.assertAlmostEqual(H.strap_flare_half(math.radians(70), t_end, 0.02, (40, 0.075)), 0.02 + 0.0175 / 2)
+        self.assertAlmostEqual(H.strap_flare_half(t_end, t_end, 0.02, (40, 0.075)), 0.0375)
+        self.assertEqual(H.strap_flare_half(t_end, t_end, 0.02, None), 0.02)
+        self.assertEqual(H.strap_flare_half(t_end, math.radians(30), 0.02, (40, 0.075)), 0.02)
