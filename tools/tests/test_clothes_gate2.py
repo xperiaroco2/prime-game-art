@@ -77,6 +77,20 @@ class MaskTest(unittest.TestCase):
         self.assertEqual(sum(G.keep_large(big, 10, 10, 0.1)), 36)
 
 
+class SideTrisTest(unittest.TestCase):
+    """build_mask's leg shift by triangle (art #199 r12 I): a triangle across the inseam moves whole with its side."""
+
+    def test_inseam_triangle_moves_whole(self):
+        shift = lambda u, z: 0.0 if u == 0 else (2.0 if u > 0 else -2.0)   # legs moved 2 cm apart
+        tf = lambda u, z: (u, z)
+        uzd = [(-0.2, 5.0, 0.0), (1.0, 5.0, 0.0), (1.0, 6.0, 0.0), (-1.0, 5.0, 0.0), (-1.0, 6.0, 0.0)]
+        tris = GG.side_tris(uzd, [(0, 1, 2), (0, 3, 4)], shift, tf, (0, 0, 10, 10))
+        self.assertEqual([p[0] for p in tris[0]], [1.8, 3.0, 3.0])     # centroid u > 0: all +2, no stretch
+        self.assertEqual([p[0] for p in tris[1]], [-2.2, -3.0, -3.0])  # the other side: all -2
+        widths = [max(p[0] for p in t) - min(p[0] for p in t) for t in tris]
+        self.assertEqual([round(x, 6) for x in widths], [1.2, 0.8])     # each keeps its own width
+
+
 class RasterTest(unittest.TestCase):
     def test_square_area(self):
         tris = [((2, 2), (12, 2), (12, 12)), ((2, 2), (12, 12), (2, 12))]

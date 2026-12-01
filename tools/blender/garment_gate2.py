@@ -83,14 +83,30 @@ def build_mask(spec, probe, sec, view: str):
     tf, shift = GD.concept_map(spec, view), leg_shift(spec, sec, view)
     depth, owner = [1e9] * (w * h), bytearray(w * h)
     for m in probe["meshes"]:
-        pts = []
-        for v in m["vertices"]:
-            u, z, d = GD.project(v, view)
-            col, row = tf(u + shift(u, z), z)
-            pts.append((col - box[0], row - box[1], d))
-        G.raster([(pts[t[0]], pts[t[1]], pts[t[2]]) for t in m["tris"]], w, h, depth, owner,
-                 1 if m["name"] == BUILD_MESH else 2)
+        uzd = [GD.project(v, view) for v in m["vertices"]]
+        G.raster(side_tris(uzd, m["tris"], shift, tf, box), w, h, depth, owner, 1 if m["name"] == BUILD_MESH else 2)
     return w, h, bytearray(1 if o == 1 else 0 for o in owner)
+
+
+def side_tris(uzd, tris, shift, tf, box) -> list:
+    """The triangles in the view's box pixels, each shifted onto the concept's leg line by its own side: the sign of
+    its centroid's u (art #199 r12 I). Shifted per vertex, a triangle across the inseam (the trouser legs touch at
+    x = 0 under the crotch) had its corners moved apart and filled the gap between the shifted legs: the left thigh
+    station then read from u 0.5 to the leg's outside, 19.8 cm, where the section split at x = 0 reads 17.3."""
+    memo = {}
+
+    def px(i, side):
+        if (i, side) not in memo:
+            u, z, d = uzd[i]
+            col, row = tf(u + shift(side, z), z)
+            memo[i, side] = (col - box[0], row - box[1], d)
+        return memo[i, side]
+    out = []
+    for t in tris:
+        c = uzd[t[0]][0] + uzd[t[1]][0] + uzd[t[2]][0]
+        side = 1.0 if c > 0 else -1.0 if c < 0 else 0.0
+        out.append((px(t[0], side), px(t[1], side), px(t[2], side)))
+    return out
 
 
 def concept_garment(spec, rows, view: str, out: Path, base: Path = Path(".")):
