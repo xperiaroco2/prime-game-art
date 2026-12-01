@@ -47,7 +47,7 @@ import clothes_denim_tex as D  # noqa: E402
 import clothes_stiff_geom as S  # noqa: E402
 import clothes_texture as T  # noqa: E402
 
-PARTS = ("legs", "cuff_out", "cuff_in", "band", "strap", "pocket", "patch", "bib_front", "bib_back")
+PARTS = ("legs", "cuff_out", "cuff_in", "band", "strap", "pocket", "patch", "bib_front", "bib_back", "seat_pocket")
 
 
 def say(*a) -> None:
@@ -411,7 +411,7 @@ def pull_in(gar, kinds, body, top, cfg) -> dict:
 
 
 STIFF_KIND = {"bib_front": "bib", "pocket": "bib", "bib_back": "back", "patch": "back", "band": "band",
-              "legs": "legs", "strap": "strap"}
+              "legs": "legs", "strap": "strap", "seat_pocket": "legs"}  # r12 G: the seat pockets ride the seat
 
 
 def stiff_weights(gar, isl, kinds, hw_islands, cfg) -> dict:

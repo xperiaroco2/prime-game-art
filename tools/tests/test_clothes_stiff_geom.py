@@ -20,6 +20,11 @@ class Islands(unittest.TestCase):
         self.assertEqual(S.island_part(3, (0, -0.09, 1.05), (0, 0.02, 1.29), 0.06), "bib_front")
         self.assertEqual(S.island_part(3, (0, 0.05, 1.05), (0, 0.12, 1.22), 0.05), "bib_back")
 
+    def test_seat_pocket(self):
+        # r12 G: a seat pocket (behind, under the band's strips) is its own part; a band strip round the back is not
+        self.assertEqual(S.island_part(5, (0.04, 0.08, 0.835), (0.13, 0.12, 0.955), 0.012), "seat_pocket")
+        self.assertEqual(S.island_part(5, (0.02, 0.01, 1.01), (0.13, 0.12, 1.06), 0.012), "band")
+
     def test_pocket_by_height_or_area(self):
         # r3-r11's pocket (top 1.184) and r12's re-read one (top 1.219, 0.16 x 0.14 m): both the pocket
         self.assertEqual(S.island_part(4, (-0.075, -0.1, 1.073), (0.075, -0.08, 1.184), 0.0165), "pocket")

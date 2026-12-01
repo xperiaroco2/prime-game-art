@@ -1137,6 +1137,7 @@ def straps(gar, char, keep_objs, args) -> dict:
     ts = [math.radians(t) for t in floats(args.shell_strap_t)]
     xs_k = floats(args.shell_strap_x)
     half, lip = args.strap_width / 2, args.strap_lip
+    flare = floats(args.strap_flare) if getattr(args, "strap_flare", "") else None
     over_lift, over_in, over_ramp = floats(args.strap_over) if getattr(args, "strap_over", "") else (0.0, 0.0, 0.0)
     t_back = ts[-1]
     if getattr(args, "strap_back_z", None) is not None:  # E1d: the back ends reach under the back panel's apex
@@ -1202,8 +1203,9 @@ def straps(gar, char, keep_objs, args) -> dict:
         along = S.arcs(ct)
         grid, uvs = [], []
         for i, (c, s, n) in enumerate(zip(ct, sides, nt)):
+            widen = H.strap_flare_half(angles[i], ts[-1], half, flare) / half if flare else 1.0
             for k, (lat, hgt) in enumerate(lats):
-                q = Vector(c) + Vector(s) * lat
+                q = Vector(c) + Vector(s) * (lat * widen)
                 loc, nor, _i, _d = btree.find_nearest(q)
                 nor = nor if nor.dot(Vector(n)) > 0 else -nor
                 grid.append(loc + nor * (offs[i] + hgt))
@@ -2284,7 +2286,27 @@ def front_bib(gar, char, args, over=None) -> dict:
     return rep
 
 
-def _bib_panel(gar, char, args, g, off, side, over=None, seams=(), onto=False, name="panel") -> dict:
+def back_pockets(gar, char, args) -> dict:
+    """art #199 r12 G: the seat's two patch pockets (the concept's back view), args.back_pockets
+    "z_top,z_corner,z_point,hw,cx,lift,border" (m): each a pentagon panel lift over the trousers' seat at |x| cx, its
+    open top at z_top, its sides down to z_corner, its bottom a point at z_point; its sides and pointed bottom a
+    stitched border like the bib pocket's. The grid is clothes_shell.back_bib_grid's peaked outline turned upside down
+    (the peak the bottom point); it lies on the garment (onto) and takes the trousers' nearest vertices' weights, so it
+    moves with the seat (clothes_denim: the 'seat_pocket' part, the legs' stiff plan)."""
+    z_t, z_c, z_p, hw, cx, lift, pb = floats(args.back_pockets)
+    if not (z_p < z_c < z_t) or hw <= 0 or lift <= 0:
+        raise ValueError("bad back pockets")
+    rep = {}
+    for sgn in (1, -1):
+        g = H.back_bib_grid(0.0, z_t - z_c, z_t - z_p, hw, hw, hw, pb, cols=8, rows=8, border_top=pb)
+        g = dict(g, points=[(sgn * cx + x, z_t - z) for x, z in g["points"]])
+        rep["left" if sgn > 0 else "right"] = _bib_panel(gar, char, args, g, lift, 1, None, onto=True,
+                                                         name="back pocket", garment_weights=True)
+    return rep
+
+
+def _bib_panel(gar, char, args, g, off, side, over=None, seams=(), onto=False, name="panel",
+               garment_weights=False) -> dict:
     """One built panel (M2f's back bib, art #199 r3's front bib and pocket) on the garment: the grid g
     (clothes_shell.back_bib_grid) in the side's view, side +1 the back, -1 the front. Rays from outside find what it
     lies on (the body, the top when over is given, the garment itself when onto: a pocket on its bib); each row is
@@ -2360,13 +2382,25 @@ def _bib_panel(gar, char, args, g, off, side, over=None, seams=(), onto=False, n
                 if not onto and (pts[i][1] <= z_w + 1e-4 or pts[(r - 1) * nc + c][1] <= z_w + 1e-4):
                     continue
                 ys[i] = max(by[i] + off, (prev[i - nc] + 2 * prev[i] + prev[i + nc]) / 4)
-    knots = chain_knots(char, getattr(args, "bib_chain", ""))
+    knots = None if garment_weights else chain_knots(char, getattr(args, "bib_chain", ""))
     dl = bm.verts.layers.deform.verify()
     gi = {gg.name: gg.index for gg in gar.vertex_groups}
+    gkd, gname = None, {gg.index: gg.name for gg in gar.vertex_groups}
+    if garment_weights:  # r12 G: the seat pockets take the trousers' nearest vertices' weights (they ride the seat)
+        gkd = KDTree(len(gco))
+        for i, co in enumerate(gco):
+            gkd.insert(co, i)
+        gkd.balance()
+        gverts = list(bm.verts)
     lip = min(args.strap_lip, max(0.0, off - 0.001)) if onto else args.strap_lip
 
     def weigh(v, x, dep, z):
-        row = H.chain_row(z, knots) if knots else weight_row(body, Vector((x, side * dep, z)))
+        if gkd is not None:
+            near = gkd.find_n(Vector((x, side * dep, z)), 4)
+            row = H.blend_rows([({gname[k]: w for k, w in gverts[i][dl].items() if k in gname}, max(dd, 1e-5))
+                                for _c, i, dd in near])
+        else:
+            row = H.chain_row(z, knots) if knots else weight_row(body, Vector((x, side * dep, z)))
         for bname, wt in row.items():
             if bname not in gi:
                 gi[bname] = gar.vertex_groups.new(name=bname).index
