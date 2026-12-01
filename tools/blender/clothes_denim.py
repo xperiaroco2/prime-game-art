@@ -1223,7 +1223,8 @@ def _cfg(spec: str, defaults: dict) -> dict:
 BODY_TOP = {"off": 0.006, "hem_off": 0.002, "full": 1.02, "hem": 0.96, "gap": 0.003, "floor": 0.002,
             "weld": 1e-4, "nrounds": 6, "relax": 3, "relax_k": 0.3, "lip_clear": 0.0012, "keep": 0.02,
             "neck_r": 0.09, "per_m": 1.29, "follow": 0.04, "follow_tilt": 0.6, "follow_zmax": 1.06, "fix": 8,
-            "idle_v": 1, "ao": 0.0, "restore_z": 0.0}
+            "idle_v": 1, "ao": 0.0, "restore_z": 0.0, "vf_front": 0.0, "vf_back": 0.06,
+            "vsmooth": 0}
 
 
 def body_top(args, rep: dict, body, gar, arm):
@@ -1473,7 +1474,8 @@ def body_top(args, rep: dict, body, gar, arm):
     out["weights"] = {"as_source": same, "taken_from_the_dressed_body": taken}
     if c["idle_v"] and arm is not None and args.pose_rest:
         out["idle_v"] = idle_stripes(new, arm, args.pose_rest, (seam_x, arm_z), c["per_m"], zf, cuff_x,
-                                     torso=c["idle_v"] >= 2, front_only=c["idle_v"] == 3)
+                                     torso=c["idle_v"] >= 2, front_only=c["idle_v"] == 3,
+                                     front_band=(c["vf_front"], c["vf_back"]), smooth=int(c["vsmooth"]))
     name = old.name
     bpy.data.objects.remove(old)
     new.name = name
@@ -1534,6 +1536,24 @@ def body_top(args, rep: dict, body, gar, arm):
 
 
 
+def smooth_on_mesh(val: dict, edges, rounds: int, k: float = 0.5) -> dict:
+    """r12 E: a per-vertex value smoothed `rounds` times over the mesh's edges among the vertices that have one (each
+    moves k of the way to its neighbours' mean): the stand's stripe shift on the torso without its per-vertex jitter."""
+    if rounds <= 0 or not val:
+        return dict(val)
+    nb = {i: [] for i in val}
+    for e in edges:
+        a, b = e.vertices
+        if a in nb and b in nb:
+            nb[a].append(b)
+            nb[b].append(a)
+    cur = dict(val)
+    for _ in range(int(rounds)):
+        cur = {i: (x * (1 - k) + k * sum(cur[j] for j in nb[i]) / len(nb[i])) if nb[i] else x
+               for i, x in cur.items()}
+    return cur
+
+
 def front_weight(y: float, y_front: float = 0.0, y_back: float = 0.06) -> float:
     """r12 D (idle_v=3): how much of the stand's stripe v a torso point of the top takes by its rest y (the front is
     -y): 1 in front of y_front, 0 behind y_back (the back), smooth between (the sides, under the arms)."""
@@ -1542,10 +1562,15 @@ def front_weight(y: float, y_front: float = 0.0, y_back: float = 0.06) -> float:
 
 
 def idle_stripes(top, arm, clip: str, seam: tuple[float, float], per_m: float, zf: float, cuff_x: float,
-                 blend: tuple[float, float] = (1.25, 1.31), torso: bool = False, front_only: bool = False) -> dict:
+                 blend: tuple[float, float] = (1.25, 1.31), torso: bool = False, front_only: bool = False,
+                 front_band: tuple[float, float] = (0.0, 0.06), smooth: int = 0) -> dict:
     """r11: the stripes' v from the stand (clip's first frame), u kept from the rest: on the sleeves always, on the torso
     with torso=True (idle_v=2; off: r11/e's upper back came out ragged; idle_v=3, front_only: the stand's v on the
-    torso's front, blended to the rest's v round the sides by front_weight, the back the rest's, r12 D): there v by the height in the stand, on a sleeve by the arc along the arm's bones in the stand (shoulder, elbow, wrist) from the cuff. The
+    torso's front, blended to the rest's v round the sides by front_weight over front_band's rest y (top-body-cfg
+    vf_front, vf_back; r12 E moved it back, off the bib's sides), the back the rest's, r12 D; the torso's shift from
+    the rest's v to the stand's smoothed over the mesh `smooth` rounds first, top-body-cfg vsmooth, r12 E): there v by
+    the height in the stand, on a sleeve by the arc along the arm's bones in the stand (shoulder, elbow, wrist) from
+    the cuff. The
     rest's rings (the T-pose's |x| planes) cut the body's big triangles at the shoulders and armpits, which the
     skinning bends apart, so in the stand every stripe edge kinked at each triangle edge (r11/b's close-ups); a plane
     of the stand cuts each triangle straight."""
@@ -1599,6 +1624,7 @@ def idle_stripes(top, arm, clip: str, seam: tuple[float, float], per_m: float, z
     fc = sorted(idle[i].z - r.z for i, r in enumerate(rest) if abs(r.x) < 0.03 and r.y < 0 and r.z > zf - 0.02)
     dz = zf + (fc[len(fc) // 2] if fc else 0.0)
     n, low = 0, {"torso": 0, "arms": 0}
+    tl, td = [], {}   # the torso's loops (loop, vertex, front weight) and per vertex the stand's v - the rest's
     for poly in me.polygons:
         m = sum((rest[i] for i in poly.vertices), Vector()) / len(poly.vertices)
         reg = H.region(m.x, m.z, seam_x, arm_z)
@@ -1612,19 +1638,25 @@ def idle_stripes(top, arm, clip: str, seam: tuple[float, float], per_m: float, z
                 r = rest[vi]
                 w = min(1.0, max(0.0, (r.z - blend[0]) / (blend[1] - blend[0])))
                 v = TOP.V0[reg] + (dz - q.z) * per_m * (1 - w) + (zf - r.z) * per_m * w
-                if front_only:
-                    # r12 D: the stand's level rings beside the bib (the arm drags the armpit's skin down), the
-                    # rest's on the back (the stand's left the upper back ragged, r11/e)
-                    f = front_weight(r.y)
-                    v = v * f + uv[li].uv[1] * (1 - f)
-                low["torso"] += v < TOP.V0[reg] and r.z < zf - 0.03
+                # r12 D: front_only: the stand's level rings beside the bib (the arm drags the armpit's skin down),
+                # the rest's on the back (the stand's left the upper back ragged, r11/e)
+                f = front_weight(r.y, *front_band) if front_only else 1.0
+                tl.append((li, vi, f))
+                td[vi] = v - uv[li].uv[1]
+                continue
             else:
                 sg = 1 if reg == H.LEFT else -1
                 v = TOP.V0[reg] + (a0[sg] - arc(q, chains[sg])) * per_m
                 low["arms"] += v < TOP.V0[reg] and abs(rest[vi].x) < cuff_x - 0.03
             uv[li].uv = (uv[li].uv[0], v)
             n += 1
-    return {"clip": act.name, "loops": n, "cuff_arc_m": {k: round(x, 4) for k, x in a0.items()},
+    td = smooth_on_mesh(td, me.edges, smooth)
+    for li, vi, f in tl:
+        v = uv[li].uv[1] + td[vi] * f
+        low["torso"] += v < TOP.V0[H.TORSO] and rest[vi].z < zf - 0.03
+        uv[li].uv = (uv[li].uv[0], v)
+        n += 1
+    return {"clip": act.name, "loops": n, "smooth_rounds": smooth, "cuff_arc_m": {k: round(x, 4) for k, x in a0.items()},
             "collar_dz_mm": round((dz - zf) * 1000, 1), "loops_above_the_first_stripe": low}
 
 
