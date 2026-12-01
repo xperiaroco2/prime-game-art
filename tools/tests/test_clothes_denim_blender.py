@@ -73,7 +73,7 @@ if IN_BLENDER:
         # a path 0-1-2-3-4 with one spike at 2, and vertex 5 off the set's edges
         e = [type("E", (), {"vertices": (i, i + 1)})() for i in range(5)]
         sm = CDW.smooth_on_mesh({0: 0.0, 1: 0.0, 2: 1.0, 3: 0.0, 4: 0.0}, e, 1)
-        r["smooth"] = [round(sm[i], 4) for i in range(5)] + [CDW.smooth_on_mesh({0: 2.0}, e, 3)[0]]
+        r["smooth_on_mesh"] = [round(sm[i], 4) for i in range(5)] + [CDW.smooth_on_mesh({0: 2.0}, e, 3)[0]]
         (out / "denim.json").write_text(json.dumps(r), encoding="utf-8")
 
 
@@ -468,7 +468,7 @@ else:
 
         def test_smooth_on_mesh(self) -> None:
             # r12 E (vsmooth): a spike spreads half to its neighbours' mean; a vertex without neighbours keeps its value
-            self.assertEqual(self.r["smooth"], [0.0, 0.25, 0.5, 0.25, 0.0, 2.0])
+            self.assertEqual(self.r["smooth_on_mesh"], [0.0, 0.25, 0.5, 0.25, 0.0, 2.0])
 
         def test_stretch(self) -> None:
             self.assertAlmostEqual(self.r["stretch"][0], 0.0879, delta=0.002)  # 0.2 * 0.2 / 0.4 in linear
