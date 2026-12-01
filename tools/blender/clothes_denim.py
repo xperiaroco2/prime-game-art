@@ -1085,6 +1085,48 @@ def move_to_removed(body, gone: list[bool]) -> None:
         part.hide_render = True
 
 
+def move_from_removed(body, rem, back: list[bool]) -> int:
+    """The faces of body_removed marked in back joined to the body again, welded to it where they meet (the reverse
+    of move_to_removed); returns their count."""
+    n = sum(back)
+    if not n:
+        return 0
+    part = rem.copy()
+    part.data = rem.data.copy()
+    bpy.context.scene.collection.objects.link(part)
+    for o, drop in ((part, [not b for b in back]), (rem, back)):
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i, g in enumerate(drop) if g], context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
+    hidden = body.hide_get()
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    body.hide_set(False)
+    part.hide_set(False)
+    part.hide_render = False
+    body.select_set(True)
+    part.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    with bpy.context.temp_override(active_object=body, object=body, selected_objects=[body, part],
+                                   selected_editable_objects=[body, part]):
+        bpy.ops.object.join()
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    edge = [v for v in bm.verts if v.is_boundary]
+    bmesh.ops.remove_doubles(bm, verts=edge, dist=1e-5)
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
+    body.hide_set(hidden)
+    return n
+
+
 def hide_under(body, covers, arm, clips: list[str], per_clip: int, reach: float, erode: int, min_hits: int,
                bones: tuple[str, ...]) -> dict:
     """r10: the body's faces under the top at the shoulders, armpits and upper arms removed (the dress step's
@@ -1181,7 +1223,7 @@ def _cfg(spec: str, defaults: dict) -> dict:
 BODY_TOP = {"off": 0.006, "hem_off": 0.002, "full": 1.02, "hem": 0.96, "gap": 0.003, "floor": 0.002,
             "weld": 1e-4, "nrounds": 6, "relax": 3, "relax_k": 0.3, "lip_clear": 0.0012, "keep": 0.02,
             "neck_r": 0.09, "per_m": 1.29, "follow": 0.04, "follow_tilt": 0.6, "follow_zmax": 1.06, "fix": 8,
-            "idle_v": 1, "ao": 0.0}
+            "idle_v": 1, "ao": 0.0, "restore_z": 0.0}
 
 
 def body_top(args, rep: dict, body, gar, arm):
@@ -1451,6 +1493,19 @@ def body_top(args, rep: dict, body, gar, arm):
     gone = [all(inside[i] for i in p.vertices) for p in body.data.polygons]
     out["body_faces_removed"] = sum(gone)
     move_to_removed(body, gone)
+    rem = bpy.data.objects.get("body_removed")
+    if c["restore_z"] > 0 and rem is not None:
+        # r12 A7: the dress step took the skin under the old top (and its straps' edges) away; over restore_z (above
+        # the trousers' band: only the top covers skin there) what the new top does not cover comes back (r12a6's
+        # shoulder flags: holes by the neck under the wider collar, the nape's inside seen through them)
+        rw = rem.matrix_world
+        rin = []
+        for v in rem.data.vertices:
+            p = rw @ v.co
+            ds, dr = kd_src.find(p)[2], kd_rim.find(p)[2]
+            rin.append(H.under_top(1.0 if ds is None else ds, 1.0 if dr is None else dr, 2e-4, c["keep"]))
+        back = [(rw @ p.center).z > c["restore_z"] and not all(rin[i] for i in p.vertices) for p in rem.data.polygons]
+        out["body_faces_restored"] = move_from_removed(body, rem, back)
     out["body_tris_left"] = sum(len(p.vertices) - 2 for p in body.data.polygons)
     if c["ao"] > 0:
         # the old top's stripes carried its AO baked on its own UVs: on the new UVs (the stand's v) its shadows
@@ -1792,6 +1847,8 @@ def main() -> int:
                     help="r10: reach,erode,min_hits,frames_per_clip: the body's faces under the top at "
                          "--hide-bones removed where covered at rest and in --hide-clips (hide_under); empty: off")
     ap.add_argument("--hide-clips", default="Walk,Jog_Fwd,Strafe_Right,Crouch_Fwd,Sprint_Fwd,Jump_Land")
+    ap.add_argument("--hide-covers", default="top,garment",
+                    help="r12 A7: what counts as covering the skin for --hide-under: top, garment (the dungarees)")
     ap.add_argument("--hide-bones", default="Shoulder,UpperArm,UpperChest,Chest",
                     help="a body vertex is in hide_under's zone when its strongest weight's bone ends with one")
     ap.add_argument("--lip", default="0.013,bib_back=0.03",
@@ -2190,7 +2247,10 @@ def main() -> int:
         polish(args, rep, gar, body, ti, arm)
     if args.hide_under:
         reach, erode, hits, per_clip = floats(args.hide_under)
-        covers = [o for o in (bpy.data.objects.get("top"), gar) if o is not None]
+        # r12 A7: the straps over the shoulders counted as covers too, and the skin beside a strap's lifted edge went
+        # (shoulder_L's dark flag: the hole's far side, the nape's inside, seen past the strap): --hide-covers top
+        covers = [o for o in (bpy.data.objects.get("top"), gar) if o is not None
+                  and (o.name if o is not gar else "garment") in args.hide_covers.split(",")]
         rep["hide_under"] = hide_under(body, covers, arm, [c for c in args.hide_clips.split(",") if c],
                                        int(per_clip), reach, int(erode), int(hits),
                                        tuple(b for b in args.hide_bones.split(",") if b))
