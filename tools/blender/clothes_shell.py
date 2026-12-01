@@ -123,6 +123,19 @@ def strap_x(t: float, ts: list[float], xs: list[float]) -> float:
     return xs[-1]
 
 
+def strap_flare_half(t: float, t_end: float, half: float, flare) -> float:
+    """art #199 r12 G, the concept's back straps that widen toward their meeting point: a strap's half width at angle t
+    (radians) round the shoulder axis. flare (t0 in degrees, the full width at the back end in m): half up to t0, then
+    growing linearly to flare[1] / 2 at t_end (the strap's back end); half everywhere without a flare or when the end
+    is not past t0."""
+    if not flare:
+        return half
+    t0 = math.radians(flare[0])
+    if t <= t0 or t_end <= t0:
+        return half
+    return half + (flare[1] / 2 - half) * min(1.0, (t - t0) / (t_end - t0))
+
+
 def plane_side(p: tuple[float, float, float], co: tuple[float, float, float], no: tuple[float, float, float]) -> float:
     """The signed distance of p from the plane through co with the unit normal no."""
     return sum((a - b) * n for a, b, n in zip(p, co, no))
