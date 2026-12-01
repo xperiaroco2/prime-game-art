@@ -519,6 +519,13 @@ def main() -> int:
     ap.add_argument("--back-patch", default="",
                     help="art #199 r3: the cross-back's diamond patch, its stitched lower V: z_bot,z_side,hw,width (m; "
                          "bottom point, side corners' height and half width, the seam strip's width; '': none)")
+    ap.add_argument("--strap-flare", default="",
+                    help="art #199 r12 G: t0,width (degrees, m): the straps widen linearly from their width at angle t0 "
+                         "round the shoulder axis to width at their back ends (the concept's broad back V; '': off)")
+    ap.add_argument("--back-pockets", default="",
+                    help="art #199 r12 G: z_top,z_corner,z_point,hw,cx,lift,border (m): the seat's two stitched patch "
+                         "pockets at |x| cx, pointed at the bottom, lift over the trousers (clothes_top.back_pockets; "
+                         "'': none)")
     ap.add_argument("--strap-over", default="",
                     help="art #199 r3: lift,inner,ramp (m): the left back strap lifted this much more within |x| inner "
                          "of the centre line, eased out over ramp, so it crosses over the right one cleanly ('': off)")
@@ -757,6 +764,8 @@ def main() -> int:
             rep["front_bib"] = TOP.front_bib(garment, char, args, over=top)
             if args.back_bib:
                 rep["back_bib"] = TOP.back_bib(garment, char, args, over=top)
+        if args.back_pockets:  # r12 G: the seat's patch pockets, on the trousers before the straps and band
+            rep["back_pockets"] = TOP.back_pockets(garment, char, args)
         rep["straps"] = TOP.straps(garment, char, [garment, top], args)
         if args.back_bib:
             rep["back_bib_uv"] = TOP.back_bib_uv(garment, args)

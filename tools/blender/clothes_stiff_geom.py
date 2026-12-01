@@ -38,6 +38,8 @@ def island_part(k: int, lo, hi, area: float) -> str:
         return "patch"
     if lo[2] > 1.15:
         return "strap"
+    if hi[2] < 1.07 and lo[2] < 0.98 and lo[1] > 0.0:  # r12 G: a seat pocket (the band's strips start at ~1.01)
+        return "seat_pocket"
     if hi[2] < 1.07:
         return "band"
     if hi[1] < -0.04 and (hi[2] < 1.2 or area < POCKET_AREA):
