@@ -74,6 +74,24 @@ class Sections(unittest.TestCase):
         sec = S.Sections(self.probe(), ["m"])       # z = 1.0 lies on the top vertices: moved up, no crossing
         self.assertEqual(sec.pieces(1.0), [])
 
+    def test_top_on_x_reads_the_crossing_not_an_edge_beside_it(self):
+        # two straps crossing at x = 0 in an X over y = 0.1 (slope 3, 4 cm tall across): their union's top on the
+        # line x = 0 is the crossing's notch at 1.02, while a strap's upper edge 1 cm off the centre is at 1.05
+        v, t = [], []
+        for sg in (1, -1):
+            xs = [-0.1, -0.05, -0.01, 0.01, 0.05, 0.1]
+            k = len(v)
+            for x in xs:
+                v += [[x, 0.1, 1.0 + sg * 3 * x - 0.02], [x, 0.1, 1.0 + sg * 3 * x + 0.02]]
+            for i in range(len(xs) - 1):
+                a = k + 2 * i
+                t += [[a, a + 2, a + 3, 0], [a, a + 3, a + 1, 0]]
+        sec = S.Sections({"bones": {}, "meshes": [{"name": "m", "materials": [""], "vertices": v, "tris": t}]}, ["m"])
+        near = max(q[2] for q in sec.pts if abs(q[0]) < 0.01 + 1e-9)
+        self.assertAlmostEqual(near, 1.05)
+        self.assertAlmostEqual(sec.top_on_x(0.0, 0.03, 0.5, 1.5), 1.02, places=3)
+        self.assertIsNone(sec.top_on_x(0.0, 0.2, 0.5, 1.5))     # nothing behind y 0.2
+
 
 class SpecFile(unittest.TestCase):
     def test_dungarees_spec_is_consistent(self):

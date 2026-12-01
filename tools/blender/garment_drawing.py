@@ -465,10 +465,10 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
         absent=not sb)
     put("side_button_d", sum(b["d"] for b in sb) / len(sb) * 100 if sb else None, how + ": mean disc diameter",
         absent=not sb)
-    kt = _top([q for q in g.pts if abs(q[0]) < 0.01 and q[1] > 0.03 and band / 100 < q[2] < (zc + 3) / 100])
+    kt = g.top_on_x(0.0, 0.03, band / 100, (zc + 3) / 100)
     kt = None if kt is None else kt * 100
-    put("back_top_z", kt, "highest garment vertex within 1 cm of the centre back, over the band, under her "
-        "collarbone + 3 cm", absent=kt is None)
+    put("back_top_z", kt, "highest point of the garment on the centre back's line (x = 0; where the straps cross), "
+        "over the band, under her collarbone + 3 cm", absent=kt is None)
     put("back_top_w", None if kt is None else width(kt + 1.5, back=True),
         "back garment section 1.5 cm over the back top's centre (towards its corners; straps included)")
     put("back_bottom_w", width(band + 2.5, back=True), "back garment section 2.5 cm over the band's top")
