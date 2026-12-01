@@ -262,20 +262,28 @@ inward, cross at 373 px (about level with the bib's top) over a diamond patch, a
 (A, the spec's choice) as on this concept. (B) the axolotl spec's shallow U back with vertical straps: the engineer
 chose that one on 2026-10-31 for the axolotl over a tall V; this V is short (its point level with the bib top) and is
 what this concept, the card's, shows. Gate 2 measures the back's top as the highest point within 1 cm of the centre
-back: the crossing."""
+back: the crossing.
+r12 F, a reading only (the target unchanged): read by the same definition as Gate 2 (the notch where the straps' inner
+edges meet, not the stitch lines' crossing at 373 px) the concept's notch is at 370.5 px, 124.74 on the spec's line
+from bust (420) to collarbone (326); see back_top_w."""
 
 [dims.back_top_w]
 what = "the straps' outer span 1.5 cm over their crossing (garment_drawing.measure_build's back top width)"
-cm = 7.4
+cm = 18.5
 tol_cm = 1.5
-note = """each strap from (+/-10.0, the shoulder top) to the crossing slopes 0.79 across per cm; 4.0 wide.
-DEVIATION D3 (r12 E, proposed, not applied: Gate 2 still counts this row off, 11.2). The 7.4 is the span 1.5 cm over
-the straps' centre lines' crossing; Gate 2 measures 1.5 cm over back_top_z, the highest point on the centre line,
-which is the notch where the straps' inner edges meet, about 3.5 cm over the centre lines' crossing (a 4.0 strap at
-this slope is 4.9 wide in a level section). The build's straps slope 0.70 across per cm (r12/v: centres +/-1.9 at
-125, +/-5.1 at 130), under the spec's 0.79, so they are not spread too wide: at the notch + 1.5 the drawing's own
-straps would span about 12.6. Options for the manager: re-derive the target at the notch + 1.5 (about 12.6 +- 1.5),
-or measure 1.5 cm over the centre lines' crossing (a gate method change)."""
+note = """r12 F (art #199, the manager's decision on r12 E's D3: the target read from the concept by the definition
+Gate 2 measures). Gate 2 measures the back garment section 1.5 cm over back_top_z, and back_top_z is the highest
+garment point on the centre back's line: the notch where the straps' inner edges meet. Read on the concept's back
+view (back_cx 1190) by colour runs along rows (shirt white against denim): the shirt's white wedge between the
+straps narrows from 46 px at 338 to 10 px at 365 and its last pixel is at 370 (1189-1190), none at 371 while the
+same white stripe still runs beside the straps to 372-373, so the notch is 370.5 px (the stitch lines cross lower,
+at about 373, the old reading). 1.5 cm over it at the spec's px_per_cm 4.64 is 7.0 px: row 363.5, in a navy stripe
+(357-364), so the straps' outer edges are read on the white stripes either side and interpolated: row 354 denim
+from 1143.5 to 1236.5, row 366 from 1147.5 to 1231.5; at 363.5 1146.7 to 1232.5, 85.8 px = 18.5 cm. The concept's
+back straps flare: about 28 px across in x at 342, 33 at 354, 37 at 367 (their inner edges slope 0.71 px/px, the
+outer 0.33-0.41), so at the notch they are far wider than their 20-22 px over the shoulders. The old 7.4 (the span
+1.5 cm over the straps' centre lines' crossing, from 4.0 cm straps at 0.79/cm) was not what Gate 2 measures; r12
+E's estimate 12.6 assumed straps of constant width."""
 
 [dims.patch_bottom_z]
 what = "the diamond patch's bottom point (centre back)"
