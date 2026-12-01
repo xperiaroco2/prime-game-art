@@ -446,6 +446,19 @@ def band_end(off: float, hit: float | None, gap: float = 0.002, floor: float = 0
     return max(floor, min(off, cap)), cap < floor
 
 
+def point_at_z(col: list, z: float) -> tuple[float, float, float]:
+    """art #199 r12 F: the point at height z on a column of points (x, y, z) ordered bottom to top, linear between
+    the two rows around z; clamped to the column's ends."""
+    pts = [tuple(q) for q in col]
+    if z <= pts[0][2]:
+        return pts[0]
+    for a, b in zip(pts, pts[1:]):
+        if z <= b[2]:
+            f = (z - a[2]) / (b[2] - a[2]) if b[2] > a[2] else 0.0
+            return tuple(a[i] + f * (b[i] - a[i]) for i in range(3))
+    return pts[-1]
+
+
 def band_widen(xs: list[float], nxs: list[float], half_w: float, iters: int = 40) -> list[float]:
     """art #199 r12 F: one side's waistband row (x of its points and the x share of their outward normals, m) made
     at least half_w wide in front view: each point moves out in x by t * |x| * |nx|, one t for the row, found by

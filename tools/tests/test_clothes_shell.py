@@ -315,6 +315,15 @@ class EdgePeel(unittest.TestCase):
         self.assertFalse(H.opening_dist(None) < 0.04)
         self.assertEqual(H.opening_dist(0.02), 0.02)
 
+    def test_point_at_z_on_the_band_column(self):
+        col = [(0.1, 0.0, 1.00), (0.11, 0.0, 1.02), (0.12, 0.01, 1.04)]
+        x, y, z = H.point_at_z(col, 1.03)
+        self.assertAlmostEqual(x, 0.115)
+        self.assertAlmostEqual(y, 0.005)
+        self.assertAlmostEqual(z, 1.03)
+        self.assertEqual(H.point_at_z(col, 0.9), col[0])
+        self.assertEqual(H.point_at_z(col, 1.1), col[-1])
+
     def test_band_widen_reaches_the_width_on_its_sides(self):
         xs, nxs = [0.02, 0.06, 0.09, 0.105, 0.09], [0.05, 0.3, 0.8, 1.0, 0.8]
         out = H.band_widen(xs, nxs, 0.12)

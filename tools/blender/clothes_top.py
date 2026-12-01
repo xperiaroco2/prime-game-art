@@ -1393,6 +1393,9 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
                 k = min(fronts, key=lambda i: abs(abs(cols[i][1][nl // 2][0].x) - want))
                 mid_k = k * nl + nl // 2
                 c = Vector(grid[mid_k])
+                if args.band_button_z > 0:  # r12 F: this far under the band's top, on the column between its rows
+                    col_k = [Vector(grid[k * nl + j]) for j in range(nl)]
+                    c = Vector(H.point_at_z(col_k, col_k[-1].z - args.band_button_z))
                 t = (Vector(grid[mid_k + nl]) - Vector(grid[mid_k - nl])).normalized()
                 nv = cols[k][1][nl // 2][1]
                 sv = nv.cross(t).normalized()
