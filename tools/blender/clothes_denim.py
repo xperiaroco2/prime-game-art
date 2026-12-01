@@ -813,6 +813,153 @@ def unfold(obj, body, keep, rounds: int = 12, clear: float = 0.002, fold_deg: fl
     return {"folded_faces": first, "left": left, "moved": len(moved)}
 
 
+
+def unfold_posed(obj, body, arm, clip: str, keep, fold_deg: float, rounds: int, clear: float = 0.003,
+                 faces_only=None) -> dict:
+    """r12 A6: folds smoothed in the pose the review and the game see (clip's first frame), not at rest: the rebuilt
+    top's offset folds into the armpit crease only once the arms hang (r12a5's grey wedges with kinked stripes beside
+    the bib's edges), and Meshy's crumples along the trousers' outseam cast thin shadows in the High look (leg_L's
+    streaks; the studio light, without shadows, shows none). In the posed mesh a face counts as folded when it meets
+    a neighbour at fold_deg or more or faces against the posed skin under it; its vertices and their ring (not on an
+    open edge) relax halfway to their neighbours' mean per round and stay clear of the posed skin; each moved vertex
+    then gets the rest that its own weights carry to its new posed place (clothes_stiff_geom.rest_from_posed).
+    keep(world point) -> bool limits the zone; faces_only: the face indices allowed. The UVs stay."""
+    import garment_motion as GM
+    act = GM.action_for(clip)
+    if act is None:
+        raise SystemExit(f"--unfold-posed: no clip {clip}")
+    ad = arm.animation_data or arm.animation_data_create()
+    keep_act, keep_pos = ad.action, arm.data.pose_position
+    ad.action = act
+    arm.data.pose_position = "POSE"
+    bpy.context.scene.frame_set(int(round(act.frame_range[0])))
+    bpy.context.view_layer.update()
+    aw = arm.matrix_world
+    mats = {pb.name: [list(r) for r in (aw @ pb.matrix @ pb.bone.matrix_local.inverted() @ aw.inverted())[:3]]
+            for pb in arm.pose.bones}
+    dg = bpy.context.evaluated_depsgraph_get()
+    bb = _world_bm([body], dg)
+    tree = BVHTree.FromBMesh(bb)
+    ev = obj.evaluated_get(dg)
+    em = ev.to_mesh()
+    posed = [tuple(obj.matrix_world @ v.co) for v in em.vertices]
+    ev.to_mesh_clear()
+    ad.action = keep_act
+    arm.data.pose_position = keep_pos
+    bpy.context.view_layer.update()
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    if len(posed) != len(bm.verts):
+        bm.free()
+        bb.free()
+        raise SystemExit(f"--unfold-posed: {obj.name}'s posed mesh has another vertex count")
+    rest_at = [v.co.copy() for v in bm.verts]
+    for v, p in zip(bm.verts, posed):
+        v.co = Vector(p)
+    allowed = set(faces_only) if faces_only is not None else None
+    cos_fold = math.cos(math.radians(fold_deg))
+    nbrs = [[e.other_vert(v).index for e in v.link_edges] for v in bm.verts]
+    edge_v = {v.index for v in bm.verts if any(e.is_boundary for e in v.link_edges)}
+
+    def folded():
+        bm.normal_update()
+        bad = set()
+        for f in bm.faces:
+            if allowed is not None and f.index not in allowed:
+                continue
+            c = f.calc_center_median()
+            if not keep(c):
+                continue
+            loc, nor, _fi, _d = tree.find_nearest(c, 0.04)
+            if loc is not None and f.normal.dot(nor) < -0.17:
+                bad.add(f)
+                continue
+            for e in f.edges:
+                if len(e.link_faces) == 2 and e.link_faces[0].normal.dot(e.link_faces[1].normal) < cos_fold:
+                    bad.add(f)
+                    break
+        return bad
+
+    first = len(folded())
+    left, moved = first, set()
+    for _ in range(rounds):
+        bad = folded()
+        left = len(bad)
+        if not bad:
+            break
+        vs = {v.index for f in bad for v in f.verts}
+        vs |= {j for i in list(vs) for j in nbrs[i]}
+        vs -= edge_v
+        pts = S.relax_moving([tuple(v.co) for v in bm.verts], nbrs, vs, 0.5)
+        for i in vs:
+            w = Vector(pts[i])
+            loc, nor, _fi, _d = tree.find_nearest(w, 0.05)
+            if loc is not None and (w - loc).dot(nor) < clear:
+                w = w + nor * (clear - (w - loc).dot(nor))
+            bm.verts[i].co = w
+            moved.add(i)
+    else:
+        left = len(folded())
+    after = {i: Vector(bm.verts[i].co) for i in moved}
+    bm.free()
+    bb.free()
+    mi = obj.matrix_world.inverted()
+    wts = weights_of(obj)
+    most, skipped = 0.0, 0
+    for i, q in after.items():
+        w = {n: x for n, x in wts[i].items() if n in mats}
+        if not w:
+            skipped += 1
+            continue
+        r = mi @ Vector(S.rest_from_posed(tuple(q), w, mats))
+        most = max(most, (r - rest_at[i]).length)
+        obj.data.vertices[i].co = r
+    obj.data.update()
+    return {"clip": act.name, "folded_faces": first, "left": left, "moved": len(after) - skipped,
+            "most_mm": round(1000 * most, 1), "skipped": skipped}
+
+
+def steel(spec: str) -> dict:
+    """r12 A6 (--steel r,g,b,metallic,roughness; colour in sRGB): the `hardware` material's values. r12a5's buckles
+    (flat frames, metallic 0.9, roughness 0.32) mirrored the High look's key light and read pure white at some
+    angles (buckle_R, shoulder_L's and armpit_FL's slider) while buckle_L read grey."""
+    r, g, b, metal, rough = floats(spec)
+    mat = bpy.data.materials["hardware"]
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    lin = T.to_linear(np.array([r, g, b]))
+    bsdf.inputs["Base Color"].default_value = (float(lin[0]), float(lin[1]), float(lin[2]), 1.0)
+    bsdf.inputs["Metallic"].default_value = metal
+    bsdf.inputs["Roughness"].default_value = rough
+    return {"srgb": [r, g, b], "metallic": metal, "roughness": rough}
+
+
+
+def drop_normal_maps(names: list[str]) -> dict:
+    """r12 A6 (--drop-normal top,...): the named materials' normal maps unlinked and their images removed. The top's
+    normal map is Meshy's old shirt's (its creases baked to the old shirt's surface); the rebuilt top (--top-body) is
+    a fresh offset of the body, so the map's creases shaded the new top as grey crumpled wedges beside the bib's edges
+    under the High look's key light (r12a5)."""
+    out = {}
+    for name in names:
+        mat = bpy.data.materials.get(name)
+        if mat is None or not mat.use_nodes:
+            out[name] = "missing"
+            continue
+        nt = mat.node_tree
+        gone = []
+        for nd in list(nt.nodes):
+            if nd.type == "NORMAL_MAP":
+                for ln in list(nd.inputs["Color"].links):
+                    src = ln.from_node
+                    if src.type == "TEX_IMAGE":
+                        gone.append(src.image.name if src.image else src.name)
+                        nt.nodes.remove(src)
+                nt.nodes.remove(nd)
+        out[name] = gone
+    return out
+
+
 def smooth_normals(obj, keep_face) -> int:
     """r9: the custom normals replaced, on the faces keep_face(polygon) picks, by smooth normals merged over the
     vertices at one place (split seams shade as one): Meshy's and the shell's custom normals stayed with the old shape
@@ -1441,6 +1588,14 @@ def polish(args, rep: dict, gar, body, ti: int, arm) -> None:
             z0, z1, xm = floats(args.top_flip)
             rep["polish_top_flip"] = flip_inverted(top, body, lambda c: z0 < c.z < z1 and abs(c.x) < xm)
             say("polish top flip", rep["polish_top_flip"])
+        if args.unfold_posed:
+            up = floats(args.unfold_posed)
+            tdeg, trn, tz1 = up[0], up[1], (up[4] if len(up) > 4 else 1.32)
+            if trn > 0:
+                rep["unfold_posed_top"] = unfold_posed(
+                    top, body, arm, args.pose_rest or "Idle", lambda c: 0.06 < abs(c.x) < 0.26 and 0.95 < c.z < tz1,
+                    tdeg, int(trn))
+                say("polish unfold posed top", rep["unfold_posed_top"])
         rep["polish_top_normals"] = smooth_normals(top, lambda p: True)
     bm = bmesh.new()
     bm.from_mesh(gar.data)
@@ -1448,6 +1603,12 @@ def polish(args, rep: dict, gar, body, ti: int, arm) -> None:
     bm.free()
     rep["polish_hips"] = unfold(gar, body, lambda c: hz0 < c.z < hz1, int(hrounds), clear=0.003, faces_only=legs)
     say("polish hips", rep["polish_hips"])
+    if args.unfold_posed:
+        ldeg, lrn = floats(args.unfold_posed)[2:4]
+        if lrn > 0:
+            rep["unfold_posed_legs"] = unfold_posed(gar, body, arm, args.pose_rest or "Idle",
+                                                    lambda c: hz0 < c.z < hz1, ldeg, int(lrn), faces_only=legs)
+            say("polish unfold posed legs", rep["unfold_posed_legs"])
     mw = gar.matrix_world
     legset = set(legs)
     rep["polish_hip_normals"] = smooth_normals(
@@ -1615,6 +1776,14 @@ def main() -> int:
     ap.add_argument("--top-flip", default="",
                     help="r10, with --polish: z0,z1,xmax (m): the top's faces wound against the skin under them "
                          "turned over within z0..z1 and |x| < xmax (flip_inverted); empty: off")
+    ap.add_argument("--unfold-posed", default="",
+                    help="r12 A6, in --polish: top_deg,top_rounds,legs_deg,legs_rounds[,top_zmax (1.32)]: folds smoothed in --pose-rest's "
+                         "clip (default Idle), the top's armpits and sides, the legs within --polish's z range "
+                         "(unfold_posed); empty: off")
+    ap.add_argument("--drop-normal", default="",
+                    help="r12 A6: materials whose normal maps go (drop_normal_maps), comma separated; empty: none")
+    ap.add_argument("--steel", default="",
+                    help="r12 A6: the hardware's sRGB r,g,b,metallic,roughness (steel); empty: as the dress step left it")
     ap.add_argument("--hide-under", default="",
                     help="r10: reach,erode,min_hits,frames_per_clip: the body's faces under the top at "
                          "--hide-bones removed where covered at rest and in --hide-clips (hide_under); empty: off")
@@ -2022,6 +2191,12 @@ def main() -> int:
                                        int(per_clip), reach, int(erode), int(hits),
                                        tuple(b for b in args.hide_bones.split(",") if b))
         say("hide under", {k: v for k, v in rep["hide_under"].items() if k != "lost_per_pose"})
+    if args.drop_normal:
+        rep["drop_normal"] = drop_normal_maps([m for m in args.drop_normal.split(",") if m])
+        say("drop normal", rep["drop_normal"])
+    if args.steel:
+        rep["steel"] = steel(args.steel)
+        say("steel", rep["steel"])
     arm.data.pose_position = "POSE"
     blend = out / f"{args.name}_char.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)
