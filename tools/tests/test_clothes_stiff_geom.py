@@ -140,5 +140,26 @@ class Plan(unittest.TestCase):
             self.assertAlmostEqual(a, b)
 
 
+
+class PosedFix(unittest.TestCase):
+    MATS = {"A": [[1, 0, 0, 0.1], [0, 1, 0, 0], [0, 0, 1, 0]],
+            "B": [[0, -1, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0.2]]}
+
+    def test_rest_from_posed_round_trip(self):
+        w = {"A": 3.0, "B": 1.0}
+        rest = (0.3, -0.2, 1.1)
+        q = S.apply_affine(S.blend_affine(self.MATS, S.normalise(w)), rest)
+        for a, b in zip(S.rest_from_posed(q, w, self.MATS), rest):
+            self.assertAlmostEqual(a, b, places=9)
+
+    def test_relax_moves_only_the_moving(self):
+        pts = [(0, 0, 0), (1, 0, 0), (2, 1, 0), (3, 0, 0), (4, 0, 0)]
+        nbrs = [[1], [0, 2], [1, 3], [2, 4], [3]]
+        out = S.relax_moving(pts, nbrs, {2}, 0.5)
+        self.assertEqual(out[2], (2.0, 0.5, 0.0))  # halfway to its neighbours' mean (2, 0, 0)
+        self.assertEqual(out[:2] + out[3:], pts[:2] + pts[3:])
+        self.assertEqual(S.relax_moving(pts, nbrs, {2}, 1.0)[2], (2.0, 0.0, 0.0))
+
+
 if __name__ == "__main__":
     unittest.main()
