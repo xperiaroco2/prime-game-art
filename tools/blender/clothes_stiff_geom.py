@@ -215,6 +215,26 @@ def rest_at_pose(p, old: dict[str, float], new: dict[str, float], mats: dict[str
     return solve_affine(blend_affine(mats, new), apply_affine(blend_affine(mats, old), p))
 
 
+
+def rest_from_posed(q, w: dict[str, float], mats: dict[str, list[list[float]]]):
+    """art #199 r12 A6: the rest of a vertex weighted `w` that lands at q in the pose of `mats` (bone name -> the
+    skinning matrix, rest to posed): a fold smoothed in the pose the review sees goes back into the rest mesh."""
+    return solve_affine(blend_affine(mats, normalise(w)), q)
+
+
+def relax_moving(pts: list, nbrs: list[list[int]], moving: set[int], k: float = 0.5) -> list:
+    """One round of a Laplacian relax: each index in `moving` goes k of the way to its neighbours' mean; the others
+    stay. pts: (x, y, z) tuples; returns a new list."""
+    out = list(pts)
+    for i in moving:
+        nb = nbrs[i]
+        if not nb:
+            continue
+        m = [sum(pts[j][a] for j in nb) / len(nb) for a in range(3)]
+        out[i] = tuple(pts[i][a] * (1 - k) + m[a] * k for a in range(3))
+    return out
+
+
 # --- the pull-in pass (art #199 r12 step A4) ------------------------------------------------------------------------
 # The dress stage builds the bib and the back panel to clear the dress stage's own top; the denim stage's --top-body
 # rebuilds the top as a tight offset of the body, and --panels only pushes a panel out: the plates stood 2-3 cm off
