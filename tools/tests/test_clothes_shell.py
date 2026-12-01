@@ -764,6 +764,18 @@ class BuiltBibs(unittest.TestCase):
         for (px, pz) in (g["points"][2], mid[2], g["points"][8]):
             self.assertAlmostEqual(abs(pz - 1.16 - abs(px)) / math.sqrt(2), 0.005)
 
+    def test_v_seam_path_along_the_patch_edges(self):
+        path = H.v_seam_path(1.156, 1.199, 0.055, 0.03, 0.006)
+        self.assertEqual(len(path), 13)
+        self.assertEqual(path[6], (0.0, 1.156))
+        self.assertAlmostEqual(path[0][0], -0.03)
+        self.assertAlmostEqual(path[-1][1], 1.156 + 0.043 / 0.055 * 0.03)
+
+    def test_v_seam_path_none_when_its_arms_are_short(self):
+        # r12a6: arms of 6.8 mm under a 6 mm strip folded into a dark mark at the tip
+        self.assertEqual(H.v_seam_path(1.156, 1.199, 0.055, 0.0068, 0.006), [])
+        self.assertTrue(H.v_seam_path(1.156, 1.199, 0.055, 0.0121, 0.006))
+
     def test_strip_grid_straight_path_is_unchanged(self):
         g = H.strip_grid([(0.0, 1.0), (0.01, 1.0), (0.02, 1.0)], 0.01)
         self.assertEqual([round(z, 6) for _x, z in g["points"][3:6]], [0.995, 1.0, 1.005])

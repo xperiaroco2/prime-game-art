@@ -2247,11 +2247,12 @@ def back_bib(gar, char, args, over=None) -> dict:
         z_pb, z_side, hw_p, width = floats(args.back_patch)
         bt = border_top * math.hypot(x_v, z_v - z_c) / x_v
         x_end = H.v_seam_end(z_pb, z_side, hw_p, z_v - bt, (z_v - z_c) / x_v)
-        k = (z_side - z_pb) / hw_p
-        n = 6
-        xs = [-x_end + x_end * i / n for i in range(2 * n + 1)]
-        seams.append(([(x, z_pb + k * abs(x)) for x in xs], width))
+        path = H.v_seam_path(z_pb, z_side, hw_p, x_end, width)
+        if path:
+            seams.append((path, width))
     rep = _bib_panel(gar, char, args, g, off, 1, over, seams=seams, name="back bib")
+    if getattr(args, "back_patch", "") and border_top > 0:
+        rep["v_seam"] = "built" if seams else "none: its arms under two strip widths, the straps' legs reach its tip"
     args.back_bib_top = max(z_c, z_v)
     return rep
 
