@@ -134,6 +134,21 @@ def side(tree, pts: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return s, z, nz
 
 
+def inside_a_piece(trees, p, tol: float, lateral: float = 0.001) -> bool:
+    """Whether p lies inside one cloth piece by more than tol: behind the nearest face of that piece's own tree, its
+    nearest point within the face (not past an open edge, where the side means nothing)."""
+    q = Vector(p)
+    for t in trees:
+        loc, nor, _fi, _d = t.find_nearest(q, 0.05)
+        if loc is None:
+            continue
+        off = q - loc
+        out = off.dot(nor)
+        if out < -tol and (off - nor * out).length <= lateral:
+            return True
+    return False
+
+
 def tracked_side(p, face, bary, sign: float) -> float:
     """A top vertex p's side of its own panel point (C1i): the point bary of the face (its vertices, posed), along
     the face's normal, times sign (so that under the panel is negative whichever way the face is wound)."""
@@ -207,6 +222,7 @@ def main() -> int:
     for o in cloth:
         polys += [[i + off for i in p.vertices] for p in o.data.polygons]
         off += len(o.data.vertices)
+    piece_polys = {o.name: [tuple(p.vertices) for p in o.data.polygons] for o in cloth}
     arm.animation_data_create()
     arm.animation_data.action = None
     for pb in arm.pose.bones:
@@ -349,6 +365,7 @@ def main() -> int:
         arm.animation_data.action = act
         f0, f1 = (int(round(x)) for x in act.frame_range)
         frames, skin, worst, tframes, tworst, kframes, kworst = [], 0, {}, [], {}, [], {}
+        covered = 0
         gframes, gworst = [], {}
         for f in range(f0, max(f0 + 1, f1 + 1)):
             sc.frame_set(f)
@@ -383,11 +400,23 @@ def main() -> int:
             exposed = np.array([F.exposed_skin(d, z, nz, chest, args.exposed) for d, z, nz in zip(s, cz, cnz)],
                                dtype=bool)
             bad = (s > args.tol) & ~exposed
+            if bad.any():
+                # r12 A7: the nearest cloth can be another piece than the one over the skin: Jump_Land's frame 11
+                # pressed the left sleeve against the trousers' knee, the forearm 5.5 mm inside the sleeve read 4.8 mm
+                # outside the trousers. A point inside one piece (behind a face, within a face) is covered.
+                bp = world(body)[near]
+                trees = [BVHTree.FromPolygons([tuple(c) for c in cos[o.name]], piece_polys[o.name])
+                         for o in cloth]
+                inner = np.array([bool(bad[j]) and inside_a_piece(trees, bp[j], args.tol) for j in range(len(near))],
+                                 dtype=bool)
+                covered = max(covered, int(inner.sum()))
+                bad &= ~inner
             skin = max(skin, int(exposed.sum()))
             frames.append((int(bad.sum()), float(s[bad].max()) if bad.any() else 0.0))
             for j in np.nonzero(bad)[0]:
                 worst[int(near[j])] = max(worst.get(int(near[j]), 0.0), float(s[j]))
         poke[clip] = {"action": act.name, **F.frame_max(frames), "exposed_skin_max": skin,
+                      "inside_another_piece_max": covered,
                       "where": [{"rest": [round(float(x), 3) for x in rest[k]], "bone": bone_of(body, k),
                                  "depth_mm": round(1000 * d, 1)}
                                 for k, d in sorted(worst.items(), key=lambda kv: -kv[1])[:6]]}
