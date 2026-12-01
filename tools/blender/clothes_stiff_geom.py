@@ -245,8 +245,13 @@ def relax_moving(pts: list, nbrs: list[list[int]], moving: set[int], k: float = 
 # amounts are smoothed over the plate before they are applied, so the plate keeps its shape and its weights.
 # min_back (art #199 r12 H): the back panel's own least clearance off the top (default: min); a negative min lets the
 # bib pass the top's surface before --follow sinks it, but the back panel's rim then showed the shirt through (r12 h1)
-PULL_IN = {"shirt": 0.005, "bust": 0.004, "top": 0.006, "z_bust": 1.1558, "z_top": 1.28, "back": 0.005,
-           "z0": 1.06, "z1": 1.075, "min": 0.002, "min_back": float("nan"), "rounds": 12, "reach0": 0.012, "reach1": 0.045, "axis": 1}
+# The defaults are the M8 dungarees' (art #199 r12 H2, recipes/dungarees_m8.toml's `--pull-in on`): bust and back
+# 2 mm under the spec's standoff (the stiff plate bridges the cleavage and the spine's valley, so the measured gap
+# lands within), the hinge ramp 1.06-1.11, the bib 4 mm past the top's surface (--follow's sink covers it) and the
+# back panel 1.5 mm clear of it. Before r12 I: bust 0.004, top 0.006, back 0.005, z1 1.075, min 0.002, rounds 12.
+PULL_IN = {"shirt": 0.005, "bust": -0.002, "top": 0.004, "z_bust": 1.1558, "z_top": 1.28, "back": -0.002,
+           "z0": 1.06, "z1": 1.11, "min": -0.004, "min_back": 0.0015, "rounds": 4, "reach0": 0.012, "reach1": 0.045,
+           "axis": 1}
 
 
 def pull_target(z: float, back: bool, cfg: dict) -> float:

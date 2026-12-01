@@ -1141,6 +1141,28 @@ fit run on her own body, her head kept on it:
 - Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
   `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
 
+### The M8 dungarees' recipe (art #199 r12 I)
+The build is one committed recipe, `recipes/dungarees_m8.toml`: the inputs under the raw root (the M8 body
+`clothes-m8/body/m8_1729/chameleon_char.blend`, prime-game#1729's re-posed clips; the fit with the Meshy trousers
+`clothes-m8/dress/r1/fit/fit_base.blend`) and each stage's flags, every flag once (the round scripts under the
+ignored `tools/out/s12/` layered environment overrides and repeated flags; both parsers keep a repeated flag's last
+value). One command rebuilds it from a clean checkout:
+
+    tools/run.sh clothes-build recipes/dungarees_m8.toml --out C:/prime-art-raw/clothes-m8/dress/r12/<sub>
+
+(about 3 minutes; `<sub>/dress/`, `<sub>/den/chameleon_char.{blend,glb}`, `<sub>/build.json`). The checks and
+pictures after it are the usual commands on `<sub>/den/`: `godot-check`, `frames`, `garment_spec_probe.py` and
+`garment_drawing.py`, `clothes_proof.py` over the 18 clips, `gate2` (Gate 2 above). A try appends flags
+(`--denim-extra "--pull-in z0_bib=1.01"`) and may reuse a dress (`--from-dress <other sub>`).
+- The pull-in's settings are `clothes_stiff_geom.PULL_IN`'s defaults (`--pull-in on`): r12 H2's bust and back 2 mm
+  under the spec's standoff, the bib 4 mm past the top's surface (`--follow`'s 4 mm sink covers it), the back panel
+  1.5 mm clear of it, the hinge ramp 1.06 to 1.11, 4 rounds. `--back-patch` is gone (its V seam strip lay under the
+  tall back panel and showed through as dark marks, r12 H2).
+- The proof (r12 I): the recipe's build against r12 H2's h6 (built by the round scripts): the same vertex and face
+  counts in every mesh, positions equal in the body and shoes, at most 0.12 mm apart in the garment and 0.012 mm
+  in the top; two builds of the recipe differ by up to 1.0 mm in the garment (the build is not bit-exact from run
+  to run), so the recipe is h6 within the build's own noise.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's

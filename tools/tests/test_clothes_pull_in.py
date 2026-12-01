@@ -7,7 +7,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
 import clothes_stiff_geom as S  # noqa: E402
 
-CFG = dict(S.PULL_IN)
+# the maths tests' own numbers (the r12a4 defaults), so a change of the M8's defaults does not move them
+CFG = dict(S.PULL_IN, bust=0.004, top=0.006, back=0.005, z1=1.075, min=0.002, min_back=float("nan"), rounds=12)
 
 
 def chain(n: int) -> list[list[int]]:

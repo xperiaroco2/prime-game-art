@@ -1,0 +1,47 @@
+"""`clothes-build`'s plain parts (tools/runner/commands/clothes_build.py, art #199 r12 I): the committed recipe of the
+M8 dungarees loads, names every flag once, and fills its inputs and output folder in."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+from runner.commands import clothes_build as C  # noqa: E402
+
+RECIPE = ROOT / "recipes" / "dungarees_m8.toml"
+
+
+class Recipe(unittest.TestCase):
+    def setUp(self):
+        self.recipe = C.load(RECIPE)
+
+    def test_every_flag_once(self):
+        for stage in C.STAGES:
+            self.assertEqual(C.repeated(self.recipe[stage]["args"]), [], stage)
+
+    def test_no_back_patch_and_pull_in_on_defaults(self):
+        self.assertNotIn("--back-patch", C.flags(self.recipe["dress"]["args"]))
+        den = self.recipe["denim"]["args"]
+        self.assertEqual(den[den.index("--pull-in") + 1], "on")
+
+    def test_lines_fill_inputs_and_out(self):
+        lines = C.command_lines(self.recipe, Path("C:/o"), Path("C:/raw"))
+        dress, den = lines["dress"], lines["denim"]
+        self.assertEqual(dress[dress.index("--char") + 1], "C:/raw/clothes-m8/body/m8_1729/chameleon_char.blend")
+        self.assertEqual(dress[dress.index("--out") + 1], "C:/o/dress")
+        self.assertEqual(den[den.index("--blend") + 1], "C:/o/dress/chameleon_char.blend")
+        self.assertEqual(den[den.index("--top-body") + 1], dress[dress.index("--char") + 1])
+        self.assertFalse(any("{" in a for a in dress + den))
+
+    def test_extras_appended_and_dress_from(self):
+        lines = C.command_lines(self.recipe, Path("C:/o"), Path("C:/raw"), {"denim": "--panels ''"}, Path("C:/d"))
+        den = lines["denim"]
+        self.assertEqual(den[-2:], ["--panels", ""])
+        self.assertEqual(den[den.index("--blend") + 1], "C:/d/dress/chameleon_char.blend")
+
+    def test_repeated_finds_equals_form(self):
+        self.assertEqual(C.repeated(["--a", "1", "--b=2", "--b", "3", "x"]), ["--b"])
+
+
+if __name__ == "__main__":
+    unittest.main()
