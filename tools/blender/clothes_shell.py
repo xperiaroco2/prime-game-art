@@ -819,6 +819,18 @@ def cross_weight(x: float, inner: float, ramp: float) -> float:
     return 1.0 - t * t * (3 - 2 * t)
 
 
+def v_seam_path(z_bot: float, z_side: float, hw: float, x_end: float, width: float,
+                n: int = 6) -> list[tuple[float, float]]:
+    """art #199: the back patch's stitched lower V in the panel's (x, z) view, from x_end left down to its bottom
+    point (0, z_bot) and up to x_end right along the patch's edges (rising (z_side - z_bot) / hw per m), 2n + 1
+    points; [] when its arms are shorter than two strip widths: r12a6's M8 patch, its arms 6.8 mm under a 6 mm
+    strip, folded into a dark mark at the tip under the straps' legs, which reach its tip anyway."""
+    if x_end < 2 * width:
+        return []
+    k = (z_side - z_bot) / hw
+    return [(x, z_bot + k * abs(x)) for x in (-x_end + x_end * i / n for i in range(2 * n + 1))]
+
+
 def strip_grid(path: list[tuple[float, float]], width: float, n_across: int = 3) -> dict:
     """art #199 r3: a narrow stitched strip in a panel's (x, z) plane along a polyline (the diamond patch's seam):
     per path point n_across points across, row-major along the path; quads between them; each corner's (across,
