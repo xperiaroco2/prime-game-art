@@ -243,8 +243,10 @@ def relax_moving(pts: list, nbrs: list[list[int]], moving: set[int], k: float = 
 # the new top (r12a3: bib_standoff_bust 2.65, back_standoff 3.39). The pull-in brings each plate in to the spec's
 # standoff from the body (her skin + the shirt, as garment_drawing.measure_build reads it), as a whole: the inward
 # amounts are smoothed over the plate before they are applied, so the plate keeps its shape and its weights.
+# min_back (art #199 r12 H): the back panel's own least clearance off the top (default: min); a negative min lets the
+# bib pass the top's surface before --follow sinks it, but the back panel's rim then showed the shirt through (r12 h1)
 PULL_IN = {"shirt": 0.005, "bust": 0.004, "top": 0.006, "z_bust": 1.1558, "z_top": 1.28, "back": 0.005,
-           "z0": 1.06, "z1": 1.075, "min": 0.002, "rounds": 12, "reach0": 0.012, "reach1": 0.045, "axis": 1}
+           "z0": 1.06, "z1": 1.075, "min": 0.002, "min_back": float("nan"), "rounds": 12, "reach0": 0.012, "reach1": 0.045, "axis": 1}
 
 
 def pull_target(z: float, back: bool, cfg: dict) -> float:
