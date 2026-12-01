@@ -366,7 +366,7 @@ def pull_in(gar, kinds, body, top, cfg) -> dict:
             gap.append(d if loc is not None else 0.0)
             nor.append(n)
             target.append(S.pull_target(p.z, kind == "bib_back", cfg))
-            fade.append(S.ramp(p.z, cfg["z0"], cfg["z1"]) if loc is not None else 0.0)
+            fade.append(S.ramp(p.z, *S.pull_ramp(cfg, kind == "bib_back")) if loc is not None else 0.0)
             room = 1.0
             if ttree is not None:
                 lt, nt, _ft, dt = ttree.find_nearest(p, 0.08)

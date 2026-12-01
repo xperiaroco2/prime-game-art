@@ -22,6 +22,8 @@ for x > 0, the M8's left). Plain Python: the Blender side is clothes_denim.stiff
 """
 from __future__ import annotations
 
+import math
+
 
 POCKET_AREA = 0.035  # m2: a front island under this is the bib pocket whatever its top (the M8's bib 0.05-0.06)
 
@@ -248,10 +250,19 @@ def relax_moving(pts: list, nbrs: list[list[int]], moving: set[int], k: float = 
 # The defaults are the M8 dungarees' (art #199 r12 H2, recipes/dungarees_m8.toml's `--pull-in on`): bust and back
 # 2 mm under the spec's standoff (the stiff plate bridges the cleavage and the spine's valley, so the measured gap
 # lands within), the hinge ramp 1.06-1.11, the bib 4 mm past the top's surface (--follow's sink covers it) and the
-# back panel 1.5 mm clear of it. Before r12 I: bust 0.004, top 0.006, back 0.005, z1 1.075, min 0.002, rounds 12.
+# back panel 1.5 mm clear of it; the bib's own ramp under the band's top (r12 I). Before r12 I: bust 0.004, top 0.006, back 0.005, z1 1.075, min 0.002, rounds 12.
 PULL_IN = {"shirt": 0.005, "bust": -0.002, "top": 0.004, "z_bust": 1.1558, "z_top": 1.28, "back": -0.002,
            "z0": 1.06, "z1": 1.11, "min": -0.004, "min_back": 0.0015, "rounds": 4, "reach0": 0.012, "reach1": 0.045,
-           "axis": 1}
+           "axis": 1, "z0_bib": 1.01, "z1_bib": 1.055}
+
+
+def pull_ramp(cfg: dict, back: bool) -> tuple[float, float]:
+    """The fade-in heights of a plate's pull: z0..z1, the front bib's own z0_bib..z1_bib when set (art #199 r12 I: a
+    ramp above the band's top shears the bib's wrapped sides, whose pull is the largest, so its lower corners step
+    forward about 1 cm just above the band; a ramp under the band's top hides that). z0_bib NaN: the shared z0..z1."""
+    if back or math.isnan(cfg.get("z0_bib", math.nan)):
+        return cfg["z0"], cfg["z1"]
+    return cfg["z0_bib"], cfg["z1_bib"]
 
 
 def pull_target(z: float, back: bool, cfg: dict) -> float:
