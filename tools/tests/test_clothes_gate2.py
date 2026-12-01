@@ -406,3 +406,19 @@ class PokeClipTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CentreGapTest(unittest.TestCase):
+    """r12 H: the standoff rows measure the spec's "gap to the shirt", to the build's top when it has one."""
+
+    def test_front_and_back(self):
+        g = [(0.0, -0.10, 1.1), (0.03, -0.098, 1.1), (0.0, 0.08, 1.1), (0.2, -0.2, 1.1)]   # x 0.2: off the centre
+        shirt = [(0.01, -0.092, 1.1), (0.0, 0.075, 1.1)]
+        self.assertAlmostEqual(GD.centre_gap(g, shirt, False), 0.8)
+        self.assertAlmostEqual(GD.centre_gap(g, shirt, True), 0.5)
+        self.assertAlmostEqual(GD.centre_gap(g, shirt, False, 0.5), 0.3)   # her body less the 0.5 cm allowance
+        self.assertIsNone(GD.centre_gap(g, [(0.1, -0.09, 1.1)], False))
+
+    def test_measured_to_the_top_mesh(self):
+        src = (Path(__file__).resolve().parents[1] / "blender" / "garment_drawing.py").read_text(encoding="utf-8")
+        self.assertIn('S.Sections(probe, [top]) if any(m["name"] == top', src)

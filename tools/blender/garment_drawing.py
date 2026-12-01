@@ -371,8 +371,22 @@ def band_piece(pieces: list[dict], side: list, zw_cm: float, max_h_cm: float = 1
     return best
 
 
+def centre_gap(g_pts, ref_pts, back: bool, allowance: float = 0.0) -> float | None:
+    """The gap (cm) at the centre line (|x| < 5 cm) of one section between the garment's outer side and a reference
+    under it (the shirt, or her body less `allowance` cm of shirt): in front the reference's least y less the
+    garment's, behind the garment's most y less the reference's; None when either has no point there."""
+    def pick(pts):
+        return [q for q in pts if abs(q[0]) < 0.05 and (q[1] > 0 if back else q[1] < 0)]
+    a, b = pick(g_pts), pick(ref_pts)
+    if not a or not b:
+        return None
+    if back:
+        return (max(q[1] for q in a) - max(q[1] for q in b)) * 100 - allowance
+    return (min(q[1] for q in b) - min(q[1] for q in a)) * 100 - allowance
+
+
 def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5, mesh: str = "garment",
-                  shoes: str = "shoes") -> dict:
+                  shoes: str = "shoes", top: str = "top") -> dict:
     """Each spec dimension measured on the dressed character's meshes (cm), or None with the reason; a part looked
     for and not there is absent (a failure). The heights it looks at come from her landmarks or the build's own
     measures; nothing is read back from the build's dress.json."""
@@ -419,13 +433,18 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
     put("bib_lean_deg", None if None in (yb, yt) else S.lean_deg(yt * 100, bt - 0.5, yb * 100, band + 0.5),
         "the garment's front at the centre: chord from the band's top + 0.5 cm to the bib top - 0.5 cm")
 
+    # r12 H: the standoff rows are the spec's "gap to the shirt": measured to the build's own shirt (its `top` mesh)
+    # when it has one; her body + a 0.5 cm shirt allowance only without it. The built top bridges her sternum's valley
+    # and is sunk under the plates (clothes_denim --follow), so the allowance misread both rows (r12 G)
+    tsec = S.Sections(probe, [top]) if any(m["name"] == top and m["vertices"] for m in probe["meshes"]) else None
+    ref_how = "the shirt's (the build's top)" if tsec is not None else "her body's + 0.5 cm shirt"
+
     def gap(z, back=False):
-        a = centre(z, back)
-        b = [q for q in body.at(z / 100) if abs(q[0]) < 0.05 and (q[1] > 0 if back else q[1] < 0)]
-        if a is None or not b:
-            return None
-        return ((a - _top(b, 1)) if back else (_top(b, 1, lo=True) - a)) * 100 - shirt
-    put("bib_standoff_top", gap(bt - 1.0), "her front + 0.5 cm shirt to the garment's front at the centre, 1 cm under the bib top")
+        ref = tsec if tsec is not None else body
+        return centre_gap([q for q in g.at(z / 100)], [q for q in ref.at(z / 100)], back,
+                          0.0 if tsec is not None else shirt)
+    put("bib_standoff_top", gap(bt - 1.0), f"{ref_how} front to the garment's front at the centre, 1 cm under the "
+        "bib top")
     if bt > lm["bust"]:
         put("bib_standoff_bust", gap(lm["bust"]), "the same at her bust peak's height")
     else:
@@ -485,7 +504,7 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
                                                        for i in range(5)]
     gaps = [v for v in gaps if v is not None]
     put("back_standoff", max(gaps) if gaps else None,
-        "her back + 0.5 cm shirt to the garment's back at the centre: the most of 5 heights, band + 3 to back top - 1")
+        f"{ref_how} back to the garment's back at the centre: the most of 5 heights, band + 3 to back top - 1")
 
     def leg_w(z):
         r = S.leg_x(g, z / 100, split=True)
