@@ -1473,7 +1473,7 @@ def body_top(args, rep: dict, body, gar, arm):
     out["weights"] = {"as_source": same, "taken_from_the_dressed_body": taken}
     if c["idle_v"] and arm is not None and args.pose_rest:
         out["idle_v"] = idle_stripes(new, arm, args.pose_rest, (seam_x, arm_z), c["per_m"], zf, cuff_x,
-                                     torso=c["idle_v"] >= 2)
+                                     torso=c["idle_v"] >= 2, front_only=c["idle_v"] == 3)
     name = old.name
     bpy.data.objects.remove(old)
     new.name = name
@@ -1534,10 +1534,18 @@ def body_top(args, rep: dict, body, gar, arm):
 
 
 
+def front_weight(y: float, y_front: float = 0.0, y_back: float = 0.06) -> float:
+    """r12 D (idle_v=3): how much of the stand's stripe v a torso point of the top takes by its rest y (the front is
+    -y): 1 in front of y_front, 0 behind y_back (the back), smooth between (the sides, under the arms)."""
+    k = min(1.0, max(0.0, (y_back - y) / (y_back - y_front)))
+    return k * k * (3 - 2 * k)
+
+
 def idle_stripes(top, arm, clip: str, seam: tuple[float, float], per_m: float, zf: float, cuff_x: float,
-                 blend: tuple[float, float] = (1.25, 1.31), torso: bool = False) -> dict:
+                 blend: tuple[float, float] = (1.25, 1.31), torso: bool = False, front_only: bool = False) -> dict:
     """r11: the stripes' v from the stand (clip's first frame), u kept from the rest: on the sleeves always, on the torso
-    with torso=True (idle_v=2; off: r11/e's upper back came out ragged): there v by the height in the stand, on a sleeve by the arc along the arm's bones in the stand (shoulder, elbow, wrist) from the cuff. The
+    with torso=True (idle_v=2; off: r11/e's upper back came out ragged; idle_v=3, front_only: the stand's v on the
+    torso's front, blended to the rest's v round the sides by front_weight, the back the rest's, r12 D): there v by the height in the stand, on a sleeve by the arc along the arm's bones in the stand (shoulder, elbow, wrist) from the cuff. The
     rest's rings (the T-pose's |x| planes) cut the body's big triangles at the shoulders and armpits, which the
     skinning bends apart, so in the stand every stripe edge kinked at each triangle edge (r11/b's close-ups); a plane
     of the stand cuts each triangle straight."""
@@ -1604,6 +1612,11 @@ def idle_stripes(top, arm, clip: str, seam: tuple[float, float], per_m: float, z
                 r = rest[vi]
                 w = min(1.0, max(0.0, (r.z - blend[0]) / (blend[1] - blend[0])))
                 v = TOP.V0[reg] + (dz - q.z) * per_m * (1 - w) + (zf - r.z) * per_m * w
+                if front_only:
+                    # r12 D: the stand's level rings beside the bib (the arm drags the armpit's skin down), the
+                    # rest's on the back (the stand's left the upper back ragged, r11/e)
+                    f = front_weight(r.y)
+                    v = v * f + uv[li].uv[1] * (1 - f)
                 low["torso"] += v < TOP.V0[reg] and r.z < zf - 0.03
             else:
                 sg = 1 if reg == H.LEFT else -1
