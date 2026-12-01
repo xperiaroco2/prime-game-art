@@ -441,8 +441,14 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
         for k in ("pocket_top_z", "pocket_bottom_z", "pocket_w"):
             put(k, None, "absent: no pocket on the mesh (no 'pocket' material, no piece on the bib)", absent=True)
     zc = lm["collarbone"]
+    # r12 E: the whole piece of the section that holds her left strap's front, not its points in front of y = 0: on
+    # the re-posed body the strap crests over her shoulder at this height, and the y < 0 cut read its 4.1 cm as 3.2
     sw = [q for q in g.at(zc / 100) if q[1] < 0 and 0.05 < q[0] < 0.16]
-    put("strap_w", _span(sw) * 100 if sw else None, f"her left strap's front, section at her collarbone ({zc:.1f})")
+    sp = [c for c in g.pieces(zc / 100) if any(q[1] < 0 and 0.05 < q[0] < 0.16 for q in c)
+          and min(q[0] for q in c) > 0.03]
+    sw = min(sp, key=lambda c: min(q[1] for q in c)) if sp else sw
+    put("strap_w", _span(sw) * 100 if sw else None, f"her left strap's front, its piece of the section at her "
+        f"collarbone ({zc:.1f})")
     put("strap_x", (max(q[0] for q in sw) + min(q[0] for q in sw)) / 2 * 100 if sw else None, "its centre")
     bb = hw["buckle_buttons"]
     how = f"{len(bb)} button pieces on the mesh, in front over the band's top + 5 cm"
@@ -479,9 +485,10 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
         "her back + 0.5 cm shirt to the garment's back at the centre: the most of 5 heights, band + 3 to back top - 1")
 
     def leg_w(z):
-        r = S.leg_x(g, z / 100)
+        r = S.leg_x(g, z / 100, split=True)
         return (r[1] - r[0]) * 100 if r else None
-    put("leg_thigh_w", leg_w(lm["crotch"] - 3), "garment section, her left leg, 3 cm under the crotch")
+    put("leg_thigh_w", leg_w(lm["crotch"] - 3), "garment section, her left leg, 3 cm under the crotch (legs touching "
+        "at the inseam: split at x = 0)")
     put("leg_knee_w", leg_w(lm["knee"]), "the same at the knee")
     leg = [q for q in g.pts if q[0] > 0.03 and q[2] < lm["knee"] / 100]
     low = min(leg, key=lambda q: q[2]) if leg else None
