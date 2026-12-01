@@ -936,26 +936,30 @@ def steel(spec: str) -> dict:
 
 
 def drop_normal_maps(names: list[str]) -> dict:
-    """r12 A6 (--drop-normal top,...): the named materials' normal maps unlinked and their images removed. The top's
-    normal map is Meshy's old shirt's (its creases baked to the old shirt's surface); the rebuilt top (--top-body) is
-    a fresh offset of the body, so the map's creases shaded the new top as grey crumpled wedges beside the bib's edges
-    under the High look's key light (r12a5)."""
+    """r12 A6 (--drop-normal top,...): the named materials' normal map images replaced by a flat 8 px one (the node
+    stays: godot-check --textured wants a normal map on every textured surface). The top's normal map is Meshy's old
+    shirt's (its creases baked to the old shirt's surface); the rebuilt top (--top-body) is a fresh offset of the
+    body, so the map's creases shaded the new top as grey crumpled wedges beside the bib's edges under the High
+    look's key light (r12a5)."""
     out = {}
     for name in names:
         mat = bpy.data.materials.get(name)
         if mat is None or not mat.use_nodes:
             out[name] = "missing"
             continue
-        nt = mat.node_tree
         gone = []
-        for nd in list(nt.nodes):
-            if nd.type == "NORMAL_MAP":
-                for ln in list(nd.inputs["Color"].links):
-                    src = ln.from_node
-                    if src.type == "TEX_IMAGE":
-                        gone.append(src.image.name if src.image else src.name)
-                        nt.nodes.remove(src)
-                nt.nodes.remove(nd)
+        for nd in mat.node_tree.nodes:
+            if nd.type != "NORMAL_MAP":
+                continue
+            for ln in nd.inputs["Color"].links:
+                src = ln.from_node
+                if src.type == "TEX_IMAGE":
+                    flat = bpy.data.images.new(f"{name}_normal_flat", 8, 8)
+                    flat.colorspace_settings.name = "Non-Color"
+                    flat.pixels[:] = [0.5, 0.5, 1.0, 1.0] * 64
+                    flat.pack()
+                    gone.append(src.image.name if src.image else src.name)
+                    src.image = flat
         out[name] = gone
     return out
 
