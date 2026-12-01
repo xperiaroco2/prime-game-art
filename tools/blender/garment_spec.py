@@ -148,6 +148,7 @@ class Sections:
     def __init__(self, probe: dict, names=None) -> None:
         self.buckets: dict[int, list] = {}
         self.pts = []
+        self.tris: list = []
         for m in probe["meshes"]:
             if names is not None and m["name"] not in names:
                 continue
@@ -155,12 +156,29 @@ class Sections:
             self.pts.extend(tuple(v) for v in vs)
             for t in m["tris"]:
                 tri = (vs[t[0]], vs[t[1]], vs[t[2]])
+                self.tris.append(tri)
                 lo, hi = min(v[2] for v in tri), max(v[2] for v in tri)
                 for k in range(int(math.floor(lo * 100)), int(math.floor(hi * 100)) + 1):
                     self.buckets.setdefault(k, []).append(tri)
 
     def at(self, z: float) -> list[tuple[float, float, float]]:
         return [q for piece in self.pieces(z) for q in piece]
+
+    def top_on_x(self, x: float, y_min: float, z_lo: float, z_hi: float) -> float | None:
+        """The highest point where the meshes cross the plane x = x (triangle edges crossing it, interpolated) with
+        y over y_min and z_lo < z < z_hi; None when nothing does. r12 A7: the back's top on the centre line, where the
+        straps cross; the highest vertex within 1 cm of the centre read a strap's inner edge, which climbs 1 cm off
+        the centre (r12a6's back_top_z 129.3 for the crossing's 124)."""
+        x += 1.2e-5  # off the probe's 0.1 mm grid, as pieces() does
+        best = None
+        for tri in self.tris:
+            for a, b in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])):
+                if (a[0] - x) * (b[0] - x) < 0:
+                    t = (x - a[0]) / (b[0] - a[0])
+                    y, z = a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])
+                    if y > y_min and z_lo < z < z_hi and (best is None or z > best):
+                        best = z
+        return best
 
     def pieces(self, z: float) -> list[list[tuple[float, float, float]]]:
         """The section's connected pieces: each crossed triangle joins its two crossing points. The plane is moved
