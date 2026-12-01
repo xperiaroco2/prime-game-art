@@ -868,3 +868,32 @@ class StrapFlare(unittest.TestCase):
         self.assertAlmostEqual(H.strap_flare_half(t_end, t_end, 0.02, (40, 0.075)), 0.0375)
         self.assertEqual(H.strap_flare_half(t_end, t_end, 0.02, None), 0.02)
         self.assertEqual(H.strap_flare_half(t_end, math.radians(30), 0.02, (40, 0.075)), 0.02)
+
+
+class StrapCut(unittest.TestCase):
+    def test_peak_line(self):
+        # r12 H: the back panel's peaked top: z_v at the centre, z_c from x_v out
+        self.assertAlmostEqual(H.peak_line_z(0.0, 1.20, 1.243, 0.082), 1.243)
+        self.assertAlmostEqual(H.peak_line_z(-0.041, 1.20, 1.243, 0.082), 1.2215)
+        self.assertAlmostEqual(H.peak_line_z(0.1, 1.20, 1.243, 0.082), 1.20)
+
+    def test_columns_cut_along_a_slanted_line(self):
+        # two columns running straight down z from 1.0 to 0.0 in 5 rows at x 0 and 1; the line z = 0.5 - 0.25 x:
+        # column 0 ends at z 0.5, column 1 at 0.25, each re-spread evenly from row 1
+        rows, cols = 5, 2
+        grid = [(float(c), 0.0, 1.0 - 0.25 * r) for r in range(rows) for c in range(cols)]
+        uvs = [(float(c), 1.0 - 0.25 * r) for r in range(rows) for c in range(cols)]
+        g, u, n = H.cut_columns(grid, uvs, rows, cols, lambda p: (0.5 - 0.25 * p[0]) - p[2], 1)
+        self.assertEqual(n, 2)
+        self.assertEqual(g[0], grid[0])   # the rows before `first` stay
+        self.assertEqual(g[2], grid[2])   # row `first` stays
+        self.assertAlmostEqual(g[8][2], 0.5)
+        self.assertAlmostEqual(g[9][2], 0.25)
+        self.assertAlmostEqual(g[4][2], 0.75 - 0.25 / 3)   # evenly from 0.75 to 0.5
+        self.assertAlmostEqual(u[9][1], 0.25)              # the UVs with them
+
+    def test_a_column_that_never_crosses_stays(self):
+        grid = [(0.0, 0.0, 1.0 - 0.1 * r) for r in range(4)]
+        uvs = [(0.0, float(r)) for r in range(4)]
+        g, u, n = H.cut_columns(grid, uvs, 4, 1, lambda p: -1.0, 0)
+        self.assertEqual((g, u, n), (grid, uvs, 0))
