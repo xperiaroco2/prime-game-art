@@ -365,6 +365,8 @@ def main() -> int:
                          "(the striped side walls beside the buckle; 0: the old rule, nearly all of 4 or 5 samples)")
     ap.add_argument("--band-button", type=float, default=0.012,
                     help="the band's side button this far beyond the bib's edge in |x| (m; 0: none)")
+    ap.add_argument("--band-button-z", type=float, default=0.0,
+                    help="r12 F: the side button's centre this far under the band's top (m; 0: on its middle row)")
     ap.add_argument("--shell-decimate", default="0.32,0.22",
                     help="the top's faces kept away from its openings: arms, torso (share; 1,1: no decimation)")
     ap.add_argument("--shell-protect", default="0.035,0.03,0.02",
