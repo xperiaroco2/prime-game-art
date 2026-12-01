@@ -1763,15 +1763,19 @@ joint jump from the last key to the first, beside the median step); `legs_moved_
 Round 1 turned the trunk and neck back and the Head forward again by 70 %: the face kept its downward aim and a
 fresh critic still saw the head lead in Walk, Jog, Crouch and Strafe. Round 2 judged a variant grid per clip (old |
 the face levelled | the neck pulled to a head-over-chest target | the trunk turned back half as much again, side view
-at one scale) and took the trunk for the upright clips and the neck target for the crouches (they stay low):
+at one scale) and took the trunk for the upright clips and the neck target for the crouches (they stay low). A second
+critic still saw the jog's neck bend forward at its base in the flight frames; round 2b added the neck target to the
+forward jogs (10 cm) and the sprint (14 cm) on top of their trunk turn, judged on full-size side frames: 4 cm less
+brought the neck upright over the chest, 7 cm (sprint 10) leaned it 14-17 degrees back into a goose neck. The neck
+lean is measured Neck to Head, whose rest is 8.6 forward, so a few degrees below zero still looks upright:
 
 | clip | trunk pitch | neck lean | head over chest cm | face aim |
 |---|---|---|---|---|
 | Idle | 5.7 -> 4.6 | 14.5 -> 8.5 | 15.0 -> 12.3 | -12.7 -> -11.2 |
 | Walk | 9.0 -> 2.9 | 17.7 -> 3.7 | 17.0 -> 7.3 | -14.7 -> -6.0 |
-| Jog_Fwd | 24.1 -> 13.3 | 30.7 -> 8.7 | 28.8 -> 14.0 | -18.5 -> -6.0 |
+| Jog_Fwd | 24.1 -> 13.3 | 30.7 -> -5.9 | 28.8 -> 10.0 | -18.5 -> -6.0 |
 | Strafe_Right | 22.5 -> 11.8 | 21.1 -> 3.1 | 18.6 -> 2.0 | -18.5 -> -6.0 |
-| Sprint_Fwd | 40.2 -> 25.8 | 48.4 -> 16.4 | 37.9 -> 18.2 | -25.4 -> -6.0 |
+| Sprint_Fwd | 40.2 -> 25.8 | 48.4 -> 0.8 | 37.9 -> 14.0 | -25.4 -> -6.0 |
 | Crouch_Fwd | 39.5 -> 30.5 | 37.5 -> -2.9 | 29.2 -> 15.0 | -5.0 -> -6.0 |
 
 The Idle after (a 2.5 cm weight sway; 1 cm read as a frozen pose): the hips centred (-1.4 -> 0.0 cm), the ankles 26 cm apart, 1.7 cm out of each hip, both feet 7

@@ -17,6 +17,10 @@
 # face just under level (the Idle's own aim is -11; the motion clips' was -15 to -19, looking at the floor).
 #   head_over_chest_cm: the Neck's turn solved so the eyes' mean lead over the UpperChest joint is this (rest 4.1);
 #   face_pitch_deg: the Head's turn solved so the face's mean aim is this (0 at rest, + up); both replace head_keep.
+# Round 2b (the critic: Jog_Fwd's flight frames still bent the neck forward at its base, the head a head-width ahead
+# of the pelvis): full-size side views v3 | head_over_chest_cm 10 | 7. Chosen 10 for the forward jogs (14.0 -> 10.0,
+# the neck upright over the chest, the trunk's lean kept); 7 needed the neck 17 degrees backwards, a goose neck.
+# Sprint showed the same kink: 14 there (18.2 -> 14.0, the neck upright; 10 leaned it 14 degrees back).
 
 [defaults]
 head_keep = 0.7  # the Head turned forward again by 70% of the trunk's and neck's turn: the face keeps most of its aim
@@ -41,16 +45,19 @@ face_pitch_deg = -6.0
 [clips.Jog_Fwd_Loop]
 trunk_back_deg = 18.0
 neck_back_deg = 4.0
+head_over_chest_cm = 10.0
 face_pitch_deg = -6.0
 
 [clips.Jog_Fwd_Left_Loop]
 trunk_back_deg = 18.0
 neck_back_deg = 2.0
+head_over_chest_cm = 10.0
 face_pitch_deg = -6.0
 
 [clips.Jog_Fwd_Right_Loop]
 trunk_back_deg = 18.0
 neck_back_deg = 2.0
+head_over_chest_cm = 10.0
 face_pitch_deg = -6.0
 
 [clips.Jog_Bwd_Loop]
@@ -81,6 +88,7 @@ face_pitch_deg = -6.0
 [clips.Sprint_Fwd_Loop]
 trunk_back_deg = 24.0
 neck_back_deg = 8.0
+head_over_chest_cm = 14.0
 face_pitch_deg = -6.0
 
 [clips.Crouch_Fwd_Loop]
