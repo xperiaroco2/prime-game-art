@@ -463,8 +463,11 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
     bh = (bp["hi"][2] - bp["lo"][2]) * 100 if bp is not None else None
     put("waistband_h", bh, "the height of the separate piece holding the band's top" if bh is not None else
         "absent: the band's top is on no separate piece 15 cm tall or less", absent=bh is None)
-    t = S.trunk_x(g, (band - 1) / 100)
-    put("waistband_w", (t[1] - t[0]) * 100 if t else None, "garment section 1 cm under the band's top")
+    # r12 F: "the waistband's width in front view at its top": the section's outer span (a band built as two side
+    # strips over the trousers' top; the trunk piece alone was the trousers under it, r12 E's 21.6)
+    t = S.trunk_x(g, (band - 1) / 100, outer=True)
+    put("waistband_w", (t[1] - t[0]) * 100 if t else None, "garment section 1 cm under the band's top, its outer "
+        "span in front view (the trunk piece and the band's strips beside it, no buttons)")
     sb = hw["side_buttons"]
     how = f"{len(sb)} button pieces on the mesh, |x| over 6 cm, 10 cm under to 3 cm over the band's top"
     put("side_button_z", sum(b["z"] for b in sb) / len(sb) * 100 if sb else None, how + ": mean centre height",
