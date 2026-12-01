@@ -70,6 +70,16 @@ class Sections(unittest.TestCase):
         self.assertAlmostEqual(lo, -0.5)
         self.assertAlmostEqual(hi, 0.5)
 
+    def test_leg_x_splits_legs_touching_at_the_inseam(self):
+        # r12 E: the 1 m tube as two trouser legs merged at the inseam: no leg without split, its own half with it
+        sec = S.Sections(self.probe(), ["m"])
+        self.assertIsNone(S.leg_x(sec, 0.5))
+        lo, hi = S.leg_x(sec, 0.5, split=True)
+        self.assertAlmostEqual(lo, 0.0, places=3)
+        self.assertAlmostEqual(hi, 0.5)
+        lo, hi = S.leg_x(sec, 0.5, side=-1.0, split=True)
+        self.assertAlmostEqual(lo, -0.5)
+
     def test_plane_on_a_vertex_row(self):
         sec = S.Sections(self.probe(), ["m"])       # z = 1.0 lies on the top vertices: moved up, no crossing
         self.assertEqual(sec.pieces(1.0), [])

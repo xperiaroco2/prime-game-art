@@ -273,9 +273,17 @@ def trunk_x(pts, z: float):
     return None
 
 
-def leg_x(pts, z: float, side: float = 1.0):
-    """The x range of one leg's piece at z (side +1 her left, x > 0), or None."""
-    cs = [(min(q[0] for q in c), max(q[0] for q in c)) for c in _pieces(pts, z)]
+def leg_x(pts, z: float, side: float = 1.0, split: bool = False):
+    """The x range of one leg's piece at z (side +1 her left, x > 0), or None. split (a garment under the crotch, r12 E):
+    a piece across x = 0 is the two legs touching at the inseam (the trouser legs 1.1 cm off her thighs meet there):
+    its own side's half is the leg."""
+    cs = []
+    for c in _pieces(pts, z):
+        lo, hi = min(q[0] for q in c), max(q[0] for q in c)
+        if split and lo < -0.01 and hi > 0.01:
+            h = [q[0] for q in c if q[0] * side >= 0]
+            lo, hi = min(h), max(h)
+        cs.append((lo, hi))
     cs = [r for r in cs if (r[0] + r[1]) / 2 * side > 0.02 and r[1] - r[0] > 0.03]
     return min(cs, key=lambda r: abs((r[0] + r[1]) / 2 - side * 0.11)) if cs else None
 
