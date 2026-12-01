@@ -268,7 +268,14 @@ back: the crossing."""
 what = "the straps' outer span 1.5 cm over their crossing (garment_drawing.measure_build's back top width)"
 cm = 7.4
 tol_cm = 1.5
-note = "each strap from (+/-10.0, the shoulder top) to the crossing slopes 0.79 across per cm; 4.0 wide"
+note = """each strap from (+/-10.0, the shoulder top) to the crossing slopes 0.79 across per cm; 4.0 wide.
+DEVIATION D3 (r12 E, proposed, not applied: Gate 2 still counts this row off, 11.2). The 7.4 is the span 1.5 cm over
+the straps' centre lines' crossing; Gate 2 measures 1.5 cm over back_top_z, the highest point on the centre line,
+which is the notch where the straps' inner edges meet, about 3.5 cm over the centre lines' crossing (a 4.0 strap at
+this slope is 4.9 wide in a level section). The build's straps slope 0.70 across per cm (r12/v: centres +/-1.9 at
+125, +/-5.1 at 130), under the spec's 0.79, so they are not spread too wide: at the notch + 1.5 the drawing's own
+straps would span about 12.6. Options for the manager: re-derive the target at the notch + 1.5 (about 12.6 +- 1.5),
+or measure 1.5 cm over the centre lines' crossing (a gate method change)."""
 
 [dims.patch_bottom_z]
 what = "the diamond patch's bottom point (centre back)"
