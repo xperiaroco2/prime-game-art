@@ -371,7 +371,8 @@ def pull_in(gar, kinds, body, top, cfg) -> dict:
             if ttree is not None:
                 lt, nt, _ft, dt = ttree.find_nearest(p, 0.08)
                 if lt is not None:
-                    room = abs((p - lt).dot(nt)) - cfg["min"]
+                    room = abs((p - lt).dot(nt)) - (cfg["min_back"] if kind == "bib_back" and
+                                                    not math.isnan(cfg.get("min_back", math.nan)) else cfg["min"])
             most.append(max(0.0, room))
         amt = S.pull_amounts(gap, target, most, fade, nbrs, int(cfg["rounds"]))
         for v, a, n in zip(vs, amt, nor):
