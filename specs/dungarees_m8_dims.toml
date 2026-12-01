@@ -124,7 +124,15 @@ tol_cm = 2.0
 choice = "B"
 note = """No taste point here (it was the old spec's). The M8's front is flat (y -7.5 to -7.9 from 98 to 124 cm), so
 the old option B, straight across and following the body's side profile, is a plain vertical board: no lean, no
-bend. It moves as one rigid piece with the straps."""
+bend. It moves as one rigid piece with the straps.
+DEVIATION D1 (r12 D, proposed, not applied: Gate 2 still counts this row off). Gate 2 measures the rest dump
+(the T-pose), so the re-posed Idle (prime-game 1729) cannot move it: -9.47 on the old clips, -9.14 on the new. At
+rest the M8's chest front at the centre is flat only up to 124; from there to the bib top (129) the shirt's front
+recedes 1.7 cm toward the collarbone (shirt y -8.3 at 106, -7.4 at 124, -5.7 at 128), so a bib that keeps
+bib_standoff_top (0.6 +- 0.4, within) must lean back with it; a vertical board would stand 2.5 cm off at its top.
+The two rows cannot both hold on this body at rest. In the stand (Idle's first frame) the bib follows the shirt
+within 1 cm over its height (gaps 6-11 mm). Options for the engineer: target -9 +- 2 at rest (the body's line),
+or measure this row in the stand."""
 
 [dims.bib_standoff_top]
 what = "the bib top edge's gap to the shirt"
@@ -466,6 +474,11 @@ clips = ["Walk_Loop", "Jog_Fwd_Loop", "Jog_Bwd_Loop", "Jog_Fwd_Left_Loop", "Jog_
 # the motion is measured from Idle's first frame, the stand (from the T-pose rest every panel moves as the arms come
 # down)
 reference_clip = "Idle_Loop"
+# DEVIATION D2 (r12 D, proposed, not applied: the side still counts off at 0.43): like every row here the side
+# silhouette is drawn from the rest dump, so the re-posed Idle (prime-game 1729) does not move it (0.434 -> 0.433).
+# Inside the trunk rows the build is in front of the concept down the bib and short of it at the seat: the
+# concept's deeper seat (below) and its standing pose against the build's T-pose rest. Closing it needs the side
+# drawn in the stand, a change to the gate's method for the engineer.
 # the side view's overlap is lower than the front's: the concept's trunk is 7 cm deeper at the seat than the M8's
 # slim seat (seat_d), by choice
 overlap_min = { front = 0.8, side = 0.7, back = 0.8 }
