@@ -1724,6 +1724,55 @@ same axis here (equal rows). The field, envelope-wrap and local routes were dele
 (`[fist] route`, the default). `[grips.runfist]` has its own spec entry (`body_dims/hand_grips.toml`: limits and the
 thumb's sink, 7.5 mm at most) and `test_alien_grip_solve.py` pins it and its use by Jog, Sprint and Strafe.
 
+### The alien's posture (M8, prime-game#1729)
+
+The M8 validator found the chameleon crooked in play (prime-game#1729): an asymmetric Idle (the hips 1.4 cm to one
+side, the ankles 45 cm apart, the right foot turned 31 degrees out against the left's 7.5, the elbows bent 31 and 44
+degrees, the hands 2.5 cm apart in height) and a trunk pitched far forward on a long forward neck in motion, the
+head leading the body. The engineer's yes (2026-11-30): both fixed in M8, the look judged before the package.
+
+**The route.** The package's body is the chameleon recovered on 2026-10-28; its clip sources and build inputs were
+lost with D: (`docs/research/2026-11-18-d-loss.md`), so the edit cannot rerun `alien_loco.py` and
+`alien_clip_edit.py`. It works on the package GLB's own baked keys instead (STEP, one key a frame, on the contract
+skeleton), in plain Python with no Blender round trip, so every other byte (meshes, skin, images, materials, nodes)
+stays as the package had it and the clips the toml does not list keep their keys:
+
+    tools/run.py alien-posture [<glb>] [--settings tools/blender/anim_sets/alien_posture.toml] [--out DIR] [--measure]
+
+(`tools/runner/commands/_alien_posture.py`, `alien_posture.py`; tests `tools/tests/test_alien_posture.py`). It
+writes `<out>/<glb name>` (default `<raw>/posture-m8/`), `posture.json` (each clip's measures before and after, the
+settings) and `posture.md` (the table); `--measure` prints the input's measures only. Per clip
+(`alien_posture.toml`, `[defaults]` under every `[clips.<name>]`; an unlisted clip is untouched):
+
+| key | What it does |
+|---|---|
+| `symmetric` | each frame averaged with its mirror image: the left and right bones swapped and every local transform reflected across the body's middle (`(-x, y, z)` and `(x, -y, -z, w)`: the contract skeleton's left and right rests are each other's images under exactly this rule), the centre bones' yaw and roll averaged out. The hips centred, the arms level with the same bends, the head straight; the breathing, symmetric, stays |
+| `stance_half_cm`, `toe_out_deg`, `sway_cm` | after `symmetric`: both ankles held at one place on every frame (no slide), `stance_half_cm` either side of the middle at the clip's mean ankle height (today's ground) and depth, each foot turned out `toe_out_deg` from the body's forward at the mirrored pose's mean pitch; the Hips swayed sideways by up to `sway_cm`, once to each side over the loop (a sine, the seam closed); both legs solved on every frame (two bones, the knee in the plane of the mirrored pose's own knee) |
+| `trunk_back_deg`, `neck_back_deg`, `head_keep` | Spine, Chest and UpperChest (0.4, 0.3, 0.3 of `trunk_back_deg`) and the Neck turned back about the body's own side axis (the Hips' frame: a diagonal clip turns about its own), the Head forward again by `head_keep` of the sum (default 0.7: the face keeps most of its aim). The legs are untouched, so the strides, the foot contacts and the planted feet's speeds the game compensates (`CharacterProfile.alien()`) stay; the trunk's pitch drops by about 0.6 of `trunk_back_deg` (the Hips stay), the neck's lean by `trunk_back_deg + neck_back_deg` |
+
+The measures (`measure`, every frame, means unless named): the trunk's pitch (Hips joint to Neck joint) and the
+neck's lean (Neck to Head) from the vertical in the body's forward-up plane, + forward (at rest 0.2 and 8.6: the
+anatomy's own neck); the Head's lead over the Hips (cm); the Hips' shift from the ankles' middle; the ankles' spread,
+each ankle's offset out of its hip, each foot's turn out; the hands' heights and the elbows' bends; the ankles' and
+toes' largest distance from their first frame (`slide_mm`); the lowest ankle and toe; the loop seam (the largest
+joint jump from the last key to the first, beside the median step); `legs_moved_mm` (any leg joint moved by the edit:
+0 in every motion clip). Measured on the chameleon package (M8, `<raw>/posture-m8/posture.md`):
+
+| clip | trunk pitch | neck lean | head lead cm |
+|---|---|---|---|
+| Idle | 5.7 -> 4.6 | 14.5 -> 8.5 | 8.9 -> 6.3 |
+| Walk | 9.0 -> 5.3 | 17.7 -> 7.7 | 12.5 -> 7.7 |
+| Jog_Fwd | 24.1 -> 16.9 | 30.7 -> 14.7 | 28.0 -> 20.7 |
+| Strafe_Right | 22.5 -> 15.3 | 21.1 -> 9.1 | 23.8 -> 17.6 |
+| Sprint_Fwd | 40.2 -> 30.6 | 48.4 -> 24.4 | 43.6 -> 34.7 |
+| Crouch_Fwd | 39.5 -> 30.5 | 37.5 -> 18.5 | 41.0 -> 33.0 |
+
+The Idle after: the hips centred (-1.4 -> 0.0 cm), the ankles 26 cm apart, 1.7 cm out of each hip, both feet 7
+degrees out, the hands at 84.6 cm both, the elbows 37.7 degrees both, the ankles and toes still (0.0 mm), the ankles
+at today's 13.5 cm. Body B (the female body) takes the same step on her own package GLB once her clips come by the
+leg-fit rule: her own measures first (`--measure`), her own amounts (her hips are narrower: `stance_half_cm` from her
+hip joints), the same keys.
+
 ## The first-person hands (art #136)
 
 The hands a player sees in first person (xperiaroco2/prime-game#1587): concept A, "the hand as on the character",
