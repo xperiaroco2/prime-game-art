@@ -10,6 +10,14 @@
 # The trunk's pitch drops by about 0.6 of trunk_back_deg (the turn is shared down the spine, the Hips stay).
 # The neck's lean after is about its lean before less trunk_back_deg and neck_back_deg (the neck rides the trunk).
 
+# Round 2 (the critic: the head still led in Walk, Jog, Crouch and Strafe): a variant grid per clip, old | v1 face
+# levelled only | v2 the neck pulled to a head-over-chest target | v3 the trunk turned back half as much again; chosen
+# v3 for the upright clips (Walk, Jog, Strafe, Sprint: the head over the chest, a jog still leaning) and v2 for the
+# crouches (the trunk stays low, the neck alone brings the head back over the chest). face_pitch_deg -6 holds the
+# face just under level (the Idle's own aim is -11; the motion clips' was -15 to -19, looking at the floor).
+#   head_over_chest_cm: the Neck's turn solved so the eyes' mean lead over the UpperChest joint is this (rest 4.1);
+#   face_pitch_deg: the Head's turn solved so the face's mean aim is this (0 at rest, + up); both replace head_keep.
+
 [defaults]
 head_keep = 0.7  # the Head turned forward again by 70% of the trunk's and neck's turn: the face keeps most of its aim
 
@@ -17,7 +25,7 @@ head_keep = 0.7  # the Head turned forward again by 70% of the trunk's and neck'
 symmetric = true
 stance_half_cm = 13.0  # the ankles 13 cm either side of the middle: 1.7 cm out of the hip joints (11.3 cm)
 toe_out_deg = 7.0  # both feet as the left one stood (7.5); the right one stood 31 out
-sway_cm = 1.0  # a slow weight shift, once to each side over the 7.5 s loop
+sway_cm = 2.5  # a slow weight shift, once to each side over the 7.5 s loop (1.0 read as frozen, round 2)
 trunk_back_deg = 2.0
 neck_back_deg = 4.0
 
@@ -26,64 +34,80 @@ trunk_back_deg = 2.0
 neck_back_deg = 4.0
 
 [clips.Walk_Loop]
-trunk_back_deg = 6.0
+trunk_back_deg = 10.0
 neck_back_deg = 4.0
+face_pitch_deg = -6.0
 
 [clips.Jog_Fwd_Loop]
-trunk_back_deg = 12.0
+trunk_back_deg = 18.0
 neck_back_deg = 4.0
+face_pitch_deg = -6.0
 
 [clips.Jog_Fwd_Left_Loop]
-trunk_back_deg = 12.0
+trunk_back_deg = 18.0
 neck_back_deg = 2.0
+face_pitch_deg = -6.0
 
 [clips.Jog_Fwd_Right_Loop]
-trunk_back_deg = 12.0
+trunk_back_deg = 18.0
 neck_back_deg = 2.0
+face_pitch_deg = -6.0
 
 [clips.Jog_Bwd_Loop]
-trunk_back_deg = 4.0
+trunk_back_deg = 8.0
 neck_back_deg = 10.0
+face_pitch_deg = -6.0
 
 [clips.Jog_Bwd_Left_Loop]
-trunk_back_deg = 4.0
+trunk_back_deg = 8.0
 neck_back_deg = 10.0
+face_pitch_deg = -6.0
 
 [clips.Jog_Bwd_Right_Loop]
-trunk_back_deg = 4.0
+trunk_back_deg = 8.0
 neck_back_deg = 10.0
+face_pitch_deg = -6.0
 
 [clips.Strafe_Left_Loop]
-trunk_back_deg = 12.0
+trunk_back_deg = 18.0
 neck_back_deg = 0.0
+face_pitch_deg = -6.0
 
 [clips.Strafe_Right_Loop]
-trunk_back_deg = 12.0
+trunk_back_deg = 18.0
 neck_back_deg = 0.0
+face_pitch_deg = -6.0
 
 [clips.Sprint_Fwd_Loop]
-trunk_back_deg = 16.0
+trunk_back_deg = 24.0
 neck_back_deg = 8.0
+face_pitch_deg = -6.0
 
 [clips.Crouch_Fwd_Loop]
 trunk_back_deg = 15.0
-neck_back_deg = 4.0
+head_over_chest_cm = 15.0
+face_pitch_deg = -6.0
 
 [clips.Crouch_Run_Loop]
 trunk_back_deg = 15.0
-neck_back_deg = 4.0
+head_over_chest_cm = 15.0
+face_pitch_deg = -6.0
 
 [clips.Crouch_Idle_Loop]
 trunk_back_deg = 12.0
-neck_back_deg = 12.0
+head_over_chest_cm = 18.0
+face_pitch_deg = -6.0
 
 [clips.Jump_Start]
 trunk_back_deg = 2.0
 neck_back_deg = 10.0
+face_pitch_deg = -8.0
 
 [clips.Jump_Air_Loop]
 neck_back_deg = 10.0
+face_pitch_deg = -8.0
 
 [clips.Jump_Land]
 trunk_back_deg = 8.0
 neck_back_deg = 8.0
+face_pitch_deg = -15.0
