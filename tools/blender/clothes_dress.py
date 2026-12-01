@@ -307,7 +307,8 @@ def main() -> int:
                          "share of its five rays meeting them (m; 0: off; C1i)")
     ap.add_argument("--waistband", default="0.038,0.006",
                     help="the built waistband beside the bib (C1i): its height, and how far its lower edge laps over "
-                         "the trousers below the Meshy band it replaces (m; 0,0: off)")
+                         "the trousers below the Meshy band it replaces (m; 0,0: off); an optional third value: every row of "
+                         "it at least this wide in front view, its sides out in x (m; r12 F; clothes_shell.band_widen)")
     ap.add_argument("--band-axis-y", type=float, default=0.015, help="the waist's centre in y, for the band's rays (m)")
     ap.add_argument("--band-lip", type=float, default=0.003, help="the band's lower lip toward the body (m)")
     ap.add_argument("--band-cinch", type=float, default=0.006,

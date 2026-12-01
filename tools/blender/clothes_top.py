@@ -117,7 +117,7 @@ def cut_garment(gar, args) -> dict:
                                                     bib_top + e, back_y, z_apex + e, hw_w + e, hw_a + e)]
     bmesh.ops.delete(bm, geom=gone, context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-    band_h, lap = floats(args.waistband)
+    band_h, lap = floats(args.waistband)[:2]
     n_band = 0
     if band_h > 0:  # the Meshy band beside the bib goes (its layered side opening: shards); waistband() rebuilds it
         hb = band_h - lap
@@ -1270,7 +1270,8 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
     rolls in to (the ledge); at its ends it stays 2 mm under the Meshy it runs under. Its UVs are the straps'
     stitched patch (the top-stitching along it), its weights the trousers' nearest vertices'
     (clothes_shell.blend_rows), and a bronze button sits on it args.band_button beyond each bib edge."""
-    band_h, lap = floats(args.waistband)
+    band_h, lap, *rest = floats(args.waistband)
+    band_w = rest[0] if rest else 0.0
     if band_h <= 0:
         return {}
     z_w = args.waist
@@ -1351,6 +1352,12 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
                 grid.append(p + n * off)
                 uvs.append((u0 + (u1 - u0) * ufr[j], S.mirror_v(along[k], v0, v1, args.strap_texels)))
             offs.append(low)
+        if band_w > 0:  # r12 F: each row at least band_w wide in front view, its side-facing points out in x
+            for j in range(nl):
+                ks = range(len(cols))
+                xs = H.band_widen([grid[k * nl + j].x for k in ks], [cols[k][1][j][1].x for k in ks], band_w / 2)
+                for k, x in zip(ks, xs):
+                    grid[k * nl + j] = Vector((sgn * x, grid[k * nl + j].y, grid[k * nl + j].z))
         verts = []
         for q in grid:
             v = bm.verts.new(inv @ q)
@@ -1377,6 +1384,7 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
         tris += 2 * len(faces)
         side = {"stations": len(cols), "length_m": round(along[-1], 3),
                 "low_mm_min_max": [round(1000 * min(offs), 1), round(1000 * max(offs), 1)], "ends_under": sum(ends),
+                "half_w_mm": round(1000 * max(abs(q.x) for q in grid), 1),
                 "end_points_inside_the_top": n_pulled, "end_points_on_the_panel": n_on}
         if args.band_button > 0 and bronze is not None:
             want = bib_hw + args.band_button

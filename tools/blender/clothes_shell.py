@@ -446,6 +446,28 @@ def band_end(off: float, hit: float | None, gap: float = 0.002, floor: float = 0
     return max(floor, min(off, cap)), cap < floor
 
 
+def band_widen(xs: list[float], nxs: list[float], half_w: float, iters: int = 40) -> list[float]:
+    """art #199 r12 F: one side's waistband row (x of its points and the x share of their outward normals, m) made
+    at least half_w wide in front view: each point moves out in x by t * |x| * |nx|, one t for the row, found by
+    bisection so the row's widest point reaches half_w. The side-facing points (|nx| near 1) take it, the front- and
+    back-facing ones (|nx| near 0: under the bib's and back panel's edges) barely move, so the band's sides run
+    straight down from the bib as the concept's do instead of following her waist in. A row already that wide, or
+    an empty one, stays. Returns the new |x| per point."""
+    xs = [abs(x) for x in xs]
+    if not xs or max(xs) >= half_w:
+        return xs
+
+    def widest(t: float) -> float:
+        return max(x * (1 + t * abs(n)) for x, n in zip(xs, nxs))
+    lo, hi = 0.0, 1.0
+    while widest(hi) < half_w and hi < 1e3:
+        hi *= 2
+    for _ in range(iters):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if widest(mid) < half_w else (lo, mid)
+    return [x * (1 + hi * abs(n)) for x, n in zip(xs, nxs)]
+
+
 def shirt_texel(r: float, g: float, b: float, lum: float = 0.55, sat: float = 0.3) -> bool:
     """Whether a garment texel (stored sRGB) is the shirt Meshy baked into the denim (C1j: the white wedges at the
     panels' edges): light (luminance over lum) and grey (saturation under sat), not denim, not orange stitching."""
