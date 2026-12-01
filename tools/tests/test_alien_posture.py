@@ -80,7 +80,8 @@ class OnTheChameleon(unittest.TestCase):
         s.write_text("[clips.Idle_Loop]\nsymmetric = true\nstance_half_cm = 13.0\ntoe_out_deg = 7.0\nsway_cm = 1.0\n"
                      "trunk_back_deg = 2.0\nneck_back_deg = 4.0\n\n[clips.Walk_Loop]\ntrunk_back_deg = 6.0\n"
                      "neck_back_deg = 4.0\n\n[clips.Crouch_Fwd_Loop]\ntrunk_back_deg = 15.0\nhead_over_chest_cm = 15.0\n"
-                     "face_pitch_deg = -6.0\n", encoding="utf-8")
+                     "face_pitch_deg = -6.0\n\n[clips.Strafe_Right_Loop]\ntrunk_back_deg = 18.0\nface_pitch_deg = -6.0\n",
+                     encoding="utf-8")
         cls.out = d / "out.glb"
         cls.report = A.run(GLB, cls.out, s)
         cls.before = A.R.read_glb(GLB)
@@ -123,6 +124,23 @@ class OnTheChameleon(unittest.TestCase):
         self.assertAlmostEqual(r["after"]["head_over_chest_cm"], 15.0, delta=0.3)
         self.assertAlmostEqual(r["after"]["face_pitch_deg"], -6.0, delta=0.3)
         self.assertLess(r["after"]["head_over_chest_cm"], r["before"]["head_over_chest_cm"] - 10.0)
+        self.assertEqual(r["legs_moved_mm"], 0.0)
+
+    def test_strafe_head_keeps_its_own_motion(self):
+        # round 3: the strafe's Hips turn 60 degrees toward its travel; turned about their axis, the head tipped
+        # 20 degrees sideways. Now the trunk turns about its own lean and the head keeps its roll and its look ahead.
+        rig, before = self.frames(self.before, "Strafe_Right_Loop")
+        _, after = self.frames(self.after, "Strafe_Right_Loop")
+        body = A.Body(rig)
+        for f0, f1 in zip(before, after):
+            w0, w1 = rig.fk(f0), rig.fk(f1)
+            self.assertAlmostEqual(body.head_roll_deg(w1), body.head_roll_deg(w0), delta=1.0)
+            d0 = A.horizontal(A.q_rot(w0["Head"][1], body.fwd_head))
+            d1 = A.horizontal(A.q_rot(w1["Head"][1], body.fwd_head))
+            self.assertGreater(A.dot(d0, d1), math.cos(math.radians(1.0)))
+        r = self.report["clips"]["Strafe_Right_Loop"]
+        self.assertAlmostEqual(r["after"]["face_pitch_deg"], -6.0, delta=0.3)
+        self.assertLess(r["after"]["torso_pitch_deg"], r["before"]["torso_pitch_deg"] - 8.0)
         self.assertEqual(r["legs_moved_mm"], 0.0)
 
     def test_unlisted_clip_and_the_model_untouched(self):

@@ -8,11 +8,12 @@ works on the package GLB's own keys (STEP, one key a frame, on the contract skel
   transform reflected across the body's middle plane), so the hips sit centred, the arms hang level with the same
   bends and the head looks straight ahead, while the breathing, which is symmetric, stays;
 - `trunk_back_deg`, `neck_back_deg`, `head_keep`: the trunk (Spine, Chest, UpperChest by `TRUNK_SHARE`) and the
-  Neck turned back about the body's own left-right axis (the Hips' frame, so a turned diagonal clip turns about its
-  own side axis), the Head turned forward again by `head_keep` of the sum (1.0 keeps the face's direction in the
-  world);
+  Neck turned back about the clip's lean axis (one side axis a clip, square to the trunk's own mean lean, so a
+  strafe or a diagonal leans less without tipping sideways; round 3); the Head keeps each frame's own turn in the
+  world and its face tips up by (1 - `head_keep`) of the sum about the face's own side axis, so the head's motion
+  (its sway, its look ahead while the hips turn toward a strafe's travel) stays;
 - `head_over_chest_cm`, `face_pitch_deg` (round 2): targets solved per clip, one turn for the whole clip: the Neck
-  until the eyes' mean lead over the UpperChest is the first, the Head until the face's mean aim is the second
+  until the eyes' mean lead over the UpperChest is the first, the face's tip until its mean aim is the second
   (replacing `head_keep`);
 - `stance_half_cm`, `toe_out_deg`, `sway_cm` (the Idle, after `symmetric`): both ankles held still at one place a
   frame (no slide), `stance_half_cm` either side of the middle at the mean height and depth the clip had, each foot
@@ -42,6 +43,7 @@ from . import _alien_package as P, _ragdoll as R
 TRUNK_SHARE = {"Spine": 0.4, "Chest": 0.3, "UpperChest": 0.3}
 KEYS = {"symmetric", "trunk_back_deg", "neck_back_deg", "head_keep", "head_over_chest_cm", "face_pitch_deg",
         "stance_half_cm", "toe_out_deg", "sway_cm"}
+LEAN_MIN_M = 0.03  # a trunk leaning less than this (Hips to Neck, horizontal) turns about the Hips' side axis
 REACH = 0.9995  # a leg is stretched to at most this share of its length
 
 Vec = tuple[float, float, float]
@@ -261,6 +263,7 @@ class Body:
         fwd = horizontal(add(sub(w["LeftToes"][0], w["LeftFoot"][0]), sub(w["RightToes"][0], w["RightFoot"][0])))
         self.fwd_hips = q_rot(q_inv(w["Hips"][1]), fwd)
         self.fwd_head = q_rot(q_inv(w["Head"][1]), fwd)  # the face's forward in the Head's frame (level at rest)
+        self.up_head = q_rot(q_inv(w["Head"][1]), UP)  # the head's up in its own frame (upright at rest)
         self.rest_world = w
 
     def forward(self, w: dict[str, tuple[Vec, Quat]]) -> Vec:
@@ -271,15 +274,28 @@ class Body:
         d = q_rot(w["Head"][1], self.fwd_head)
         return math.degrees(math.asin(max(-1.0, min(1.0, dot(d, UP)))))
 
+    def head_roll_deg(self, w: dict[str, tuple[Vec, Quat]]) -> float:
+        """The head's tilt about the face's own forward (degrees, + toward its left ear; 0 upright as at rest)."""
+        f = horizontal(q_rot(w["Head"][1], self.fwd_head))
+        u = q_rot(w["Head"][1], self.up_head)
+        return math.degrees(math.atan2(dot(u, cross(UP, f)), dot(u, UP)))
+
     def chest_lead_cm(self, w: dict[str, tuple[Vec, Quat]]) -> float:
         """The head's lead over the UpperChest joint along the body's forward (cm): the head over the sternum. The
         head is the eyes' midpoint (the Head joint, at the skull's base, stays back while the face pushes forward)."""
         head = scale(add(w["LeftEye"][0], w["RightEye"][0]), 0.5) if "LeftEye" in w and "RightEye" in w else w["Head"][0]
         return dot(sub(head, w["UpperChest"][0]), self.forward(w)) * 100.0
 
-    def back_axis(self, w: dict[str, tuple[Vec, Quat]]) -> Vec:
-        """The side axis about which a positive turn tips what is above a joint backwards."""
-        return unit(cross(self.forward(w), UP))
+    def lean_axis(self, rig: Rig, frames: list[dict]) -> Vec:
+        """The clip's one side axis about which a positive turn tips the trunk backwards: square to the trunk's own
+        mean lean (Hips to Neck, horizontal), or to the Hips' mean forward when the trunk barely leans. A strafe runs
+        with the Hips turned 60 degrees toward its travel and the trunk leaning 42 degrees off the facing, so the
+        Hips' axis tipped it sideways too (round 3)."""
+        ws = [rig.fk(f) for f in frames]
+        lean = _mean([sub(w["Neck"][0], w["Hips"][0]) for w in ws])
+        flat = (lean[0], 0.0, lean[2])
+        d = horizontal(flat) if length(flat) > LEAN_MIN_M else horizontal(_mean([self.forward(w) for w in ws]))
+        return unit(cross(d, UP))
 
 
 def sagittal_deg(v: Vec, fwd: Vec) -> float:
@@ -297,19 +313,26 @@ def _turn_world(rig: Rig, frame: dict[str, list], w: dict, bone: str, turn: Quat
 
 
 def posture(rig: Rig, body: Body, frame: dict[str, list], trunk_deg: float, neck_deg: float,
-            head_keep: float, head_deg: float | None = None) -> dict[str, list]:
-    """The trunk and Neck turned back; the Head forward again by `head_keep` of their sum, or back by `head_deg`."""
+            head_keep: float, head_deg: float | None = None, axis: Vec | None = None) -> dict[str, list]:
+    """The trunk and Neck turned back about `axis` (the clip's lean axis; without it the Hips' side axis); the Head
+    keeps the frame's own turn in the world and only tips its face up by `head_deg` about the face's own side axis,
+    or by (1 - `head_keep`) of the trunk's and neck's sum. So the head's own motion (its sway, its look ahead while
+    the body swings) stays (round 3)."""
     f = {n: list(v) for n, v in frame.items()}
-    head = -head_keep * (trunk_deg + neck_deg) if head_deg is None else head_deg
+    head = (1.0 - head_keep) * (trunk_deg + neck_deg) if head_deg is None else head_deg
     if not trunk_deg and not neck_deg and not head:
         return f
     w = rig.fk(f)
-    axis = body.back_axis(w)
-    steps = [(b, trunk_deg * s) for b, s in TRUNK_SHARE.items()] + [("Neck", neck_deg), ("Head", head)]
-    for bone, deg in steps:
+    head_q = w["Head"][1]
+    if axis is None:
+        axis = unit(cross(body.forward(w), UP))
+    for bone, deg in [(b, trunk_deg * s) for b, s in TRUNK_SHARE.items()] + [("Neck", neck_deg)]:
         if deg:
             _turn_world(rig, f, w, bone, q_axis(axis, deg))
             w = rig.fk(f)
+    face_side = unit(cross(horizontal(q_rot(head_q, body.fwd_head)), UP))
+    wq = q_mul(q_axis(face_side, head), head_q)
+    f["Head"][1] = q_norm(q_mul(q_inv(w[rig.parents["Head"]][1]), wq))
     return f
 
 
@@ -324,31 +347,30 @@ def _solve(f, target: float, x0: float, x1: float) -> float:
     return x1
 
 
-def solve_posture(rig: Rig, body: Body, frames: list[dict], s: dict[str, Any]) -> tuple[float, float | None]:
-    """The clip's Neck turn and Head turn (degrees) from `head_over_chest_cm` (the mean Head lead over the
-    UpperChest after the trunk's turn) and `face_pitch_deg` (the face's mean aim); the toml's neck_back_deg and
-    head_keep when a target is not set. One turn for the whole clip, so its own motion stays."""
+def solve_posture(rig: Rig, body: Body, frames: list[dict], s: dict[str, Any]) -> tuple[float, float | None, Vec]:
+    """The clip's Neck turn and the face's tip (degrees) from `head_over_chest_cm` (the eyes' mean lead over the
+    UpperChest after the trunk's turn) and `face_pitch_deg` (the face's mean aim), and the clip's lean axis; the
+    toml's neck_back_deg and head_keep when a target is not set. One turn for the whole clip, so its own motion
+    stays."""
     trunk, neck = s.get("trunk_back_deg", 0.0), s.get("neck_back_deg", 0.0)
+    keep = s.get("head_keep", 0.7)
+    axis = body.lean_axis(rig, frames)
     sample = frames[::max(1, len(frames) // 16)]
 
     def mean_of(fn, n: float, h: float | None) -> float:
-        ws = [rig.fk(posture(rig, body, f, trunk, n, 0.0, h)) for f in sample]
+        ws = [rig.fk(posture(rig, body, f, trunk, n, keep, h, axis)) for f in sample]
         return sum(fn(w) for w in ws) / len(ws)
 
     face = "face_pitch_deg" in s
+    head = _solve(lambda h: mean_of(body.face_pitch_deg, neck, h), s["face_pitch_deg"], 0.0, 10.0) if face else None
     if "head_over_chest_cm" in s:
-        # the Head's turn rides on the Neck's about one axis: with the face held, the Head turns back what the Neck
-        # turns less (h = total - n); without a face target, head_keep of the sum as before
-        total = (_solve(lambda h: mean_of(body.face_pitch_deg, neck, h), s["face_pitch_deg"], 0.0, -10.0) + neck
-                 if face else 0.0)
-
-        def head_for(n: float) -> float:
-            return total - n if face else -s.get("head_keep", 0.7) * (trunk + n)
-        neck = _solve(lambda n: mean_of(body.chest_lead_cm, n, head_for(n)), s["head_over_chest_cm"], neck, neck + 10.0)
-    head = None
-    if face:
-        head = _solve(lambda h: mean_of(body.face_pitch_deg, neck, h), s["face_pitch_deg"], 0.0, -10.0)
-    return neck, head
+        # the face's tip moves the eyes about the Head joint and the Neck's turn moves the face's aim little:
+        # solved in turn until both hold
+        for _ in range(3):
+            neck = _solve(lambda n: mean_of(body.chest_lead_cm, n, head), s["head_over_chest_cm"], neck, neck + 10.0)
+            if face:
+                head = _solve(lambda h: mean_of(body.face_pitch_deg, neck, h), s["face_pitch_deg"], head, head + 2.0)
+    return neck, head, axis
 
 
 def two_bone(hip: Vec, knee: Vec, target: Vec, l1: float, l2: float) -> Vec:
@@ -436,11 +458,12 @@ def _bend(w, a, b, c) -> float:
 
 def measure(rig: Rig, body: Body, frames: list[dict]) -> dict[str, Any]:
     ws = [rig.fk(f) for f in frames]
-    pitch, neck, lead, chest, face = [], [], [], [], []
+    pitch, neck, lead, chest, face, roll = [], [], [], [], [], []
     for w in ws:
         fwd = body.forward(w)
         chest.append(body.chest_lead_cm(w))
         face.append(body.face_pitch_deg(w))
+        roll.append(body.head_roll_deg(w))
         pitch.append(sagittal_deg(sub(w["Neck"][0], w["Hips"][0]), fwd))
         neck.append(sagittal_deg(sub(w["Head"][0], w["Neck"][0]), fwd))
         lead.append(dot(sub(w["Head"][0], w["Hips"][0]), fwd) * 100.0)
@@ -466,6 +489,7 @@ def measure(rig: Rig, body: Body, frames: list[dict]) -> dict[str, Any]:
         "head_lead_cm": round(mean(lead), 1),
         "head_over_chest_cm": round(mean(chest), 1), "head_over_chest_max_cm": round(max(chest), 1),
         "face_pitch_deg": round(mean(face), 1),
+        "head_roll_deg": round(mean(roll), 1), "head_roll_range_deg": [round(min(roll), 1), round(max(roll), 1)],
         "hip_shift_cm": round(mean([dot(sub(w["Hips"][0], m), side) for w, m in zip(ws, ank_mid)]) * 100.0, 1),
         "foot_spread_cm": round(mean([abs(dot(sub(w["LeftFoot"][0], w["RightFoot"][0]), side)) for w in ws]) * 100, 1),
         "ankle_out_cm": {s: round(mean([dot(sub(w[f"{s}Foot"][0], w[f"{s}UpperLeg"][0]), side) * (1 if s == "Left" else -1)
@@ -515,10 +539,11 @@ def edit_clip(rig: Rig, body: Body, frames: list[dict], s: dict[str, Any]) -> li
         out = stance(rig, body, out, s.get("stance_half_cm", 11.0) / 100.0, s.get("toe_out_deg", 6.0),
                      s.get("sway_cm", 0.0) / 100.0, ankle_y)
     trunk = s.get("trunk_back_deg", 0.0)
-    neck, head = solve_posture(rig, body, out, s)
-    s["solved"] = {"neck_back_deg": round(neck, 2), "head_deg": None if head is None else round(head, 2)}
+    neck, head, axis = solve_posture(rig, body, out, s)
+    s["solved"] = {"neck_back_deg": round(neck, 2), "face_tip_deg": None if head is None else round(head, 2),
+                   "lean_axis": [round(x, 3) for x in axis]}
     if trunk or neck or head:
-        out = [posture(rig, body, f, trunk, neck, s.get("head_keep", 0.7), head) for f in out]
+        out = [posture(rig, body, f, trunk, neck, s.get("head_keep", 0.7), head, axis) for f in out]
     return out
 
 
@@ -548,10 +573,15 @@ def run(src: Path, dst: Path, settings_path: Path) -> dict[str, Any]:
     return report
 
 
+def _roll(m: dict[str, Any]) -> str:
+    lo, hi = m["head_roll_range_deg"]
+    return f"{m['head_roll_deg']} [{lo}..{hi}]"
+
+
 def table(report: dict[str, Any]) -> str:
     """The measure table (markdown): per edited clip before -> after."""
     rows = ["| clip | torso pitch deg | neck lean deg | head lead cm | head over chest cm | face pitch deg | "
-            "legs moved mm | seam mm (median step) |", "|---|---|---|---|---|---|---|---|"]
+            "head roll deg [range] | legs moved mm | seam mm (median step) |", "|---|---|---|---|---|---|---|---|---|"]
     for name, r in report["clips"].items():
         if "after" not in r:
             continue
@@ -559,7 +589,7 @@ def table(report: dict[str, Any]) -> str:
         rows.append(f"| {name} | {a['torso_pitch_deg']} -> {b['torso_pitch_deg']} | {a['neck_lean_deg']} -> "
                     f"{b['neck_lean_deg']} | {a['head_lead_cm']} -> {b['head_lead_cm']} | "
                     f"{a['head_over_chest_cm']} -> {b['head_over_chest_cm']} | {a['face_pitch_deg']} -> "
-                    f"{b['face_pitch_deg']} | {r['legs_moved_mm']} | "
+                    f"{b['face_pitch_deg']} | {_roll(a)} -> {_roll(b)} | {r['legs_moved_mm']} | "
                     f"{a['seam_mm']} ({a['step_median_mm']}) -> {b['seam_mm']} ({b['step_median_mm']}) |")
     idle = report["clips"].get("Idle_Loop", {})
     if "after" in idle:

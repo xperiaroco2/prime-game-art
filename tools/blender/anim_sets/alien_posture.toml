@@ -21,6 +21,9 @@
 # of the pelvis): full-size side views v3 | head_over_chest_cm 10 | 7. Chosen 10 for the forward jogs (14.0 -> 10.0,
 # the neck upright over the chest, the trunk's lean kept); 7 needed the neck 17 degrees backwards, a goose neck.
 # Sprint showed the same kink: 14 there (18.2 -> 14.0, the neck upright; 10 leaned it 14 degrees back).
+# Round 3 (the engineer: the strafes got worse, "what's with the head?"): no key changed; the tool now turns the
+# trunk and neck about each clip's own lean axis and keeps the head's own turn in the world, only its face tipped.
+# The strafes' Hips face 60 degrees toward their travel, so the old Hips-axis turn tipped the head 20 degrees.
 
 [defaults]
 head_keep = 0.7  # the Head turned forward again by 70% of the trunk's and neck's turn: the face keeps most of its aim
