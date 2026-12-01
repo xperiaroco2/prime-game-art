@@ -92,3 +92,16 @@ class Direction(unittest.TestCase):
 
     def test_axis_0_is_the_normal(self):
         self.assertEqual(S.pull_dir((0.6, -0.8, 0.0), 0), (-0.6, 0.8, -0.0))
+
+
+class RampTest(unittest.TestCase):
+    """The bib's own fade-in ramp (art #199 r12 I): under the band's top for the bib, the shared one for the back."""
+
+    def test_bib_ramp_under_the_band(self):
+        z0, z1 = S.pull_ramp(S.PULL_IN, False)
+        self.assertLess(z1, 1.053 + 0.003)   # the band's top (--waist-z 1.053): the shear stays hidden under it
+        self.assertEqual(S.pull_ramp(S.PULL_IN, True), (S.PULL_IN["z0"], S.PULL_IN["z1"]))
+
+    def test_nan_falls_back(self):
+        cfg = dict(S.PULL_IN, z0_bib=float("nan"))
+        self.assertEqual(S.pull_ramp(cfg, False), (cfg["z0"], cfg["z1"]))

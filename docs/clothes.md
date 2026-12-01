@@ -1156,7 +1156,10 @@ pictures after it are the usual commands on `<sub>/den/`: `godot-check`, `frames
 (`--denim-extra "--pull-in z0_bib=1.01"`) and may reuse a dress (`--from-dress <other sub>`).
 - The pull-in's settings are `clothes_stiff_geom.PULL_IN`'s defaults (`--pull-in on`): r12 H2's bust and back 2 mm
   under the spec's standoff, the bib 4 mm past the top's surface (`--follow`'s 4 mm sink covers it), the back panel
-  1.5 mm clear of it, the hinge ramp 1.06 to 1.11, 4 rounds. `--back-patch` is gone (its V seam strip lay under the
+  1.5 mm clear of it, the hinge ramp 1.06 to 1.11, 4 rounds. The bib fades its pull in over its own ramp, 1.01 to 1.055 (`z0_bib`,
+  `z1_bib`), under the band's top (r12 I): over 1.06 to 1.11 the bib's wrapped sides, which take the largest pull,
+  sheared, and the lower outer corners stood 1-2 cm forward of the side above (the section at Idle: the side's y
+  2.7 cm at 103 cm rising to 4.6 at 108, now 5.1 to 4.7), the "notch" just above the band with the shirt in it. `--back-patch` is gone (its V seam strip lay under the
   tall back panel and showed through as dark marks, r12 H2).
 - The proof (r12 I): the recipe's build against r12 H2's h6 (built by the round scripts): the same vertex and face
   counts in every mesh, positions equal in the body and shoes, at most 0.12 mm apart in the garment and 0.012 mm
