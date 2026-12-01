@@ -79,7 +79,8 @@ class OnTheChameleon(unittest.TestCase):
         s = d / "s.toml"
         s.write_text("[clips.Idle_Loop]\nsymmetric = true\nstance_half_cm = 13.0\ntoe_out_deg = 7.0\nsway_cm = 1.0\n"
                      "trunk_back_deg = 2.0\nneck_back_deg = 4.0\n\n[clips.Walk_Loop]\ntrunk_back_deg = 6.0\n"
-                     "neck_back_deg = 4.0\n", encoding="utf-8")
+                     "neck_back_deg = 4.0\n\n[clips.Crouch_Fwd_Loop]\ntrunk_back_deg = 15.0\nhead_over_chest_cm = 15.0\n"
+                     "face_pitch_deg = -6.0\n", encoding="utf-8")
         cls.out = d / "out.glb"
         cls.report = A.run(GLB, cls.out, s)
         cls.before = A.R.read_glb(GLB)
@@ -116,6 +117,13 @@ class OnTheChameleon(unittest.TestCase):
         self.assertLess(r["after"]["neck_lean_deg"], r["before"]["neck_lean_deg"] - 8.0)
         self.assertEqual(r["legs_moved_mm"], 0.0)
         self.assertEqual(r["after"]["seam_mm"], r["before"]["seam_mm"])
+
+    def test_crouch_reaches_its_head_and_face_targets(self):
+        r = self.report["clips"]["Crouch_Fwd_Loop"]
+        self.assertAlmostEqual(r["after"]["head_over_chest_cm"], 15.0, delta=0.3)
+        self.assertAlmostEqual(r["after"]["face_pitch_deg"], -6.0, delta=0.3)
+        self.assertLess(r["after"]["head_over_chest_cm"], r["before"]["head_over_chest_cm"] - 10.0)
+        self.assertEqual(r["legs_moved_mm"], 0.0)
 
     def test_unlisted_clip_and_the_model_untouched(self):
         g0, b0 = self.before
