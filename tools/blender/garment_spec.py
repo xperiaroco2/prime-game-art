@@ -264,13 +264,21 @@ def _pieces(pts, z: float):
     return pts.pieces(z) if isinstance(pts, Sections) else [slab(pts, z)]
 
 
-def trunk_x(pts, z: float):
-    """The x range of the section's piece that spans x = 0 (the trunk), or None (between the legs)."""
-    for c in _pieces(pts, z):
-        lo, hi = min(q[0] for q in c), max(q[0] for q in c)
-        if lo < -0.01 and hi > 0.01:
-            return lo, hi
-    return None
+def trunk_x(pts, z: float, outer: bool = False, reach: float = 0.03, min_len: float = 0.03):
+    """The x range of the section's piece that spans x = 0 (the trunk), or None (between the legs). outer (art #199
+    r12 F, a width "in front view"): the silhouette's, the trunk piece's range grown by every other piece of the
+    section within reach of it in x and at least min_len long in x or y (a waistband built as two side strips over
+    the trousers' top, which spans x = 0 under them); smaller pieces (buttons on it) are left out."""
+    cs = [(c, min(q[0] for q in c), max(q[0] for q in c)) for c in _pieces(pts, z)]
+    t = next(((lo, hi) for _c, lo, hi in cs if lo < -0.01 and hi > 0.01), None)
+    if t is None or not outer:
+        return t
+    lo, hi = t
+    for c, a, b in cs:
+        big = b - a >= min_len or max(q[1] for q in c) - min(q[1] for q in c) >= min_len
+        if big and a < t[1] + reach and b > t[0] - reach:
+            lo, hi = min(lo, a), max(hi, b)
+    return lo, hi
 
 
 def leg_x(pts, z: float, side: float = 1.0, split: bool = False):

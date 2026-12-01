@@ -80,6 +80,27 @@ class Sections(unittest.TestCase):
         lo, hi = S.leg_x(sec, 0.5, side=-1.0, split=True)
         self.assertAlmostEqual(lo, -0.5)
 
+    def test_trunk_x_outer_takes_the_band_strips_not_the_buttons(self):
+        # r12 F: the 1 m tube (the trousers' top) with a side strip over it out to x 0.6 (the band) and a 2 cm
+        # piece at x 0.7 (a button): the trunk piece alone, or its outer span with the strip and without the button
+        pr = self.probe()
+        m = pr["meshes"][0]
+
+        def strip(xy):
+            base = len(m["vertices"])
+            for x, y in xy:
+                m["vertices"] += [[x, y, 0], [x, y, 1]]
+            for k in range(len(xy) - 1):
+                a, b = base + 2 * k, base + 2 * k + 2
+                m["tris"] += [[a, b, b + 1, 0], [a, b + 1, a + 1, 0]]
+        strip([(0.4, -0.55), (0.6, 0.0), (0.4, 0.55)])
+        strip([(0.69, -0.01), (0.71, 0.01)])
+        sec = S.Sections(pr, ["m"])
+        self.assertAlmostEqual(S.trunk_x(sec, 0.5)[1], 0.5)
+        lo, hi = S.trunk_x(sec, 0.5, outer=True)
+        self.assertAlmostEqual(lo, -0.5)
+        self.assertAlmostEqual(hi, 0.6)
+
     def test_plane_on_a_vertex_row(self):
         sec = S.Sections(self.probe(), ["m"])       # z = 1.0 lies on the top vertices: moved up, no crossing
         self.assertEqual(sec.pieces(1.0), [])
