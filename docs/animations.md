@@ -1749,25 +1749,32 @@ settings) and `posture.md` (the table); `--measure` prints the input's measures 
 | `symmetric` | each frame averaged with its mirror image: the left and right bones swapped and every local transform reflected across the body's middle (`(-x, y, z)` and `(x, -y, -z, w)`: the contract skeleton's left and right rests are each other's images under exactly this rule), the centre bones' yaw and roll averaged out. The hips centred, the arms level with the same bends, the head straight; the breathing, symmetric, stays |
 | `stance_half_cm`, `toe_out_deg`, `sway_cm` | after `symmetric`: both ankles held at one place on every frame (no slide), `stance_half_cm` either side of the middle at the clip's mean ankle height (today's ground) and depth, each foot turned out `toe_out_deg` from the body's forward at the mirrored pose's mean pitch; the Hips swayed sideways by up to `sway_cm`, once to each side over the loop (a sine, the seam closed); both legs solved on every frame (two bones, each knee bending over its own foot's forward: the mirrored pose's own knees, out where the old right leg splayed, bowed the legs in the first try) |
 | `trunk_back_deg`, `neck_back_deg`, `head_keep` | Spine, Chest and UpperChest (0.4, 0.3, 0.3 of `trunk_back_deg`) and the Neck turned back about the body's own side axis (the Hips' frame: a diagonal clip turns about its own), the Head forward again by `head_keep` of the sum (default 0.7: the face keeps most of its aim). The legs are untouched, so the strides, the foot contacts and the planted feet's speeds the game compensates (`CharacterProfile.alien()`) stay; the trunk's pitch drops by about 0.6 of `trunk_back_deg` (the Hips stay), the neck's lean by `trunk_back_deg + neck_back_deg` |
+| `head_over_chest_cm`, `face_pitch_deg` | targets solved per clip (one Neck turn and one Head turn for the whole clip, so its own motion stays): the Neck turned until the eyes' mean lead over the UpperChest joint along the body's forward is `head_over_chest_cm` (rest 4.1; the eyes, not the Head joint, which sits at the skull's base while the face pushes forward), the Head until the face's mean aim is `face_pitch_deg` (0 at rest, + up); either replaces `head_keep` |
 
 The measures (`measure`, every frame, means unless named): the trunk's pitch (Hips joint to Neck joint) and the
 neck's lean (Neck to Head) from the vertical in the body's forward-up plane, + forward (at rest 0.2 and 8.6: the
-anatomy's own neck); the Head's lead over the Hips (cm); the Hips' shift from the ankles' middle; the ankles' spread,
+anatomy's own neck); the Head's lead over the Hips (cm); the head over the chest (the eyes' lead over the UpperChest,
+cm) and the face's aim (degrees, + up); the Hips' shift from the ankles' middle; the ankles' spread,
 each ankle's offset out of its hip, each foot's turn out; the hands' heights and the elbows' bends; the ankles' and
 toes' largest distance from their first frame (`slide_mm`); the lowest ankle and toe; the loop seam (the largest
 joint jump from the last key to the first, beside the median step); `legs_moved_mm` (any leg joint moved by the edit:
 0 in every motion clip). Measured on the chameleon package (M8, `<raw>/posture-m8/posture.md`):
 
-| clip | trunk pitch | neck lean | head lead cm |
-|---|---|---|---|
-| Idle | 5.7 -> 4.6 | 14.5 -> 8.5 | 8.9 -> 6.3 |
-| Walk | 9.0 -> 5.3 | 17.7 -> 7.7 | 12.5 -> 7.7 |
-| Jog_Fwd | 24.1 -> 16.9 | 30.7 -> 14.7 | 28.0 -> 20.7 |
-| Strafe_Right | 22.5 -> 15.3 | 21.1 -> 9.1 | 23.8 -> 17.6 |
-| Sprint_Fwd | 40.2 -> 30.6 | 48.4 -> 24.4 | 43.6 -> 34.7 |
-| Crouch_Fwd | 39.5 -> 30.5 | 37.5 -> 18.5 | 41.0 -> 33.0 |
+Round 1 turned the trunk and neck back and the Head forward again by 70 %: the face kept its downward aim and a
+fresh critic still saw the head lead in Walk, Jog, Crouch and Strafe. Round 2 judged a variant grid per clip (old |
+the face levelled | the neck pulled to a head-over-chest target | the trunk turned back half as much again, side view
+at one scale) and took the trunk for the upright clips and the neck target for the crouches (they stay low):
 
-The Idle after: the hips centred (-1.4 -> 0.0 cm), the ankles 26 cm apart, 1.7 cm out of each hip, both feet 7
+| clip | trunk pitch | neck lean | head over chest cm | face aim |
+|---|---|---|---|---|
+| Idle | 5.7 -> 4.6 | 14.5 -> 8.5 | 15.0 -> 12.3 | -12.7 -> -11.2 |
+| Walk | 9.0 -> 2.9 | 17.7 -> 3.7 | 17.0 -> 7.3 | -14.7 -> -6.0 |
+| Jog_Fwd | 24.1 -> 13.3 | 30.7 -> 8.7 | 28.8 -> 14.0 | -18.5 -> -6.0 |
+| Strafe_Right | 22.5 -> 11.8 | 21.1 -> 3.1 | 18.6 -> 2.0 | -18.5 -> -6.0 |
+| Sprint_Fwd | 40.2 -> 25.8 | 48.4 -> 16.4 | 37.9 -> 18.2 | -25.4 -> -6.0 |
+| Crouch_Fwd | 39.5 -> 30.5 | 37.5 -> -2.9 | 29.2 -> 15.0 | -5.0 -> -6.0 |
+
+The Idle after (a 2.5 cm weight sway; 1 cm read as a frozen pose): the hips centred (-1.4 -> 0.0 cm), the ankles 26 cm apart, 1.7 cm out of each hip, both feet 7
 degrees out, the hands at 84.6 cm both, the elbows 37.7 degrees both, the ankles and toes still (0.0 mm), the ankles
 at today's 13.5 cm. Body B (the female body) takes the same step on her own package GLB once her clips come by the
 leg-fit rule: her own measures first (`--measure`), her own amounts (her hips are narrower: `stance_half_cm` from her
