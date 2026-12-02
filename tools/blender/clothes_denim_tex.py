@@ -188,3 +188,28 @@ def around_leg(p: np.ndarray, centres: np.ndarray) -> tuple[np.ndarray, np.ndarr
 def stretch_to(col_lin: np.ndarray, measured_srgb, target_srgb) -> np.ndarray:
     """col_lin scaled per channel by the linear ratio of target to measured (a render's colour to the concept's)."""
     return col_lin * to_linear(target_srgb) / np.maximum(to_linear(measured_srgb), 1e-9)
+
+
+def polyline_dist(q: np.ndarray, pts) -> tuple[np.ndarray, np.ndarray]:
+    """Per 2D point of q (N x 2) its distance to the polyline pts ((a, b) pairs, at least 2) and the arc length (m)
+    along the polyline at its nearest point (art #199 r12 N: the front's fly and pocket-mouth stitch lines drawn on
+    the legs' texels by their (x, z))."""
+    q = np.asarray(q, dtype=np.float64).reshape(-1, 2)
+    best, arc = np.full(len(q), np.inf), np.zeros(len(q))
+    s0 = 0.0
+    for a, b in zip(pts[:-1], pts[1:]):
+        a, b = np.asarray(a, dtype=np.float64), np.asarray(b, dtype=np.float64)
+        ab = b - a
+        ln = float(np.hypot(*ab))
+        t = np.clip(((q - a) @ ab) / max(ln * ln, 1e-18), 0.0, 1.0)
+        d = np.hypot(*(q - (a + t[:, None] * ab)).T)
+        m = d < best
+        best[m], arc[m] = d[m], s0 + t[m] * ln
+        s0 += ln
+    return best, arc
+
+
+def parse_lines(spec: str) -> list[list[tuple[float, float]]]:
+    """'x:z/x:z/...;x:z/...' (m) as polylines of (x, z) points; '' none."""
+    return [[tuple(float(v) for v in p.split(":")) for p in ln.split("/")] for ln in spec.split(";") if ln.strip()]
+
