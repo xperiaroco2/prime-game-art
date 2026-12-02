@@ -31,6 +31,7 @@ CANVAS = (0.84, 0.81, 0.73)  # sRGB, off-white canvas (E1j: a warmer cream; E1j3
 RUBBER = (0.985, 0.983, 0.975)
 STRIPE = (0.09, 0.12, 0.27)  # the foxing's navy lines (E1j3: darker)
 EDGE = (0.70, 0.71, 0.73)  # the outsole's grey bottom edge
+CAP_EDGE = None  # art #199 r12 R: the toe cap's edge line (None: EDGE, the outsole's edge grey; lighter: a soft step)
 EDGE_TOP = (0.64, 0.64, 0.66)  # the rubber's top edge, where the canvas starts (E1j3: darker, the line reads)
 STITCH = (0.78, 0.75, 0.67)
 LACE = (0.99, 0.985, 0.975)  # E1j3: whiter than the greyer canvas
@@ -39,7 +40,7 @@ EYELET = (0.58, 0.60, 0.64)  # art #199 r12 K: cold steel grommets (the concept'
 EYELET_HI = (0.80, 0.81, 0.84)
 EYELET_HOLE = (0.05, 0.05, 0.06)
 TREAD = (0.80, 0.78, 0.73)
-PAINT = ("CANVAS", "RUBBER", "STRIPE", "EDGE", "EDGE_TOP", "STITCH", "LACE", "EYELET", "EYELET_HI", "EYELET_HOLE",
+PAINT = ("CANVAS", "RUBBER", "STRIPE", "EDGE", "CAP_EDGE", "EDGE_TOP", "STITCH", "LACE", "EYELET", "EYELET_HI", "EYELET_HOLE",
          "TREAD")  # configure()'s keys
 STRIPE_MM = 3.4  # the stripe's height (E1j3: 2.4 -> 3.4, it reads at full-body distance)
 STRIPE_HI_MM = (6.0, 3.2)  # E1j2: the upper navy line under the rubber's top: its middle's depth, its height
@@ -212,7 +213,7 @@ def paint(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
     cap = canvas & (v < cap_v) & (cap_v > join + 1.5 * mmv)
     rgb[cap] = RUBBER
     capedge = canvas & (np.abs(v - cap_v) < 0.8 * mmv) & (cap_v > join + 1.5 * mmv)
-    rgb[capedge] = EDGE  # E1j2: a darker, wider edge line: the cap's edge reads crisp
+    rgb[capedge] = EDGE if CAP_EDGE is None else CAP_EDGE  # E1j2: a darker, wider edge line: the cap's edge reads crisp
     hgt += np.where(cap, 1.6, 0)
     # E1j2: the vamp's seam with the quarter panels: a fine shadow line and a stitch row beside it, foot line to rim
     for su in rows.get("seam_u", []):
