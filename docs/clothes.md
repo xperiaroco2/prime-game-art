@@ -591,6 +591,26 @@ Parts as geometry: `seam_ridge` pushes the vamp/quarter seam's column out (a rid
 eyelet), `front_lining` shortens the lining's roll round the slot's front (0: straight down, no flap over the
 tongue); the grommets are bigger (`eyelet_r`, `eyelet_in`) with a brighter ring (`eyelet_hi`, `eyelet` paints).
 
+### The last, the toe cap, the throat, the collar roll (art #199 r12 M)
+- **Width and the lacing's line.** The plan was the foot's hull narrowed by `slim`, whose slice middle came from the
+  hull points within 1 cm of each point: on a hull's sparse points mostly the point itself, so nothing narrowed. The
+  M8's forefoot splays 16 cm out from the Foot-Toes axis (the frame's v = 0, where the slot runs) and 4 cm in: a
+  20.3 cm wide plan with the lacing on its medial edge, a slipper in 3/4. `last_k` > 0 uses `last` instead: each
+  slice (`slice_v`, the polygon's crossing) scaled about its own middle by `last_k` from the ankle to the ball, and
+  `straight` pulls the forefoot's middles onto the axis. The recipe's 1.08 and 1 give 16.2 cm across, the concept's
+  16-17, with the lacing down the vamp's middle. The foot under it is cut by the dress (`in_shoe`, `through_shoe`).
+- **The toe's tip.** `nose` keeps the rubber's line under the trace's top at the tip (there the trace's sole line
+  climbs to its top and the rows folded); in the recipe the toe cap's lip is 0 and its arc 2 cm, so the cap is a
+  smooth white rubber nose over the front rather than a squeezed lip.
+- **The throat's flap.** It was a hole: vertical rays over the slot's front (`tools/out/s12/m/ray.py`, the top face
+  per plan point) hit the sole's `bottom` between the tongue's front end and the vamp's rim at the slot's round end:
+  the inside seen. `tongue_front` -0.016 brings the tongue 1.6 cm ahead of the throat, under the vamp's rim. The
+  medial upper's faces turned down at the throat (the outline's medial edge inside the slot's half-gap) went with
+  the centred last.
+- **The collar roll and the quarter's step.** `roll_r` adds a round tube (`roll_seg` sides) along the collar's rim
+  from one slot corner round the heel to the other, its radius easing to nothing over `roll_ease` before the slot;
+  `quarter_step` stands the quarters out over the vamp at the seam (a step, where `seam_ridge` is a ridge).
+
 C1's raw output is under `<raw>/2026-10-28-alien-clothes-m1/c1/` (`cloth/`, `body_f2/`, `fit/`, `dress/`,
 `proof/`).
 

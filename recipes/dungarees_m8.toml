@@ -23,7 +23,7 @@ script = "clothes_dress.py"
 args = [
   "--char", "{char}", "--fit", "{fit}", "--name", "chameleon", "--out", "{out}/dress",
   "--shell", "--planes", "bones", "--sneakers", "on", "--toes-cap=", "--sole-floor=",
-  "--sneaker", "toe_len=0.7,canvas=0.93/0.89/0.81,stripe=0.10/0.10/0.12,edge=0.30/0.29/0.29,dome=0.024,taper=0.24,throat=0.020,lace=0.0072/0.0020,lace_arch=0.003,toe_round=0.09,toe_full=0.4,profile=specs/dungarees_m8_dims.toml,eyelet_r=0.0070/0.0032/0.0015,eyelet_in=0.0085,eyelet_hi=0.93/0.93/0.95,eyelet=0.72/0.74/0.78,seam_ridge=0.0015,front_lining=0,pad=0.010,prof_lace=0.014,toe_cap=0.014/0.055/0.010,cap_lip=0.002,dome_r=0.022,dome_min=0.012",
+  "--sneaker", "toe_len=0.7,canvas=0.93/0.89/0.81,stripe=0.10/0.10/0.12,edge=0.30/0.29/0.29,dome=0.024,taper=0.24,throat=0.020,lace=0.0072/0.0020,lace_arch=0.003,toe_round=0.09,toe_full=0.4,profile=specs/dungarees_m8_dims.toml,eyelet_r=0.0070/0.0032/0.0015,eyelet_in=0.0085,eyelet_hi=0.93/0.93/0.95,eyelet=0.72/0.74/0.78,seam_ridge=0.0015,front_lining=0,pad=0.010,prof_lace=0.014,toe_cap=0.020/0.055/0.010,cap_lip=0,dome_r=0.022,dome_min=0.006,last_k=1.08,straight=1,tongue_front=-0.016/0.020,roll_r=0.007,quarter_step=0.002",
   "--slots", "garment=trousers,top=top,shoes=shoes,hardware=hardware",
   "--bronze", "0.66,0.68,0.72,0.9,0.32",
   "--waist-z", "1.053", "--waistband", "0.043,0.006,0.242", "--band-button", "0.11", "--band-button-z", "0.029",
