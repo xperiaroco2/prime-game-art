@@ -394,6 +394,14 @@ class EdgePeel(unittest.TestCase):
         self.assertEqual(H.band_bridge(xs, dented, 0.0), dented)        # off
         self.assertEqual(H.band_bridge(xs[:2], dented[:2], 0.012), dented[:2])   # nothing to fit
 
+    def test_rib_weight(self):
+        # r12 Q: the collar rib: full near the rim, a ramp at its lower edge, nothing past it or when off
+        self.assertEqual(H.rib_weight(0.0, 0.012, 0.004), 1.0)
+        self.assertEqual(H.rib_weight(0.008, 0.012, 0.004), 1.0)
+        self.assertAlmostEqual(H.rib_weight(0.010, 0.012, 0.004), 0.5)
+        self.assertEqual(H.rib_weight(0.012, 0.012, 0.004), 0.0)
+        self.assertEqual(H.rib_weight(0.0, 0.0, 0.004), 0.0)
+
     def test_band_lows_smooth_and_stay_out(self):
         # r12 Q: a wavy lower edge (wrinkles under it): the envelope then the rounds; the old setting kept
         wavy = [0.010 + (0.003 if i % 3 == 0 else 0.0) for i in range(30)]

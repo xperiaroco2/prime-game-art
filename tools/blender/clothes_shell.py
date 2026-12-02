@@ -1164,6 +1164,15 @@ def under_top(src_dist: float, rim_dist: float, tol: float, margin: float) -> bo
     return src_dist <= tol and rim_dist >= margin
 
 
+def rib_weight(d: float, width: float, ramp: float) -> float:
+    """art #199 r12 Q: how much of the collar rib's raise a top vertex takes at distance d (m) from the collar's rim:
+    1 within width - ramp, 0 from width, linear between; width 0: none."""
+    if width <= 0 or d >= width:
+        return 0.0
+    ramp = min(ramp, width)
+    return 1.0 if ramp <= 0 or d <= width - ramp else (width - d) / ramp
+
+
 def lip_depth(offset: float, clear: float) -> float:
     """art #199 r11: how far a rim vertex's lip reaches in toward the body: down to `clear` over the skin (never
     outward)."""
