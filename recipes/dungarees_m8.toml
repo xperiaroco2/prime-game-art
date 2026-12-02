@@ -28,7 +28,7 @@ args = [
   "--bronze", "0.66,0.68,0.72,0.9,0.32",
   "--waist-z", "1.053", "--waistband", "0.043,0.006,0.242", "--band-button", "0.11", "--band-button-z", "0.029",
   "--bib-fix", "0.001,1.06", "--back-fix", "0.03,1.12,0.0005,0.0005",
-  "--shell-hem", "0.96", "--stripe", "0.022,0.455",
+  "--shell-hem", "0.96", "--stripe", "0.022,0.455,0.032",
   "--strap-width", "0.04", "--strap-axis", "0.045,1.205", "--strap-uv", "auto", "--plain-src", "auto",
   "--shell-strap-t=-60,-30,10,30,45,60,70,82,95",
   "--shell-strap-x=0.115,0.114,0.116,0.095,0.085,0.072,0.062,0.052,0.028",
@@ -42,14 +42,15 @@ args = [
   "--cuff-ring", "0.241,0.065,0.005,0.003,24,0.008,0.004", "--ankle-top", "0.208",
   "--light-denim", "0.58,0.64,0.72", "--cuff-fold", "0.003,0.6",
   "--plain", "0,0.14,0.02,0.3,1.03,1.3,0,-1,1,1;0,0.14,-0.3,-0.02,1.03,1.3,0,-1,1,1;0.10,0.25,-0.07,0.09,0.90,1.06,0,-1,1,1;0.02,0.20,-0.16,0.03,0.45,0.86,0,-1,1,1;0,0.3,-0.3,0.3,0,0.25,0.75,0.241,1,1,1",
-  "--buckle", "0.012,0.040", "--buckle-size", "0.002,0.013,0.005,0.004",
+  "--buckle", "0.012,0.040", "--buckle-size", "0.002,0.011,0.0035,0.003", "--button-size", "0.0065,0.0015,0.0028",
+  "--hw-round", "24,3,8,4",
 ]
 
 [denim]
 script = "clothes_denim.py"
 args = [
   "--blend", "{out}/dress/chameleon_char.blend", "--out", "{out}/den",
-  "--denim", "0.118,0.153,0.220", "--cuff-light", "1.5",
+  "--denim", "0.140,0.180,0.258", "--light-denim", "0.46,0.54,0.64", "--cuff-out-light", "--cuff-light", "1.0",
   "--stiff", "bib=UpperChest:1;back=UpperChest:1;band=Hips:1;peak=UpperChest:0.9+@Shoulder:0.1;hinge=1.054,1.064;legs=0.95,1.0;strap_end=1.295,1.287;strap_top=1.40;strap_smooth=300",
   "--pose-rest", "Idle", "--follow", "0.015,0.02,0.004", "--patch-lift", "0.0015", "--hips", "0.86,0.95,0.005,30",
   "--top-body", "{char}", "--top-body-cfg", "neck_r=0.16,nrounds=14,relax=6,restore_z=1.10,idle_v=2,vsmooth=6",
@@ -57,6 +58,10 @@ args = [
   "--hide-under", "0.08,2,5,1", "--hide-bones", "Shoulder,UpperArm,UpperChest,Chest,LowerArm",
   "--polish", "0,0,12,0.25,1.02", "--unfold-posed", "35,10,35,10",
   "--panels", "0.0,0.03,1.265,0.002,12", "--pull-in", "on",
-  "--button", "0.011,0.0145,0.022,0.018", "--stitch", "0.0045,0.0020,0.0035,0.0018", "--no-strap-end-stitch",
-  "--steel", "0.48,0.50,0.54,0.85,0.55", "--normal", "legs=0,cuff_out=0.6,cuff_in=0.6", "--drop-normal", "top",
+  "--button", "0.011,0.0145,0.022,0.018", "--stitch", "0.0045,0.0012,0.0026,0.0012", "--no-strap-end-stitch",
+  "--steel", "0.72,0.74,0.78,0.75,0.40",
+  "--pocket", "0.012,0.004,0.35",
+  "--close-centre", "0.006,0.98,1.10", "--seat-buttons", "1.10,0.0008", "--panel-normal", "1.06,1.30,0.05,0.5",
+  "--front-lines", "0.028:1.008/0.028:0.905/0.016:0.886/0.0:0.880;-0.09:1.008/-0.10:0.975/-0.125:0.950/-0.165:0.935;0.09:1.008/0.10:0.975/0.125:0.950/0.165:0.935",
+  "--normal", "legs=0,cuff_out=0.6,cuff_in=0.6", "--drop-normal", "top",
 ]

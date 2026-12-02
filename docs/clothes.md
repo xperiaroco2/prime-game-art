@@ -1242,6 +1242,37 @@ pictures after it are the usual commands on `<sub>/den/`: `godot-check`, `frames
   in the top; two builds of the recipe differ by up to 1.0 mm in the garment (the build is not bit-exact from run
   to run), so the recipe is h6 within the build's own noise.
 
+### The garment's look against the concept (art #199 r12 N)
+A fresh critic's list on r12 m1 (judged from pictures only), each item checked against the concept first:
+- **Stripes.** The concept's stripes, read by colour runs on the 1536 px picture: 10-11 px a period only on the
+  chest just under the collar (foreshortened), 14-17 px on the sleeves and 17 px on the back (navy about half);
+  the spec's 2.2 cm (`[dims_top.stripe_period]`) holds the chest the engineer counted, the sleeves at 2.2 cm
+  read as hatching. `--stripe period,share,arm_period` gives the sleeves their own period
+  (`clothes_texture.stripe_image`'s `arm_period`; the denim stage's rebuilt top takes it from `dress.json`'s
+  `arm_period_m`); the recipe's 3.2 cm.
+- **Hardware.** `--hw-round SEG,RINGS,SEC,PER` (dress): buttons with 24 sides and a round cap of 3 rings
+  (`clothes_shell.button`'s `rings`), the slider a smooth-shaded round steel wire (`buckle_wire`, a round
+  rectangle swept by an elliptic section) in place of the flat chamfered ring. The steel stays cold steel, lighter
+  (`--steel 0.72,0.74,0.78,0.75,0.40`).
+- **The band's side buttons** existed (two 19.5 mm islands on Hips) but sat 0.5 mm over the band's built strip,
+  which the later moves left outside them: only a white sliver showed (the critic's `band_L`). `--seat-buttons
+  zmax,lift` (denim, last) turns each hardware island under zmax onto the normal of the outermost denim face a
+  horizontal ray from outside meets and sets it lift over it.
+- **The centre slit.** The trousers' centre seam was open at the band, front and back: a V up to 6 mm wide
+  (mirrored open vertex pairs at |x| 2-3 mm, 1.01-1.03 m), the white slit in `back_low` and `band_front`.
+  `--close-centre xmax,zlo,zhi` moves each mirrored open pair (`centre_pairs`: a boundary edge more vertical than
+  across, so the band's top edge stays) to x = 0 and welds it.
+- **The back panel** stands off the M8's hunched upper back and faces 40-60 degrees down (normals z -0.59 to
+  -0.67 over 1.08-1.20 m at rest), so under the High look's key it read near-black. `--panel-normal
+  zlo,zhi,ymin,k` turns its corner normals k toward the horizontal back direction (the shape stays).
+- **Denim and turn-ups.** The denim's median `0.118,0.153,0.220` to `0.140,0.180,0.258` (the concept's bib reads
+  about 54,68,87 under its soft light); the turn-up's outside in the denim's paler back (`--cuff-out-light`,
+  `--light-denim 0.46,0.54,0.64`), as the concept's.
+- **Stitching and pockets.** The thread stays the concept's orange, finer (`--stitch 0.0045,0.0012,0.0026,0.0012`:
+  1.2 mm wide, 2.6 mm dashes). `--pocket hem,twin,shade`: the patch pockets (bib and seat) get a twin row, a hem row
+  under their top edge and a darker rim; `--front-lines` draws the fly's J and the front pockets' mouths on the
+  legs' front texels by their (x, z) (`clothes_denim_tex.polyline_dist`).
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
