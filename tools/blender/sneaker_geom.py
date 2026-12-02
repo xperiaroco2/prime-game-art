@@ -1039,7 +1039,8 @@ def roll_radius(u: float, rear: float, r: float, ease: float) -> float:
 
 def smooth_roll(frames: list, passes: int) -> list:
     """art #199 r12 T: the roll's (centre, out, radius) frames smoothed along the path, passes of 1/4, 1/2, 1/4 on
-    the centres and the out directions (re-normalised in plan), the two ends kept."""
+    the centres in plan and the out directions (re-normalised), the two ends kept; the heights stay (the rim's are
+    smoothed already, rim_z_smooth, and smoothing them again lowered the heel tab's top 4 mm: the ankle strip off)."""
     fr = [(tuple(c), tuple(o), r) for c, o, r in frames]
     for _ in range(max(0, passes)):
         if len(fr) < 3:
@@ -1047,7 +1048,7 @@ def smooth_roll(frames: list, passes: int) -> list:
         nxt = [fr[0]]
         for i in range(1, len(fr) - 1):
             a, b, c = fr[i - 1], fr[i], fr[i + 1]
-            cc = tuple(0.25 * a[0][k] + 0.5 * b[0][k] + 0.25 * c[0][k] for k in range(3))
+            cc = tuple(0.25 * a[0][k] + 0.5 * b[0][k] + 0.25 * c[0][k] for k in range(2)) + (b[0][2],)
             oo = _unit((0.25 * a[1][0] + 0.5 * b[1][0] + 0.25 * c[1][0],
                         0.25 * a[1][1] + 0.5 * b[1][1] + 0.25 * c[1][1], 0.0))
             nxt.append((cc, oo, b[2]))

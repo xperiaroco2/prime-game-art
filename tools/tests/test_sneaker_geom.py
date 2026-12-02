@@ -531,6 +531,7 @@ class StayLeanTest(unittest.TestCase):
         sm = G.smooth_roll(fr, 6)
         self.assertEqual(sm[0][0], fr[0][0])
         self.assertEqual(sm[-1][0], fr[-1][0])
-        mid = [abs(sm[i][0][2] - sm[i + 1][0][2]) for i in range(3, 8)]
-        self.assertLess(max(mid), 0.001)
+        mid = [abs(sm[i][0][1] - sm[i + 1][0][1]) for i in range(3, 8)]
+        self.assertLess(max(mid), 0.001)  # the plan zigzag calmed
+        self.assertEqual([q[0][2] for q in sm], [q[0][2] for q in fr])  # the heights kept
         self.assertEqual(G.smooth_roll(fr, 0), [(tuple(c), tuple(o), r) for c, o, r in fr])
