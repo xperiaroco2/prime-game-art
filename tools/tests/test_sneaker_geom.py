@@ -84,7 +84,8 @@ class BuildTest(unittest.TestCase):
 
     def test_budget_and_parts(self):
         sh = self.shoe
-        self.assertTrue(1000 <= sh.tris <= 1910, sh.tris)  # E1j: at most S1's pair (2,920) plus 900 for the pair
+        # E1j: S1's pair (2,920) plus 900; r12 K: + 220 a shoe for round steel grommets (8 sides, a top, a hole)
+        self.assertTrue(1000 <= sh.tris <= 2130, sh.tris)
         parts = Counter(sh.part)
         for p in ("sole", "upper", "lining", "bottom", "tongue", "eyelet", "lace"):
             self.assertGreater(parts[p], 0, p)
@@ -350,3 +351,35 @@ class ToeLenTest(unittest.TestCase):
         self.assertAlmostEqual(min(p[0] for p in full), min(p[0] for p in short), places=3)  # the heel stays
         self.assertEqual(len(full), len(short))
         self.assertEqual(len(G.build(foot, G.Params(toe_len=0.7)).verts), len(G.build(foot).verts))
+
+
+class RoundToeTest(unittest.TestCase):
+    """art #199 r12 K: the round toe in plan, the toe box's fullness, the grommets."""
+
+    def test_round_toe_keeps_the_ball_and_rounds_the_front(self):
+        box = [(0.0, -0.05), (0.30, -0.05), (0.30, 0.05), (0.0, 0.05)]
+        r = G.round_toe(box, 0.06, 2.0, ball_u=0.20)
+        self.assertAlmostEqual(max(q[0] for q in r), 0.30, places=6)  # the tip stays
+        self.assertAlmostEqual(max(q[1] for q in r) - min(q[1] for q in r), 0.10, places=6)  # the width stays
+        front = [q for q in r if q[0] > 0.299]
+        self.assertLess(max(abs(q[1]) for q in front), 0.012)  # a round nose, no square corners
+        near = [abs(q[1]) for q in r if abs(q[0] - 0.27) < 0.004]
+        self.assertTrue(near and max(near) < 0.05 and max(near) > 0.035)  # an ellipse at mid-length
+        r2 = G.round_toe(box, 0.20, 2.0, ball_u=0.20)  # never behind the ball
+        self.assertEqual(sum(1 for q in r2 if q[0] < 0.2 - 1e-9 and abs(abs(q[1]) - 0.05) < 1e-9), 2)
+        self.assertEqual(G.round_toe(box, 0.0, 2.0, ball_u=0.3), G.hull(box + [(0.3, 0.05), (0.3, -0.05)]))
+
+    def test_toe_full_only_ahead_of_the_ball(self):
+        f, p = synth_foot(), G.Params(toe_full=0.4)
+        self.assertEqual(G.column_full(f.ball_u - 0.05, f, p), p.fullness)
+        self.assertAlmostEqual(G.column_full(f.ball_u + 0.01, f, p), 0.4, places=9)
+        b, o = (0.2, 0.05), (0.15, 0.01)
+        self.assertGreater(G._ring_point(b, o, 0.04, 0.08, 0.3, p, None, 0.0, 0.4)[2],
+                           G._ring_point(b, o, 0.04, 0.08, 0.3, p)[2])  # fuller: higher low on the column
+
+    def test_grommets_have_a_hole_and_round_rings(self):
+        p = G.Params(eyelet_seg=8)
+        sh = G.build(synth_foot(), p)
+        eyes = [f for f, part in zip(sh.faces, sh.part) if part == "eyelet"]
+        self.assertEqual(len(eyes), 2 * p.eyelets * (3 * 8 + 1))
+        self.assertEqual(sum(1 for f in eyes if len(f) == 8), 2 * p.eyelets)  # one hole floor each
