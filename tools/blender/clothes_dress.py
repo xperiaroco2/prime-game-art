@@ -856,6 +856,9 @@ def main() -> int:
             if len(isl) >= 100:
                 big.update(isl)
         bz = [shoe.matrix_world @ v.co for v in bm.verts if v.is_boundary and v.index in big]
+        if "rim_world" in shoe.keys():  # art #199 r12 V: the parts build names its opening's rim
+            rw = list(shoe["rim_world"])
+            bz = [Vector(rw[i:i + 3]) for i in range(0, len(rw), 3)]
         bm.free()
         main_rim = [q for q in bz if q.z > 0.05]
         for sgn in top_z:

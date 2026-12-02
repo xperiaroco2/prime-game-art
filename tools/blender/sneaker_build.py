@@ -41,7 +41,7 @@ EYELET_HI = (0.80, 0.81, 0.84)
 EYELET_HOLE = (0.05, 0.05, 0.06)
 TREAD = (0.80, 0.78, 0.73)
 PAINT = ("CANVAS", "RUBBER", "STRIPE", "EDGE", "CAP_EDGE", "EDGE_TOP", "STITCH", "LACE", "EYELET", "EYELET_HI", "EYELET_HOLE",
-         "TREAD")  # configure()'s keys
+         "TREAD", "LINING")  # configure()'s keys
 STRIPE_MM = 3.4  # the stripe's height (E1j3: 2.4 -> 3.4, it reads at full-body distance)
 STRIPE_HI_MM = (6.0, 3.2)  # E1j2: the upper navy line under the rubber's top: its middle's depth, its height
 
@@ -134,7 +134,8 @@ def shoes(body, arm, params: G.Params | None = None):
     mod.object = arm
     ob.parent = arm
     ob.matrix_parent_inverse = arm.matrix_world.inverted()
-    rep = {"tris_pair": 2 * sh.tris, "tris_shoe": sh.tris, "verts_pair": len(verts), **sh.info,
+    rep = {"tris_pair": 2 * sh.tris, "tris_shoe": sh.tris, "verts_pair": len(verts),
+           **{k_: v_ for k_, v_ in sh.info.items() if k_ != "rim"},
            "foot": {"length_m": round(foot.length, 4), "width_m": round(foot.width, 4), "ball_u": round(foot.ball_u, 4),
                     "ankle_u": round(foot.ankle_u, 4), "ankle_z": round(foot.ankle_z, 4),
                     "points": {s: len(d["pts"]) for s, d in ft.items()},
@@ -151,8 +152,14 @@ def shoes(body, arm, params: G.Params | None = None):
     ob["front_top_z"] = top
     # E1j3: the collar's rim at the heel's back (column 0's rim row, the lowest of the pair): the dress lowers the
     # trousers' turn-up onto it (--hem-rest)
-    rim_row = sh.info["rows"] - 3
-    ob["heel_rim_z"] = min(fr.world(sh.verts[rim_row])[2] for fr in frames.values())
+    if "heel_rim" in sh.info:  # art #199 r12 V: the parts build names its rim
+        ob["heel_rim_z"] = sh.info["heel_rim"][2]
+        # the opening's rim, both shoes, world (x, y, z) flat: the dress takes it in place of the main island's
+        # boundary (the parts are many islands; the toe cap's edge is no rim)
+        ob["rim_world"] = [c for fr in frames.values() for q in sh.info["rim"] for c in fr.world(q)]
+    else:
+        rim_row = sh.info["rows"] - 3
+        ob["heel_rim_z"] = min(fr.world(sh.verts[rim_row])[2] for fr in frames.values())
     rep["heel_rim_z"] = round(ob["heel_rim_z"], 4)
     rep["front_plane"] = {"tongue_back_u": round(tb, 4), "top_z": round(top, 4)}
     rep["material"] = material(ob, sh)
@@ -254,8 +261,78 @@ def paint(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
     return np.clip(rgb, 0, 1), hgt
 
 
+LINING = (0.66, 0.64, 0.60)  # art #199 r12 V: the collar's lining and the insole
+FOX_LINES_MM = ((7.0, 2.6), (-7.5, 2.6))  # r12 V: the foxing's two near-black lines: their middles over the
+# outsole's bottom (negative: under the foxing's top) and their heights (mm)
+
+
+def paint_parts(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
+    """art #199 r12 V: the parts build's atlas (sneaker_parts.ATLAS): the canvas box with its weave, the seam's
+    line and stitches (vamp band's rear edge) and a stitch row over the foxing; the rubber box with its two lines
+    (v = the height over the bottom); the cap, the tread, the lining, the steel's bands, the laces."""
+    import sneaker_parts as SP_
+    H, W = IMG_H, IMG_W
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    v = (yy + 0.5) / H
+    u = (xx + 0.5) / W
+    rgb = np.empty((H, W, 3), np.float32)
+    hgt = np.zeros((H, W), np.float32)
+    rgb[:] = CANVAS
+
+    def box(key):
+        x, y, w, h = SP_.ATLAS[key]
+        return (u >= x) & (u < x + w) & (v >= y) & (v < y + h), (u - x) / w, (v - y) / h
+    cv, _, _ = box("canvas")
+    k = SP_.CANVAS_PX_MM  # px per mm
+    mx, my = u * W / k, v * H / k  # mm
+    weave = 0.5 * (np.sin(2 * np.pi * mx / 1.6) * np.sign(np.sin(2 * np.pi * my / 1.6)) * 0.5
+                   + np.sin(2 * np.pi * my / 1.6) * np.sign(np.sin(2 * np.pi * mx / 1.6)) * 0.5)
+    hgt += np.where(cv, 0.6 * weave, 0)
+    rng = np.random.default_rng(7)
+    tone = np.repeat(np.repeat(rng.normal(0, 1, (H // 2 + 1, W // 2 + 1)), 2, 0), 2, 1)[:H, :W].astype(np.float32)
+    rgb[cv] *= (1 + 0.010 * tone[cv] + 0.015 * weave[cv])[:, None]
+    dash = np.mod(mx, 4.0) < 2.6
+    q0, v0 = SP_.CANVAS_Y["quarter"] * 1000, SP_.CANVAS_Y["vamp"] * 1000
+    st = cv & dash & (np.abs(my - (q0 + 4.0)) < 0.45)  # over the foxing, on the quarters
+    st |= cv & dash & (np.abs(my - (v0 + 3.0)) < 0.45)  # beside the vamp's seam
+    seam = cv & (np.abs(my - (v0 + 0.6)) < 0.6)
+    rgb[seam] = EDGE_TOP
+    hgt += np.where(seam, -0.8, 0)
+    rgb[st] = STITCH
+    hgt += np.where(st, 1.0, 0)
+    rb, _, fy = box("rubber")
+    rgb[rb] = RUBBER
+    hmm = fy * SP_.RUBBER_H * 1000
+    fox = (1000 * sh.info.get("fox_top_m", 0.036))
+    for mid, hh in FOX_LINES_MM:
+        c = mid if mid > 0 else fox + mid
+        rgb[rb & (np.abs(hmm - c) < 0.5 * hh)] = STRIPE
+    rgb[rb & (hmm < 2.0)] = EDGE
+    hgt += np.where(rb & (hmm < 6.0), 0.12 * np.sin(2 * np.pi * u * W / 4.0), 0)
+    cp, _, _ = box("cap")
+    rgb[cp] = RUBBER
+    bt, _, _ = box("bottom")
+    rgb[bt] = TREAD
+    a, b = np.sin(2 * np.pi * (u + v) / 0.012), np.sin(2 * np.pi * (u - v) / 0.012)
+    hgt += np.where(bt, 0.6 * np.maximum(np.abs(a), np.abs(b)), 0)
+    ln, _, _ = box("lining")
+    rgb[ln] = LINING
+    lc, _, _ = box("lace")
+    rgb[lc] = LACE
+    sl, _, f = box("steel")
+    S = SP_.STEEL_V
+    kk = np.clip((f - S["wall"]) / (S["top"] - S["wall"]), 0, 1)[..., None]
+    steel = (np.asarray(EYELET, np.float32) * 0.8 * (1 - kk) + np.asarray(EYELET_HI, np.float32) * kk)
+    k2 = np.clip((f - S["top"]) / (S["inner"] - S["top"]), 0, 1)[..., None]
+    steel = np.where(f[..., None] > S["top"], np.asarray(EYELET_HI, np.float32) * (1 - k2)
+                     + np.asarray(EYELET, np.float32) * 0.7 * k2, steel)
+    rgb[sl] = steel[sl]
+    rgb[sl & (f > S["inner"] + 0.08)] = EYELET_HOLE
+    return np.clip(rgb, 0, 1), hgt
+
+
 def material(ob, sh: G.Shoe) -> dict:
-    rgb, hgt = paint(sh)
+    rgb, hgt = paint_parts(sh) if sh.info.get("mode") == "parts" else paint(sh)
     mat = bpy.data.materials.new("sneaker_canvas")
     mat.use_nodes = True
     nt = mat.node_tree
