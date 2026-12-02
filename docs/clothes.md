@@ -567,6 +567,30 @@ The M8 recipe adds `toe_round` 9 cm, `toe_full` 0.4, `dome` 2.4 cm, `taper` 0.24
 `heel_collar` 1.0, `side_collar` 0.88, `pad` 8 mm and a warmer canvas (sRGB 237, 227, 207). A shoe costs 2,130
 triangles (J: 1,766; the grommets +300, the bow +64).
 
+### The form from the concept's traced profile (art #199 r12 L)
+K's settings still made a long, flat, tall-soled boat: settings tuned one at a time cannot hit a shape nobody
+measured. The concept's near shoe's side silhouette is now traced by hand in the spec (`[shoe_profile]` in
+`specs/dungarees_m8_dims.toml`: the `top` line from the toe over the toe cap, the vamp, the lacing, the collar's dip
+and the heel tab; the `bottom`; the rubber's `sole` line; in the concept's pixels, with the camera's `elev_deg`).
+`tools/blender/sneaker_profile.py` (no bpy, `test_sneaker_profile.py`) normalises it by the shoe's length and
+does two things:
+- **the drive**: `--sneaker profile=specs/dungarees_m8_dims.toml` sets `Params.profile`, and `sneaker_geom` takes the
+  heights from the trace at the shoe's own length (`span`, `prof_z`): the rubber's line (`prof_sole` x the trace's,
+  the toe spring added), the opening's rim (`rim_prof_z`: the top less `prof_lace` along the stays, where the laces,
+  the bow and the tongue fill the line, less `prof_collar` round the collar), and the toe box (`dome_column`: each
+  column ahead of the throat lifted onto a height field, the trace's top over the rubber shaped across by a
+  superellipse quarter of run `dome_r` and exponent `dome_n` in from the outline: a round shoulder and a flat crown,
+  no ridge where the columns meet; eased in over the 3 cm before the throat). `cap_top`, `throat_rise`,
+  `heel_collar`, `side_collar` and `stay_cap` no longer set those heights when a profile is given;
+- **the check**: `overlap` projects the build's near half and middle (v >= -2.5 cm: the concept's ankle hides the
+  far collar) from its outside, looking down `elev_deg`, boxes it to the length and compares it with the traced
+  polygon on a 0.5 % grid: the IoU, the cells extra and missed, the top's mean difference in five bands along the
+  length (+: the build taller); `overlay_png` draws both masks (grey both, blue the build only, red the trace only).
+
+Parts as geometry: `seam_ridge` pushes the vamp/quarter seam's column out (a ridge line from the sole to the first
+eyelet), `front_lining` shortens the lining's roll round the slot's front (0: straight down, no flap over the
+tongue); the grommets are bigger (`eyelet_r`, `eyelet_in`) with a brighter ring (`eyelet_hi`, `eyelet` paints).
+
 C1's raw output is under `<raw>/2026-10-28-alien-clothes-m1/c1/` (`cloth/`, `body_f2/`, `fit/`, `dress/`,
 `proof/`).
 
