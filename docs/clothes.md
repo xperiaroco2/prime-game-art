@@ -1388,6 +1388,31 @@ A fresh critic's list on r12 m1 (judged from pictures only), each item checked a
   carried seat pockets stood out as a knob in the side Idle. The fix needs a hang with a slope limit and the pockets
   re-laid on the moved cloth, not carried.
 
+### The stays' lean, the collar roll's line, the turn-ups' shade (art #199 r12 T)
+- **Measure first.** Read on the concept|build page at one scale, the build's side silhouette is not lower than the
+  concept's: over the floor at 10-70 % of the length from the toe the concept stands 6.8, 7.2, 8.8, 10.1, 11.8, 14.1,
+  11.8 cm, the build within about 1 cm of it, and the Blender overlap against the trace has the build a little
+  taller (bands +0.4 to +0.9 cm). The trace matches the concept's pixels within 0.5 cm. What reads low and flat is
+  the near side: the columns' round shoulder (`_ring_point`: the rise `sin`, the run in `1 - cos`) turns level at
+  the rim, so the stays lie as a flat deck, their eyelets face up and the side view shows a low wall under it.
+  Lowering `prof_lace` (14 -> 8 mm) lifts the whole lacing over the trace (overlap 0.90 -> 0.88): not used.
+- `stay_lean` (0..1): over the slot (the rim from its rear end to the throat, eased over `stay_ease`,
+  `sneaker_geom.stay_weight`) the columns blend that share toward a straight line from the join to the rim: the
+  stays lean like the concept's, the eyelets on a leaning face. The recipe 0.8: overlap 0.899 -> 0.896, the middle
+  band's excess height +0.93 -> +0.62 cm; in Godot's side view the change is small (heights at the stations within
+  0.5 cm of before), the eyelets still read weakly from the side.
+- `roll_smooth`: the collar roll's centre line (in plan) and out directions smoothed along the heel, its ends kept,
+  and `roll_seg` 6 -> 8; its heights stay (the rim's are smoothed already, `rim_z_smooth`). 2,898 triangles per
+  shoe. In Godot the heel's top edge barely changed: the waves are not (only) the roll's line.
+- **Not solved, a regression**: with these the shoe's highest point fell 13.53 -> 13.15 cm and Gate 2's
+  `ankle_strip_h` reads 4.45 cm, over its 3.26 + 1.0 (likely the lean: the eyelets sit `eyelet_in` down a steeper
+  face, so the tongue and bow, `tongue_rise` over the top eyelets, sit lower; not yet proved). Next: `tongue_rise`
+  +4 mm, or the lean off.
+- **The turn-ups**: `--cuff-light` 1.0 -> 0.70 (the concept's side and back turn-up pixels are darker than the build's
+  at the same hue: the paleness was its lightness against the darker legs); `--cuff-ring` 0.241/0.065 ->
+  0.238/0.062 and the `--plain` cut with it: `turnup_h` 6.45 -> 6.15 cm (spec 6.5 +- 0.5; the concept's side reads
+  about 5 cm), the hem and the ankle strip unchanged.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
