@@ -143,5 +143,42 @@ class PartsTest(unittest.TestCase):
         self.assertLess(info["rim_z_min_max"][0], info["rim_z_min_max"][1])
 
 
+class BowAndFoxingTest(unittest.TestCase):
+    """art #199 r12 W: the bow's loops turned toward the toe and tilted out; the foxing's lines by their reach."""
+
+    def test_bow_dir_and_up(self):
+        d = P.bow_dir(1.0, 0.0, 0.0)
+        self.assertAlmostEqual(d[1], 1.0)
+        d = P.bow_dir(-1.0, 55.0, -12.0)
+        self.assertGreater(d[0], 0.5)  # toward the toe
+        self.assertLess(d[1], 0.0)  # the medial side
+        self.assertGreater(d[2], 0.0)  # up, a negative droop
+        for sd, tilt in ((1.0, 0.0), (1.0, 40.0), (-1.0, 40.0)):
+            dd = P.bow_dir(sd, 55.0, -12.0)
+            u = P.bow_up(dd, sd, tilt)
+            self.assertAlmostEqual(P._dot(u, dd), 0.0)  # square to the loop
+            self.assertGreater(u[2], 0.5)  # still mostly up
+            if tilt:
+                self.assertGreater(u[1] * sd, 0.2)  # turned toward its own side
+
+    def test_fox_lines_reach(self):
+        fox = 36.0
+        lines = P.FOX_LINES_MM
+        top = [ln for ln in lines if ln[0] < 0][0]
+        low = [ln for ln in lines if ln[0] > 0][0]
+        self.assertTrue(P.fox_line_mask(fox + top[0], 0.5, fox))  # the top line at the toe
+        self.assertTrue(P.fox_line_mask(fox + top[0], 0.02, fox))  # and at the heel
+        self.assertTrue(P.fox_line_mask(low[0], 0.02, fox))  # the low line at the heel
+        self.assertTrue(P.fox_line_mask(low[0], 0.98, fox))  # both sides of the heel
+        self.assertFalse(P.fox_line_mask(low[0], 0.5, fox))  # not round the toe
+        self.assertFalse(P.fox_line_mask(low[0], low[2] + 0.02, fox))
+        self.assertFalse(P.fox_line_mask(20.0, 0.1, fox))  # white between the lines
+
+    def test_bow_params_build(self):
+        sh = G.build(synth_foot(1.2), params(bow=(0.034, 0.017), bow_droop=-12.0, bow_yaw=55.0, bow_tilt=40.0,
+                                             bow_lift=0.004))
+        self.assertGreater(sh.info["tris_parts"]["laces"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

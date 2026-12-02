@@ -39,6 +39,24 @@ CANVAS_Y = {"quarter": 0.0, "vamp": 0.16, "tongue": 0.31, "roll": 0.37}  # each 
 RUBBER_H = 0.06  # the rubber box's height in m of wall
 STEEL_V = {"wall": 0.15, "top": 0.5, "inner": 0.8, "hole": 0.97}  # the grommet's bands in the steel box (0..1)
 
+FOX_LINES_MM = ((11.5, 2.4, 0.31), (-4.0, 2.4, 0.5))  # r12 V: the foxing's near-black lines: their middles over
+# the outsole's bottom (negative: under the foxing's top), their heights (mm); r12 W: and their reach, the share of
+# the sole's perimeter each way from the heel (0.5: all round): the concept's one line round the toe just under the
+# cap and the canvas, the second, low one from about 38 % of the length from the toe round the heel
+
+
+def fox_line_mask(hmm, around, fox_mm: float, lines=FOX_LINES_MM):
+    """r12 W: where the foxing's lines are, from the rubber box's height over the bottom (mm) and its place round the
+    sole (0..1 from the heel: the sole ring starts at the heel); numpy arrays or floats."""
+    near = (around < 0.5) * around + (around >= 0.5) * (1.0 - around)  # floats or numpy arrays alike
+    out = False
+    for ln in lines:
+        mid, hh = ln[0], ln[1]
+        reach = ln[2] if len(ln) > 2 else 0.5
+        c = mid if mid > 0 else fox_mm + mid
+        out = out | ((abs(hmm - c) < 0.5 * hh) & (near <= reach + 1e-9))
+    return out
+
 
 def _sub(a, b):
     return tuple(x - y for x, y in zip(a, b))
@@ -740,6 +758,21 @@ def _ribbon(m: _Mesh, path: list[Pt3], ups: list[Pt3], w: float, t: float, zone:
             m.poly((r[0], r[1], r[2], r[3]), (box_uv(zone, 0.5, 0.5),) * 4, "lace", d)
 
 
+def bow_dir(sd: float, yaw: float, droop: float) -> Pt3:
+    """art #199 r12 W: a bow loop's direction from the knot: out to the side sd (+1 lateral), turned yaw deg toward
+    the toe (+x), droop deg under the floor's plane."""
+    a = math.radians(yaw)
+    return _unit((math.sin(a), sd * math.cos(a), -math.tan(math.radians(droop))))
+
+
+def bow_up(d1: Pt3, sd: float, tilt: float) -> Pt3:
+    """r12 W: a bow loop's flat side: up (square to its direction d1), turned tilt deg toward its own side."""
+    t = math.radians(tilt)
+    want = (0.0, sd * math.sin(t), math.cos(t))
+    u = _sub(want, tuple(_dot(want, d1) * x for x in d1))
+    return _unit(u)
+
+
 def _laces(m: _Mesh, foot, p, spots: list[dict]) -> dict:
     """Flat laces crossing between the eyelets (the lateral e to the medial e + 1 and back), a straight bar at the
     front, the bow over the top pair."""
@@ -771,21 +804,20 @@ def _laces(m: _Mesh, foot, p, spots: list[dict]) -> dict:
     # the bow over the top pair's middle
     a, b = lift(lat[-1], 1.5), lift(med[-1], 1.5)
     k = _lerp(a, b, 0.5)
-    k = (k[0], k[1], max(a[2], b[2]) + p.lace_arch + 2 * t)
+    k = (k[0], k[1], max(a[2], b[2]) + p.lace_arch + 2 * t + p.bow_lift)
     up = _unit(_add(_lerp(lat[-1]["n"], med[-1]["n"], 0.5), (0.0, 0.0, 1.0), 2.0))
     fwd = (1.0, 0.0, 0.0)
     bl, bw = p.bow
-    for sd in (1.0, -1.0):  # the loops: flat ellipses out to each side, drooping down the stays
-        d1 = _unit((0.0, sd, -math.tan(math.radians(p.bow_droop))))
-        lup = _unit(_cross(d1, fwd)) if sd < 0 else _unit(_cross(fwd, d1))
-        if lup[2] < 0:
-            lup = tuple(-x for x in lup)
+    for sd in (1.0, -1.0):  # the loops: flat ellipses out to each side (r12 W: turned toward the toe, tilted out)
+        d1 = bow_dir(sd, p.bow_yaw, p.bow_droop)
+        lup = bow_up(d1, sd, p.bow_tilt)
+        wdir = _unit(_cross(lup, d1))
         path, ups = [], []
         for i in range(p.bow_seg):
             th = 2 * math.pi * i / p.bow_seg
             x = 0.5 * bl * (1 - math.cos(th))  # out from the knot
             y = 0.5 * bw * math.sin(th) * (0.4 + 0.6 * min(1.0, 2 * x / bl))
-            path.append(_add(_add(k, d1, x), fwd, y))
+            path.append(_add(_add(k, d1, x), wdir, y))
             ups.append(lup)
         _ribbon(m, path, ups, w * 0.9, t, closed=True)
         # the tail: from the knot down and back along the stay

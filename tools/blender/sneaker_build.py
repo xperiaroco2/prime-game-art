@@ -262,8 +262,6 @@ def paint(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
 
 
 LINING = (0.66, 0.64, 0.60)  # art #199 r12 V: the collar's lining and the insole
-FOX_LINES_MM = ((7.0, 2.6), (-7.5, 2.6))  # r12 V: the foxing's two near-black lines: their middles over the
-# outsole's bottom (negative: under the foxing's top) and their heights (mm)
 
 
 def paint_parts(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
@@ -300,13 +298,11 @@ def paint_parts(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
     hgt += np.where(seam, -0.8, 0)
     rgb[st] = STITCH
     hgt += np.where(st, 1.0, 0)
-    rb, _, fy = box("rubber")
+    rb, fx, fy = box("rubber")
     rgb[rb] = RUBBER
     hmm = fy * SP_.RUBBER_H * 1000
     fox = (1000 * sh.info.get("fox_top_m", 0.036))
-    for mid, hh in FOX_LINES_MM:
-        c = mid if mid > 0 else fox + mid
-        rgb[rb & (np.abs(hmm - c) < 0.5 * hh)] = STRIPE
+    rgb[rb & SP_.fox_line_mask(hmm, fx, fox)] = STRIPE
     rgb[rb & (hmm < 2.0)] = EDGE
     hgt += np.where(rb & (hmm < 6.0), 0.12 * np.sin(2 * np.pi * u * W / 4.0), 0)
     cp, _, _ = box("cap")
