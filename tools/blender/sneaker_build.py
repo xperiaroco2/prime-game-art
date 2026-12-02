@@ -78,6 +78,9 @@ def configure(spec: str) -> G.Params:
     for item in filter(None, (s.strip() for s in spec.split(","))):
         k, _, v = item.partition("=")
         k = k.strip()
+        if k == "profile":  # r12 L: a spec's traced side profile ([shoe_profile]), its path from the repo's root
+            p = dataclasses.replace(p, profile=G.SP.load(Path(__file__).resolve().parents[2] / v.strip()))
+            continue
         vals = tuple(float(x) for x in v.split("/"))
         if k in fields:
             cur = getattr(p, k)
@@ -135,7 +138,8 @@ def shoes(body, arm, params: G.Params | None = None):
                     "ankle_u": round(foot.ankle_u, 4), "ankle_z": round(foot.ankle_z, 4),
                     "points": {s: len(d["pts"]) for s, d in ft.items()},
                     "section_points": {s: len(d["sect"]) for s, d in ft.items()}},
-           "params": {k_: getattr(params, k_) for k_ in params.__dataclass_fields__}}
+           "params": {k_: getattr(params, k_) if k_ != "profile" else bool(params.profile)
+                      for k_ in params.__dataclass_fields__}}
     # E1j2: where the dress flattens the leg's front skin (behind the tongue's back, under its top): per side a point
     # on that vertical plane and the foot's forward direction, in world plan coordinates
     tb = G.tongue_back_u(foot, params) - FRONT_CLEAR
