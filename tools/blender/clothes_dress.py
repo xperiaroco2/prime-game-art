@@ -275,6 +275,10 @@ def main() -> int:
     ap.add_argument("--strap-uv", default="0.4725,0.4935,0.784,0.829",
                     help="the plain denim rectangle the straps' patch copies: u0,u1,v0,v1")
     ap.add_argument("--strap-texels", type=float, default=0.743, help="the strips' UV units per metre along")
+    ap.add_argument("--sneaker", default="",
+                    help="art #199 r12 J, with the sneakers: key=value,... over sneaker_geom.Params (a tuple's parts "
+                         "joined by '/') and the paint's sRGB colours by their lower-case names in sneaker_build "
+                         "(canvas, rubber, stripe, edge, edge_top, stitch, lace, eyelet, tread; r/g/b); '': the defaults")
     ap.add_argument("--sneakers", choices=("auto", "on", "off"), default="auto",
                     help="our code-built canvas sneakers (sneaker_build.py) in place of the fit's Meshy shoes; auto: "
                          "on with --shell (the dungarees)")
@@ -663,7 +667,7 @@ def main() -> int:
             cloth.remove(old)
             bpy.data.objects.remove(old)
         try:
-            new, rep["sneakers"] = SB.shoes(char, arm)
+            new, rep["sneakers"] = SB.shoes(char, arm, SB.configure(args.sneaker))
         except ValueError as e:
             say("REFUSED the sneakers:", e)
             return 3

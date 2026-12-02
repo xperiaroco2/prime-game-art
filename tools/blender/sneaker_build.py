@@ -36,6 +36,7 @@ STITCH = (0.78, 0.75, 0.67)
 LACE = (0.99, 0.985, 0.975)  # E1j3: whiter than the greyer canvas
 EYELET = (0.11, 0.12, 0.15)  # dark metal: the eyelets read as dots on the canvas, as on the concept
 TREAD = (0.80, 0.78, 0.73)
+PAINT = ("CANVAS", "RUBBER", "STRIPE", "EDGE", "EDGE_TOP", "STITCH", "LACE", "EYELET", "TREAD")  # configure()'s keys
 STRIPE_MM = 3.4  # the stripe's height (E1j3: 2.4 -> 3.4, it reads at full-body distance)
 STRIPE_HI_MM = (6.0, 3.2)  # E1j2: the upper navy line under the rubber's top: its middle's depth, its height
 
@@ -62,6 +63,27 @@ def feet(body, arm, min_w: float = 0.5) -> dict:
         bones = {n: tuple(arm.matrix_world @ arm.data.bones[n].head_local) for n in names}
         out[side] = {"pts": pts, "sect": sect, "foot": bones[names[0]], "toes": bones[names[1]]}
     return out
+
+
+def configure(spec: str) -> G.Params:
+    """art #199 r12 J (clothes_dress.py --sneaker): 'key=value,...' -> the Params with those fields replaced (a
+    tuple's parts joined by '/'); a key naming one of this module's paint colours (canvas, stripe, ...) sets that
+    colour (sRGB r/g/b) for the paint. An unknown key is an error."""
+    import dataclasses
+    p, fields = G.Params(), {f.name: f for f in dataclasses.fields(G.Params)}
+    for item in filter(None, (s.strip() for s in spec.split(","))):
+        k, _, v = item.partition("=")
+        k = k.strip()
+        vals = tuple(float(x) for x in v.split("/"))
+        if k in fields:
+            cur = getattr(p, k)
+            val = vals if isinstance(cur, tuple) else (int(vals[0]) if isinstance(cur, int) else vals[0])
+            p = dataclasses.replace(p, **{k: val})
+        elif k.upper() in PAINT and len(vals) == 3:
+            globals()[k.upper()] = vals
+        else:
+            raise ValueError(f"--sneaker: unknown key or bad value {item!r}")
+    return p
 
 
 def shoes(body, arm, params: G.Params | None = None):

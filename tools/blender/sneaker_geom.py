@@ -37,6 +37,9 @@ class Params:
                        # toe's and the heel's curves
     clear: float = 0.004  # the even clearance round the foot (m)
     toe_room: float = 0.008  # the shoe past the toes
+    toe_len: float = 1.0  # art #199 r12 J: the forefoot ahead of the ball x this (the outline's u, after toe_room):
+                          # a long mitten foot's shoe ends close to the toes, as a sneaker's does; the toes past the
+                          # tip are mostly Toes and the dress cuts them (in_shoe)
     sole_out: float = 0.002  # the sole's wall outside the upper
     sole_round: float = 0.005  # E1j3: the outsole's bottom edge rounded: in by this, up by this (m; was 3 x 3.5 mm)
     sole_top: float = 0.036  # the sole's top (the foxing's top edge; E1j2: tall, as on the concept)
@@ -315,6 +318,8 @@ def outline(foot: Foot, p: Params) -> list[Pt2]:
     tip = max(q[0] for q in h)
     span = max(1e-6, tip - foot.ball_u)
     h = [((u + p.toe_room * ((u - foot.ball_u) / span) ** 2) if u > foot.ball_u else u, v) for u, v in h]
+    if p.toe_len != 1.0:
+        h = [((foot.ball_u + (u - foot.ball_u) * p.toe_len) if u > foot.ball_u else u, v) for u, v in h]
     h = taper(h, foot.ball_u, p.taper)
     h = slim(h, p.slim, foot.ankle_u, foot.ball_u, heel=p.heel_slim)
     c = densify(offset(h, p.clear), 0.004)
