@@ -23,7 +23,7 @@ script = "clothes_dress.py"
 args = [
   "--char", "{char}", "--fit", "{fit}", "--name", "chameleon", "--out", "{out}/dress",
   "--shell", "--planes", "bones", "--sneakers", "on", "--toes-cap=", "--sole-floor=",
-  "--sneaker", "toe_len=0.7,cap_top=0.050,cap_reach=0.035,toe_cap=0.040/0.050/0.012,canvas=0.92/0.89/0.84,stripe=0.10/0.10/0.12,edge=0.30/0.29/0.29",
+  "--sneaker", "toe_len=0.7,cap_top=0.042,cap_reach=0.035,toe_cap=0.045/0.070/0.012,canvas=0.93/0.89/0.81,stripe=0.10/0.10/0.12,edge=0.30/0.29/0.29,dome=0.024,taper=0.24,throat=0.020,lace=0.0072/0.0020,lace_arch=0.003,eyelet_r=0.0058/0.0028/0.0013,heel_collar=1.0,side_collar=0.88,pad=0.008,toe_round=0.09,toe_full=0.4,cap_lip=0.003",
   "--slots", "garment=trousers,top=top,shoes=shoes,hardware=hardware",
   "--bronze", "0.66,0.68,0.72,0.9,0.32",
   "--waist-z", "1.053", "--waistband", "0.043,0.006,0.242", "--band-button", "0.11", "--band-button-z", "0.029",

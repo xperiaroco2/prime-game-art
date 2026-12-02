@@ -549,6 +549,24 @@ outline 33.0 -> about 31.5 cm; 0.58 put the toe cap's rise behind the throat and
 foxing lines and the outsole's edge near-black (26, 26, 31 and 77, 74, 74), as the concept's re-read in
 `specs/dungarees_m8_dims.toml` (`[dims_shoes.rim_z]` `concept`).
 
+### A round toe, steel grommets, flat laces (art #199 r12 K)
+Beside the concept the J pair was a doorstop: a straight front in plan (the squashed hull), a tent-shaped vamp (the
+toe box's columns fan to the throat, so the section between them is straight), hexagonal dark dots for eyelets and
+the tongue's front corners poking through the vamp as white wedges. New `Params`:
+- `toe_round` (m) and `toe_round_n`: the plan's front remade as a superellipse from both sides' widths, never
+  starting behind the ball (`round_toe`; the ball's width, the shoe's widest, is kept);
+- `toe_full`: the fullness ahead of the ball (`column_full`): under 1 the toe box's columns rise first and then run
+  in, an arch in section;
+- `eyelet_seg` (8): round grommets with a rolled top and a sunk dark hole; the paint shades the top from
+  `EYELET_HI` (outer edge) to `EYELET` (cold steel) by the UV bands `sneaker_geom.EYELET_V`, the hole `EYELET_HOLE`;
+- `tongue_front`: the tongue's front end behind the slot's front, narrowed to the slot there;
+- `bow_seg`: the bow's loops round (5 points read as pentagons).
+
+The M8 recipe adds `toe_round` 9 cm, `toe_full` 0.4, `dome` 2.4 cm, `taper` 0.24, `cap_top` 4.2 cm, the painted cap
+4.5 cm up and 7 cm back with a 3 mm lip, `throat` 2 cm (a longer vamp), flat laces 7.2 x 2 mm, grommets 5.8 mm,
+`heel_collar` 1.0, `side_collar` 0.88, `pad` 8 mm and a warmer canvas (sRGB 237, 227, 207). A shoe costs 2,130
+triangles (J: 1,766; the grommets +300, the bow +64).
+
 C1's raw output is under `<raw>/2026-10-28-alien-clothes-m1/c1/` (`cloth/`, `body_f2/`, `fit/`, `dress/`,
 `proof/`).
 
