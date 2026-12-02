@@ -471,8 +471,12 @@ Heights at the near shoe's middle (x 705): the outsole's dark bottom edge 946, a
 at 940 (1.3 cm, the sole stripe), white rubber up to a second dark line (52, 44, 48) at 930 (3.5 cm, the rubber's
 top), canvas over it; the toe cap's top about 922 px (5.4 cm), the first eyelet about 5 cm behind the tip; the
 heel's collar 887 (12.9 cm). Canvas sRGB about 227, 219, 210 where lit (a warm off-white), the rubber 205-239; both
-dark lines near-black, not navy. Width in front view about 75-80 px (16-17 cm); the build keeps the M8 foot's
-20.3 (narrower would cut through the foot)."""
+dark lines near-black, not navy. Width in front view about 75-80 px (16-17 cm). r12 M (the manager's decision,
+art #199): the build follows the concept, 16.2 cm across in the foot's frame (was 20.3: the plan wrapped the M8's
+foot, whose forefoot splays 16 cm out from the Foot-Toes axis and 4 cm in, with the lacing on its medial edge);
+recipe --sneaker last_k 1.08, straight 1: each slice of the foot's plan about its own middle, the forefoot's
+middles onto the axis where the slot runs. The foot inside is never seen in this outfit: the dress cuts its skin
+under the shoe's top and through the walls."""
 
 [shoe_profile]
 # art #199 r12 L: the concept's near shoe's side silhouette, traced on a x6 crop with a 10 px grid
