@@ -143,6 +143,23 @@ class Finish(unittest.TestCase):
         self.assertAlmostEqual(vs[-1][1], -0.004)
         self.assertEqual(sum(len(f) - 2 for f in fs), 30)
 
+    def test_button_rings_from_shuffled_faces(self):  # art #199 r12 O: the side buttons rebuilt in place
+        t, s, n = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
+        vs, fs = H.button((0.0, 0.0, 0.0), t, s, n, 0.0065, 0.0005, 0.002, 0.0028, 24, 3)
+        perm = list(range(len(vs)))
+        perm = perm[37:] + perm[:37]  # the indices moved, as the denim stage's deletes move them
+        top, rings = H.button_rings([[perm[i] for i in f] for f in fs])
+        self.assertEqual(top, perm[len(vs) - 1])
+        self.assertEqual([len(r) for r in rings], [24] * 5)
+        back = {p: i for i, p in enumerate(perm)}
+        for k, ring in enumerate(rings):  # ring k from the base up, its vertices in turning order, one start for all
+            self.assertEqual({back[v] // 24 for v in ring}, {k})
+            steps = {(back[b] - back[a]) % 24 for a, b in zip(ring, ring[1:] + ring[:1])}
+            self.assertEqual(len(steps), 1)
+            self.assertIn(steps.pop(), (1, 23))
+        self.assertEqual(len({back[r[0]] % 24 for r in rings}), 1)
+        self.assertIsNone(H.button_rings([[0, 1, 2], [2, 3, 0]]))
+
     def test_button_round_dome(self):  # art #199 r12 N: more sides and a round cap, the top still at z1 + dome
         t, s, n = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
         vs, fs = H.button((0.0, 0.0, 0.0), t, s, n, 0.0065, 0.0005, 0.002, 0.0028, 24, 3)

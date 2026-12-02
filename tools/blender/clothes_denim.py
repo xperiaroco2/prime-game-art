@@ -1822,6 +1822,61 @@ def close_centre(gar, ti: int, xmax: float, zr: tuple[float, float]) -> dict:
     return {"pairs": len(pairs), "welded": welded}
 
 
+def zip_back(gar, ti: int, xmax: float, zr: tuple[float, float]) -> dict:
+    """art #199 r12 O (--zip-back xmax,zlo,zhi): the trousers' centre back seam open in a V under the band (n2: the
+    critic's white slit in `back_low` and `seat`, from 1.00 m up to the band's lower edge at 1.02 m), its sides not
+    mirrored (one at x 6-9 mm, one at 0 to -3 mm), so close_centre's pairs missed it. The open boundary's lowest vertex
+    on the back (y > 0) within xmax of x = 0 and in zr with both its boundary edges rising is the apex; each side is
+    followed up the boundary while it stays in that box and rises more than it runs across; both sides move onto
+    their middle line (F.zip_targets) and the vertices that meet are welded."""
+    import clothes_fit_geom as F
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+
+    def box(v) -> bool:
+        p = mw @ v.co
+        return p.y > 0 and abs(p.x) < xmax and zr[0] < p.z < zr[1]
+
+    def bnext(v):
+        return [e.other_vert(v) for e in v.link_edges if e.is_boundary
+                and all(f.material_index == ti for f in e.link_faces)]
+
+    def rises(a, b) -> bool:
+        d = mw.to_3x3() @ (b.co - a.co)
+        return d.z > abs(d.x)
+
+    cands = [v for v in bm.verts if box(v) and len(bnext(v)) == 2 and all(rises(v, w) for w in bnext(v))]
+    if not cands:
+        bm.free()
+        return {"apex": None}
+    apex = min(cands, key=lambda v: (mw @ v.co).z)
+    sides = []
+    for w in bnext(apex):
+        chain, prev, cur = [apex], apex, w
+        while cur is not None and box(cur) and rises(prev, cur) and cur not in chain:
+            chain.append(cur)
+            nxt = [x for x in bnext(cur) if x is not prev]
+            prev, cur = cur, (nxt[0] if len(nxt) == 1 else None)
+        sides.append(chain)
+    a, b = ([tuple(mw @ v.co) for v in c] for c in sides)
+    ta, tb = F.zip_targets(a, b)
+    for chain, tg in ((sides[0], ta), (sides[1], tb)):
+        for v, q in zip(chain[1:], tg[1:]):
+            v.co = mi @ Vector(q)
+    vs = list({v for c in sides for v in c})
+    before = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=vs, dist=0.0006)
+    welded = before - len(bm.verts)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return {"apex": [round(x, 4) for x in a[0]], "sides": [len(sides[0]), len(sides[1])],
+            "top_z": [round(a[-1][2], 4), round(b[-1][2], 4)], "welded": welded}
+
+
 def panel_normals(gar, ti: int, zr: tuple[float, float], ymin: float, k: float) -> dict:
     """art #199 r12 N (--panel-normal zlo,zhi,ymin,k): the back panel stands off the M8's hunched upper back and
     faces 40-50 degrees down (r12 n1: normals z -0.59 to -0.67 over 1.08-1.20 m), so under the High look's key it
@@ -1853,13 +1908,17 @@ def panel_normals(gar, ti: int, zr: tuple[float, float], ymin: float, k: float) 
     return {"corners": n, "k": k}
 
 
-def seat_buttons(gar, hw: int, ti: int, zmax: float, lift: float, yc: float = 0.0) -> dict:
+def seat_buttons(gar, hw: int, ti: int, zmax: float, lift: float, yc: float = 0.0, size=None) -> dict:
     """art #199 r12 N (--seat-buttons zmax,lift): each hardware island centred under zmax (the waistband's side
     buttons) turned so its axis (its thinnest direction, the dome outward) lies along the cloth's normal at the
     outermost denim face a horizontal ray from outside meets toward it (from the axis x = 0, y = yc), and moved so
     its lowest point is `lift` over that face. r12 m1's side buttons sat 0.5 mm over the band's built strip, which
     the later moves left outside them: only a white sliver of each showed through the band (the critic's
-    `band_L`), so the front Idle had none."""
+    `band_L`), so the front Idle had none.
+    size (dia, height, dome; m; art #199 r12 O): each such button rebuilt in place instead, a fresh H.button of that
+    diameter on the hit point and normal (its layout from its faces, H.button_rings), its corners' custom normals the
+    new shape's: the denim stage's moves had crushed both to 19 x 8 mm (n2's white crescent at band_L)."""
+    import clothes_shell as H
     me = gar.data
     mw, mi = gar.matrix_world, gar.matrix_world.inverted()
     co = [mw @ v.co for v in me.vertices]
@@ -1867,7 +1926,7 @@ def seat_buttons(gar, hw: int, ti: int, zmax: float, lift: float, yc: float = 0.
     tree = BVHTree.FromPolygons([c[:] for c in co], [tuple(p.vertices) for p in den])
     bm = bmesh.new()
     bm.from_mesh(me)
-    out = []
+    out, rebuilt = [], {}
     for comp in islands(bm, hw):
         vs = sorted({v.index for f in comp for v in f.verts})
         pts = np.array([co[i][:] for i in vs])
@@ -1882,6 +1941,34 @@ def seat_buttons(gar, hw: int, ti: int, zmax: float, lift: float, yc: float = 0.
         n = Vector(nor).normalized()
         if n.dot(d) < 0:
             n = -n
+        if size is not None:
+            lay = H.button_rings([[v.index for v in f.verts] for f in comp])
+            if lay is None:
+                out.append({"at": [round(x, 3) for x in c], "hit": True, "rebuilt": False})
+                continue
+            top_i, rings = lay
+            seg = len(rings[0])
+            dia, bh, dome = size
+            t = Vector((0.0, 0.0, 1.0)).cross(n).normalized()
+            for flip in (1.0, -1.0):
+                sv = n.cross(t).normalized() * flip
+                nv, _nf = H.button(tuple(hit), tuple(t), tuple(sv), tuple(n), dia / 2, lift, lift + bh, dome, seg,
+                                   len(rings) - 2)
+                pos = {top_i: Vector(nv[-1])}
+                for k, ring in enumerate(rings):
+                    for i, vi in enumerate(ring):
+                        pos[vi] = Vector(nv[k * seg + i])
+                f0 = next(f for f in comp if top_i in [v.index for v in f.verts])
+                a, b, cc = (pos[v.index] for v in f0.verts[:3])
+                if (b - a).cross(cc - a).dot(n) > 0:
+                    break
+            bm.verts.ensure_lookup_table()
+            for vi, q in pos.items():
+                bm.verts[vi].co = mi @ q
+            rebuilt.update(pos)
+            out.append({"at": [round(x, 3) for x in c], "hit": True, "rebuilt": True, "dia_mm": round(dia * 1000, 1),
+                        "flip": flip})
+            continue
         q = pts - pts.mean(0)
         ax = Vector(np.linalg.eigh(q.T @ q)[1][:, 0])  # the thinnest direction
         rad = np.linalg.norm(q - np.outer(q @ np.array(ax[:]), ax[:]), axis=1)
@@ -1897,9 +1984,20 @@ def seat_buttons(gar, hw: int, ti: int, zmax: float, lift: float, yc: float = 0.
             bm.verts[i].co = mi @ (p + shift)
         out.append({"at": [round(x, 3) for x in c], "hit": True, "moved_mm": round(shift.length * 1000, 1),
                     "turned_deg": round(math.degrees(ax.angle(n)), 1)})
+    if rebuilt and me.has_custom_normals:  # the old corners' custom normals would keep the crushed shape's light
+        try:
+            cur = [Vector(cn.vector) for cn in me.corner_normals]
+        except AttributeError:
+            me.calc_normals_split()
+            cur = [Vector(lp.normal) for lp in me.loops]
     bm.to_mesh(me)
     bm.free()
     me.update()
+    if rebuilt and me.has_custom_normals:
+        for lp in me.loops:
+            if lp.vertex_index in rebuilt:
+                cur[lp.index] = Vector(me.vertices[lp.vertex_index].normal)
+        me.normals_split_custom_set([tuple(v) for v in cur])
     return {"buttons": out}
 
 
@@ -2027,9 +2125,13 @@ def main() -> int:
     ap.add_argument("--close-centre", default="",
                     help="art #199 r12 N: xmax,zlo,zhi (m): the trousers' centre seam's open pairs at the band welded "
                          "on x = 0 (close_centre); '': off")
+    ap.add_argument("--zip-back", default="",
+                    help="art #199 r12 O: xmax,zlo,zhi (m): the centre back's V slit under the band (its sides not "
+                         "mirrored) zipped shut onto its middle line and welded (zip_back); '': off")
     ap.add_argument("--seat-buttons", default="",
                     help="art #199 r12 N: zmax,lift (m): the hardware islands under zmax (the band's side buttons) "
-                         "turned onto the outermost denim's normal and set lift over it (seat_buttons); '': off")
+                         "turned onto the outermost denim's normal and set lift over it (seat_buttons)[,dia,height,dome (m): each "
+                         "rebuilt there as a fresh round button of that size (r12 O)]; '': off")
     ap.add_argument("--pocket", default="",
                     help="art #199 r12 N: hem,twin,shade: the patch pockets' hem row this far under their top edge (m), "
                          "a second stitch row this far inside the first (m), their rim this much darker; '': off")
@@ -2519,9 +2621,13 @@ def main() -> int:
         xm, zlo, zhi = floats(args.close_centre)
         rep["close_centre"] = close_centre(gar, ti, xm, (zlo, zhi))
         say("close centre", rep["close_centre"])
+    if args.zip_back:
+        xm, zlo, zhi = floats(args.zip_back)
+        rep["zip_back"] = zip_back(gar, ti, xm, (zlo, zhi))
+        say("zip back", rep["zip_back"])
     if args.seat_buttons:
-        zmax, lift = floats(args.seat_buttons)
-        rep["seat_buttons"] = seat_buttons(gar, hw[0], ti, zmax, lift)
+        zmax, lift, *size = floats(args.seat_buttons)
+        rep["seat_buttons"] = seat_buttons(gar, hw[0], ti, zmax, lift, size=tuple(size) if size else None)
         say("seat buttons", rep["seat_buttons"])
     if args.hide_under:
         reach, erode, hits, per_clip = floats(args.hide_under)

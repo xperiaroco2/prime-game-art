@@ -268,6 +268,60 @@ def button(c, t, s, n, r: float, z0: float, z1: float, dome: float, seg: int, ri
     return verts, faces
 
 
+def button_rings(faces: list[list[int]]) -> tuple[int, list[list[int]]] | None:
+    """A built button's (button()'s) vertices back in its own layout from its faces alone, whatever their indices
+    became (art #199 r12 O: the denim stage's moves left the band's side buttons crushed to 19 x 8 mm, a white
+    crescent, so they are rebuilt in place): (the dome's top, the rings from the base up), each ring in one turning
+    order with its i-th vertex on the i-th of every other (the side quads' radial edges). The top is the vertex with
+    the most neighbours. None when the faces are no such button."""
+    nb: dict[int, set[int]] = {}
+    for f in faces:
+        for a, b in zip(f, f[1:] + f[:1]):
+            nb.setdefault(a, set()).add(b)
+            nb.setdefault(b, set()).add(a)
+    if not nb:
+        return None
+    top = max(nb, key=lambda v: len(nb[v]))
+    depth, front = {top: 0}, [top]
+    while front:
+        nxt = []
+        for v in front:
+            for w in nb[v]:
+                if w not in depth:
+                    depth[w] = depth[v] + 1
+                    nxt.append(w)
+        front = nxt
+    n_rings = max(depth.values())
+    rings_v = [[v for v, d in depth.items() if d == k] for k in range(1, n_rings + 1)]
+    seg = len(rings_v[0])
+    if seg < 3 or any(len(r) != seg for r in rings_v):
+        return None
+
+    def walk(first: int, second: int, ring: set[int]) -> list[int] | None:
+        out = [first, second]
+        while len(out) < seg:
+            nxt = [w for w in nb[out[-1]] if w in ring and w != out[-2]]
+            if len(nxt) != 1:
+                return None
+            out.append(nxt[0])
+        return out if out[0] in nb[out[-1]] else None
+
+    r0 = set(rings_v[0])
+    first = rings_v[0][0]
+    second = min(w for w in nb[first] if w in r0)
+    ordered = [walk(first, second, r0)]
+    for k in range(1, n_rings):
+        ring = set(rings_v[k])
+        prev = ordered[-1]
+        down = [[w for w in nb[v] if w in ring] for v in prev[:2]]
+        if ordered[0] is None or len(down[0]) != 1 or len(down[1]) != 1:
+            return None
+        ordered.append(walk(down[0][0], down[1][0], ring))
+    if any(r is None for r in ordered):
+        return None
+    return top, ordered[::-1]
+
+
 def round_rect(a: float, b: float, rad: float, per: int) -> list[tuple[float, float]]:
     """A rectangle's outline (half sizes a x b) with round corners of radius rad, per points a corner (4 * per
     points, counter-clockwise from the +a side's low end), so that loops of one per line up point by point."""
