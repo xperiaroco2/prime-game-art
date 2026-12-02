@@ -789,8 +789,10 @@ def material(top, gar, args, rep) -> dict:
     """The top's material: the stripes (the Meshy top's own navy and white) times a soft AO bake, a cotton normal map
     (fine knit ribs and the AO's folds), roughness 0.9."""
     navy, white = args.stripe_cols
-    period, duty = floats(args.stripe)
-    lin = T.stripe_image(navy, white, period, duty, args.shell_per_m, ISLANDS, V0, (IMG_W, IMG_H))
+    sv = floats(args.stripe)
+    period, duty = sv[0], sv[1]
+    arm_period = sv[2] if len(sv) > 2 else period
+    lin = T.stripe_image(navy, white, period, duty, args.shell_per_m, ISLANDS, V0, (IMG_W, IMG_H), arm_period)
     mat = bpy.data.materials.new("top_cotton")
     mat.use_nodes = True
     nt = mat.node_tree
@@ -814,7 +816,7 @@ def material(top, gar, args, rep) -> dict:
     top.data.materials.append(mat)
     ao = np.ones((IMG_H, IMG_W), dtype=np.float32)
     out = {"navy_srgb": [round(float(x) * 255) for x in navy], "white_srgb": [round(float(x) * 255) for x in white],
-           "stripe_period_m": period, "navy_share": duty}
+           "stripe_period_m": period, "navy_share": duty, "arm_period_m": arm_period}
     if args.shell_ao > 0:
         try:
             ao = bake_ao(top, ta, alb, args)
@@ -1003,6 +1005,16 @@ def bronze_material(args):
     return mat
 
 
+def hw_round(args) -> tuple[list[int], tuple[int, int]]:
+    """--hw-round SEG,RINGS,SEC,PER (art #199 r12 N): the buttons' sides and dome rings, the buckle wire's section
+    and corner points; '' (the default): the old 10-sided cone buttons and flat chamfered rings."""
+    spec = getattr(args, "hw_round", "") or ""
+    if not spec:
+        return [], (10, 0)
+    hw = [int(x) for x in spec.split(",")]
+    return hw, (hw[0], hw[1])
+
+
 def buckles(bm, gar, body, plans, args, uv, dl, gi) -> dict:
     """At each strap's front end a bronze ring over the strap (args.buckle's second place) and a domed button at the
     tab's end (its first), on a new metal material; every vertex of a piece takes the body's weights under the strap's
@@ -1014,6 +1026,7 @@ def buckles(bm, gar, body, plans, args, uv, dl, gi) -> dict:
     at_button, at_ring = floats(args.buckle)
     margin, half_l, bar, height = floats(args.buckle_size)
     r, bh, dome = floats(args.button_size)
+    hw, hw_button = hw_round(args)
     n_tris, pieces = 0, []
     for pl in plans:
         ct, sides, nt, along = pl["ct"], pl["sides"], pl["nt"], pl["along"]
@@ -1027,11 +1040,14 @@ def buckles(bm, gar, body, plans, args, uv, dl, gi) -> dict:
             nv = t.cross(sv).normalized()
             if nv.dot(Vector(nt[i])) < 0:
                 nv = -nv
-            if kind == "ring":
+            if kind == "ring" and hw:
+                vs, fs = H.buckle_wire(tuple(c), tuple(t), tuple(sv), tuple(nv), args.strap_width / 2 + margin, half_l,
+                                       bar, 0.0005, 0.0005 + height, hw[2], hw[3])
+            elif kind == "ring":
                 vs, fs = H.buckle_ring(tuple(c), tuple(t), tuple(sv), tuple(nv), args.strap_width / 2 + margin, half_l,
                                        bar, 0.0005, 0.0005 + height, 0.003)
             else:
-                vs, fs = H.button(tuple(c), tuple(t), tuple(sv), tuple(nv), r, 0.0005, 0.0005 + bh, dome, 10)
+                vs, fs = H.button(tuple(c), tuple(t), tuple(sv), tuple(nv), r, 0.0005, 0.0005 + bh, dome, *hw_button)
             row = weight_row(body, c - nv * pl["offs"][i])
             bv = []
             for q in vs:
@@ -1045,7 +1061,7 @@ def buckles(bm, gar, body, plans, args, uv, dl, gi) -> dict:
             for f in fs:
                 fa = bm.faces.new([bv[k] for k in f])
                 fa.material_index = mi
-                fa.smooth = kind == "button"
+                fa.smooth = kind == "button" or bool(hw)
                 for loop in fa.loops:
                     loop[uv].uv = (0.0, 0.0)
                 faces.append(fa)
@@ -1419,7 +1435,8 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
                 nv = cols[k][1][nl // 2][1]
                 sv = nv.cross(t).normalized()
                 r, bh, dome = floats(args.button_size)
-                vs, fs = H.button(tuple(c), tuple(t), tuple(sv), tuple(nv), r, 0.0005, 0.0005 + bh, dome, 10)
+                vs, fs = H.button(tuple(c), tuple(t), tuple(sv), tuple(nv), r, 0.0005, 0.0005 + bh, dome,
+                                  *hw_round(args)[1])
                 row = {g: w for g, w in verts[mid_k][dl].items()}
                 bv = []
                 for q in vs:

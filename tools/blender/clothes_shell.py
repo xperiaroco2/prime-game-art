@@ -245,18 +245,64 @@ def buckle_ring(c, t, s, n, half_w: float, half_l: float, bar: float, z0: float,
     return verts, quads
 
 
-def button(c, t, s, n, r: float, z0: float, z1: float, dome: float, seg: int):
+def button(c, t, s, n, r: float, z0: float, z1: float, dome: float, seg: int, rings: int = 0):
     """A domed button on c in the frame (t, s, n): a ring of seg at z0 (radius r), one at z1 (0.85 r) and the dome's
-    top at z1 + dome. Returns (vertices, faces): seg side quads and seg top triangles, open underneath."""
+    top at z1 + dome. Returns (vertices, faces): seg side quads and seg top triangles, open underneath. rings > 0
+    (art #199 r12 N: the 10-sided cone read as a faceted ball): the dome a round cap, `rings` more rings between
+    the z1 ring and the top on a quarter ellipse (radius 0.85 r, height dome), quads up to the top's triangles."""
     verts = []
-    for rr, z in ((r, z0), (0.85 * r, z1)):
+    prof = [(r, z0), (0.85 * r, z1)]
+    for k in range(1, rings + 1):
+        a = 0.5 * math.pi * k / (rings + 1)
+        prof.append((0.85 * r * math.cos(a), z1 + dome * math.sin(a)))
+    for rr, z in prof:
         for i in range(seg):
             ang = 2 * math.pi * i / seg
             verts.append(_frame_add(c, t, s, n, rr * math.cos(ang), rr * math.sin(ang), z))
+    top = len(verts)
     verts.append(_frame_add(c, t, s, n, 0.0, 0.0, z1 + dome))
-    faces = [[i, (i + 1) % seg, seg + (i + 1) % seg, seg + i] for i in range(seg)]
-    faces += [[seg + i, seg + (i + 1) % seg, 2 * seg] for i in range(seg)]
+    faces = [[k * seg + i, k * seg + (i + 1) % seg, (k + 1) * seg + (i + 1) % seg, (k + 1) * seg + i]
+             for k in range(len(prof) - 1) for i in range(seg)]
+    last = (len(prof) - 1) * seg
+    faces += [[last + i, last + (i + 1) % seg, top] for i in range(seg)]
     return verts, faces
+
+
+def round_rect(a: float, b: float, rad: float, per: int) -> list[tuple[float, float]]:
+    """A rectangle's outline (half sizes a x b) with round corners of radius rad, per points a corner (4 * per
+    points, counter-clockwise from the +a side's low end), so that loops of one per line up point by point."""
+    rad = max(1e-6, min(rad, a, b))
+    out = []
+    for cx, cy, a0 in ((a - rad, b - rad, 0.0), (-a + rad, b - rad, 0.5 * math.pi), (-a + rad, -b + rad, math.pi),
+                       (a - rad, -b + rad, 1.5 * math.pi)):
+        for k in range(per):
+            ang = a0 + 0.5 * math.pi * k / max(1, per - 1)
+            out.append((cx + rad * math.cos(ang), cy + rad * math.sin(ang)))
+    return out
+
+
+def buckle_wire(c, t, s, n, half_w: float, half_l: float, bar: float, z0: float, z1: float, sec: int = 8,
+                per: int = 4):
+    """art #199 r12 N: the slider as a steel wire frame (the flat chamfered ring read as faceted plastic): a round
+    rectangle (outer half sizes half_w x half_l, the wire's centre line bar/2 inside, corners of radius bar) swept by
+    an elliptic section (bar wide, z1 - z0 high, `sec` points). Returns (vertices, quads), a closed tube for smooth
+    shading."""
+    rx, rz = bar / 2, (z1 - z0) / 2
+    zc = z0 + rz
+    verts = []
+    for k in range(sec):
+        ang = 2 * math.pi * k / sec
+        d, z = rx * math.cos(ang), zc + rz * math.sin(ang)
+        a, b = half_w - rx + d, half_l - rx + d
+        verts += [_frame_add(c, t, s, n, x, y, z) for x, y in round_rect(a, b, max(rx + d, 1e-5), per)]
+    m = 4 * per
+    quads = []
+    for k in range(sec):
+        k2 = (k + 1) % sec
+        for i in range(m):
+            i2 = (i + 1) % m
+            quads.append([k * m + i, k * m + i2, k2 * m + i2, k2 * m + i])
+    return verts, quads
 
 
 # the cloth's real openings (C1h): per piece the joints it opens at; the garment takes the top's when no top is made
