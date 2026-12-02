@@ -464,6 +464,15 @@ ratio = 1.0
 cm = 13.53
 tol_cm = 0.8
 note = "the concept's sneaker top at 885 px, its ankle row; low white canvas sneakers with a dark sole stripe"
+concept = """Re-read r12 J (art #199) on 10 px grid crops: side view, the near (forward) shoe 617-763 px, the far one
+127 px: about 29-31 cm at 4.64 px/cm, against the build's 33.0 (the M8's mitten foot 31.9 plus room): the concept's
+shoe ends close to the toes, so the build's forefoot is shortened (recipe --sneaker toe_len 0.58: about 30.5 cm).
+Heights at the near shoe's middle (x 705): the outsole's dark bottom edge 946, a thin dark line (sRGB 23, 24, 28)
+at 940 (1.3 cm, the sole stripe), white rubber up to a second dark line (52, 44, 48) at 930 (3.5 cm, the rubber's
+top), canvas over it; the toe cap's top about 922 px (5.4 cm), the first eyelet about 5 cm behind the tip; the
+heel's collar 887 (12.9 cm). Canvas sRGB about 227, 219, 210 where lit (a warm off-white), the rubber 205-239; both
+dark lines near-black, not navy. Width in front view about 75-80 px (16-17 cm); the build keeps the M8 foot's
+20.3 (narrower would cut through the foot)."""
 
 # --- behaviour ------------------------------------------------------------------------------------------------
 [behaviour]

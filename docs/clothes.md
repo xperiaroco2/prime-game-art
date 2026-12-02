@@ -538,6 +538,17 @@ final); drivers `tools/out/dress/e1k/`.
 Raw output: `2026-10-30-alien-dress-e1/d38/` (the specks and the region) and `d39/` (the final); drivers and probes
 `tools/out/dress/e1l/`.
 
+### Shorter, with near-black lines (art #199 r12 J)
+The engineer read the M8's r11 pair as "long, flat and pale". `clothes_dress.py --sneaker key=value,...` sets any
+`Params` field (a tuple's parts joined by `/`) and the paint's sRGB colours by name (`canvas`, `stripe`, `edge`, ...;
+`sneaker_build.configure`), so a garment's recipe carries its shoe. `Params.toe_len` scales the forefoot ahead of
+the ball (after `toe_room`): a long mitten foot's shoe then ends close to the toes, as the concept's does; the toes
+past the tip are mostly Toes and the dress cuts them (`in_shoe`). The M8 dungarees' recipe: `toe_len` 0.7 (the
+outline 33.0 -> about 31.5 cm; 0.58 put the toe cap's rise behind the throat and tore the lacing's front),
+`cap_top` 5 cm, `cap_reach` 3.5 cm, the painted cap reaching 5 cm back, the canvas sRGB 235, 227, 214, the two
+foxing lines and the outsole's edge near-black (26, 26, 31 and 77, 74, 74), as the concept's re-read in
+`specs/dungarees_m8_dims.toml` (`[dims_shoes.rim_z]` `concept`).
+
 C1's raw output is under `<raw>/2026-10-28-alien-clothes-m1/c1/` (`cloth/`, `body_f2/`, `fit/`, `dress/`,
 `proof/`).
 
@@ -1113,7 +1124,10 @@ pictures after it are the usual commands on `<sub>/den/`: `godot-check`, `frames
 (`--denim-extra "--pull-in z0_bib=1.01"`) and may reuse a dress (`--from-dress <other sub>`).
 - The pull-in's settings are `clothes_stiff_geom.PULL_IN`'s defaults (`--pull-in on`): r12 H2's bust and back 2 mm
   under the spec's standoff, the bib 4 mm past the top's surface (`--follow`'s 4 mm sink covers it), the back panel
-  1.5 mm clear of it, the hinge ramp 1.06 to 1.11, 4 rounds. The bib fades its pull in over its own ramp, 1.01 to 1.055 (`z0_bib`,
+  1.5 mm clear of it, 4 rounds. The back panel fades its pull in over 1.01 to 1.055 (`z0`, `z1`; r12 J: over 1.06 to
+  1.11 its lower corners stayed where the dress put them while the panel over them came in, so at the band's top
+  they stood 3.7 cm off the band's surface, a dark wedge in back-side views; now its side's y runs 4.0 cm at 102
+  to 9.6 at 108 without a kink). The bib fades its pull in over its own ramp, 1.01 to 1.055 (`z0_bib`,
   `z1_bib`), under the band's top (r12 I): over 1.06 to 1.11 the bib's wrapped sides, which take the largest pull,
   sheared, and the lower outer corners stood 1-2 cm forward of the side above (the section at Idle: the side's y
   2.7 cm at 103 cm rising to 4.6 at 108, now 5.1 to 4.7), the "notch" just above the band with the shirt in it. `--back-patch` is gone (its V seam strip lay under the
