@@ -1302,11 +1302,14 @@ A fresh critic's list on r12 m1 (judged from pictures only), each item checked a
   (dress) fits each back row of both halves together as r = c0 + c2 x^2 over reach..2 reach and lifts the points
   inside reach out to it, never in (`clothes_shell.band_bridge`, `clothes_top.band_bridge`), so both halves' centre
   columns land on one point and `--close-centre` welds them (o3 12 pairs, p3 13). The recipe's 0.014 lifts up to
-  14 mm. Per half fits (a first try) left the halves 3+ mm apart in y: unwelded, a white slit.
+  14 mm. Per half fits (a first try) left the halves 3+ mm apart in y: unwelded, a white slit. The bridged band's
+  lower edge then met the legs' top at the centre back and `--close-centre` welded them into one piece (p4: Gate 2
+  lost the separate band, its waistband rows read the side button, and the back panel's box took in the band: 48
+  off); `centre_pairs` now pairs only within one part (`labels`, the denim stage's island kinds).
 - **The panel's corner.** `--pull-in` moves the back panel in y only; at its lower corners on the flanks the y move
   closes no gap and slid them forward past the band's edge (o3's flap at corner_back_L; gone with the pull off).
   `side_k` (`clothes_stiff_geom.side_scale`) multiplies each vertex's pull by |ny|^k, ny its normal's y share: the
-  recipe's `side_k=2` fades it on the flanks and keeps it facing the back.
+  default `side_k` 2 (the recipe runs `--pull-in on`) fades it on the flanks and keeps it facing the back.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the

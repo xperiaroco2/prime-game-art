@@ -255,7 +255,7 @@ def relax_moving(pts: list, nbrs: list[list[int]], moving: set[int], k: float = 
 # its top, a dark wedge in back-side views; under the band's top the panel meets the band all along its seam). Before r12 I: bust 0.004, top 0.006, back 0.005, z1 1.075, min 0.002, rounds 12.
 PULL_IN = {"shirt": 0.005, "bust": -0.002, "top": 0.004, "z_bust": 1.1558, "z_top": 1.28, "back": -0.002,
            "z0": 1.01, "z1": 1.055, "min": -0.004, "min_back": 0.0015, "rounds": 4, "reach0": 0.012, "reach1": 0.045,
-           "axis": 1, "z0_bib": 1.01, "z1_bib": 1.055, "side_k": 0.0}
+           "axis": 1, "z0_bib": 1.01, "z1_bib": 1.055, "side_k": 2.0}
 
 
 def side_scale(ny: float, k: float) -> float:
