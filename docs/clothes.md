@@ -1433,6 +1433,52 @@ about 45 %; its torso's 10-11 px, 2.2-2.4 cm. The recipe's `--stripe 0.022,0.455
 are not finer than the concept's. At the frames sheets' scale (about 2 px/cm) a torso period is about 4.5 px;
 `--diag aniso` changed the oblique sleeves' stripes only slightly.
 
+### The sneaker built from its parts (art #199 r12 V)
+Steps K-T tuned one surface of columns (`sneaker_geom.build`) to the traced profile: its outline matched (overlap
+about 0.90), but it still read as a slipper, because a sneaker's parts did not exist as parts. `--sneaker ...,parts=1`
+builds it like a canvas low-top instead (`tools/blender/sneaker_parts.py`; the old shell stays for the other bodies,
+`parts=0`). Every part is its own geometry in the foot's frame, fitted to the same outline (`last_k`, `straight`,
+`toe_round`) and the same trace:
+- the sole: the outline `sole_out` out, from the outsole's bottom (rounded by `sole_round`, lifted `toe_spring` at the
+  tip) to the foxing's top, level at the trace's rubber line's median x `fox_k`; a flange in under the upper and the
+  bottom. Its UV v is the height over the bottom, so the two near-black lines (`sneaker_build.FOX_LINES_MM`: 7 mm over
+  the bottom, 7.5 mm under the foxing's top) run level all round;
+- the upper: the quarters are columns from the foot line behind the throat to the rim, each a cubic Bezier leaving the
+  foxing straight up and arriving at the rim at `stay_deg` over the floor along the stays (they stand: 55 in the M8
+  recipe) and `collar_deg` round the heel (78: the heel cup), handles `q_bez`; the vamp is `v_stations` cross arches
+  from the throat to the toe under the trace's top (less the lacing's allowance fading over `toe_fade`), handles
+  `v_bez` (fuller), the slot's gap and the stays' lean closing over `vamp_close`; its rear arch is the quarters' first
+  and last column, and the seam between them is painted as a line with a stitch row;
+- the opening: the collar is the leg's section at `collar_z` x the ankle's height behind its middle, `collar_clear`
+  out, its radii smoothed (`collar_smooth`): a clean curve that hugs the ankle, no waves; its sides run on to the
+  slot's rear corners (`corner_in`); the slot is `gap` wide at the throat and `gap_rear` at the top; the heights are
+  the trace's (the lace line, the collar's dip under the ankle bone and its rise to the heel), smoothed (`rim_smooth`);
+- the toe cap: a rubber shell `cap_t[2]` thick over the vamp's front, its edge a U from above (whole arches ahead of
+  `cap_t[1]` behind the tip, easing down to nothing at `cap_t[0]`), its foot tucked behind the foxing's top edge;
+- the collar roll and the stays' binding: one closed tube along the rim, `roll_r` round the heel, `bind_r` on the
+  stays (eased over `roll_ease`); a lining inside the collar and an insole;
+- the tongue: a curved plate under the slot (`tongue_wing` under each stay, following the stays' slope down), its
+  top `tongue_rise` over the lace line's top;
+- the eyelets: `eyelets` steel grommets per stay (`eyelet_r`, `eyelet_seg`) `eyelet_in` under the lace edge along
+  `eyelet_span`, each set on the stay's surface normal, so they face out and read from the side;
+- the laces: flat strips (`lace` width and thickness) crossing between the eyelets, a front bar, and a bow whose
+  loops droop down the stays (`bow`, `bow_droop`).
+Faces are wound by an outward hint, so every part's normals face out (tests: `test_sneaker_parts.py`). The parts
+are many islands, so `sneaker_build.shoes` names the opening's rim on the object (`rim_world`, `heel_rim_z`) and the
+dress takes it in place of the main island's boundary. The atlas is `sneaker_parts.ATLAS`: a metric canvas box (one
+weave on every canvas part), the rubber box, the cap, the tread, the lining, the steel's bands, the laces
+(`sneaker_build.paint_parts`). The shoe-only loop: `tools/out/s12/v/try.sh NAME "EXTRA"` (Blender, about 80 s:
+textured and per-part coloured tiles, the profile overlap).
+
+The M8 recipe's build (r12 V, `dress/r12/v2`): 3,256 triangles per shoe (sole 550, upper 926, cap 204, roll 396,
+lining 112, tongue 128, eyelets 560, laces 380), length 32.3 cm, the sole 17.2 cm wide, the foxing's top 3.63 cm,
+profile overlap 0.888 (the old shell's 0.90; the stays standing at 55 degrees cost a little), the opening's perimeter
+27.3 cm round an ankle section whose hull is 30.4 cm (the hull takes in the instep's front), the eyelets' normals
+about 45 degrees out of the stays. The concept's station heights (the shoe page's side row, 10-70 % from the toe)
+6.8, 7.2, 8.8, 10.1, 11.8, 14.1, 11.8 cm against the build's 7.0, 7.9, 8.9, 9.7, 10.9, 12.5, 12.6: the lacing's top
+at 50-60 % is 1-1.6 cm under the concept's (its laces stand higher there). Gate 2's `ankle_strip_h` 3.23 (3.26 +- 1);
+0 pokes and no exposed skin in all 18 clips.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
