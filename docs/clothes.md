@@ -1337,6 +1337,35 @@ A fresh critic's list on r12 m1 (judged from pictures only), each item checked a
   1.5 mm, 4 mm: no visible band (the neck's rows are about 1 cm apart, so the raise is one row's tilt) and the rim's
   small triangles grew jagged: not in the recipe. A rib needs its own rows (a cut ring under the rim).
 
+### The sneaker's toe box, heel rim and eyelets; the denim's wash (art #199 r12 R)
+- **The toe box was flat and low** because the laces' allowance (`prof_lace`, 14 mm under the traced top line) was
+  applied over the whole toe box, ahead of the throat, where there are no laces: `dome_column` then met its
+  `dome_min` floor and drew a flat plate. `toe_fade` (m) fades the allowance out over that run ahead of the throat
+  (`sneaker_geom.lace_allow`); the recipe's 0.03 raises the toe box about 5 mm at 5 cm from the tip (trace 6.7 cm,
+  build 5.9 -> 6.4) with `dome_n` 2.0 (a round section, not 2.6's box) and `dome_r` 0.036 (a longer shoulder).
+- **The ragged heel edge** was the rim's heights: round the heel's back they come from the trace's top line where it
+  turns steeply down, so neighbouring columns jumped +-5 mm. `rim_z_smooth` passes smooth them, the two corner ramp
+  columns at each end kept.
+- **Faceted sole**: 40 columns turned up to 12.8 degrees per column at the toe; 56 columns with `bend` 6 turn at
+  most 9.2 (60: 8.6; the gain flattens, the triangles grow 32 per column): 2,822 triangles per shoe.
+- **Eyelets as rings**: the painted rings were nearly the canvas's colour, so only the 6.4 mm dark hole read (dark
+  dots). Steel grey 0.48/0.50/0.54 with a 0.90 highlight, a 14.4 mm ring round a 4.2 mm hole (`eyelet_r`).
+- **Warm cream in Godot**: the High look takes most of the albedo's warmth: the old 0.93/0.89/0.81 rendered lit at
+  about (221, 219, 215), the concept's canvas (229, 222, 214); the recipe's 0.97/0.90/0.76 renders about (222, 218, 211) and
+  (213, 207, 196) in shadow, red over blue 11 to 17 against the concept's 15. Judge it in
+  Godot (`frames --look high`), not in Blender, where it reads far yellower.
+- `cap_edge` (a paint key) sets the toe cap's edge line apart from the outsole's near-black `edge`.
+- **The denim's wash**: `--wash amount,knee_z,knee_w,thigh_z,thigh_w,thigh_k` mixes the legs' front toward
+  `--light-denim` by up to `amount`, in two Gaussian bands (the knee, the thigh at `thigh_k` of it), fading round the
+  sides as cos^1.5 of the angle from the front and broken by a 6 cm value noise (`clothes_denim_tex.wash_weight`); the
+  back keeps the dark denim. `denim.json` `wash` holds each leg's mean and max share.
+- **The side bulge** at the back of the hip (side Idle): the trousers follow the body's own seat. Measured on q7's
+  rest pose (the side silhouette's back line, x > 0): the body's seat peaks at 15.3 cm behind the origin at z 0.94
+  and falls to 7.9 by z 0.82, the garment 1.5 to 2 cm outside it all the way (17.2 -> 9.9), so the cloth tucks under
+  the seat instead of hanging from it; and the back band and panel stand 3 cm out at z 1.04 to 1.08 (15.2 against the
+  top's 12.0), a shelf over the seat. Not fixed in r12 R: a fix lets the legs' back hang straight from the seat's
+  peak (a side-view hull of the back line) and lowers the band's shelf.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
