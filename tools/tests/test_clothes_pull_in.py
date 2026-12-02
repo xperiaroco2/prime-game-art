@@ -71,6 +71,16 @@ class Carry(unittest.TestCase):
         self.assertEqual(S.carry_weight(0.01, 0.02, 0.02), 1.0)
 
 
+
+class SideScaleTest(unittest.TestCase):
+    def test_flank_fades_back_stays(self):
+        # r12 P: facing the back the pull stays, on the flank (ny near 0) it fades; k 0 is off
+        self.assertEqual(S.side_scale(1.0, 2.0), 1.0)
+        self.assertAlmostEqual(S.side_scale(-0.5, 2.0), 0.25)
+        self.assertAlmostEqual(S.side_scale(0.05, 2.0), 0.0025)
+        self.assertEqual(S.side_scale(0.0, 0.0), 1.0)
+        self.assertEqual(S.PULL_IN["side_k"], 0.0)
+
 if __name__ == "__main__":
     unittest.main()
 
