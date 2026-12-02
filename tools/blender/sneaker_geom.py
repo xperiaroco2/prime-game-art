@@ -60,6 +60,12 @@ class Params:
     rim_in: float = 0.005  # E1j2: the collar's rim at least this far inside the outline (no flare over a slim last)
     upper_rows: int = 6
     fullness: float = 1.0  # the upper's height profile exponent (under 1: a fuller toe box; E1j2: crisper)
+    toe_full: float = 1.0  # art #199 r12 K: the fullness ahead of the ball (easing in from 3 cm behind it): under 1
+                           # the toe box's columns rise first and then run in, so its section is an arch, not the
+                           # tent the columns' fan to the throat makes
+    toe_round: float = 0.0  # art #199 r12 K: the plan's front this long (m) remade as a superellipse (toe_round_n)
+                            # from both sides' widths there: a round toe, not the squashed hull's straight front
+    toe_round_n: float = 2.3
     wall: float = 0.85  # E1j2: the upper's walls rise first, then turn in (the plan's ease exponent; 1: a round shoulder;
                         # E1j3: 1 -> 0.85, the walls lean in lower: round from the front and behind, no box)
     collar_clear: float = 0.007
@@ -86,12 +92,17 @@ class Params:
     eyelet_r: tuple[float, float, float] = (0.0046, 0.0024, 0.0012)  # outer, inner radius, height (E1k: bigger,
                                                                       # the dark rings read at game distance)
     eyelet_in: float = 0.0075  # from the stays' edge
+    eyelet_seg: int = 8  # art #199 r12 K: the grommets' sides (6 read as hexagons in close-up)
     lace: tuple[float, float] = (0.0052, 0.0040)  # the lace's width, thickness (E1j2: a raised round cord; E1k:
                                                  # thicker, the laces read at game distance)
     lace_arch: float = 0.004  # E1j2: the laces' rise over the tongue at their middle
     tongue_rise: float = 0.016  # the tongue's top above the top eyelets (E1j2: shows over the bow)
     tongue_lean: float = 0.3  # the tongue's top leaning back, x its rise
     tongue_thick: float = 0.003
+    tongue_front: tuple[float, float] = (0.006, 0.020)  # art #199 r12 K: the tongue's front end this far behind the
+                                       # slot's front (m), narrowed to the slot there and widening over the second
+                                       # length: its corners no longer poke through the vamp's dome (white wedges)
+    bow_seg: int = 9  # art #199 r12 K: the bow's loops' points (5 read as jagged pentagons)
     seam_back: float = 0.004  # E1j2: the vamp's seam with the quarters, this far behind the slot's front (m)
 
 
@@ -322,9 +333,37 @@ def outline(foot: Foot, p: Params) -> list[Pt2]:
         h = [((foot.ball_u + (u - foot.ball_u) * p.toe_len) if u > foot.ball_u else u, v) for u, v in h]
     h = taper(h, foot.ball_u, p.taper)
     h = slim(h, p.slim, foot.ankle_u, foot.ball_u, heel=p.heel_slim)
+    if p.toe_round > 0:
+        h = round_toe(h, p.toe_round, p.toe_round_n, foot.ball_u)
     c = densify(offset(h, p.clear), 0.004)
     c = offset(smooth(c, 30), p.clear * 0.5)
     return resample(start_at_heel(c), p.around, dense_at=foot.ball_u, bend=p.bend)
+
+
+def round_toe(poly: list[Pt2], length: float, n: float, ball_u: float | None = None, samples: int = 24) -> list[Pt2]:
+    """art #199 r12 K: a convex plan whose front `length` (m behind its tip) is remade as a superellipse of exponent
+    n: from the plan's two sides at u0 = tip - length (their v there) to the tip at their middle. The points ahead
+    of u0 are dropped; the result is the hull of the rest and the curve. u0 is at least ball_u (the ball's width, the shoe's widest, is kept)."""
+    tip = max(q[0] for q in poly)
+    u0 = tip - length if ball_u is None else max(tip - length, ball_u)
+    length = tip - u0
+    cross = []
+    m = len(poly)
+    for i in range(m):
+        a, b = poly[i], poly[(i + 1) % m]
+        if (a[0] - u0) * (b[0] - u0) <= 0 and a[0] != b[0]:
+            cross.append(a[1] + (b[1] - a[1]) * (u0 - a[0]) / (b[0] - a[0]))
+    if len(cross) < 2:
+        return list(poly)
+    hi, lo = max(cross), min(cross)
+    mid, half = 0.5 * (hi + lo), 0.5 * (hi - lo)
+    keep = [q for q in poly if q[0] <= u0]
+    for i in range(samples + 1):
+        t = math.pi / 2 * i / samples
+        du = length * math.sin(t) ** (2 / n)
+        dv = half * math.cos(t) ** (2 / n)
+        keep += [(u0 + du, mid + dv), (u0 + du, mid - dv)]
+    return hull(keep)
 
 
 def taper(pts: list[Pt2], ball_u: float, k: float) -> list[Pt2]:
@@ -559,6 +598,8 @@ class Shoe:
 
 # the texture's atlas (UV, v up): the shell's rows at the bottom, the sole's bottom above, small patches at the top
 ASPECT = 2.0  # the atlas image's width over its height
+# art #199 r12 K: the eyelet patch's v bands (0..1 of its box): the outer wall, the rolled top (outer -> hole), the hole
+EYELET_V = {"wall": (0.0, 0.3), "top": (0.4, 0.85), "hole": 0.97}
 ATLAS = {"shell": (0.0, 0.0, 1.0, 0.62), "bottom": (0.0, 0.64, 0.54, 0.36), "tongue": (0.56, 0.64, 0.2, 0.36),
          "lace": (0.78, 0.64, 0.12, 0.36), "eyelet": (0.92, 0.64, 0.08, 0.36)}
 
@@ -574,7 +615,7 @@ def toes_weight(u: float, ball_u: float, blend: float) -> float:
 
 
 def row_ks(b: Pt2, o: Pt2, zb: float, zo: float, p: Params, cap_arc: float, wall: float | None = None,
-           dome: float = 0.0) -> list[float]:
+           dome: float = 0.0, full: float | None = None) -> list[float]:
     """E1j2: the upper's rows' parameters k (0 at the join, 1 at the rim) for one column: evenly spread, but where
     the toe cap's arc reaches past half a row the first row sits on the cap's edge (its arc length from the join),
     the rows over it spread evenly up to the rim."""
@@ -583,7 +624,7 @@ def row_ks(b: Pt2, o: Pt2, zb: float, zo: float, p: Params, cap_arc: float, wall
     if cap_arc <= 0:
         return even
     steps = 200
-    pts = [_ring_point(b, o, zb, zo, i / steps, p, wall, dome) for i in range(steps + 1)]
+    pts = [_ring_point(b, o, zb, zo, i / steps, p, wall, dome, full) for i in range(steps + 1)]
     acc, k1 = 0.0, None
     for i in range(1, steps + 1):
         acc += math.dist(pts[i - 1], pts[i])
@@ -597,11 +638,11 @@ def row_ks(b: Pt2, o: Pt2, zb: float, zo: float, p: Params, cap_arc: float, wall
 
 
 def _ring_point(b: Pt2, o: Pt2, zb: float, zo: float, k: float, p: Params, wall: float | None = None,
-                dome: float = 0.0) -> Pt3:
+                dome: float = 0.0, full: float | None = None) -> Pt3:
     """A ring point k of the way up a column (0: the join, 1: the rim). E1j3: wall, the column's own wall exponent
     (the heel's cup); dome, the column's raise at mid-height (the toe box), 0 at the join and the rim."""
     h = (1 - math.cos(k * math.pi / 2)) ** (p.wall if wall is None else wall)
-    vz = math.sin(k * math.pi / 2) ** p.fullness
+    vz = math.sin(k * math.pi / 2) ** (p.fullness if full is None else full)
     return (b[0] + (o[0] - b[0]) * h, b[1] + (o[1] - b[1]) * h, zb + (zo - zb) * vz + dome * math.sin(k * math.pi))
 
 
@@ -610,6 +651,12 @@ def column_shape(u: float, foot: "Foot", p: Params) -> tuple[float, float]:
     ahead of it), the dome ahead of the ball (easing in over 5 cm before it)."""
     w = 1 - smoothstep(foot.ankle_u, foot.ankle_u + 0.05, u)
     return p.wall + (p.heel_wall - p.wall) * w, p.dome * smoothstep(foot.ball_u - 0.03, foot.ball_u + 0.02, u)
+
+
+def column_full(u: float, foot: "Foot", p: Params) -> float:
+    """art #199 r12 K: a column's fullness by its u: p.fullness behind the ball, toe_full ahead of it (eased over
+    the 3 cm before it)."""
+    return p.fullness + (p.toe_full - p.fullness) * smoothstep(foot.ball_u - 0.03, foot.ball_u, u)
 
 
 def build(foot: Foot, p: Params | None = None) -> Shoe:
@@ -649,9 +696,10 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
         zj = ring[-1][2]
         o = o_pts[c]
         cw, cd = column_shape(b[0], foot, p)
-        ks = row_ks(b, o, zj, o_z[c], p, toe_cap_arc(b[0], b[1], tip_u, half_w, p.toe_cap), cw, cd)
+        cf = column_full(b[0], foot, p)
+        ks = row_ks(b, o, zj, o_z[c], p, toe_cap_arc(b[0], b[1], tip_u, half_w, p.toe_cap), cw, cd, cf)
         for j in range(1, p.upper_rows + 1):
-            q = _ring_point(b, o, zj, o_z[c], ks[j - 1], p, cw, cd)
+            q = _ring_point(b, o, zj, o_z[c], ks[j - 1], p, cw, cd, cf)
             if j == 1 and ks[0] != 1 / p.upper_rows:  # E1j2: the rubber toe cap's edge stands proud
                 lip = p.cap_lip * smoothstep(0.1, 0.5, ks[0] * p.upper_rows)
                 q = (q[0] + nb[0] * lip, q[1] + nb[1] * lip, q[2])
@@ -839,36 +887,46 @@ def _stays(sh: Shoe, foot: Foot, p: Params, cols, rim_row: int, n: int, anchor: 
         eyes[sgn] = pts
     ro, ri, eh = p.eyelet_r
     x, y, bw, bh = ATLAS["eyelet"]
+    # art #199 r12 K: round steel grommets: p.eyelet_seg sides, the outer wall (EYELET_V["wall"]), a rolled top from
+    # its outer edge (light) to the hole's (darker) and the hole's dark floor sunk a little: the paint shades them by
+    # these UV bands (sneaker_build.paint), so a ring reads lit steel round a dark hole, as on the concept
+    seg = p.eyelet_seg
+    vw0, vw1 = EYELET_V["wall"]
+    vt0, vt1 = EYELET_V["top"]
+    vh = EYELET_V["hole"]
     for sgn, pts in eyes.items():
         for centre, nor, tan, dirn in pts:
-            seg = 6
             ring = []
             for s in range(seg):
                 a = 2 * math.pi * s / seg
                 d = tuple(math.cos(a) * tan[i] + math.sin(a) * dirn[i] for i in range(3))
                 ring.append((sh.add(_add(_add(centre, d, ro), nor, -0.0006)), sh.add(_add(_add(centre, d, ro), nor, eh)),
-                             sh.add(_add(_add(centre, d, ri), nor, eh))))
-            for s in range(seg):  # the outer wall and the top; the hole's floor is the lace
+                             sh.add(_add(_add(centre, d, ri), nor, eh)), sh.add(_add(_add(centre, d, ri), nor, 0.0))))
+            for s in range(seg):  # the outer wall, the rolled top, the hole's wall down to its floor
                 a_, b_ = ring[s], ring[(s + 1) % seg]
-                for k in range(2):
+                u0_, u1_ = x + bw * s / seg, x + bw * (s + 1) / seg
+                for k, (v0_, v1_) in enumerate(((vw0, vw1), (vt0, vt1), (vt1, vh))):
                     sh.face((a_[k], b_[k], b_[k + 1], a_[k + 1]),
-                            ((x, y), (x + bw, y), (x + bw, y + bh), (x, y + bh)), "eyelet")
+                            ((u0_, y + bh * v0_), (u1_, y + bh * v0_), (u1_, y + bh * v1_), (u0_, y + bh * v1_)), "eyelet")
+            hole = tuple(r[3] for r in ring)
+            sh.face(hole, ((x + bw / 2, y + bh * vh),) * seg, "eyelet")
     # the tongue: a slab across the slot from under the throat to above the top eyelets, under the stays
     tx, ty, tw, th = ATLAS["tongue"]
     top_e = eyes[1][-1][0]
     rows = []
     n_al, n_ac = 5, 4
     half = p.gap / 2 + 0.009
-    u0, u1 = front + 0.004, rear - 0.012
+    u0, u1 = front - p.tongue_front[0], rear - 0.012
     for a in range(n_al):
         f = a / (n_al - 1)
         u = u0 + (u1 - u0) * f
         base = min(stay_z(foot, p, u), top_e[2] + 0.002) - 0.0015  # just under the stays' rim (E1j2: it shows)
         lift = p.tongue_rise * smoothstep(0.7, 1.0, f)
+        hw = p.gap / 2 + 0.002 + (half - p.gap / 2 - 0.002) * smoothstep(u0, u0 - p.tongue_front[1], u)
         row = []
         for b in range(n_ac):
             g = -1 + 2 * b / (n_ac - 1)
-            row.append((u - p.tongue_lean * lift, g * half, base + lift + 0.004 * (1 - g * g)))
+            row.append((u - p.tongue_lean * lift, g * hw, base + lift + 0.004 * (1 - g * g)))
         rows.append(row)
     thick = p.tongue_thick
     top = [[sh.add((q[0], q[1], q[2])) for q in row] for row in rows]
@@ -916,8 +974,8 @@ def _stays(sh: Shoe, foot: Foot, p: Params, cols, rim_row: int, n: int, anchor: 
     _box(sh, _add(knot, (1, 0, 0), -0.004), _add(knot, (1, 0, 0), 0.004), (0, 1, 0), up, 0.008, 0.004, "lace", lbox)
     for sgn in (1, -1):
         loop = []
-        for s in range(5):
-            a = 2 * math.pi * s / 5
+        for s in range(p.bow_seg):
+            a = 2 * math.pi * s / p.bow_seg
             loop.append((knot[0] - 0.008 * math.sin(a) - 0.002, knot[1] + sgn * (0.022 * (1 - math.cos(a)) / 2 + 0.003),
                          knot[2] + 0.0015 + 0.004 * (1 - math.cos(a)) / 2))
         _tube(sh, loop, [up] * len(loop), lw * 0.9, lt, "lace", lbox, closed=True)

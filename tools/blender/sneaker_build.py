@@ -34,9 +34,13 @@ EDGE = (0.70, 0.71, 0.73)  # the outsole's grey bottom edge
 EDGE_TOP = (0.64, 0.64, 0.66)  # the rubber's top edge, where the canvas starts (E1j3: darker, the line reads)
 STITCH = (0.78, 0.75, 0.67)
 LACE = (0.99, 0.985, 0.975)  # E1j3: whiter than the greyer canvas
-EYELET = (0.11, 0.12, 0.15)  # dark metal: the eyelets read as dots on the canvas, as on the concept
+EYELET = (0.58, 0.60, 0.64)  # art #199 r12 K: cold steel grommets (the concept's grey rings): the rolled top
+                             # shades from EYELET_HI at its outer edge to this at the hole, the wall darker
+EYELET_HI = (0.80, 0.81, 0.84)
+EYELET_HOLE = (0.05, 0.05, 0.06)
 TREAD = (0.80, 0.78, 0.73)
-PAINT = ("CANVAS", "RUBBER", "STRIPE", "EDGE", "EDGE_TOP", "STITCH", "LACE", "EYELET", "TREAD")  # configure()'s keys
+PAINT = ("CANVAS", "RUBBER", "STRIPE", "EDGE", "EDGE_TOP", "STITCH", "LACE", "EYELET", "EYELET_HI", "EYELET_HOLE",
+         "TREAD")  # configure()'s keys
 STRIPE_MM = 3.4  # the stripe's height (E1j3: 2.4 -> 3.4, it reads at full-body distance)
 STRIPE_HI_MM = (6.0, 3.2)  # E1j2: the upper navy line under the rubber's top: its middle's depth, its height
 
@@ -230,6 +234,14 @@ def paint(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
         x, y, w, h = G.ATLAS[key]
         m = (u >= x) & (u < x + w) & (v >= y) & (v < y + h)
         rgb[m] = col
+        if key == "eyelet":  # r12 K: the grommet's bands (G.EYELET_V): wall, rolled top light to dark, the hole
+            f = (v - y) / h
+            t0, t1 = G.EYELET_V["top"]
+            k = np.clip((f - t0) / (t1 - t0), 0, 1)[..., None]
+            top = np.asarray(EYELET_HI, np.float32) * (1 - k) + np.asarray(EYELET, np.float32) * k
+            rgb[m & (f >= t0 - 0.05)] = top[m & (f >= t0 - 0.05)]
+            rgb[m & (f < t0 - 0.05)] = np.asarray(EYELET, np.float32) * 0.8
+            rgb[m & (f > t1 + 0.05)] = EYELET_HOLE
         if key == "tongue":
             hgt += np.where(m, 0.35 * np.sin(2 * np.pi * u / 0.0025) * np.sign(np.sin(2 * np.pi * v / 0.005)), 0)
         if key == "lace":
