@@ -125,6 +125,11 @@ class Params:
     # from one slot corner round the heel to the other (eased to nothing over roll_ease at its ends); 0: none
     roll_seg: int = 6  # the roll's sides
     roll_ease: float = 0.03
+    toe_fade: float = 0.0  # art #199 r12 R: > 0: the laces' allowance (prof_lace) under the trace's top fades out
+    # over this run (m) ahead of the throat, so the toe box rises to the trace's top (0: kept over the whole toe box,
+    # the old flat, low toe)
+    rim_z_smooth: int = 0  # r12 R: the collar rim's heights round the heel smoothed this many passes (the trace's
+    # steep heel end made them jump +-5 mm column to column: a ragged edge); the corner ramps' two columns kept
     quarter_step: float = 0.0  # r12 M: the quarters (behind the vamp's seam) stand out by this (m): the overlap's
     # step over the vamp, eased in over the first row and out under the rim
     seam_ridge: float = 0.0  # the vamp/quarter seam's column pushed out by this (m): a ridge line
@@ -535,6 +540,15 @@ def dist_to(poly: list[Pt2], q: Pt2) -> float:
     return best
 
 
+def lace_allow(p: Params, th: float, u: float) -> float:
+    """The laces' allowance under the trace's top at u in the toe box: prof_lace from the throat back 3 cm in; r12 R:
+    with toe_fade, out again over toe_fade ahead of the throat (the toe box has no laces over it)."""
+    k = smoothstep(th - 0.03, th, u)
+    if p.toe_fade > 0:
+        k *= 1 - smoothstep(th, th + p.toe_fade, u)
+    return p.prof_lace * k
+
+
 def dome_column(foot: Foot, p: Params, out: list[Pt2], b: Pt2, o: Pt2, zj: float, zo: float,
                 cap_arc: float) -> list[Pt3]:
     """r12 L: a toe box column's upper rows on the dome: the plan path b -> o lifted to the height field (the trace's
@@ -547,7 +561,7 @@ def dome_column(foot: Foot, p: Params, out: list[Pt2], b: Pt2, o: Pt2, zj: float
     for i in range(m + 1):
         k = i / m
         u, v = b[0] + (o[0] - b[0]) * k, b[1] + (o[1] - b[1]) * k
-        zt = max(zj + p.dome_min, prof_z(foot, p, "top", u) - p.prof_lace * smoothstep(th - 0.03, th, u))
+        zt = max(zj + p.dome_min, prof_z(foot, p, "top", u) - lace_allow(p, th, u))
         x = min(1.0, dist_to(out, (u, v)) / p.dome_r)
         g = (1 - (1 - x) ** p.dome_n) ** (1 / p.dome_n)
         pts.append([u, v, zj + (zt - zj) * g])
@@ -703,6 +717,14 @@ def rim_points(foot: Foot, p: Params, out: list[Pt2]) -> tuple[list[Pt2], list[f
             a, c = pts[i - 1], pts[(i + 1) % n]
             new[i] = (0.5 * pts[i][0] + 0.25 * (a[0] + c[0]), 0.5 * pts[i][1] + 0.25 * (a[1] + c[1]))
         pts = new
+    if p.rim_z_smooth > 0 and len(rear_cols) > 6:  # r12 R: the heel's rim heights, the corner ramps' ends kept
+        mid = rear_cols[2:-2]
+        for _ in range(p.rim_z_smooth):
+            new = list(zs)
+            for k, i in enumerate(rear_cols):
+                if i in mid:
+                    new[i] = 0.5 * zs[i] + 0.25 * (zs[rear_cols[k - 1]] + zs[rear_cols[k + 1]])
+            zs = new
     return pts, zs, {"lat": lat, "med": med, "slot_rear_u": round(rear, 4), "corner_z": round(corner, 4)}
 
 
