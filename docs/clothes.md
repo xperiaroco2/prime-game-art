@@ -1292,6 +1292,22 @@ A fresh critic's list on r12 m1 (judged from pictures only), each item checked a
   and moves them onto their middle line (`clothes_fit_geom.zip_targets`). The band's centre pleat and its ruffled
   lower edge stay (not fixed in r12 O).
 
+### The back band's groove and the panel's corner (art #199 r12 P)
+- **Hardware by its slot.** Gate 2 finds buckles and buttons by the spec's `[gate2.classify] hardware_material`
+  (see "Gate 2"): the round buttons (121 vertices) and buckles (128) passed the old 60-vertex limit, and a raised one
+  would take the pockets (110) too. On o3: buckle and buckle-button pieces panel -> hardware in the motion classes,
+  the side buttons panel -> hardware, the pockets stay panels.
+- **The band's centre pleat.** The dress stage built it: the band's two halves end on the ray through the centre back,
+  where the spine's groove took their last columns 13 mm in (the pleat, a pinched lower edge). `--band-bridge reach`
+  (dress) fits each back row of both halves together as r = c0 + c2 x^2 over reach..2 reach and lifts the points
+  inside reach out to it, never in (`clothes_shell.band_bridge`, `clothes_top.band_bridge`), so both halves' centre
+  columns land on one point and `--close-centre` welds them (o3 12 pairs, p3 13). The recipe's 0.014 lifts up to
+  14 mm. Per half fits (a first try) left the halves 3+ mm apart in y: unwelded, a white slit.
+- **The panel's corner.** `--pull-in` moves the back panel in y only; at its lower corners on the flanks the y move
+  closes no gap and slid them forward past the band's edge (o3's flap at corner_back_L; gone with the pull off).
+  `side_k` (`clothes_stiff_geom.side_scale`) multiplies each vertex's pull by |ny|^k, ny its normal's y share: the
+  recipe's `side_k=2` fades it on the flanks and keeps it facing the back.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
