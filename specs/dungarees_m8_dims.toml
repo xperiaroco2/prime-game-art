@@ -474,6 +474,27 @@ heel's collar 887 (12.9 cm). Canvas sRGB about 227, 219, 210 where lit (a warm o
 dark lines near-black, not navy. Width in front view about 75-80 px (16-17 cm); the build keeps the M8 foot's
 20.3 (narrower would cut through the foot)."""
 
+[shoe_profile]
+# art #199 r12 L: the concept's near shoe's side silhouette, traced on a x6 crop with a 10 px grid
+# (01_dungarees_concept_chameleon.png, 590-790 x 840-970), points [x, y] in the concept's px (y down). The shoe runs
+# toe (x 615.8) to heel (763.7): 147.9 px, 31.9 cm at 4.64 px/cm. `top` is the upper's silhouette from the toe's
+# front point over the toe cap, the vamp and the lacing (laces and tongue included) to the collar's front corner, the
+# collar's dip under the ankle and its rise to the heel tab, down the heel's back; `bottom` the outsole's bottom from
+# the toe to the heel; `sole` the rubber's top line (the dark line round the foxing and over the toe cap's foot).
+# The camera looks down about `elev_deg` (the bottom line's bulge: 5.8 px at the middle over a 46 px half-width), so
+# sneaker_profile.overlap projects the build the same way. sneaker_geom builds the upper's heights from these curves
+# (top less the lacing's allowance, the collar's rim, the toe box's dome; the rubber's line) when the recipe's
+# --sneaker names this file (`profile=specs/dungarees_m8_dims.toml`).
+elev_deg = 7.0
+top = [[615.8, 930.8], [617.5, 924.2], [621.7, 920.0], [631.7, 917.0], [640.0, 915.3], [651.7, 912.0],
+       [660.0, 909.2], [673.3, 902.5], [690.0, 893.7], [698.3, 888.7], [706.7, 884.0], [713.3, 881.3],
+       [716.7, 882.5], [723.3, 893.7], [730.0, 900.8], [736.7, 903.7], [745.0, 902.0], [753.3, 897.5],
+       [758.3, 895.8], [761.7, 897.5], [763.3, 906.7], [763.7, 923.3], [763.3, 940.0], [761.7, 942.5]]
+bottom = [[615.8, 930.8], [616.3, 935.0], [619.2, 940.0], [623.3, 942.5], [630.0, 945.0], [640.0, 946.7],
+          [656.7, 947.7], [673.3, 948.3], [690.0, 948.3], [706.7, 948.3], [723.3, 947.7], [740.0, 946.7],
+          [756.7, 944.7], [761.7, 942.5]]
+sole = [[619.2, 921.7], [640.0, 925.8], [656.7, 928.3], [683.3, 930.8], [723.3, 929.2], [761.7, 926.7]]
+
 # --- behaviour ------------------------------------------------------------------------------------------------
 [behaviour]
 bib = "rigid: one flat piece, straight across; never folds or wrinkles; moves with the straps' front ends (the buckles ride on it, slip under 3 mm)"

@@ -26,6 +26,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+import sneaker_profile as SP
+
 Pt2 = tuple[float, float]
 Pt3 = tuple[float, float, float]
 
@@ -104,6 +106,18 @@ class Params:
                                        # length: its corners no longer poke through the vamp's dome (white wedges)
     bow_seg: int = 9  # art #199 r12 K: the bow's loops' points (5 read as jagged pentagons)
     seam_back: float = 0.004  # E1j2: the vamp's seam with the quarters, this far behind the slot's front (m)
+    # art #199 r12 L: the form from the concept's traced side profile (sneaker_profile.load; None: the settings above)
+    profile: dict | None = None  # when set: the rubber's line, the lace line, the collar and the toe box's top follow
+                                 # its curves at this shoe's length (cap_top, throat_rise, heel_collar, side_collar,
+                                 # stay_cap no longer set them)
+    prof_lace: float = 0.009  # the lacing (laces, bow, tongue) over the stays' rim in the trace's top line (m)
+    prof_collar: float = 0.002  # the collar's rim under the trace's collar line (m)
+    prof_sole: float = 1.0  # the rubber's line x the trace's
+    dome_r: float = 0.028  # the toe box's dome (ahead of the throat): its shoulder's run in from the outline (m)
+    dome_n: float = 2.6  # the dome's section, a superellipse quarter (2: round; higher: fuller, boxier)
+    dome_min: float = 0.005  # the dome at least this over the rubber (the trace.s top meets the rubber at the tip)
+    seam_ridge: float = 0.0  # the vamp/quarter seam's column pushed out by this (m): a ridge line
+    front_lining: float = 1.0  # the lining's roll at the slot's front x this (0: straight down, short: no flap)
 
 
 @dataclass
@@ -438,6 +452,79 @@ def lace_line(front_z: float, corner_z: float, front_u: float, rear_u: float, u:
     return front_z + (corner_z - front_z) * t
 
 
+def span(foot: Foot, p: Params) -> tuple[float, float]:
+    """r12 L: the shoe's tip u and length (the outline's, plus the sole's wall at both ends), cached on p."""
+    c = getattr(p, "_span", None)
+    if c is None or c[0] is not foot:
+        out = outline(foot, p)
+        tip = max(q[0] for q in out) + p.sole_out
+        c = (foot, tip, tip - min(q[0] for q in out) + p.sole_out)
+        p._span = c
+    return c[1], c[2]
+
+
+def prof_z(foot: Foot, p: Params, chain: str, u: float) -> float:
+    """r12 L: the traced profile's chain ('top' or 'sole') height (m) over the outsole's bottom at u."""
+    tip, L = span(foot, p)
+    return SP.height(p.profile, chain, (tip - u) / L) * L
+
+
+def rim_prof_z(foot: Foot, p: Params, u: float) -> float:
+    """r12 L: the opening's rim height at u from the trace's top: under it by prof_lace along the stays (the laces,
+    the bow and the tongue fill the top line there), by prof_collar round the collar, eased over 3 cm behind the
+    slot's rear end."""
+    rear = slot_rear(foot, p)
+    allow = p.prof_collar + (p.prof_lace - p.prof_collar) * smoothstep(rear - 0.03, rear, u)
+    return prof_z(foot, p, "top", u) - allow
+
+
+def dist_to(poly: list[Pt2], q: Pt2) -> float:
+    """The plan distance from q to a closed polyline."""
+    best = 1e9
+    for i in range(len(poly)):
+        a, b = poly[i - 1], poly[i]
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((q[0] - a[0]) * ex + (q[1] - a[1]) * ey) / max(1e-12, ex * ex + ey * ey)))
+        best = min(best, math.hypot(q[0] - a[0] - ex * t, q[1] - a[1] - ey * t))
+    return best
+
+
+def dome_column(foot: Foot, p: Params, out: list[Pt2], b: Pt2, o: Pt2, zj: float, zo: float,
+                cap_arc: float) -> list[Pt3]:
+    """r12 L: a toe box column's upper rows on the dome: the plan path b -> o lifted to the height field (the trace's
+    top over the rubber's line zj, under the laces near the throat, shaped across by a superellipse quarter of run
+    dome_r in from the outline: a round shoulder, a flat crown, no ridge), its end eased onto the rim zo; the rows by
+    3D arc length, the first on the toe cap's edge where the cap reaches past it."""
+    th = throat_u(foot, p)
+    m = 60
+    pts = []
+    for i in range(m + 1):
+        k = i / m
+        u, v = b[0] + (o[0] - b[0]) * k, b[1] + (o[1] - b[1]) * k
+        zt = max(zj + p.dome_min, prof_z(foot, p, "top", u) - p.prof_lace * smoothstep(th - 0.03, th, u))
+        x = min(1.0, dist_to(out, (u, v)) / p.dome_r)
+        g = (1 - (1 - x) ** p.dome_n) ** (1 / p.dome_n)
+        pts.append([u, v, zj + (zt - zj) * g])
+    end = pts[-1][2]
+    for i, q in enumerate(pts):
+        q[2] += (zo - end) * (i / m) ** 2
+    acc = [0.0]
+    for i in range(1, m + 1):
+        acc.append(acc[-1] + math.dist(pts[i - 1], pts[i]))
+    n = p.upper_rows
+    tot = acc[-1]
+    if 0.1 * tot / n < cap_arc < tot * (1 - 1.5 / n):
+        targets = [cap_arc] + [cap_arc + (tot - cap_arc) * (j - 1) / (n - 1) for j in range(2, n + 1)]
+    else:
+        targets = [tot * j / n for j in range(1, n + 1)]
+    rows = []
+    for s_ in targets:
+        i = max(1, min(m, next((i for i in range(1, m + 1) if acc[i] >= s_ - 1e-12), m)))
+        t = (s_ - acc[i - 1]) / max(1e-12, acc[i] - acc[i - 1])
+        rows.append(tuple(pts[i - 1][c] + (pts[i][c] - pts[i - 1][c]) * t for c in range(3)))
+    return rows
+
+
 def stay_cap(foot: Foot, p: Params) -> float:
     return p.stay_cap * foot.ankle_z
 
@@ -446,6 +533,8 @@ def stay_z(foot: Foot, p: Params, u: float) -> float:
     """The stays' rim height at u (E1j): a straight lace line from throat_rise over the toe cap's top at the throat to
     the collar's front corners (the stays' cap plus instep_clear), as on a sneaker's last; the foot's own instep no
     longer lifts it (the dress removes the foot's skin under the collar's plane, so a low vamp cannot show it)."""
+    if p.profile:
+        return rim_prof_z(foot, p, u)
     corner = stay_cap(foot, p) + p.instep_clear
     return min(lace_line(p.cap_top + p.throat_rise, corner, throat_u(foot, p), slot_rear(foot, p), u), corner)
 
@@ -537,7 +626,7 @@ def rim_points(foot: Foot, p: Params, out: list[Pt2]) -> tuple[list[Pt2], list[f
     for j, i in enumerate(rear_cols):
         b = out[i]
         f = (b[0] - out[0][0]) / max(1e-6, rear - out[0][0])  # E1j3: from the heel's back (the rim curves down at once)
-        z = collar_z(foot, p, max(0.0, min(1.0, f)), corner)
+        z = rim_prof_z(foot, p, b[0]) if p.profile else collar_z(foot, p, max(0.0, min(1.0, f)), corner)
         sec = [(q[0], q[1]) for q in foot.section_pts if z - 0.008 < q[2] < z + 0.02 and q[0] <= rear + 0.005]
         q = None
         if len(sec) >= 3:
@@ -676,10 +765,14 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
                  (p.sole_out + bh, (b0 + b1) / 2), (p.sole_out, b1), (p.sole_out, None), (p.sole_out - p.cap_step, None)]
 
     def cap_z(u: float) -> float:
+        if p.profile:  # r12 L: the rubber's line from the trace (over the bottom; the toe spring added below)
+            return prof_z(foot, p, "sole", u) * p.prof_sole
         return p.sole_top + (p.cap_top - p.sole_top) * smoothstep(tip_u - p.cap_reach, tip_u - 0.008, u)
 
     cols = []  # per column the ring points (u, v, z), bottom to the lining's end
     half_w = max(abs(q[1]) for q in out)
+    th_u = throat_u(foot, p)
+    seam_set = {round(cf) % n for cf in seam_cols(out, th_u - p.seam_back)} if p.seam_ridge else set()
     for c in range(n):
         b = out[c]
         nb = (sole_n[c][0] - b[0], sole_n[c][1] - b[1])
@@ -692,14 +785,21 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
             zz = zt if z is None else z + lift
             if z is None and d < p.sole_out:
                 zz = zt + p.cap_step * 0.6
+            if z is None and p.profile:
+                zz += lift
             ring.append((b[0] + nb[0] * d, b[1] + nb[1] * d, zz))
         zj = ring[-1][2]
         o = o_pts[c]
         cw, cd = column_shape(b[0], foot, p)
         cf = column_full(b[0], foot, p)
-        ks = row_ks(b, o, zj, o_z[c], p, toe_cap_arc(b[0], b[1], tip_u, half_w, p.toe_cap), cw, cd, cf)
+        arc = toe_cap_arc(b[0], b[1], tip_u, half_w, p.toe_cap)
+        ks = row_ks(b, o, zj, o_z[c], p, arc, cw, cd, cf)
+        wd = smoothstep(th_u - 0.04, th_u - 0.01, b[0]) if p.profile else 0.0
+        dome_q = dome_column(foot, p, out, b, o, zj, o_z[c], arc) if wd > 0 else None
         for j in range(1, p.upper_rows + 1):
             q = _ring_point(b, o, zj, o_z[c], ks[j - 1], p, cw, cd, cf)
+            if dome_q:  # r12 L: the toe box's dome, eased in over the 3 cm before the throat
+                q = tuple(q[k] + (dome_q[j - 1][k] - q[k]) * wd for k in range(3))
             if j == 1 and ks[0] != 1 / p.upper_rows:  # E1j2: the rubber toe cap's edge stands proud
                 lip = p.cap_lip * smoothstep(0.1, 0.5, ks[0] * p.upper_rows)
                 q = (q[0] + nb[0] * lip, q[1] + nb[1] * lip, q[2])
@@ -707,11 +807,16 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
                 # the collar only; the stays stay flat, a crisp edge at the laces)
                 pad = p.pad * (1 - smoothstep(rear_u - 0.025, rear_u, o[0]))
                 q = (q[0] + nb[0] * pad, q[1] + nb[1] * pad, q[2])
+            if c in seam_set and 2 <= j < p.upper_rows - 1:  # r12 L: the vamp/quarter seam's ridge
+                q = (q[0] + nb[0] * p.seam_ridge, q[1] + nb[1] * p.seam_ridge, q[2])
             ring.append(q)
-        # the roll over the rim and the lining, in toward the opening's middle
+        # the roll over the rim and the lining, in toward the opening's middle; r12 L: at the slot's front (round its
+        # end) x front_lining, shorter: no flap over the tongue
         inx, iny = _norm(o[0] - b[0], o[1] - b[1])
-        ring.append((o[0] + inx * p.lining[0] * 0.5, o[1] + iny * p.lining[0] * 0.5, o_z[c] + 0.0005))
-        ring.append((o[0] + inx * p.lining[0], o[1] + iny * p.lining[0], o_z[c] - p.lining[1]))
+        wf = smoothstep(th_u - p.gap / 2 - 0.004, th_u - p.gap / 4, o[0])
+        li, ld = p.lining[0] * (1 - wf * (1 - p.front_lining)), p.lining[1] * (1 - 0.6 * wf * (1 - p.front_lining))
+        ring.append((o[0] + inx * li * 0.5, o[1] + iny * li * 0.5, o_z[c] + 0.0005))
+        ring.append((o[0] + inx * li, o[1] + iny * li, o_z[c] - ld))
         cols.append(ring)
     rows = len(cols[0])
     join_row = len(sole_rows) - 1
