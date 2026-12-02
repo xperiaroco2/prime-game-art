@@ -712,8 +712,8 @@ def _eyelets(m: _Mesh, p, spots: list[dict]) -> None:
 
 
 def _ribbon(m: _Mesh, path: list[Pt3], ups: list[Pt3], w: float, t: float, zone: str = "lace",
-            closed: bool = False) -> None:
-    """A flat strip (w wide, t thick) along path, its flat side facing ups."""
+            closed: bool = False, ends: bool = True) -> None:
+    """A flat strip (w wide, t thick) along path, its flat side facing ups; ends: its open ends closed."""
     n = len(path)
     rows = []
     for i in range(n):
@@ -734,7 +734,7 @@ def _ribbon(m: _Mesh, path: list[Pt3], ups: list[Pt3], w: float, t: float, zone:
             mid = tuple(sum(m.sh.verts[i][j] for i in qd) / 4 for j in range(3))
             cc = _lerp(path[a], path[b], 0.5)
             m.poly(qd, (box_uv(zone, 0.2 + 0.6 * (k % 2), 0.5),) * 4, "lace", _sub(mid, cc))
-    if not closed:
+    if not closed and ends:
         for r, sgn in ((rows[0], -1.0), (rows[-1], 1.0)):
             d = _unit(_sub(path[-1], path[-2])) if sgn > 0 else _unit(_sub(path[0], path[1]))
             m.poly((r[0], r[1], r[2], r[3]), (box_uv(zone, 0.5, 0.5),) * 4, "lace", d)
@@ -753,14 +753,14 @@ def _laces(m: _Mesh, foot, p, spots: list[dict]) -> dict:
     def bar(a, b, over: float):
         A, B = lift(a), lift(b)
         path, ups = [], []
-        for i in range(5):
-            f = i / 4
+        for i in range(4):  # the ends sit in the eyelets' holes (not closed)
+            f = i / 3
             q = _lerp(A, B, f)
             arch = 4 * f * (1 - f) * (p.lace_arch + over)
             path.append((q[0], q[1], q[2] + arch))
             ups.append(_unit(_lerp(a["n"], b["n"], f) if 0 < f < 1 else (a["n"] if f == 0 else b["n"]))
                        if False else _unit(_add(_lerp(a["n"], b["n"], f), (0.0, 0.0, 1.0), 2.0)))
-        _ribbon(m, path, ups, w, t)
+        _ribbon(m, path, ups, w, t, ends=False)
     bars = 0
     bar(lat[0], med[0], 0.0)
     bars += 1
