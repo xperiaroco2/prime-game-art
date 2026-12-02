@@ -1765,16 +1765,19 @@ def resize_buttons(gar, hw: int, span, to: float, band_to: float | None = None) 
 
 
 def centre_pairs(pts: list[tuple[float, float, float]], vertical: list[bool], xmax: float, zr: tuple[float, float],
-                 dz: float = 0.0015, dy: float = 0.003) -> list[tuple[int, int]]:
+                 dz: float = 0.0015, dy: float = 0.003, labels: list | None = None) -> list[tuple[int, int]]:
     """art #199 r12 N: the open centre seam's mirrored vertex pairs (index pairs into pts): one each side of x = 0
     within xmax, z in zr, the other's mirror within dz in z and dy in y and |x| sums under 2 mm, both with a boundary
     edge more vertical than across (the slit's sides, not the band's top edge), each vertex in one pair (nearest
-    first)."""
+    first). labels (r12 P): each point's part; a pair only within one part (p4's bridged band's lower edge met the
+    legs' top at the centre back, and the weld made band and legs one piece: Gate 2 lost the separate band)."""
     side = [i for i, p in enumerate(pts) if abs(p[0]) < xmax and zr[0] < p[2] < zr[1] and vertical[i]]
     cand = []
     for i in side:
         for j in side:
             a, b = pts[i], pts[j]
+            if labels is not None and labels[i] != labels[j]:
+                continue
             if a[0] < 0 <= b[0] and abs(a[2] - b[2]) < dz and abs(a[1] - b[1]) < dy and abs(a[0] + b[0]) < 0.002:
                 cand.append((math.dist(a, b), i, j))
     used, out = set(), []
@@ -1806,7 +1809,14 @@ def close_centre(gar, ti: int, xmax: float, zr: tuple[float, float]) -> dict:
                     return True
         return False
 
-    pairs = centre_pairs(pts, [vert(v) for v in op], xmax, zr)
+    bm.faces.ensure_lookup_table()
+    isl = islands(bm, ti)
+    part = {}
+    for c, k in zip(isl, classify(isl, mw)):
+        for f in c:
+            for v in f.verts:
+                part[v.index] = k
+    pairs = centre_pairs(pts, [vert(v) for v in op], xmax, zr, labels=[part.get(v.index, "") for v in op])
     for i, j in pairs:
         m = (Vector(pts[i]) + Vector(pts[j])) / 2
         m.x = 0.0
