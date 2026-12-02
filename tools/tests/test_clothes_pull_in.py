@@ -80,6 +80,12 @@ class SideScaleTest(unittest.TestCase):
         self.assertAlmostEqual(S.side_scale(0.05, 2.0), 0.0025)
         self.assertEqual(S.side_scale(0.0, 0.0), 1.0)
         self.assertEqual(S.PULL_IN["side_k"], 2.0)   # r12 P: the M8 recipe runs --pull-in on its defaults
+        # r12 Q: the ramp (side_lo, side_hi) replaces the power: the back's curved middle keeps its whole pull
+        self.assertEqual(S.side_scale(0.9, 2.0, 0.3, 0.7), 1.0)
+        self.assertEqual(S.side_scale(-0.2, 2.0, 0.3, 0.7), 0.0)
+        self.assertAlmostEqual(S.side_scale(0.5, 2.0, 0.3, 0.7), 0.5)
+        self.assertAlmostEqual(S.side_scale(0.9, 2.0, 0.0, 0.0), 0.81)    # hi <= lo: the power
+        self.assertEqual((S.PULL_IN["side_lo"], S.PULL_IN["side_hi"]), (0.3, 0.7))   # r12 Q: the recipe's
 
 if __name__ == "__main__":
     unittest.main()
