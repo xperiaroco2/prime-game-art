@@ -637,6 +637,29 @@ def band_widen(xs: list[float], nxs: list[float], half_w: float, iters: int = 40
     return [x * (1 + hi * abs(n)) for x, n in zip(xs, nxs)]
 
 
+def band_bridge(xs: list[float], rs: list[float], reach: float) -> list[float]:
+    """art #199 r12 P: one waistband row's points near the centre line (|x| under reach, m) lifted out over the
+    body's groove there (the spine's valley at the back: the band's two halves ended 13 mm in at x = 0, a vertical
+    pleat with a pinched lower edge). rs: each point's distance from the waist's axis; the points at reach..2 reach
+    fit r = c0 + c2 x^2 (least squares; the row's cross-section, symmetric about the centre line), and a point
+    inside reach takes max(r, the fit): only out, never in. Fewer than two points to fit, or reach 0: unchanged."""
+    if reach <= 0:
+        return list(rs)
+    fit = [(x * x, r) for x, r in zip(xs, rs) if reach <= abs(x) <= 2 * reach]
+    if len(fit) < 2:
+        return list(rs)
+    n = len(fit)
+    su, sr = sum(u for u, _ in fit), sum(r for _, r in fit)
+    suu, sur = sum(u * u for u, _ in fit), sum(u * r for u, r in fit)
+    det = n * suu - su * su
+    if abs(det) < 1e-18:
+        c0, c2 = sr / n, 0.0
+    else:
+        c2 = (n * sur - su * sr) / det
+        c0 = (sr - c2 * su) / n
+    return [max(r, c0 + c2 * x * x) if abs(x) < reach else r for x, r in zip(xs, rs)]
+
+
 def shirt_texel(r: float, g: float, b: float, lum: float = 0.55, sat: float = 0.3) -> bool:
     """Whether a garment texel (stored sRGB) is the shirt Meshy baked into the denim (C1j: the white wedges at the
     panels' edges): light (luminance over lum) and grey (saturation under sat), not denim, not orange stitching."""

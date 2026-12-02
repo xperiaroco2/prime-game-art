@@ -1333,6 +1333,7 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
     bronze = next((i for i, m in enumerate(gar.data.materials) if m and m.name.startswith("buckle_bronze")), None)
     rep: dict = {"height_m": band_h, "lap_m": lap, "top_offset_mm": round(1000 * top_off, 1)}
     tris = 0
+    halves = []  # per side: its vertices and grid, for the bridge over the centre back (r12 P)
     for sgn in (1, -1):
         cols = []  # per station: (angle, [(body point, normal) per lat], whether it runs under a panel)
         steps = int(round(180 / args.band_step))
@@ -1394,6 +1395,7 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
                 for k, x in zip(ks, xs):
                     grid[k * nl + j] = Vector((sgn * x, grid[k * nl + j].y, grid[k * nl + j].z))
         verts = []
+        halves.append((verts, grid))
         for q in grid:
             v = bm.verts.new(inv @ q)
             near = [(low_vs[i], dd) for _c, i, dd in kd.find_n(q, 4)]
@@ -1456,9 +1458,34 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
                 tris += sum(len(f) - 2 for f in fs)
                 side["button"] = [round(x, 3) for x in c]
         rep["left" if sgn > 0 else "right"] = side
+    if getattr(args, "band_bridge", 0.0) > 0 and len(halves) == 2:
+        rep["bridge_mm"] = band_bridge(halves, nl, args.band_bridge, args.band_axis_y, inv)
     rep["tris"] = tris
     say("waistband", rep)
     return rep
+
+
+def band_bridge(halves, nl: int, reach: float, ay: float, inv) -> float:
+    """r12 P (--band-bridge reach): the band's back rows bridge the spine's groove at the centre line: per row both
+    halves' back points (y over the waist's axis ay) in one fit (H.band_bridge: the points within reach lifted out
+    to the row's curve, never in), so the two halves' centre columns land on one point for --close-centre's weld.
+    Each point moves along its ray from the axis; returns the largest move (mm)."""
+    most = 0.0
+    for j in range(nl):
+        pts = [(verts, grid, k) for verts, grid in halves for k in range(len(grid) // nl)
+               if grid[k * nl + j].y > ay]
+        qs = [grid[k * nl + j] for _v, grid, k in pts]
+        rs = H.band_bridge([q.x for q in qs], [math.hypot(q.x, q.y - ay) for q in qs], reach)
+        for (verts, grid, k), q, r in zip(pts, qs, rs):
+            d = Vector((q.x, q.y - ay, 0.0))
+            if d.length < 1e-9 or r - d.length < 1e-7:
+                continue
+            d = d.normalized() * r
+            new = Vector((d.x, ay + d.y, q.z))
+            most = max(most, (new - q).length)
+            grid[k * nl + j] = new
+            verts[k * nl + j].co = inv @ new
+    return round(1000 * most, 1)
 
 
 def late_islands(gar, args) -> dict:

@@ -320,6 +320,9 @@ def main() -> int:
     ap.add_argument("--band-over", type=float, default=0.03,
                     help="the band's ends run this far under the bib's and the back panel's edges (m)")
     ap.add_argument("--band-step", type=float, default=3.0, help="degrees between the band's stations")
+    ap.add_argument("--band-bridge", type=float, default=0.0,
+                    help="r12 P: the band's back rows bridge the spine's groove within this far of the centre line, "
+                         "lifted out to the row's fitted curve, never in (m; clothes_shell.band_bridge; 0: off)")
     ap.add_argument("--seat-wrap", type=float, default=0.24,
                     help="E1f: the cloth over the seat, from under the waist down this far, re-laid on the body "
                          "(clothes_top.seat_wrap; 0: off)")
