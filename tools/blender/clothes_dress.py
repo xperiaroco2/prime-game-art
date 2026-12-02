@@ -381,7 +381,8 @@ def main() -> int:
     ap.add_argument("--shell-ao-dist", type=float, default=0.06)
     ap.add_argument("--shell-ao-samples", type=int, default=24)
     ap.add_argument("--stripe", default="0.032,0.5",
-                    help="the stripes' period (m) and navy share (the chameleon's; the axolotl's 0.026,0.5)")
+                    help="the stripes' period (m) and navy share (the chameleon's; the axolotl's 0.026,0.5)[, the sleeves' "
+                         "own period (m)]")
     ap.add_argument("--planes", choices=("fixed", "bones"), default="fixed",
                     help="bones: the cuff, seam, arm, neck, waist, bib and back planes from the character's own bones "
                          "(clothes_shell.body_planes; E1b, D3's bodies), over the flags below; fixed: the flags")
@@ -466,6 +467,9 @@ def main() -> int:
     ap.add_argument("--buckle-size", default="0.004,0.011,0.004,0.0035",
                     help="the ring's margin past the strap, half length, bar width, height; m")
     ap.add_argument("--button-size", default="0.0065,0.003,0.001", help="the button's radius, height, dome (m)")
+    ap.add_argument("--hw-round", default="",
+                    help="art #199 r12 N: SEG,RINGS,SEC,PER: round buttons (sides, dome rings) and the buckle as a "
+                         "steel wire (section points, points a corner); '': the old faceted pieces")
     ap.add_argument("--strap-front", type=float, default=0.09,
                     help="the Meshy bib under this much of each strap's front goes (m)")
     ap.add_argument("--stitch-colour", default="0.78,0.48,0.22", help="the straps' stitching, the sketch's orange (sRGB)")

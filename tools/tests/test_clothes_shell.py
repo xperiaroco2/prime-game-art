@@ -143,6 +143,45 @@ class Finish(unittest.TestCase):
         self.assertAlmostEqual(vs[-1][1], -0.004)
         self.assertEqual(sum(len(f) - 2 for f in fs), 30)
 
+    def test_button_round_dome(self):  # art #199 r12 N: more sides and a round cap, the top still at z1 + dome
+        t, s, n = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
+        vs, fs = H.button((0.0, 0.0, 0.0), t, s, n, 0.0065, 0.0005, 0.002, 0.0028, 24, 3)
+        self.assertEqual((len(vs), len(fs)), (24 * 5 + 1, 24 * 5))
+        self.assertAlmostEqual(min(v[1] for v in vs), -0.0048)
+        # each ring of the cap lies on the quarter ellipse (radius 0.85 r, height dome) over z1
+        for k in range(2, 5):
+            ring = vs[k * 24:(k + 1) * 24]
+            rr, z = math.hypot(ring[0][0], ring[0][2]), -ring[0][1] - 0.002
+            self.assertAlmostEqual((rr / (0.85 * 0.0065)) ** 2 + (z / 0.0028) ** 2, 1.0)
+        edges = {}
+        for f in fs:
+            for a, b in zip(f, f[1:] + f[:1]):
+                edges[frozenset((a, b))] = edges.get(frozenset((a, b)), 0) + 1
+        self.assertEqual(sorted(set(edges.values())), [1, 2])  # open only underneath
+        self.assertEqual(sum(1 for c in edges.values() if c == 1), 24)
+
+    def test_round_rect_corners(self):
+        pts = H.round_rect(0.02, 0.01, 0.002, 4)
+        self.assertEqual(len(pts), 16)
+        self.assertAlmostEqual(max(p[0] for p in pts), 0.02)
+        self.assertAlmostEqual(max(p[1] for p in pts), 0.01)
+        self.assertAlmostEqual(min(p[0] for p in pts), -0.02)
+
+    def test_buckle_wire_closed_tube(self):  # art #199 r12 N: the slider a round steel wire
+        t, s, n = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
+        vs, qs = H.buckle_wire((0.1, -0.05, 1.16), t, s, n, 0.0215, 0.011, 0.0035, 0.0005, 0.0035, 8, 4)
+        self.assertEqual((len(vs), len(qs)), (8 * 16, 8 * 16))
+        xs = [v[0] for v in vs]
+        self.assertAlmostEqual(max(xs) - min(xs), 0.043)
+        ys = [v[1] for v in vs]
+        self.assertAlmostEqual(min(ys), -0.05 - 0.0035)
+        self.assertAlmostEqual(max(ys), -0.05 - 0.0005)
+        edges = {}
+        for q in qs:
+            for a, b in zip(q, q[1:] + q[:1]):
+                edges[frozenset((a, b))] = edges.get(frozenset((a, b)), 0) + 1
+        self.assertEqual(set(edges.values()), {2})  # closed: each edge in two quads
+
 
 
 class Openings(unittest.TestCase):

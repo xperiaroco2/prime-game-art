@@ -132,10 +132,13 @@ def free_rect(used: np.ndarray, pw: int, ph: int, margin: int):
     return int(r), int(c)
 
 
-def stripe_image(navy, white, period, duty, per_m, islands: dict, v0: dict, size: tuple[int, int]) -> np.ndarray:
+def stripe_image(navy, white, period, duty, per_m, islands: dict, v0: dict, size: tuple[int, int],
+                 arm_period: float | None = None) -> np.ndarray:
     """The shell top's albedo (linear, h x w x 3): white, and per island (name: u0, width) rows of navy and white
     from its edge (v0[name]), per_m UV units per metre in v (clothes_shell.stripe_cover per row); the torso's columns
-    reach 0.8 % before it and 2 % past it, an arm's 0.5 and 0.8 %, so the island's margin keeps its stripes."""
+    reach 0.8 % before it and 2 % past it, an arm's 0.5 and 0.8 %, so the island's margin keeps its stripes.
+    arm_period: the sleeves' own period (m; None: period), art #199 r12 N: the concept's sleeves 14-17 px a period
+    against its chest's 10-11 under the collar."""
     import clothes_shell as H
     w, h = size
     lin_n, lin_w = to_linear(np.asarray(navy)), to_linear(np.asarray(white))
@@ -148,7 +151,8 @@ def stripe_image(navy, white, period, duty, per_m, islands: dict, v0: dict, size
         sel = (cols >= lo) & (cols < hi)
         for r in range(h):
             d0, d1 = (r / h - v0[name]) / per_m, ((r + 1) / h - v0[name]) / per_m
-            c = H.stripe_cover(d0, d1, period, duty) if d1 > 0 else 0.0
+            pr = period if name == H.TORSO or not arm_period else arm_period
+            c = H.stripe_cover(d0, d1, pr, duty) if d1 > 0 else 0.0
             out[r, sel] = c * lin_n + (1 - c) * lin_w
     return out
 
