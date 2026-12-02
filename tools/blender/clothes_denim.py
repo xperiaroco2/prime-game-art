@@ -1826,10 +1826,32 @@ def close_centre(gar, ti: int, xmax: float, zr: tuple[float, float]) -> dict:
     if vs:
         bmesh.ops.remove_doubles(bm, verts=vs, dist=1e-5)
     welded = before - len(bm.verts)
+    wire = drop_wire(bm, [mi @ Vector(pts[k]) for p in pairs for k in p], 0.01)
     bm.to_mesh(me)
     bm.free()
     me.update()
-    return {"pairs": len(pairs), "welded": welded}
+    return {"pairs": len(pairs), "welded": welded, "wire_dropped": wire}
+
+
+def drop_wire(bm, near: list, reach: float) -> int:
+    """art #199 r12 Q: a pair welded across a thin triangle collapses it, and remove_doubles keeps its other edge as a
+    wire with no face (p5's two loose vertices at the front centre, z 1.025, which the gate's motion classes counted as
+    1-vertex hardware pieces). The wire edges within `reach` (local units) of a welded point are deleted, then the
+    vertices left with no edge; the count of vertices dropped."""
+    if not near:
+        return 0
+    kd = KDTree(len(near))
+    for i, p in enumerate(near):
+        kd.insert(p, i)
+    kd.balance()
+    wire = [e for e in bm.edges if not e.link_faces and any(kd.find(v.co)[2] <= reach for v in e.verts)]
+    ends = {v for e in wire for v in e.verts}
+    if wire:
+        bmesh.ops.delete(bm, geom=wire, context="EDGES")
+    lone = [v for v in ends if v.is_valid and not v.link_edges]
+    if lone:
+        bmesh.ops.delete(bm, geom=lone, context="VERTS")
+    return sum(not v.is_valid for v in ends)
 
 
 def zip_back(gar, ti: int, xmax: float, zr: tuple[float, float]) -> dict:
