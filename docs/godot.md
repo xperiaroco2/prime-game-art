@@ -289,6 +289,12 @@ filter and the key's angular distance 0; the light's shadow blur stays 1.0), `sh
 dark in the gaps between curled fingers in the close-ups is the High look's soft shadows (`SHADOW_QUALITY_SOFT_ULTRA`
 with an angular distance of 1.5: their sampling noise in the narrow penumbras), not the mesh: the same Crouch_Fwd
 frame of the chameleon shows it with SSAO off and loses it with soft shadows off.
+`--diag A,B` (art #199 r12 U) turns parts of the picture off to find what draws an artefact, never for a review
+picture: `noshadow` (every light's shadow), `nossao`, `nonormal` (every material's normal map), `aniso` (anisotropic
+texture filtering), `nomip` (no mipmaps), `hide=NAME` (the meshes whose node name holds NAME), `shadow_opacity=X` and
+`light_size=DEG` (every shadowed directional light's shadow opacity and angular size). One run per switch beside a
+run without, the same `--closeups` and `--closeup-time`: the M8 dungarees' black leg smears went with `noshadow` and
+with `hide=chameleon_char` and stayed with the others, so they were the hand's cast shadow (docs/clothes.md).
 
 **Measured** on whole frames (2026-10-03, every clip of m1_rex and w1_ivy, 62 joints and 124 axis points): Godot and
 Blender agree within 0.017 mm everywhere. Before the optimizer was turned off they differed by up to 16.7 mm (m1_rex
