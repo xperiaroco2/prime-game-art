@@ -56,6 +56,9 @@ class Params:
     toe_spring: float = 0.007  # the sole's front lifted off the floor at the tip (m)
     taper: float = 0.34  # E1j: the toe narrower than the ball (a sneaker's last, not a round clog): v x (1 - taper) at the tip
     slim: float = 0.80  # E1j2: the last's width x the foot's (the dress shrinks the kept skin inside the shoe)
+    last_k: float = 0.0  # art #199 r12 M: > 0: the plan by `last` (each slice about its own middle x this, ahead of
+    # the ankle; the width the concept's, the foot inside narrowed by the dress) in place of `slim`
+    straight: float = 0.0  # r12 M: with last_k, the forefoot's slice middles this share onto the axis v = 0
     heel_slim: float = 0.82  # E1j3: the width at the heel's back x the foot's, easing to 1 at the ankle: a round heel
     heel_wall: float = 0.5  # E1j3: the wall exponent round the heel (under `wall`: the walls lean in from low, a cup)
     dome: float = 0.012  # E1j3: the toe box's rows raised by up to this (m) between the toe cap and the throat: a dome
@@ -115,7 +118,15 @@ class Params:
     prof_sole: float = 1.0  # the rubber's line x the trace's
     dome_r: float = 0.028  # the toe box's dome (ahead of the throat): its shoulder's run in from the outline (m)
     dome_n: float = 2.6  # the dome's section, a superellipse quarter (2: round; higher: fuller, boxier)
+    nose: float = 0.0  # art #199 r12 M: the rubber's line at least this under the trace's top (m; at the tip the
+    # trace's sole line climbs to its top: the toe box's rows squeezed into folds there)
     dome_min: float = 0.005  # the dome at least this over the rubber (the trace.s top meets the rubber at the tip)
+    roll_r: float = 0.0  # art #199 r12 M: the collar's padded roll, a round tube of this radius (m) along the rim
+    # from one slot corner round the heel to the other (eased to nothing over roll_ease at its ends); 0: none
+    roll_seg: int = 6  # the roll's sides
+    roll_ease: float = 0.03
+    quarter_step: float = 0.0  # r12 M: the quarters (behind the vamp's seam) stand out by this (m): the overlap's
+    # step over the vamp, eased in over the first row and out under the rim
     seam_ridge: float = 0.0  # the vamp/quarter seam's column pushed out by this (m): a ridge line
     front_lining: float = 1.0  # the lining's roll at the slot's front x this (0: straight down, short: no flap)
 
@@ -346,7 +357,10 @@ def outline(foot: Foot, p: Params) -> list[Pt2]:
     if p.toe_len != 1.0:
         h = [((foot.ball_u + (u - foot.ball_u) * p.toe_len) if u > foot.ball_u else u, v) for u, v in h]
     h = taper(h, foot.ball_u, p.taper)
-    h = slim(h, p.slim, foot.ankle_u, foot.ball_u, heel=p.heel_slim)
+    if p.last_k > 0:  # r12 M: the true slice middles, a straight last
+        h = last(h, p.last_k, foot.ankle_u, foot.ball_u, heel=p.heel_slim, straight=p.straight)
+    else:
+        h = slim(h, p.slim, foot.ankle_u, foot.ball_u, heel=p.heel_slim)
     if p.toe_round > 0:
         h = round_toe(h, p.toe_round, p.toe_round_n, foot.ball_u)
     c = densify(offset(h, p.clear), 0.004)
@@ -386,6 +400,38 @@ def taper(pts: list[Pt2], ball_u: float, k: float) -> list[Pt2]:
     tip = max(q[0] for q in pts)
     span = max(1e-6, tip - ball_u)
     return [(u, v * (1 - k * max(0.0, (u - ball_u) / span) ** 1.5)) for u, v in pts]
+
+
+def slice_v(poly: list[Pt2], u: float) -> tuple[float, float] | None:
+    """art #199 r12 M: a closed polygon's v extent on the line at u (its edges' crossings), None off it."""
+    cr = []
+    for i in range(len(poly)):
+        a, b = poly[i - 1], poly[i]
+        if (a[0] - u) * (b[0] - u) <= 0 and a[0] != b[0]:
+            cr.append(a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]))
+    return (min(cr), max(cr)) if len(cr) >= 2 else None
+
+
+def last(poly: list[Pt2], k: float, u0: float, u1: float, heel: float = 1.0, straight: float = 0.0) -> list[Pt2]:
+    """art #199 r12 M: a sneaker's last from the foot's convex plan (a closed polygon): per u, its slice (slice_v)
+    scaled about the slice's own middle by k, eased from 1 at u0 (the ankle: the collar keeps the leg's room) to k
+    at u1 (the ball) and on, and behind u0 from 1 to heel at the back (slim's rule; slim's middle came from the
+    points within 1 cm, on a hull's sparse points mostly the point itself: a no-op). straight: ahead of u0 the slices'
+    middles pulled by this share toward the frame's axis v = 0 (the Foot to Toes line, where the slot and the
+    laces run; eased in to u1): the lacing down the vamp's middle, not on the medial edge of the foot's lateral
+    splay. The foot inside is narrowed by the dress (its skin through the walls and under the top is cut)."""
+    back, tip = min(q[0] for q in poly), max(q[0] for q in poly)
+    out = []
+    for u, v in poly:
+        s = slice_v(poly, min(max(u, back + 1e-6), tip - 1e-6))
+        mid = 0.5 * sum(s) if s else v
+        w = 1.0 if u1 <= u0 else smoothstep(u0, u1, u)
+        kk = 1 - (1 - k) * w
+        if heel < 1.0 and u < u0 and u0 > back:
+            kk *= heel + (1 - heel) * smoothstep(back, u0, u)
+        mid2 = mid - straight * w * mid
+        out.append((u, mid2 + (v - mid) * kk))
+    return hull(out)
 
 
 def slim(pts: list[Pt2], k: float, u0: float = -1.0, u1: float = -1.0, heel: float = 1.0) -> list[Pt2]:
@@ -766,13 +812,17 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
 
     def cap_z(u: float) -> float:
         if p.profile:  # r12 L: the rubber's line from the trace (over the bottom; the toe spring added below)
-            return prof_z(foot, p, "sole", u) * p.prof_sole
+            z = prof_z(foot, p, "sole", u) * p.prof_sole
+            if p.nose > 0:  # r12 M: at the tip at least nose under the trace's top (the toe cap rounds over it)
+                z = min(z, prof_z(foot, p, "top", u) - p.nose)
+            return z
         return p.sole_top + (p.cap_top - p.sole_top) * smoothstep(tip_u - p.cap_reach, tip_u - 0.008, u)
 
     cols = []  # per column the ring points (u, v, z), bottom to the lining's end
     half_w = max(abs(q[1]) for q in out)
     th_u = throat_u(foot, p)
     seam_set = {round(cf) % n for cf in seam_cols(out, th_u - p.seam_back)} if p.seam_ridge else set()
+    seam_u = th_u - p.seam_back
     for c in range(n):
         b = out[c]
         nb = (sole_n[c][0] - b[0], sole_n[c][1] - b[1])
@@ -807,6 +857,9 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
                 # the collar only; the stays stay flat, a crisp edge at the laces)
                 pad = p.pad * (1 - smoothstep(rear_u - 0.025, rear_u, o[0]))
                 q = (q[0] + nb[0] * pad, q[1] + nb[1] * pad, q[2])
+            if p.quarter_step and j < p.upper_rows:  # r12 M: the quarter over the vamp, a step at the seam
+                st = p.quarter_step * (1 - smoothstep(seam_u - 0.004, seam_u + 0.004, b[0])) * min(1.0, j / 1.5)
+                q = (q[0] + nb[0] * st, q[1] + nb[1] * st, q[2])
             if c in seam_set and 2 <= j < p.upper_rows - 1:  # r12 L: the vamp/quarter seam's ridge
                 q = (q[0] + nb[0] * p.seam_ridge, q[1] + nb[1] * p.seam_ridge, q[2])
             ring.append(q)
@@ -881,8 +934,49 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
                     "outline_width_m": round(vmax - vmin, 4), "rim_z_min_max": [round(min(o_z), 4), round(max(o_z), 4)],
                     "slot": o_anchor,
                     "uv_scale_per_m": round(scale, 3)})
+    if p.roll_r > 0:
+        lat_, med_ = o_anchor["lat"], o_anchor["med"]
+        path_cols = list(range(lat_, -1, -1)) + list(range(n - 1, med_ - 1, -1))
+        _roll(sh, [cols[c] for c in path_cols], rim_row, rear_u, p)
     _stays(sh, foot, p, cols, rim_row, n, o_anchor)
     return sh
+
+
+def roll_radius(u: float, rear: float, r: float, ease: float) -> float:
+    """art #199 r12 M: the collar roll's radius at u: r round the heel, easing to 0 at the slot's rear end."""
+    return r * (1 - smoothstep(rear - ease, rear, u))
+
+
+def _roll(sh: Shoe, rings: list, rim_row: int, rear: float, p: Params) -> None:
+    """art #199 r12 M: the collar's padded roll: a round tube along the rim points of the columns' rings (in order
+    round the heel), its centre under the rim by half its radius and out over the upper's last row, so its top
+    stands over the rim and its outside over the upper: a padded collar, not the upper's thin edge."""
+    m, seg = len(rings), p.roll_seg
+    cx = sum(r[rim_row][0] for r in rings) / m
+    cy = sum(r[rim_row][1] for r in rings) / m
+    x, y, bw, bh = ATLAS["tongue"]
+    loops = []
+    for i, ring in enumerate(rings):
+        o, below = ring[rim_row], ring[rim_row - 1]
+        out = _unit((o[0] - cx, o[1] - cy, 0.0))
+        rr = roll_radius(o[0], rear, p.roll_r, p.roll_ease)
+        c = _add(_add(o, (0.0, 0.0, 1.0), -0.5 * rr), out, 0.25 * rr)
+        loops.append([sh.add(_add(_add(c, out, rr * math.cos(2 * math.pi * k / seg)), (0.0, 0.0, 1.0),
+                                  rr * math.sin(2 * math.pi * k / seg))) for k in range(seg)])
+    # the winding: the first quad's normal along its out direction (the loop's k = 0 side)
+    a0, b0, c0 = sh.verts[loops[0][0]], sh.verts[loops[1][0]], sh.verts[loops[1][1]]
+    nrm = _cross(_sub(b0, a0), _sub(c0, a0))
+    o0 = rings[0][rim_row]
+    flip = nrm[0] * (o0[0] - cx) + nrm[1] * (o0[1] - cy) < 0
+    for i in range(m - 1):
+        for k in range(seg):
+            k2 = (k + 1) % seg
+            f = (loops[i][k], loops[i + 1][k], loops[i + 1][k2], loops[i][k2])
+            uv = ((x + bw * i / m, y + bh * k / seg), (x + bw * (i + 1) / m, y + bh * k / seg),
+                  (x + bw * (i + 1) / m, y + bh * (k + 1) / seg), (x + bw * i / m, y + bh * (k + 1) / seg))
+            if flip:
+                f, uv = f[::-1], uv[::-1]
+            sh.face(f, uv, "tongue")
 
 
 def _surface(cols, c: float, r: int) -> Pt3:
