@@ -247,6 +247,33 @@ class PolishTest(unittest.TestCase):
         self.assertGreater(G._ring_point(b, o, 0.04, 0.08, 0.3, p, 0.55)[0], G._ring_point(b, o, 0.04, 0.08, 0.3, p)[0])
 
 
+class ToeFadeRimTest(unittest.TestCase):
+    """art #199 r12 R: the laces' allowance fades out ahead of the throat; the heel rim's heights smoothed."""
+
+    def test_lace_allow_fades_ahead_of_the_throat(self):
+        p = G.Params(prof_lace=0.014)
+        self.assertAlmostEqual(G.lace_allow(p, 0.2, 0.25), 0.014)  # old: the whole toe box under the laces
+        p = G.Params(prof_lace=0.014, toe_fade=0.03)
+        self.assertAlmostEqual(G.lace_allow(p, 0.2, 0.2), 0.014)  # full at the throat
+        self.assertAlmostEqual(G.lace_allow(p, 0.2, 0.25), 0.0)  # gone 3 cm ahead of it
+        self.assertAlmostEqual(G.lace_allow(p, 0.2, 0.1), 0.0)  # and none 3 cm behind, as before
+
+    def test_rim_z_smooth_keeps_the_ends_and_calms_the_heel(self):
+        foot = synth_foot()
+        p0 = G.Params(around=40)
+        out = G.outline(foot, p0)
+        _, z0, info = G.rim_points(foot, p0, out)
+        _, z1, _ = G.rim_points(foot, G.Params(around=40, rim_z_smooth=8), out)
+        n, lat, med = len(out), info["lat"], info["med"]
+        rear = list(range(med + 1, n)) + list(range(0, lat))
+        for i in rear[:2] + rear[-2:] + list(range(lat, med + 1)):
+            self.assertEqual(z0[i], z1[i])
+
+        def rough(z):
+            return max(abs(z[rear[k - 1]] + z[rear[k + 1]] - 2 * z[rear[k]]) for k in range(3, len(rear) - 3))
+        self.assertLessEqual(rough(z1), rough(z0) + 1e-12)
+
+
 if __name__ == "__main__":
     unittest.main()
 
