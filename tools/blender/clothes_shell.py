@@ -660,6 +660,20 @@ def band_bridge(xs: list[float], rs: list[float], reach: float) -> list[float]:
     return [max(r, c0 + c2 * x * x) if abs(x) < reach else r for x, r in zip(xs, rs)]
 
 
+def band_lows(lows: list[float], spec: str) -> list[float]:
+    """art #199 r12 Q (--band-low-smooth rounds,reach): one band half's lower-edge offsets (m, per station from the
+    front's centre round to the back's) made smooth. Each is first the most within `reach` stations either side (an
+    envelope: smoothing alone sank the edge into the trousers' bumps), then `rounds` rounds of open Laplacian
+    smoothing, its ends kept (clothes_strap.smooth_open). p5's 3 rounds and no envelope left the lower edge wavy
+    with the trousers' wrinkles under it, station to station."""
+    import clothes_strap as S
+    rounds, reach = (int(float(x)) for x in spec.split(","))
+    v = list(lows)
+    if reach > 0:
+        v = [max(v[max(0, i - reach):i + reach + 1]) for i in range(len(v))]
+    return S.smooth_open(v, rounds)
+
+
 def shirt_texel(r: float, g: float, b: float, lum: float = 0.55, sat: float = 0.3) -> bool:
     """Whether a garment texel (stored sRGB) is the shirt Meshy baked into the denim (C1j: the white wedges at the
     panels' edges): light (luminance over lum) and grey (saturation under sat), not denim, not orange stitching."""

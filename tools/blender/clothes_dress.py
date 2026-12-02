@@ -323,6 +323,10 @@ def main() -> int:
     ap.add_argument("--band-bridge", type=float, default=0.0,
                     help="r12 P: the band's back rows bridge the spine's groove within this far of the centre line, "
                          "lifted out to the row's fitted curve, never in (m; clothes_shell.band_bridge; 0: off)")
+    ap.add_argument("--band-low-smooth", default="3,0",
+                    help="r12 Q: the band's lower-edge offsets per half: smoothing rounds, then an envelope's reach in "
+                         "stations (each offset first the most within that many stations either side, so the "
+                         "smoothed edge stays out of the trousers; clothes_shell.band_lows; '3,0': the old rounds)")
     ap.add_argument("--seat-wrap", type=float, default=0.24,
                     help="E1f: the cloth over the seat, from under the waist down this far, re-laid on the body "
                          "(clothes_top.seat_wrap; 0: off)")
