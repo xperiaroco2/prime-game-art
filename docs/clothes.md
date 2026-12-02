@@ -1273,6 +1273,25 @@ A fresh critic's list on r12 m1 (judged from pictures only), each item checked a
   under their top edge and a darker rim; `--front-lines` draws the fly's J and the front pockets' mouths on the
   legs' front texels by their (x, z) (`clothes_denim_tex.polyline_dist`).
 
+### The shoe's last poke, the side buttons, the back slit (art #199 r12 O)
+- **The foot beside the shoe.** The M8's forefoot splays 4 to 5 cm past the slim last (r12 M); r12 m1 and n2 kept
+  one foot vertex 45 mm outside the shoe's side, a poke in all 18 clips: `through_shoe` stops at 30 mm, and the
+  collar's plane rule keeps every face with a vertex over its plane (the bisect left a 13 cm sliver face out to it).
+  `--shoe-out tol` (dress, after the collar's cuts): every body face with a Foot/Toes vertex more than tol outside
+  a shoe (the nearest shoe face's signed distance, no upper limit), that point over 1 cm from the opening's rim,
+  and over 5 mm below the rim where it stands (`clothes_fit_geom.beside_shoe`), goes; the recipe's 2 mm cut 63
+  vertices' 138 faces.
+- **The side buttons** were crushed to 19 x 8 x 7 mm by the denim stage's moves (a white crescent at `band_L`, not
+  a winding fault). `--seat-buttons zmax,lift,dia,height,dome` rebuilds each in place: a fresh `clothes_shell.button`
+  of that size on the band's hit point and normal, its layout read back from its faces whatever their indices
+  (`clothes_shell.button_rings`: the top, the rings from the base up, one turning order), its winding kept outward
+  and its corners' custom normals the new shape's; the recipe's 18 mm steel domes.
+- **The back slit.** The centre back seam stayed open in a V under the band (1.00 to 1.02 m), its sides not mirrored
+  (x 6-9 mm and 0 to -3 mm), so `--close-centre`'s mirrored pairs missed it. `--zip-back xmax,zlo,zhi` (denim)
+  finds its apex (the back's lowest open vertex in the box with both boundary edges rising), follows both sides up
+  and moves them onto their middle line (`clothes_fit_geom.zip_targets`). The band's centre pleat and its ruffled
+  lower edge stay (not fixed in r12 O).
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
