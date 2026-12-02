@@ -61,6 +61,8 @@ class Settings(unittest.TestCase):
         per = A.settings(SETTINGS)
         self.assertTrue(per["Idle_Loop"]["symmetric"])
         self.assertIn("head_keep", per["Walk_Loop"])  # the defaults under every clip
+        # round 3b, the engineer: "the old crouch was better": the crouches keep the package's own keys
+        self.assertFalse({"Crouch_Fwd_Loop", "Crouch_Run_Loop", "Crouch_Idle_Loop"} & set(per))
 
     def test_unknown_key_refused(self):
         with tempfile.TemporaryDirectory() as d:

@@ -94,20 +94,10 @@ neck_back_deg = 8.0
 head_over_chest_cm = 14.0
 face_pitch_deg = -6.0
 
-[clips.Crouch_Fwd_Loop]
-trunk_back_deg = 15.0
-head_over_chest_cm = 15.0
-face_pitch_deg = -6.0
-
-[clips.Crouch_Run_Loop]
-trunk_back_deg = 15.0
-head_over_chest_cm = 15.0
-face_pitch_deg = -6.0
-
-[clips.Crouch_Idle_Loop]
-trunk_back_deg = 12.0
-head_over_chest_cm = 18.0
-face_pitch_deg = -6.0
+# Round 3b (the engineer, prime-game#1729 comment 7346491236: "the old crouch was better"): Crouch_Fwd,
+# Crouch_Run and Crouch_Idle are left out, so their keys stay the package's own, byte for byte (rounds 1-3 had
+# Crouch_Fwd/Run trunk_back_deg 15, head_over_chest_cm 15; Crouch_Idle 12, 18; face_pitch_deg -6). The game's
+# 0.15 s cross-fade between the edited Idle / Walk / Jog_Fwd and the old crouches: docs/animations.md.
 
 [clips.Jump_Start]
 trunk_back_deg = 2.0

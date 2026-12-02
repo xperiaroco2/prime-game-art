@@ -1786,7 +1786,19 @@ degrees) and the diagonals' neck lean, which no longer carry the sideways error:
 | Jog_Fwd | 24.1 -> 13.3 | 30.7 -> -5.9 | 28.8 -> 10.0 | -18.5 -> -6.0 |
 | Strafe_Right | 22.5 -> 12.1 | 21.1 -> 3.6 | 18.6 -> 7.4 | -18.5 -> -6.0 |
 | Sprint_Fwd | 40.2 -> 25.8 | 48.4 -> 0.8 | 37.9 -> 14.0 | -25.4 -> -6.0 |
-| Crouch_Fwd | 39.5 -> 30.5 | 37.5 -> -2.9 | 29.2 -> 15.0 | -5.0 -> -6.0 |
+| Crouch_Fwd (rounds 1-3 only) | 39.5 -> 30.5 | 37.5 -> -2.9 | 29.2 -> 15.0 | -5.0 -> -6.0 |
+
+Round 3b (the engineer: "the old crouch was better", prime-game#1729): Crouch_Fwd, Crouch_Run and Crouch_Idle left
+the toml, so their keys are the package's own, byte for byte (every channel's sampler input and output). The game
+cross-fades its base clips (`CharacterRig.XFADE_S`, 0.15 s, a placeholder; each bone's local pose blended by weight),
+so an edited upright clip now meets an old crouch. Simulated across that fade (`<raw>/posture-m8/crouch3b.json`): the
+trunk's turn at the switch is the old pairing's within 1 degree, the head's world turn smaller than the shipped
+pairing's (Idle 10 -> 6, Walk 10 -> 4, Jog_Fwd 15 -> 6, Sprint 21 -> 6 degrees) and never past its end pose, but the
+head travels further forward, since the upright clips now carry it over the chest and the old crouch carries it
+29 cm ahead: Walk to Crouch_Fwd 33 -> 42 cm forward, peak 3.2 -> 3.8 m/s; Jog_Fwd to Crouch_Run 13 -> 31 cm, 2.1 ->
+3.0 m/s; Sprint to Crouch_Fwd -3 -> 20 cm, 1.3 -> 2.5 m/s (the shipped Idle to Crouch_Idle: 12 -> 14 cm, 3.0 m/s).
+Only the Walk's peak passes the old pairings' (by a fifth); the fade is continuous, the crouch's legs turn 75-105
+degrees in it anyway. Were it read as a dive, a 0.2 s fade into and out of the crouch slots brings it to 2.8 m/s.
 
 The Idle after (a 2.5 cm weight sway; 1 cm read as a frozen pose): the hips centred (-1.4 -> 0.0 cm), the ankles 26 cm apart, 1.7 cm out of each hip, both feet 7
 degrees out, the hands at 84.6 cm both, the elbows 37.7 degrees both, the ankles and toes still (0.0 mm), the ankles
