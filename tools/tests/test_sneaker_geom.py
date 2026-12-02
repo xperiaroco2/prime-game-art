@@ -274,6 +274,39 @@ class ToeFadeRimTest(unittest.TestCase):
         self.assertLessEqual(rough(z1), rough(z0) + 1e-12)
 
 
+class CapRoundTest(unittest.TestCase):
+    """art #199 r12 S: the toe cap a rounded rubber shell: the rubber's wall ends lower under the cap, no step in at
+    the join there, the sole's stripes keep their UV rows; the cap's lip along the surface's normal."""
+
+    def test_cap_round_lowers_the_toe_wall_only_and_keeps_the_sole_uvs(self):
+        foot = synth_foot()
+        cap = (0.028, 0.055, 0.010)
+        a = G.build(foot, G.Params(around=40, toe_cap=cap))
+        b = G.build(foot, G.Params(around=40, toe_cap=cap, cap_round=0.8))
+        self.assertEqual(a.tris, b.tris)  # no new rows
+        rows = a.info["rows"]
+        tip = a.info["slot"]["tip"]
+        top_a, top_b = a.verts[tip * rows + 5], b.verts[tip * rows + 5]
+        self.assertLessEqual(top_b[2], top_a[2])  # the rubber's top no higher at the tip
+        self.assertEqual(G.cap_drop_weight(0.3, 0.0, 0.3, 0.05, cap), 1.0)
+        self.assertEqual(G.cap_drop_weight(0.2, 0.0, 0.3, 0.05, cap), 0.0)
+        self.assertGreaterEqual(top_b[2], G.Params().band[1] + 0.004 - 1e-9)  # never into the band
+        self.assertEqual(a.verts[0 * rows + 5], b.verts[0 * rows + 5])  # the heel's column unchanged
+        for va, vb in zip(a.uv_rows["sole_v"], b.uv_rows["sole_v"]):  # the sole rows' v from the join unchanged
+            self.assertAlmostEqual((va - a.uv_rows["join"]) / a.uv_rows["scale_v"],
+                                   (vb - b.uv_rows["join"]) / b.uv_rows["scale_v"])  # in metres
+
+    def test_cap_weight_and_lip_normal(self):
+        p = G.Params(toe_cap=(0.02, 0.05, 0.01))
+        self.assertEqual(G.cap_weight(0.02, p), 1.0)
+        self.assertEqual(G.cap_weight(0.0, p), 0.0)
+        self.assertAlmostEqual(G.cap_weight(0.01, p), 0.5)
+        n = G.lip_normal((0, 0, 0), (0, 0, 0.01), (1.0, 0.0))  # a vertical wall facing +u: the normal is +u
+        self.assertAlmostEqual(n[0], 1.0)
+        n = G.lip_normal((0.01, 0, 0.05), (0, 0, 0.05), (1.0, 0.0))  # a flat top running inward: the normal is up
+        self.assertAlmostEqual(n[2], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
 
