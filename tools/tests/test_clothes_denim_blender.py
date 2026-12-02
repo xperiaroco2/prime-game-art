@@ -58,6 +58,13 @@ if IN_BLENDER:
         sm = D.smooth_points(zz, nb, w, 12)
         r["smooth"] = [float(np.abs(zz[1:-1, 2]).max()), float(np.abs(sm[1:-1, 2]).max()), sm[0].tolist(),
                        float(np.abs(sm[:, 0] - zz[:, 0]).max())]
+        pd, ps = D.polyline_dist(np.array([[0.0, 0.5], [1.0, 0.5], [2.0, 2.0]]), [(0, 0), (0, 1), (1, 1)])
+        r["polyline"] = [pd.round(6).tolist(), ps.round(6).tolist(), D.parse_lines("0:1/0.1:0.9;;1:2/3:4")]
+        import clothes_denim as CDW
+        cp = [(-0.003, -0.09, 1.02), (0.003, -0.09, 1.0205), (-0.005, -0.08, 1.05), (0.005, -0.08, 1.05),
+              (-0.002, -0.088, 1.03), (0.0021, -0.088, 1.03), (0.0025, -0.088, 1.0301), (-0.004, 0.07, 1.02)]
+        r["centre_pairs"] = [list(p) for p in CDW.centre_pairs(cp, [True, True, False, False, True, True, True, True],
+                                                                0.006, (0.98, 1.10))]
         r["chain_length"] = D.chain_length(np.array([[0, 0, 0], [0.03, 0, 0], [0.03, 0.04, 0]], float))
         tn, cnt = D.tame_normals(np.array([[0.9, 0.5, 0.55], [0.9, 0.5, 0.55], [0.5, 0.5, 1.0]]),
                                  np.array([True, True, True]), np.array([True, False, False]), 50.0)
@@ -332,6 +339,16 @@ else:
             OUT.mkdir(parents=True)
             blender.run_script(Path(__file__).resolve(), [str(OUT)], timeout=300)
             cls.r = json.loads((OUT / "denim.json").read_text(encoding="utf-8"))
+
+        def test_centre_pairs(self) -> None:  # art #199 r12 N: the band's centre slit
+            # the band's top edge (not vertical) and the back point without a partner stay; nearest partner first
+            self.assertEqual(self.r["centre_pairs"], [[4, 5], [0, 1]])
+
+        def test_polyline(self) -> None:  # art #199 r12 N: the front's stitched lines
+            d, a, lines = self.r["polyline"]
+            self.assertEqual(d, [0.0, 0.5, round(2 ** 0.5, 6)])
+            self.assertEqual(a, [0.5, 2.0, 2.0])
+            self.assertEqual(lines, [[[0.0, 1.0], [0.1, 0.9]], [[1.0, 2.0], [3.0, 4.0]]])
 
         def test_noise(self) -> None:
             self.assertTrue(self.r["noise_same"])

@@ -1515,7 +1515,8 @@ def body_top(args, rep: dict, body, gar, arm):
         # fell beside their folds and panels (r11/d's smears): the stripes and the AO made again (clothes_top's)
         mat0 = json.loads((Path(args.blend).parent / "dress.json").read_text(encoding="utf-8"))["shell"]["material"]
         ns = SimpleNamespace(stripe_cols=(np.array(mat0["navy_srgb"]) / 255.0, np.array(mat0["white_srgb"]) / 255.0),
-                             stripe=f"{mat0['stripe_period_m']},{mat0['navy_share']}", shell_per_m=c["per_m"],
+                             stripe=f"{mat0['stripe_period_m']},{mat0['navy_share']},"
+                                    f"{mat0.get('arm_period_m', mat0['stripe_period_m'])}", shell_per_m=c["per_m"],
                              shell_ao=c["ao"], shell_ao_dist=0.06, shell_ao_samples=24)
         slot = me.materials[0]
         nm = slot.name
@@ -1763,6 +1764,145 @@ def resize_buttons(gar, hw: int, span, to: float, band_to: float | None = None) 
             "band_to_mm": band_to * 1000 if band_to else None}
 
 
+def centre_pairs(pts: list[tuple[float, float, float]], vertical: list[bool], xmax: float, zr: tuple[float, float],
+                 dz: float = 0.0015, dy: float = 0.003) -> list[tuple[int, int]]:
+    """art #199 r12 N: the open centre seam's mirrored vertex pairs (index pairs into pts): one each side of x = 0
+    within xmax, z in zr, the other's mirror within dz in z and dy in y and |x| sums under 2 mm, both with a boundary
+    edge more vertical than across (the slit's sides, not the band's top edge), each vertex in one pair (nearest
+    first)."""
+    side = [i for i, p in enumerate(pts) if abs(p[0]) < xmax and zr[0] < p[2] < zr[1] and vertical[i]]
+    cand = []
+    for i in side:
+        for j in side:
+            a, b = pts[i], pts[j]
+            if a[0] < 0 <= b[0] and abs(a[2] - b[2]) < dz and abs(a[1] - b[1]) < dy and abs(a[0] + b[0]) < 0.002:
+                cand.append((math.dist(a, b), i, j))
+    used, out = set(), []
+    for _d, i, j in sorted(cand):
+        if i not in used and j not in used:
+            used |= {i, j}
+            out.append((i, j))
+    return out
+
+
+def close_centre(gar, ti: int, xmax: float, zr: tuple[float, float]) -> dict:
+    """art #199 r12 N (--close-centre xmax,zlo,zhi): the trousers' centre seam open at the band (front and back: a
+    V slit up to 6 mm wide, the critic's white `back_low` slit): its mirrored open pairs (centre_pairs) moved to
+    their midpoint on x = 0 and welded, so the two halves meet."""
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+    op = [v for v in bm.verts if any(e.is_boundary for e in v.link_edges)
+          and all(f.material_index == ti for f in v.link_faces)]
+    pts = [tuple(mw @ v.co) for v in op]
+
+    def vert(v) -> bool:
+        for e in v.link_edges:
+            if e.is_boundary:
+                d = mw.to_3x3() @ (e.other_vert(v).co - v.co)
+                if abs(d.z) > abs(d.x):
+                    return True
+        return False
+
+    pairs = centre_pairs(pts, [vert(v) for v in op], xmax, zr)
+    for i, j in pairs:
+        m = (Vector(pts[i]) + Vector(pts[j])) / 2
+        m.x = 0.0
+        op[i].co = op[j].co = mi @ m
+    vs = [op[k] for p in pairs for k in p]
+    before = len(bm.verts)
+    if vs:
+        bmesh.ops.remove_doubles(bm, verts=vs, dist=1e-5)
+    welded = before - len(bm.verts)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return {"pairs": len(pairs), "welded": welded}
+
+
+def panel_normals(gar, ti: int, zr: tuple[float, float], ymin: float, k: float) -> dict:
+    """art #199 r12 N (--panel-normal zlo,zhi,ymin,k): the back panel stands off the M8's hunched upper back and
+    faces 40-50 degrees down (r12 n1: normals z -0.59 to -0.67 over 1.08-1.20 m), so under the High look's key it
+    read near-black beside the straps and the seat. Its denim corners (z in zr, y over ymin) get custom normals
+    turned k of the way to the horizontal outward (back) direction; the shape stays."""
+    me = gar.data
+    mw = gar.matrix_world
+    n3, i3 = mw.to_3x3(), mw.to_3x3().inverted()
+    try:
+        cur = [Vector(c.vector) for c in me.corner_normals]
+    except AttributeError:
+        me.calc_normals_split()
+        cur = [Vector(lp.normal) for lp in me.loops]
+    n = 0
+    for p in me.polygons:
+        if p.material_index != ti:
+            continue
+        c = mw @ p.center
+        if not (zr[0] < c.z < zr[1] and c.y > ymin):
+            continue
+        for li in p.loop_indices:
+            w = (n3 @ cur[li]).normalized()
+            h = Vector((w.x, w.y, 0.0))
+            if h.length < 1e-6:
+                continue
+            cur[li] = (i3 @ (w * (1 - k) + h.normalized() * k)).normalized()
+            n += 1
+    me.normals_split_custom_set([tuple(v) for v in cur])
+    return {"corners": n, "k": k}
+
+
+def seat_buttons(gar, hw: int, ti: int, zmax: float, lift: float, yc: float = 0.0) -> dict:
+    """art #199 r12 N (--seat-buttons zmax,lift): each hardware island centred under zmax (the waistband's side
+    buttons) turned so its axis (its thinnest direction, the dome outward) lies along the cloth's normal at the
+    outermost denim face a horizontal ray from outside meets toward it (from the axis x = 0, y = yc), and moved so
+    its lowest point is `lift` over that face. r12 m1's side buttons sat 0.5 mm over the band's built strip, which
+    the later moves left outside them: only a white sliver of each showed through the band (the critic's
+    `band_L`), so the front Idle had none."""
+    me = gar.data
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+    co = [mw @ v.co for v in me.vertices]
+    den = [p for p in me.polygons if p.material_index == ti]
+    tree = BVHTree.FromPolygons([c[:] for c in co], [tuple(p.vertices) for p in den])
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    out = []
+    for comp in islands(bm, hw):
+        vs = sorted({v.index for f in comp for v in f.verts})
+        pts = np.array([co[i][:] for i in vs])
+        c = Vector(pts.mean(0))
+        if c.z > zmax:
+            continue
+        d = Vector((c.x, c.y - yc, 0.0)).normalized()
+        hit, nor, _i, _d = tree.ray_cast(c + d * 0.08, -d, 0.16)
+        if hit is None:
+            out.append({"at": [round(x, 3) for x in c], "hit": False})
+            continue
+        n = Vector(nor).normalized()
+        if n.dot(d) < 0:
+            n = -n
+        q = pts - pts.mean(0)
+        ax = Vector(np.linalg.eigh(q.T @ q)[1][:, 0])  # the thinnest direction
+        rad = np.linalg.norm(q - np.outer(q @ np.array(ax[:]), ax[:]), axis=1)
+        top = int(np.argmin(rad))  # the dome's top, the one vertex on the axis
+        if float(q[top] @ np.array(ax[:])) < 0:
+            ax = -ax
+        rot = ax.rotation_difference(n).to_matrix()
+        new = [c + rot @ (Vector(p) - c) for p in pts]
+        base = min((p - hit).dot(n) for p in new)
+        shift = n * (lift - base)
+        for i, p in zip(vs, new):
+            bm.verts.ensure_lookup_table()
+            bm.verts[i].co = mi @ (p + shift)
+        out.append({"at": [round(x, 3) for x in c], "hit": True, "moved_mm": round(shift.length * 1000, 1),
+                    "turned_deg": round(math.degrees(ax.angle(n)), 1)})
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return {"buttons": out}
+
+
 def corner_attr(me, name: str, per_face: list[tuple[float, float, float]]) -> None:
     a = me.color_attributes.new(name, "FLOAT_COLOR", "CORNER")
     data = np.zeros((len(me.loops), 4), np.float32)
@@ -1877,6 +2017,24 @@ def main() -> int:
     ap.add_argument("--light-denim", default="0.50,0.57,0.66", help="the turn-ups' inside: the denim's back (sRGB)")
     ap.add_argument("--weft-share", type=float, default=0.07,
                     help="the twill's weft show in the albedo (r4's 0.16 drew moire bands)")
+    ap.add_argument("--front-lines", default="",
+                    help="art #199 r12 N: stitched lines on the legs' front (the fly, the pockets' mouths): "
+                         "'x:z/x:z/...;...' (m, world); '': none")
+    ap.add_argument("--front-y", type=float, default=0.0, help="the legs' front: texels with y under this (m)")
+    ap.add_argument("--panel-normal", default="",
+                    help="art #199 r12 N: zlo,zhi,ymin,k: the back panel's corner normals turned k toward the "
+                         "horizontal outward (panel_normals); '': off")
+    ap.add_argument("--close-centre", default="",
+                    help="art #199 r12 N: xmax,zlo,zhi (m): the trousers' centre seam's open pairs at the band welded "
+                         "on x = 0 (close_centre); '': off")
+    ap.add_argument("--seat-buttons", default="",
+                    help="art #199 r12 N: zmax,lift (m): the hardware islands under zmax (the band's side buttons) "
+                         "turned onto the outermost denim's normal and set lift over it (seat_buttons); '': off")
+    ap.add_argument("--pocket", default="",
+                    help="art #199 r12 N: hem,twin,shade: the patch pockets' hem row this far under their top edge (m), "
+                         "a second stitch row this far inside the first (m), their rim this much darker; '': off")
+    ap.add_argument("--cuff-out-light", action="store_true",
+                    help="art #199 r12 N: the turn-up's outside in --light-denim (the denim's back), then --cuff-light")
     ap.add_argument("--cuff-light", type=float, default=1.0,
                     help="the turn-ups' outside: a linear gain over the denim (r5: the concept's turn-ups read lighter "
                          "than the legs; 1: the one denim)")
@@ -2201,9 +2359,13 @@ def main() -> int:
         col[inn] = D.denim(pos[inn], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share)
     cout = idx[part[idx] == PARTS.index("cuff_out")]
     if len(cout):
+        if args.cuff_out_light:  # r12 N: the turn-up shows the denim's paler back, as the concept's
+            col[cout] = D.denim(pos[cout], floats(args.light_denim), floats(args.weft), args.pitch,
+                                weft=args.weft_share)
         col[cout] *= args.cuff_light
     off, width, dash, gap = floats(args.stitch)
     cov = np.zeros(n * n)
+    pocket_cfg = floats(args.pocket) if args.pocket else []
     bm = bmesh.new()
     bm.from_mesh(me)
     bm.verts.ensure_lookup_table()
@@ -2228,7 +2390,16 @@ def main() -> int:
         for j, t in enumerate(sel):
             _c, i, dist = kd.find(pos[t])
             d[j], s[j] = dist, arc[i]
-        cov[sel] = np.maximum(cov[sel], D.stitch(d, s, [off], width, dash, gap, texel))
+        rows = [off]
+        if kind in ("pocket", "seat_pocket") and pocket_cfg:
+            # art #199 r12 N: a patch pocket as the concept's: twin topstitching round it, a hem row under its top
+            # edge and a shade at its rim (the pocket's edge over the cloth), so it no longer reads as a flat slab
+            rows.append(off + pocket_cfg[1])
+            zt = max((mw @ v.co).z for f in comp for v in f.verts)
+            dz = np.abs(pos[sel, 2] - (zt - pocket_cfg[0]))
+            cov[sel] = np.maximum(cov[sel], D.stitch(dz, pos[sel, 0], [0.0], width, dash, gap, texel))
+            col[sel] *= (1 - pocket_cfg[2] * np.clip(1 - d / (texel * 2.0), 0, 1))[:, None]
+        cov[sel] = np.maximum(cov[sel], D.stitch(d, s, rows, width, dash, gap, texel))
     # the legs' outseams
     seam_off, seam_w = floats(args.outseam)
     lsel = idx[part[idx] == PARTS.index("legs")]
@@ -2253,6 +2424,16 @@ def main() -> int:
         crease = np.clip(1 - np.abs(a) / (texel * 1.2), 0, 1) * 0.35  # the seam's own line, a shade darker
         cov[ss] = np.maximum(cov[ss], c2)
         col[ss] *= (1 - crease)[:, None]
+    # art #199 r12 N: the front's fly and pocket mouths, stitched lines on the legs' front texels by their (x, z)
+    fsel = lsel[pos[lsel, 1] < args.front_y]
+    for ln in D.parse_lines(args.front_lines):
+        xs, zs = [p[0] for p in ln], [p[1] for p in ln]
+        m = fsel[(pos[fsel, 2] > min(zs) - 0.01) & (pos[fsel, 2] < max(zs) + 0.01)
+                 & (pos[fsel, 0] > min(xs) - 0.01) & (pos[fsel, 0] < max(xs) + 0.01)]
+        if len(m):
+            d, s = D.polyline_dist(pos[m][:, [0, 2]], ln)
+            cov[m] = np.maximum(cov[m], D.stitch(d, s, [0.0], width, dash, gap, texel))
+            col[m] *= (1 - 0.3 * np.clip(1 - np.abs(d - 0.003) / (texel * 1.2), 0, 1))[:, None]
     thread = D.to_linear(floats(args.stitch_colour))
     col = col * (1 - cov[:, None]) + thread * cov[:, None]
     rbase, rswing, rthread = floats(args.rough)
@@ -2330,6 +2511,18 @@ def main() -> int:
         say("pose rest", rep["pose_rest"])
     if args.polish:
         polish(args, rep, gar, body, ti, arm)
+    if args.panel_normal:
+        zlo, zhi, ymin, kk = floats(args.panel_normal)
+        rep["panel_normal"] = panel_normals(gar, ti, (zlo, zhi), ymin, kk)
+        say("panel normal", rep["panel_normal"])
+    if args.close_centre:
+        xm, zlo, zhi = floats(args.close_centre)
+        rep["close_centre"] = close_centre(gar, ti, xm, (zlo, zhi))
+        say("close centre", rep["close_centre"])
+    if args.seat_buttons:
+        zmax, lift = floats(args.seat_buttons)
+        rep["seat_buttons"] = seat_buttons(gar, hw[0], ti, zmax, lift)
+        say("seat buttons", rep["seat_buttons"])
     if args.hide_under:
         reach, erode, hits, per_clip = floats(args.hide_under)
         # r12 A7: the straps over the shoulders counted as covers too, and the skin beside a strap's lifted edge went
