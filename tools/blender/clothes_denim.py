@@ -1226,7 +1226,7 @@ BODY_TOP = {"off": 0.006, "hem_off": 0.002, "full": 1.02, "hem": 0.96, "gap": 0.
             "weld": 1e-4, "nrounds": 6, "relax": 3, "relax_k": 0.3, "lip_clear": 0.0012, "keep": 0.02,
             "neck_r": 0.09, "per_m": 1.29, "follow": 0.04, "follow_tilt": 0.6, "follow_zmax": 1.06, "fix": 8,
             "idle_v": 1, "ao": 0.0, "restore_z": 0.0, "vf_front": 0.0, "vf_back": 0.06,
-            "vsmooth": 0}
+            "vsmooth": 0, "rib_w": 0.0, "rib_h": 0.0015, "rib_ramp": 0.004}
 
 
 def body_top(args, rep: dict, body, gar, arm):
@@ -1404,6 +1404,24 @@ def body_top(args, rep: dict, body, gar, arm):
         _co, i, _d = kd.find(v.co)
         v.co = v.co - rim_n[rl[i]] * H.lip_depth(rim_d[rl[i]], c["lip_clear"])
     out["lip_edges"] = len(edges)
+    if c["rib_w"] > 0:
+        # r12 Q: the crew neck's rib (the concept's collar edge reads as a band): the top's own vertices within rib_w
+        # of the collar's rim (the rim's vertices inside the shoulder seams) stand rib_h further out along their
+        # offset, falling off over rib_ramp at its lower edge, so the band shows a lit edge over a shadow line
+        neck = [v for v in rl if abs(v.co.x) < seam_x]
+        kn = KDTree(max(1, len(neck)))
+        for i, v in enumerate(neck):
+            kn.insert(v.co, i)
+        kn.balance()
+        raised = 0
+        for v in bm.verts:
+            if v.index >= len(dirs) or not neck:
+                continue
+            w = H.rib_weight(kn.find(v.co)[2], c["rib_w"], c["rib_ramp"])
+            if w > 0:
+                v.co = v.co + Vector(dirs[v.index]) * c["rib_h"] * w
+                raised += 1
+        out["rib"] = {"rim_verts": len(neck), "raised": raised}
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     # the set-in sleeves' seams cut, then the UVs (clothes_top.shell's)
     for sgn in (1, -1):
