@@ -1625,6 +1625,8 @@ def cuff_ring(gar, char, shoe, args) -> dict:
     n_st = int(vals[4])
     lap = vals[5] if len(vals) > 5 else 0.008
     most = vals[6] if len(vals) > 6 else 0.010  # the shoe pushes the outer wall out by at most this (d69: 90 mm)
+    bulge = vals[7] if len(vals) > 7 else 0.0  # art #199 r12 W: the outer wall's soft roll (H.cuff_profile folds),
+    crease = vals[8] if len(vals) > 8 else 0.0  # varied round the leg by fold_wave so the ring reads as cloth
     z_bot, z_cut = z_top - height, z_top - lap
     dg = bpy.context.evaluated_depsgraph_get()
     btree = BVHTree.FromObject(char, dg)
@@ -1632,7 +1634,8 @@ def cuff_ring(gar, char, shoe, args) -> dict:
     mw = gar.matrix_world
     inv = mw.inverted()
     nm = mw.to_3x3().transposed()  # world -> local for a plane's normal (no shear)
-    rep: dict = {"z_top": z_top, "height": height, "thick": thick, "clear": clear, "stations": n_st, "z_cut": z_cut}
+    rep: dict = {"z_top": z_top, "height": height, "thick": thick, "clear": clear, "stations": n_st, "z_cut": z_cut,
+                 "folds": [bulge, crease]}
     tris = 0
     folds: list[float] = []
     for sgn, side in ((1.0, "left"), (-1.0, "right")):
@@ -1697,7 +1700,8 @@ def cuff_ring(gar, char, shoe, args) -> dict:
             ri_t = min(ri_t, r_out[k] - 0.004)
             ri_b = r_skin_b[k] + clear if r_skin_b[k] is not None else ri_t
             ri_b = max(0.005, min(ri_b, ri_t))
-            profs.append(H.cuff_profile(r_out[k], ri_t, ri_b, z_top, z_bot))
+            wv = H.fold_wave(2 * math.pi * k / n_st, sgn)
+            profs.append(H.cuff_profile(r_out[k], ri_t, ri_b, z_top, z_bot, folds=(bulge * wv, crease * wv)))
         # the old leg's weights and UVs for the ring, by its nearest vertices (before the cut)
         kd = KDTree(len(old))
         for i, v in enumerate(old):
