@@ -492,3 +492,45 @@ class LastTest(unittest.TestCase):
         self.assertEqual(stepped.tris, base.tris)
         # the step pushes the quarters out: some upper vertex farther from the axis than in the base
         self.assertGreater(max(abs(q[1]) for q in stepped.verts), max(abs(q[1]) for q in base.verts) - 1e-9)
+
+
+class StayLeanTest(unittest.TestCase):
+    """art #199 r12 T: the stays lean in straight toward the rim (stay_lean), the roll's line smoothed (roll_smooth)."""
+
+    def test_weight_on_the_stays_only(self):
+        p = G.Params(stay_lean=0.6, stay_ease=0.02)
+        rear, front = 0.10, 0.16
+        self.assertAlmostEqual(G.stay_weight(0.13, rear, front, p), 0.6)
+        self.assertEqual(G.stay_weight(0.07, rear, front, p), 0.0)  # the collar
+        self.assertEqual(G.stay_weight(0.19, rear, front, p), 0.0)  # the toe box
+        self.assertEqual(G.stay_weight(0.13, rear, front, G.Params()), 0.0)
+
+    def test_lean_tilts_the_rim_face(self):
+        p = G.Params()
+        b, o = (0.0, 0.0), (0.0, -0.06)
+        def slope(lean):  # the surface's rise over its run just under the rim
+            a = G._ring_point(b, o, 0.03, 0.11, 0.95, p, lean=lean)
+            c = G._ring_point(b, o, 0.03, 0.11, 1.0, p, lean=lean)
+            return (c[2] - a[2]) / abs(c[1] - a[1])
+        self.assertLess(slope(0.0), 0.25)  # the round shoulder: nearly flat at the rim, the eyelets face up
+        self.assertGreater(slope(0.6), 0.5)
+        self.assertGreater(slope(1.0), slope(0.6))
+        for lean in (0.0, 0.6, 1.0):  # the join and the rim stay put
+            self.assertAlmostEqual(G._ring_point(b, o, 0.03, 0.11, 0.0, p, lean=lean)[2], 0.03)
+            self.assertAlmostEqual(G._ring_point(b, o, 0.03, 0.11, 1.0, p, lean=lean)[2], 0.11)
+
+    def test_build_keeps_the_mesh(self):
+        foot = synth_foot()
+        a, b = G.build(foot, G.Params()), G.build(foot, G.Params(stay_lean=0.6, roll_r=0.007, roll_smooth=6))
+        c = G.build(foot, G.Params(roll_r=0.007))
+        self.assertEqual(len(b.faces), len(c.faces))
+        self.assertGreater(len(c.faces), len(a.faces))
+
+    def test_smooth_roll_calms_a_zigzag_and_keeps_the_ends(self):
+        fr = [((0.01 * i, 0.003 * (i % 2), 0.1 + 0.004 * (i % 2)), (0.0, 1.0, 0.0), 0.007) for i in range(12)]
+        sm = G.smooth_roll(fr, 6)
+        self.assertEqual(sm[0][0], fr[0][0])
+        self.assertEqual(sm[-1][0], fr[-1][0])
+        mid = [abs(sm[i][0][2] - sm[i + 1][0][2]) for i in range(3, 8)]
+        self.assertLess(max(mid), 0.001)
+        self.assertEqual(G.smooth_roll(fr, 0), [(tuple(c), tuple(o), r) for c, o, r in fr])

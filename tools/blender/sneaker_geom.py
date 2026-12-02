@@ -125,9 +125,16 @@ class Params:
     # from one slot corner round the heel to the other (eased to nothing over roll_ease at its ends); 0: none
     roll_seg: int = 6  # the roll's sides
     roll_ease: float = 0.03
+    roll_smooth: int = 0  # art #199 r12 T: the roll's centre line and out directions smoothed this many passes along
+    # the heel (its ends kept): the rim points' small plan and height steps made its top edge wave in close-up
     toe_fade: float = 0.0  # art #199 r12 R: > 0: the laces' allowance (prof_lace) under the trace's top fades out
     # over this run (m) ahead of the throat, so the toe box rises to the trace's top (0: kept over the whole toe box,
     # the old flat, low toe)
+    stay_lean: float = 0.0  # art #199 r12 T: over the stays (the slot's rim from its rear end to the throat, eased in
+    # and out over stay_ease) the upper's columns blend this share toward a straight line from the join to the rim
+    # (0: the round shoulder, whose top turns flat at the rim: the eyelets face up and the side view shows a low, flat
+    # wall; 1: a straight leaning wall): the stays lean like the concept's, its eyelets readable from the side
+    stay_ease: float = 0.02
     rim_z_smooth: int = 0  # r12 R: the collar rim's heights round the heel smoothed this many passes (the trace's
     # steep heel end made them jump +-5 mm column to column: a ragged edge); the corner ramps' two columns kept
     quarter_step: float = 0.0  # r12 M: the quarters (behind the vamp's seam) stand out by this (m): the overlap's
@@ -780,7 +787,7 @@ def toes_weight(u: float, ball_u: float, blend: float) -> float:
 
 
 def row_ks(b: Pt2, o: Pt2, zb: float, zo: float, p: Params, cap_arc: float, wall: float | None = None,
-           dome: float = 0.0, full: float | None = None) -> list[float]:
+           dome: float = 0.0, full: float | None = None, lean: float = 0.0) -> list[float]:
     """E1j2: the upper's rows' parameters k (0 at the join, 1 at the rim) for one column: evenly spread, but where
     the toe cap's arc reaches past half a row the first row sits on the cap's edge (its arc length from the join),
     the rows over it spread evenly up to the rim."""
@@ -789,7 +796,7 @@ def row_ks(b: Pt2, o: Pt2, zb: float, zo: float, p: Params, cap_arc: float, wall
     if cap_arc <= 0:
         return even
     steps = 200
-    pts = [_ring_point(b, o, zb, zo, i / steps, p, wall, dome, full) for i in range(steps + 1)]
+    pts = [_ring_point(b, o, zb, zo, i / steps, p, wall, dome, full, lean) for i in range(steps + 1)]
     acc, k1 = 0.0, None
     for i in range(1, steps + 1):
         acc += math.dist(pts[i - 1], pts[i])
@@ -803,11 +810,14 @@ def row_ks(b: Pt2, o: Pt2, zb: float, zo: float, p: Params, cap_arc: float, wall
 
 
 def _ring_point(b: Pt2, o: Pt2, zb: float, zo: float, k: float, p: Params, wall: float | None = None,
-                dome: float = 0.0, full: float | None = None) -> Pt3:
+                dome: float = 0.0, full: float | None = None, lean: float = 0.0) -> Pt3:
     """A ring point k of the way up a column (0: the join, 1: the rim). E1j3: wall, the column's own wall exponent
-    (the heel's cup); dome, the column's raise at mid-height (the toe box), 0 at the join and the rim."""
+    (the heel's cup); dome, the column's raise at mid-height (the toe box), 0 at the join and the rim; r12 T: lean,
+    the share blended toward the straight line from the join to the rim (stay_weight)."""
     h = (1 - math.cos(k * math.pi / 2)) ** (p.wall if wall is None else wall)
     vz = math.sin(k * math.pi / 2) ** (p.fullness if full is None else full)
+    if lean:
+        h, vz = h + (k - h) * lean, vz + (k - vz) * lean
     return (b[0] + (o[0] - b[0]) * h, b[1] + (o[1] - b[1]) * h, zb + (zo - zb) * vz + dome * math.sin(k * math.pi))
 
 
@@ -834,6 +844,15 @@ def lip_normal(below: Pt3, q: Pt3, nb: Pt2) -> Pt3:
     if ln < 1e-12:
         return (nb[0], nb[1], 0.0)
     return (n[0] / ln, n[1] / ln, n[2] / ln)
+
+
+def stay_weight(o_u: float, rear: float, front: float, p: Params) -> float:
+    """art #199 r12 T: the stays' lean at a column whose rim point is at o_u: stay_lean from the slot's rear end to
+    the throat (front), eased in and out over stay_ease, 0 round the collar and over the toe box."""
+    if p.stay_lean <= 0:
+        return 0.0
+    e = max(1e-6, p.stay_ease)
+    return p.stay_lean * smoothstep(rear - e, rear, o_u) * (1 - smoothstep(front - e, front, o_u))
 
 
 def column_shape(u: float, foot: "Foot", p: Params) -> tuple[float, float]:
@@ -907,11 +926,12 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
         o = o_pts[c]
         cw, cd = column_shape(b[0], foot, p)
         cf = column_full(b[0], foot, p)
-        ks = row_ks(b, o, zj, o_z[c], p, arc, cw, cd, cf)
+        ln = stay_weight(o[0], rear_u, th_u, p)
+        ks = row_ks(b, o, zj, o_z[c], p, arc, cw, cd, cf, ln)
         wd = smoothstep(th_u - 0.04, th_u - 0.01, b[0]) if p.profile else 0.0
         dome_q = dome_column(foot, p, out, b, o, zj, o_z[c], arc) if wd > 0 else None
         for j in range(1, p.upper_rows + 1):
-            q = _ring_point(b, o, zj, o_z[c], ks[j - 1], p, cw, cd, cf)
+            q = _ring_point(b, o, zj, o_z[c], ks[j - 1], p, cw, cd, cf, ln)
             if dome_q:  # r12 L: the toe box's dome, eased in over the 3 cm before the throat
                 q = tuple(q[k] + (dome_q[j - 1][k] - q[k]) * wd for k in range(3))
             if wt > 0:  # r12 S: the upper's foot out onto the sole's wall under the cap, fading up the column
@@ -1017,6 +1037,25 @@ def roll_radius(u: float, rear: float, r: float, ease: float) -> float:
     return r * (1 - smoothstep(rear - ease, rear, u))
 
 
+def smooth_roll(frames: list, passes: int) -> list:
+    """art #199 r12 T: the roll's (centre, out, radius) frames smoothed along the path, passes of 1/4, 1/2, 1/4 on
+    the centres and the out directions (re-normalised in plan), the two ends kept."""
+    fr = [(tuple(c), tuple(o), r) for c, o, r in frames]
+    for _ in range(max(0, passes)):
+        if len(fr) < 3:
+            break
+        nxt = [fr[0]]
+        for i in range(1, len(fr) - 1):
+            a, b, c = fr[i - 1], fr[i], fr[i + 1]
+            cc = tuple(0.25 * a[0][k] + 0.5 * b[0][k] + 0.25 * c[0][k] for k in range(3))
+            oo = _unit((0.25 * a[1][0] + 0.5 * b[1][0] + 0.25 * c[1][0],
+                        0.25 * a[1][1] + 0.5 * b[1][1] + 0.25 * c[1][1], 0.0))
+            nxt.append((cc, oo, b[2]))
+        nxt.append(fr[-1])
+        fr = nxt
+    return fr
+
+
 def _roll(sh: Shoe, rings: list, rim_row: int, rear: float, p: Params) -> None:
     """art #199 r12 M: the collar's padded roll: a round tube along the rim points of the columns' rings (in order
     round the heel), its centre under the rim by half its radius and out over the upper's last row, so its top
@@ -1025,12 +1064,15 @@ def _roll(sh: Shoe, rings: list, rim_row: int, rear: float, p: Params) -> None:
     cx = sum(r[rim_row][0] for r in rings) / m
     cy = sum(r[rim_row][1] for r in rings) / m
     x, y, bw, bh = ATLAS["tongue"]
-    loops = []
+    frames = []
     for i, ring in enumerate(rings):
-        o, below = ring[rim_row], ring[rim_row - 1]
+        o = ring[rim_row]
         out = _unit((o[0] - cx, o[1] - cy, 0.0))
         rr = roll_radius(o[0], rear, p.roll_r, p.roll_ease)
-        c = _add(_add(o, (0.0, 0.0, 1.0), -0.5 * rr), out, 0.25 * rr)
+        frames.append((_add(_add(o, (0.0, 0.0, 1.0), -0.5 * rr), out, 0.25 * rr), out, rr))
+    frames = smooth_roll(frames, p.roll_smooth)
+    loops = []
+    for c, out, rr in frames:
         loops.append([sh.add(_add(_add(c, out, rr * math.cos(2 * math.pi * k / seg)), (0.0, 0.0, 1.0),
                                   rr * math.sin(2 * math.pi * k / seg))) for k in range(seg)])
     # the winding: the first quad's normal along its out direction (the loop's k = 0 side)
