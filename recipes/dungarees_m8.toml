@@ -57,7 +57,7 @@ args = [
   "--top-clear", "0.03,0.003", "--top-flip", "1.33,1.42,0.14", "--hide-covers", "top",
   "--hide-under", "0.08,2,5,1", "--hide-bones", "Shoulder,UpperArm,UpperChest,Chest,LowerArm",
   "--polish", "0,0,12,0.25,1.02", "--unfold-posed", "35,10,35,10",
-  "--panels", "0.0,0.03,1.265,0.002,12", "--pull-in", "side_k=2",
+  "--panels", "0.0,0.03,1.265,0.002,12", "--pull-in", "on",
   "--button", "0.011,0.0145,0.022,0.018", "--stitch", "0.0045,0.0012,0.0026,0.0012", "--no-strap-end-stitch",
   "--steel", "0.72,0.74,0.78,0.75,0.40",
   "--pocket", "0.012,0.004,0.35",

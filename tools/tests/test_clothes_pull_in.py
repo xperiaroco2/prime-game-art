@@ -79,7 +79,7 @@ class SideScaleTest(unittest.TestCase):
         self.assertAlmostEqual(S.side_scale(-0.5, 2.0), 0.25)
         self.assertAlmostEqual(S.side_scale(0.05, 2.0), 0.0025)
         self.assertEqual(S.side_scale(0.0, 0.0), 1.0)
-        self.assertEqual(S.PULL_IN["side_k"], 0.0)
+        self.assertEqual(S.PULL_IN["side_k"], 2.0)   # r12 P: the M8 recipe runs --pull-in on its defaults
 
 if __name__ == "__main__":
     unittest.main()
