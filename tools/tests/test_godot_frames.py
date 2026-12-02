@@ -102,6 +102,17 @@ class TimesTest(unittest.TestCase):
         self.assertIn("unknown clips Moonwalk", out)
 
 
+class DiagTest(unittest.TestCase):
+    def test_switches_parse_and_unknown_ones_fail(self) -> None:
+        self.assertEqual(_frames.parse_diag("noshadow, hide=chameleon_char,,nonormal"),
+                         ["noshadow", "hide=chameleon_char", "nonormal"])
+        self.assertEqual(_frames.parse_diag(""), [])
+        self.assertEqual(_frames.parse_diag("shadow_opacity=0.6,light_size=4"), ["shadow_opacity=0.6", "light_size=4"])
+        for bad in ("shadows", "hide=", "noshadow,flat", "shadow_opacity=x", "light_size=-1"):
+            with self.assertRaises(ValueError):
+                _frames.parse_diag(bad)
+
+
 @unittest.skipUnless(fx.CAN_EXPORT and fx.HAVE_GODOT and HAVE_DISPLAY and not IN_CI,
                      fx.SKIP_EXPORT + ", Godot (GODOT_BIN) and a desktop session (the frames need a real window)")
 class FramesInGodotTest(unittest.TestCase):

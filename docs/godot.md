@@ -284,6 +284,12 @@ Godot's look is lit as the three-quarter view is (art #196: the clothes beside t
 `--look high` (art #196, E1b) shoots in the game's look instead of the studio light: the High preset of
 `godot/showroom/look_presets.json` with the approved lights and the studio sky; `--look studio` (the default) is the
 linear review light above.
+`--diag A,B` (art #199 r12 U) turns parts of the picture off to find what draws an artefact, never for a review
+picture: `noshadow` (every light's shadow), `nossao`, `nonormal` (every material's normal map), `aniso` (anisotropic
+texture filtering), `nomip` (no mipmaps), `hide=NAME` (the meshes whose node name holds NAME), `shadow_opacity=X` and
+`light_size=DEG` (every shadowed directional light's shadow opacity and angular size). One run per switch beside a
+run without, the same `--closeups` and `--closeup-time`: the M8 dungarees' black leg smears went with `noshadow` and
+with `hide=chameleon_char` and stayed with the others, so they were the hand's cast shadow (docs/clothes.md).
 
 **Measured** on whole frames (2026-10-03, every clip of m1_rex and w1_ivy, 62 joints and 124 axis points): Godot and
 Blender agree within 0.017 mm everywhere. Before the optimizer was turned off they differed by up to 16.7 mm (m1_rex
