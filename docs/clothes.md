@@ -1436,6 +1436,27 @@ about 45 degrees out of the stays. The concept's station heights (the shoe page'
 at 50-60 % is 1-1.6 cm under the concept's (its laces stand higher there). Gate 2's `ankle_strip_h` 3.23 (3.26 +- 1);
 0 pokes and no exposed skin in all 18 clips.
 
+### The shoe's bow, grommets and foxing lines; the turn-ups' roll and colour (art #199 r12 W)
+The sneaker (all in the recipe's `--sneaker` spec):
+- the bow: `bow_yaw` turns its loops from straight out toward the toe, `bow_tilt` turns their flat side from up
+  toward their own side so they read from the side, `bow_lift` raises the knot (`sneaker_parts.bow_dir`, `bow_up`).
+  M8: `bow=0.034/0.017,bow_droop=18,bow_yaw=55,bow_tilt=35`. A loop standing up is not in the spec's traced
+  profile (the trace has no bow), so the bow costs the shoe-only profile overlap about 0.01 (0.888 -> 0.878);
+- the grommets: `eyelet=0.27/0.28/0.30`, `eyelet_hi=0.56/0.57/0.60` (darker steel) and a 3.6 mm hole
+  (`eyelet_r=0.0080/0.0036/0.0018`); the laces 11 mm wide (`lace=0.0110/0.0018`); `heel_slim=0.72`;
+- the foxing's lines: `sneaker_parts.FOX_LINES_MM` holds per line its middle, height and reach (the share of the
+  sole's perimeter each way from the heel): the concept's one line round the toe just under the cap and the canvas
+  (-4 mm under the foxing's top, all round) and a low second line (11.5 mm over the bottom) only from about 38 % of
+  the length from the toe round the heel (reach 0.31); `fox_line_mask` paints them.
+
+The turn-ups: `--cuff-ring`'s 8th and 9th values give the outer wall a soft roll (`clothes_shell.cuff_profile`'s
+`folds`: a bulge out a third of the way down, a crease in two thirds down), weighted round the leg by `fold_wave`
+(0.45-1, mirrored per leg) so it swells and eases rather than forming an even ring; M8 `0.0022,0.0010`. The denim
+step colours the turn-ups' outside on its own: `--cuff-colour` (M8 0.42,0.46,0.52 sRGB, before `--cuff-light`; the
+legs' wash keeps `--light-denim`), `--cuff-mottle amp,scale` (a value-noise fade, M8 0.30 at 6 mm) and `--cuff-seam
+half` (the outseam's two stitch rows carried onto the turn-up, M8 +-4 mm). In Godot (the shoe page's side row, lit
+side) the turn-up samples sRGB (128,137,149) against the concept's (125,135,147); r12 V's was (141,158,174).
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
