@@ -255,13 +255,19 @@ def relax_moving(pts: list, nbrs: list[list[int]], moving: set[int], k: float = 
 # its top, a dark wedge in back-side views; under the band's top the panel meets the band all along its seam). Before r12 I: bust 0.004, top 0.006, back 0.005, z1 1.075, min 0.002, rounds 12.
 PULL_IN = {"shirt": 0.005, "bust": -0.002, "top": 0.004, "z_bust": 1.1558, "z_top": 1.28, "back": -0.002,
            "z0": 1.01, "z1": 1.055, "min": -0.004, "min_back": 0.0015, "rounds": 4, "reach0": 0.012, "reach1": 0.045,
-           "axis": 1, "z0_bib": 1.01, "z1_bib": 1.055, "side_k": 2.0}
+           "axis": 1, "z0_bib": 1.01, "z1_bib": 1.055, "side_k": 2.0, "side_lo": 0.3, "side_hi": 0.7}
 
 
-def side_scale(ny: float, k: float) -> float:
+def side_scale(ny: float, k: float, lo: float = 0.0, hi: float = 0.0) -> float:
     """art #199 r12 P (PULL_IN side_k): a plate vertex's y-only pull times |ny|^k, ny the y share of its unit normal
     from the body: on the flanks (|ny| near 0) the y move closes no gap but slid the back panel's lower corners
-    forward past the band's edge (o3's flap at corner_back_L); there it fades, facing the back it stays. k 0: 1."""
+    forward past the band's edge (o3's flap at corner_back_L); there it fades, facing the back it stays. k 0: 1.
+    r12 Q (side_lo, side_hi; hi > lo replaces the power): 0 up to |ny| lo, 1 from hi, smooth between. The power also
+    took 10-25 % off the back's gently curved middle (|ny| 0.85-0.95 at |x| 3-5 cm), whose pull the top's room
+    limits; there the panel stayed 4 mm further out (p5's back_standoff 1.38 cm, side_k 0's 0.97); the ramp leaves
+    every vertex within ~45 degrees of facing back its whole pull and still fades the flanks."""
+    if hi > lo:
+        return smoothstep((abs(ny) - lo) / (hi - lo))
     return 1.0 if k <= 0 else abs(ny) ** k
 
 
