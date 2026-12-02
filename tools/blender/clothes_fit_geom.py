@@ -292,6 +292,41 @@ def through_shoe(s: float, rim_dist: float, tol: float = 0.001, most: float = 0.
     return tol < s <= most and rim_dist > rim
 
 
+def beside_shoe(s: float, rim_dist: float, z: float, rim_z: float, tol: float = 0.002, rim: float = 0.01,
+                margin: float = 0.005) -> bool:
+    """A foot vertex left beside a shoe after every other cut (art #199 r12 O, --shoe-out): outside the shoe by more
+    than tol (s, the signed distance from the nearest shoe face, + out, with no upper limit), that nearest shoe point
+    farther than rim from the opening's rim (rim_dist), and more than margin below the rim where it stands (rim_z,
+    its nearest rim point across the floor). The M8's forefoot splays 4 to 5 cm past the slim last; through_shoe stops
+    at 30 mm and the collar's plane rule keeps every face with a vertex over its plane, so one vertex 45 mm outside
+    the shoe's side stayed (r12 m1, n2: a poke in all 18 clips). Its faces go."""
+    return s > tol and rim_dist > rim and z < rim_z - margin
+
+
+def zip_targets(a: list[tuple[float, float, float]], b: list[tuple[float, float, float]]
+                ) -> tuple[list[tuple[float, float, float]], list[tuple[float, float, float]]]:
+    """A V slit's two sides (each a chain of points from the apex up, z rising) zipped shut (art #199 r12 O,
+    --zip-back): each point goes to the middle of itself and the other side's polyline at its height (clamped to that
+    side's ends), so both sides end on one middle line and meet; the slit's sides need not mirror each other (r12 n2's
+    back slit under the band: one side at x 6-9 mm, the other at 0 to -3 mm, so --close-centre's mirrored pairs found
+    none)."""
+    def at(chain, z):
+        if z <= chain[0][2]:
+            return chain[0]
+        for p, q in zip(chain, chain[1:]):
+            if p[2] <= z <= q[2] and q[2] > p[2]:
+                t = (z - p[2]) / (q[2] - p[2])
+                return tuple(p[k] + (q[k] - p[k]) * t for k in range(3))
+        return chain[-1]
+
+    def mid(p, chain):
+        q = at(chain, p[2])
+        return (0.5 * (p[0] + q[0]), 0.5 * (p[1] + q[1]), p[2])
+    if not a or not b:
+        raise ValueError("a slit side is empty")
+    return [mid(p, b) for p in a], [mid(p, a) for p in b]
+
+
 UNCUT_BONES = ("Neck", "Head", "Hand", "Eye")
 
 

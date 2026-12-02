@@ -227,6 +227,26 @@ class Shoe(unittest.TestCase):
         self.assertFalse(F.through_shoe(0.008, 0.005))  # by the rim: the ankle over the opening
         self.assertFalse(F.through_shoe(0.05, 0.03))    # far off the shoe: no foot of this shoe
 
+    def test_zip_targets(self):  # r12 O: the back's V slit, its sides not mirrored
+        a = [(0.0065, 0.105, 0.999), (0.0062, 0.099, 1.022)]
+        b = [(0.0065, 0.105, 0.999), (0.0, 0.095, 1.010), (-0.002, 0.091, 1.020)]
+        ta, tb = F.zip_targets(a, b)
+        self.assertEqual(ta[0], (0.0065, 0.105, 0.999))   # the apex stays
+        self.assertAlmostEqual(tb[1][0], 0.5 * (0.0 + (0.0065 + (0.0062 - 0.0065) * 11 / 23)))
+        self.assertAlmostEqual(ta[1][0], 0.5 * (0.0062 - 0.002))  # over the other side's top: its end
+        self.assertEqual([p[2] for p in tb], [q[2] for q in b])  # heights kept
+        with self.assertRaises(ValueError):
+            F.zip_targets([], b)
+
+    def test_beside_shoe(self):
+        self.assertTrue(F.beside_shoe(0.045, 0.06, 0.041, 0.07))    # r12 n2: the splayed forefoot 45 mm out
+        self.assertTrue(F.beside_shoe(0.016, 0.03, 0.04, 0.07))     # what through_shoe cuts too
+        self.assertFalse(F.beside_shoe(-0.004, 0.03, 0.04, 0.07))   # inside the shoe
+        self.assertFalse(F.beside_shoe(0.0015, 0.03, 0.04, 0.07))   # within the tolerance
+        self.assertFalse(F.beside_shoe(0.02, 0.005, 0.04, 0.07))    # by the rim: the ankle over the opening
+        self.assertFalse(F.beside_shoe(0.02, 0.03, 0.068, 0.07))    # within margin under the rim: the collar's
+        self.assertFalse(F.beside_shoe(0.02, 0.03, 0.09, 0.07))     # over the rim: the ankle shows
+
     def test_local_rim(self):
         self.assertAlmostEqual(F.local_rim([0.13, 0.125, 0.14], 0.004), 0.121)
         self.assertIsNone(F.local_rim([]))  # the toe box: no opening above

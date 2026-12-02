@@ -394,6 +394,9 @@ def main() -> int:
     ap.add_argument("--ankle-ride", default="0.005,0.03",
                     help="the ankle skin's LowerLeg weight goes to the Foot from this far under the shoe opening's rim "
                          "down, easing out over the band above (m: below,band; E1b; 0,0: off)")
+    ap.add_argument("--shoe-out", type=float, default=0.0,
+                    help="r12 O: after the collar's cuts, every body face with a Foot/Toes vertex this far outside a "
+                         "shoe below the rim where it stands goes (beside_shoe; m, 0: off)")
     ap.add_argument("--collar-cut", type=float, default=0.012,
                     help="E1e: each foot's skin is bisected on one plane through the shoe opening's rim, this far "
                          "under its lowest point; everything under it goes, no face over it is deleted (m, 0: off)")
@@ -1203,6 +1206,30 @@ def main() -> int:
                 took += 1
         rep["collar"]["shoe_weights"] = took
         say("collar", rep["collar"])
+        if args.shoe_out > 0:  # r12 O: the foot's skin still beside a shoe after every cut above goes (beside_shoe)
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bm.verts.ensure_lookup_table()
+            out_v = set()
+            for v in bm.verts:
+                p = mw @ v.co
+                dv = me.vertices[v.index]
+                if sum(g.weight for g in dv.groups if gname.get(g.group, "").endswith(("Foot", "Toes"))) < 0.5:
+                    continue
+                sloc, snor, _sf, _sd = stree.find_nearest(p)
+                if sloc is None:
+                    continue
+                _c, j, _dxy = rim_kd.find((p.x, p.y, 0.0))
+                if F.beside_shoe((p - sloc).dot(snor), rim_kd3.find(sloc)[2], p.z, rim_pts[j].z, tol=args.shoe_out):
+                    out_v.add(v.index)
+            fs = [f for f in bm.faces if any(x.index in out_v for x in f.verts)]
+            bmesh.ops.delete(bm, geom=fs, context="FACES")
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+            bm.to_mesh(me)
+            bm.free()
+            me.update()
+            rep["shoe_out"] = {"verts": len(out_v), "faces_cut": len(fs)}
+            say("shoe out", rep["shoe_out"])
     rep["covered_vertices"] = sum(cov)
     rep["faces_removed"] = sum(gone)
     below, band = (float(v) for v in args.ankle_ride.split(","))
