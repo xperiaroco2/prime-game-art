@@ -335,3 +335,18 @@ class SlimTest(unittest.TestCase):
         self.assertTrue(all(x < y for x, y in zip(ks, ks[1:])))
         self.assertEqual(G.row_ks(b, o, 0.04, 0.08, p, 0.0005), even)  # under a tenth of a row: the even rows
         self.assertIsNotNone(a)
+
+
+class ToeLenTest(unittest.TestCase):
+    """art #199 r12 J: Params.toe_len shortens the forefoot ahead of the ball only; 1.0 is the old outline."""
+
+    def test_the_forefoot_shortens_behind_the_ball_stays(self):
+        foot = synth_foot()
+        full = G.outline(foot, G.Params())
+        short = G.outline(foot, G.Params(toe_len=0.7))
+        tip0, tip1 = max(p[0] for p in full), max(p[0] for p in short)
+        self.assertLess(tip1, tip0 - 0.3 * (tip0 - foot.ball_u) + 0.004)
+        self.assertGreater(tip1, foot.ball_u)
+        self.assertAlmostEqual(min(p[0] for p in full), min(p[0] for p in short), places=3)  # the heel stays
+        self.assertEqual(len(full), len(short))
+        self.assertEqual(len(G.build(foot, G.Params(toe_len=0.7)).verts), len(G.build(foot).verts))
