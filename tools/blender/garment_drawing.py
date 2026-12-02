@@ -18,6 +18,7 @@ from pathlib import Path
 
 import body_dims_geom as G
 import body_drawing as D
+import garment_gate2_geom as GG
 import garment_spec as S
 
 PX = 5                      # px per cm on her body
@@ -536,13 +537,15 @@ BUTTON_MAX_CM = 3.0   # a hardware piece no larger than this (box) is a button; 
 
 def mesh_hardware(spec: dict, probe: dict, bib_top_cm: float, band_cm: float, mesh: str = "garment") -> dict:
     """The hardware and the pocket found on the build's mesh (metres): buttons are pieces of at most the spec's
-    [gate2.classify] hardware_max_verts vertices (60 if none) and BUTTON_MAX_CM across, each with its centre height
+    [gate2.classify] hardware material slot (hardware_material; GG.is_hardware), else of at most its
+    hardware_max_verts vertices (60 if none), and BUTTON_MAX_CM across, each with its centre height
     and disc diameter (S.disc_size); the buckle buttons in front over the band's top + 5 cm, the side buttons over
     6 cm off the centre within 10 cm under to 3 cm over the band's top. The pocket: the triangles of a material
     named '*pocket*', else a piece on the bib's front (centred within 4 cm, 5-25 cm wide, between the band's top and
     the bib's top, 1 cm slack) that is not the garment's largest piece and lies inside a wider piece's x-z box
     (its bib: a built bib qualifies itself, r6); None when there is none."""
-    hw_max = spec.get("gate2", {}).get("classify", {}).get("hardware_max_verts", 60)
+    cl = spec.get("gate2", {}).get("classify", {})
+    hw_max, hw_mat = cl.get("hardware_max_verts", 60), cl.get("hardware_material")
     g = next((m for m in probe["meshes"] if m["name"] == mesh), None)
     res = {"buckle_buttons": [], "side_buttons": [], "pocket": None}
     if g is None:
@@ -551,7 +554,7 @@ def mesh_hardware(spec: dict, probe: dict, bib_top_cm: float, band_cm: float, me
     bt, band = bib_top_cm / 100, band_cm / 100
     for p in pieces:
         ext = max(h - lo for h, lo in zip(p["hi"], p["lo"]))
-        if p["verts"] > hw_max or ext > BUTTON_MAX_CM / 100:
+        if not GG.is_hardware(p["verts"], p["materials"], hw_max, hw_mat) or ext > BUTTON_MAX_CM / 100:
             continue
         d, _t, _n = S.disc_size(p["pts"])
         b = {"z": p["centre"][2], "x": p["centre"][0], "d": d}

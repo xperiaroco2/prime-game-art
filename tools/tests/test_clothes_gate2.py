@@ -244,6 +244,16 @@ class MotionTest(unittest.TestCase):
         spans = [(1.30, -0.12, 0.11, 0), (1.10, -0.15, 0.0, 0), (1.12, -0.13, -0.12, 0), (1.30, -0.12, 0.11, 0)]
         self.assertEqual(G.classify([400, 5000, 80, 120], spans, 1.25, 300), ["strap", "panel", "hardware", "strap"])
 
+    def test_classify_by_material(self):
+        # r12 P: buttons (121) and buckles (128) by their slot, the pockets (110) stay panels; a loose vertex by size
+        spans = [(1.10, -0.15, 0.0, 0)] * 4
+        mats = [{"hardware"}, {"hardware"}, {"trousers"}, set()]
+        self.assertEqual(G.classify([121, 128, 110, 1], spans, 1.25, 60, mats, "hardware"),
+                         ["hardware", "hardware", "panel", "hardware"])
+        self.assertEqual(G.classify([121, 128, 110, 1], spans, 1.25, 60, mats),
+                         ["panel", "panel", "panel", "hardware"])
+        self.assertFalse(G.is_hardware(40, {"hardware", "trousers"}, 60, "hardware"))
+
     def test_verdict(self):
         self.assertTrue(G.verdict(2.9, 3.0))
         self.assertFalse(G.verdict(3.1, 3.0))
@@ -340,6 +350,12 @@ class HardwareTest(unittest.TestCase):
         self.assertAlmostEqual(hw["pocket"]["w"], 0.14, places=6)
         self.assertAlmostEqual(hw["pocket"]["top"], 1.08, places=6)
         self.assertAlmostEqual(hw["pocket"]["bottom"], 1.0, places=6)
+        # r12 P: round 24-sided buttons have more vertices than the limit; the material slot names them
+        big = [(*disc(x, -0.13, 1.10, 0.008, 0.004, "y", n=40), 1) for x in (-0.09, 0.09)]
+        probe = {"meshes": [mesh([bib, *big, pocket], ("cloth", "steel"))]}
+        self.assertEqual(GD.mesh_hardware(spec, probe, 112.0, 93.0)["buckle_buttons"], [])
+        spec_m = {"gate2": {"classify": {"hardware_max_verts": 60, "hardware_material": "steel"}}}
+        self.assertEqual(len(GD.mesh_hardware(spec_m, probe, 112.0, 93.0)["buckle_buttons"]), 2)
         none = GD.mesh_hardware(spec, {"meshes": [mesh([bib])]}, 112.0, 93.0)
         self.assertEqual((none["buckle_buttons"], none["side_buttons"], none["pocket"]), ([], [], None))
 

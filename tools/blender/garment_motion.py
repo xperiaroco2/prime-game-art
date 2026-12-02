@@ -3,7 +3,8 @@ and frame, measures the garment against its own rest pose. garment_gate2.py writ
 the spec's [gate2] section, resolved on the build's measures) and reads the result.
 
 - The pieces: the garment's connected pieces, each a 'strap' (it goes over the shoulder: over classify.over_z with
-  points in front and behind), 'hardware' (at most classify.hardware_max_verts vertices: buckles, buttons) or
+  points in front and behind), 'hardware' (buckles, buttons: every face in the classify.hardware_material slot, else at most
+  classify.hardware_max_verts vertices) or
   'panel'. A part is the vertices of the named classes inside its box (|x|, y and z ranges).
 - The reference: reference_clip's first frame (the spec's [gate2] reference_clip, the stand), else her rest; the
   parts are chosen at rest.
@@ -94,11 +95,16 @@ def main() -> int:
         p = co0[comp == k]
         spans.append((float(p[:, 2].max()), float(p[:, 1].min()), float(p[:, 1].max()), 0.0))
     cl = cfg["classify"]
-    classes = G.classify(sizes, spans, cl["over_z"], cl["hardware_max_verts"])
+    names = [m.name if m else "" for m in gar.data.materials]
+    mats = [set() for _ in range(ncomp)]
+    for p in gar.data.polygons:
+        mats[comp[p.vertices[0]]].add(names[p.material_index] if p.material_index < len(names) else "")
+    classes = G.classify(sizes, spans, cl["over_z"], cl["hardware_max_verts"], mats, cl.get("hardware_material"))
     cls_of_vert = np.array([classes[k] for k in comp])
     rep = {"blend": cfg["blend"], "blend_sha256": G.file_sha256(cfg["blend"]), "pieces": [
-        {"verts": n, "class": c, "z_max": round(s[0], 4), "y": [round(s[1], 4), round(s[2], 4)]}
-        for n, c, s in zip(sizes, classes, spans)], "parts": {}, "clips": {}}
+        {"verts": n, "class": c, "materials": sorted(m), "z_max": round(s[0], 4),
+         "y": [round(s[1], 4), round(s[2], 4)]}
+        for n, c, s, m in zip(sizes, classes, spans, mats)], "parts": {}, "clips": {}}
     # the reference the motion is measured from: her rest (the T-pose) or a clip's first frame (the stand the game
     # shows: from the T-pose to arms down every panel and strap moves, which is no fault of the garment)
     ref, sc = co0, bpy.context.scene

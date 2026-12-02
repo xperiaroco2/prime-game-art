@@ -540,7 +540,10 @@ concept_mask = { b_minus_r = 15, b_minus_g = 6, max = 215, open_ry = 6, close_r 
 
 [gate2.classify]
 over_z = "collarbone"        # a piece over this with points in front and behind goes over the shoulder: a strap
-hardware_max_verts = 60      # buckles, buttons
+hardware_max_verts = 60      # buckles, buttons, when a piece has no faces or the spec no hardware_material
+# buckles and buttons by their material slot (r12 P): the round buttons have 121 vertices, the buckles 128, the
+# pockets 110, so no vertex limit tells them apart (garment_gate2_geom.is_hardware)
+hardware_material = "hardware"
 
 [gate2.parts.bib]
 classes = ["panel"]
