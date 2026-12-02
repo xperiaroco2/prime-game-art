@@ -181,6 +181,10 @@ class Params:
     eyelet_span: tuple[float, float] = (0.12, 0.9)  # the eyelets from/to this share of the stay (throat -> top)
     bow: tuple[float, float] = (0.030, 0.014)  # the bow's loops: length out, width
     bow_droop: float = 35.0  # the loops' droop down the stays (deg under the floor's plane)
+    bow_yaw: float = 0.0  # art #199 r12 W: the loops turned from straight out toward the toe (deg): they lie along the
+    # throat as the concept's, seen from the side
+    bow_tilt: float = 0.0  # r12 W: the loops' flat side turned from facing up toward facing out (deg)
+    bow_lift: float = 0.0  # r12 W: the knot raised over the top pair's laces by this more (m)
 
 
 @dataclass
