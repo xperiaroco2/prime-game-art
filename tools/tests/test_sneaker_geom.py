@@ -383,3 +383,52 @@ class RoundToeTest(unittest.TestCase):
         eyes = [f for f, part in zip(sh.faces, sh.part) if part == "eyelet"]
         self.assertEqual(len(eyes), 2 * p.eyelets * (3 * 8 + 1))
         self.assertEqual(sum(1 for f in eyes if len(f) == 8), 2 * p.eyelets)  # one hole floor each
+
+
+class LastTest(unittest.TestCase):
+    """art #199 r12 M: the last from the plan's true slices, centred on the lacing's axis; the collar roll."""
+
+    def splayed(self):
+        # a plan 30 cm long whose forefoot splays out (+v): its slices' middles move from 0 at the heel to 6 cm
+        return [(0.0, -0.04), (0.0, 0.04), (0.30, 0.10), (0.30, 0.02)]
+
+    def test_slice_v_is_the_polygon_crossing(self):
+        lo, hi = G.slice_v(self.splayed(), 0.15)
+        self.assertAlmostEqual(lo, -0.01)
+        self.assertAlmostEqual(hi, 0.07)
+        self.assertIsNone(G.slice_v(self.splayed(), 0.5))
+
+    def test_last_narrows_about_each_slice(self):
+        out = G.last(self.splayed(), 0.5, 0.0, 0.0)
+        lo, hi = G.slice_v(out, 0.15)
+        self.assertAlmostEqual(hi - lo, 0.04, places=6)
+        self.assertAlmostEqual(0.5 * (lo + hi), 0.03, places=6)
+
+    def test_slim_is_a_no_op_on_sparse_hull_points(self):
+        # the bug last() fixes: on a hull whose points lie over 1 cm apart in u each point is its own middle
+        hexa = [(0.0, 0.0), (0.1, -0.03), (0.2, -0.02), (0.3, 0.05), (0.22, 0.09), (0.12, 0.06)]
+        self.assertEqual(G.slim(hexa, 0.5), hexa)
+        lo, hi = G.slice_v(G.last(hexa, 0.5, 0.0, 0.0), 0.15)
+        lo0, hi0 = G.slice_v(hexa, 0.15)
+        self.assertLess(hi - lo, 0.75 * (hi0 - lo0))
+
+    def test_straight_centres_the_forefoot_on_the_axis(self):
+        out = G.last(self.splayed(), 1.0, 0.0, 0.0, straight=1.0)
+        lo, hi = G.slice_v(out, 0.25)
+        self.assertAlmostEqual(0.5 * (lo + hi), 0.0, places=6)
+        self.assertAlmostEqual(hi - lo, 0.08, places=6)
+
+    def test_roll_radius_eases_out_at_the_slot(self):
+        self.assertAlmostEqual(G.roll_radius(0.0, 0.1, 0.006, 0.03), 0.006)
+        self.assertAlmostEqual(G.roll_radius(0.1, 0.1, 0.006, 0.03), 0.0)
+
+    def test_roll_and_quarter_step_on_a_foot(self):
+        foot = synth_foot()
+        base = G.build(foot, G.Params())
+        rolled = G.build(foot, G.Params(roll_r=0.006, roll_seg=6))
+        self.assertGreater(rolled.tris, base.tris)
+        self.assertLess(rolled.tris - base.tris, 400)
+        stepped = G.build(foot, G.Params(quarter_step=0.002))
+        self.assertEqual(stepped.tris, base.tris)
+        # the step pushes the quarters out: some upper vertex farther from the axis than in the base
+        self.assertGreater(max(abs(q[1]) for q in stepped.verts), max(abs(q[1]) for q in base.verts) - 1e-9)
