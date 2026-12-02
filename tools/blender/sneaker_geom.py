@@ -134,6 +134,14 @@ class Params:
     # step over the vamp, eased in over the first row and out under the rim
     seam_ridge: float = 0.0  # the vamp/quarter seam's column pushed out by this (m): a ridge line
     front_lining: float = 1.0  # the lining's roll at the slot's front x this (0: straight down, short: no flap)
+    cap_round: float = 0.0  # art #199 r12 S: 0..1: the toe cap a rounded rubber shell: under the cap the rubber's
+    # vertical wall no longer climbs to the trace's sole line at the tip but stays this share nearer the level it has
+    # at the cap's back end (eased over the cap's whole reach, a U from above; never under the band's top + 4 mm), so
+    # the foxing's lines run on level round the toe and the toe box's dome rounds over from low; where the cap covers
+    # the join the canvas's step in (cap_step) and the upper's 2 mm in from the sole's wall fade out: the wall runs on
+    # into the cap with no crease (0: the old wall)
+    cap_lip_n: bool = False  # r12 S: cap_lip along the surface's normal in the column's plane (a lip on a dome
+    # reads; along the plan's normal it vanished on the toe's top), not along the outline's normal
 
 
 @dataclass
@@ -803,6 +811,31 @@ def _ring_point(b: Pt2, o: Pt2, zb: float, zo: float, k: float, p: Params, wall:
     return (b[0] + (o[0] - b[0]) * h, b[1] + (o[1] - b[1]) * h, zb + (zo - zb) * vz + dome * math.sin(k * math.pi))
 
 
+def cap_drop_weight(u: float, v: float, tip_u: float, half_w: float, cap: tuple[float, float, float]) -> float:
+    """art #199 r12 S: cap_round's weight at an outline column: 1 at the tip, easing to 0 over the cap's whole reach
+    (the same U from above as toe_cap_arc, but smooth: no step in the foxing's lines where the cap ends)."""
+    _arc, reach, _ease = cap
+    back = tip_u - u + 0.5 * reach * (abs(v) / max(1e-6, half_w)) ** 2
+    return 1 - smoothstep(0.0, reach, back)
+
+
+def cap_weight(arc: float, p: Params) -> float:
+    """art #199 r12 S: how much of the toe cap a column carries: its cap arc's share of the tip's (0..1)."""
+    return max(0.0, min(1.0, arc / p.toe_cap[0])) if p.toe_cap[0] > 0 else 0.0
+
+
+def lip_normal(below: Pt3, q: Pt3, nb: Pt2) -> Pt3:
+    """art #199 r12 S: the surface's outward normal at q in its column's vertical plane: the column's tangent (from
+    the ring point below) turned a quarter outward (toward nb, the outline's outward normal)."""
+    t = (q[0] - below[0], q[1] - below[1], q[2] - below[2])
+    h = t[0] * nb[0] + t[1] * nb[1]  # the tangent's run outward; in (out, up) the tangent (h, tz), its normal (tz, -h)
+    n = (t[2] * nb[0], t[2] * nb[1], -h)
+    ln = math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2)
+    if ln < 1e-12:
+        return (nb[0], nb[1], 0.0)
+    return (n[0] / ln, n[1] / ln, n[2] / ln)
+
+
 def column_shape(u: float, foot: "Foot", p: Params) -> tuple[float, float]:
     """E1j3: a column's wall exponent and dome by its u: heel_wall round the heel (to the ankle, easing to wall 5 cm
     ahead of it), the dome ahead of the ball (easing in over 5 cm before it)."""
@@ -841,6 +874,8 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
         return p.sole_top + (p.cap_top - p.sole_top) * smoothstep(tip_u - p.cap_reach, tip_u - 0.008, u)
 
     cols = []  # per column the ring points (u, v, z), bottom to the lining's end
+    z_ref = cap_z(tip_u - p.toe_cap[1])  # r12 S: the rubber's top at the cap's back end
+    drops = []  # r12 S: per column how far cap_round lowered the rubber's top (the sole's UVs keep their place)
     half_w = max(abs(q[1]) for q in out)
     th_u = throat_u(foot, p)
     seam_set = {round(cf) % n for cf in seam_cols(out, th_u - p.seam_back)} if p.seam_ridge else set()
@@ -852,11 +887,19 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
         nb = (nb[0] / nn, nb[1] / nn)
         zt = cap_z(b[0])
         lift = toe_spring(b[0], foot.ball_u, tip_u, p.toe_spring)
+        arc = toe_cap_arc(b[0], b[1], tip_u, half_w, p.toe_cap)
+        wt = cap_weight(arc, p) if p.cap_round > 0 else 0.0
+        z_top = zt
+        if p.cap_round > 0:  # r12 S: the rubber wall under the toe cap nearer the level at the cap's back end
+            wd_ = cap_drop_weight(b[0], b[1], tip_u, half_w, p.toe_cap)
+            zt = max(min(zt, b1 + 0.004), zt - (zt - max(z_ref, b1 + 0.004)) * p.cap_round * wd_)
+        drops.append(z_top - zt)
         ring = []
         for d, z in sole_rows:
             zz = zt if z is None else z + lift
             if z is None and d < p.sole_out:
                 zz = zt + p.cap_step * 0.6
+                d = d + (p.sole_out - d) * wt  # r12 S: no step in where the cap rolls on from the wall
             if z is None and p.profile:
                 zz += lift
             ring.append((b[0] + nb[0] * d, b[1] + nb[1] * d, zz))
@@ -864,7 +907,6 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
         o = o_pts[c]
         cw, cd = column_shape(b[0], foot, p)
         cf = column_full(b[0], foot, p)
-        arc = toe_cap_arc(b[0], b[1], tip_u, half_w, p.toe_cap)
         ks = row_ks(b, o, zj, o_z[c], p, arc, cw, cd, cf)
         wd = smoothstep(th_u - 0.04, th_u - 0.01, b[0]) if p.profile else 0.0
         dome_q = dome_column(foot, p, out, b, o, zj, o_z[c], arc) if wd > 0 else None
@@ -872,9 +914,13 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
             q = _ring_point(b, o, zj, o_z[c], ks[j - 1], p, cw, cd, cf)
             if dome_q:  # r12 L: the toe box's dome, eased in over the 3 cm before the throat
                 q = tuple(q[k] + (dome_q[j - 1][k] - q[k]) * wd for k in range(3))
+            if wt > 0:  # r12 S: the upper's foot out onto the sole's wall under the cap, fading up the column
+                sh_ = p.sole_out * wt * (1 - j / p.upper_rows) ** 2
+                q = (q[0] + nb[0] * sh_, q[1] + nb[1] * sh_, q[2])
             if j == 1 and ks[0] != 1 / p.upper_rows:  # E1j2: the rubber toe cap's edge stands proud
                 lip = p.cap_lip * smoothstep(0.1, 0.5, ks[0] * p.upper_rows)
-                q = (q[0] + nb[0] * lip, q[1] + nb[1] * lip, q[2])
+                nx, ny, nz = (lip_normal(ring[-1], q, nb) if p.cap_lip_n else (nb[0], nb[1], 0.0))
+                q = (q[0] + nx * lip, q[1] + ny * lip, q[2] + nz * lip)
             if j == p.upper_rows - 1:  # the padded collar's swell, out along the outline's normal (E1j2: round
                 # the collar only; the stays stay flat, a crisp edge at the laces)
                 pad = p.pad * (1 - smoothstep(rear_u - 0.025, rear_u, o[0]))
@@ -903,7 +949,9 @@ def build(foot: Foot, p: Params | None = None) -> Shoe:
         acc = [0.0]
         for r in range(1, rows):
             acc.append(acc[-1] + math.dist(ring[r - 1], ring[r]))
-        col_len.append(acc)
+        c_ = len(col_len)  # r12 S: the arc counted as if the rubber's wall were its old height (cap_round's drop
+        acc = [x + (drops[c_] if r >= join_row - 1 else 0.0) for r, x in enumerate(acc)]  # added from its top
+        col_len.append(acc)  # up): the fixed-height sole rows keep their v, the stripes painted by v their rows
     perim = arclen([(q[0], q[1]) for q in (cols[c][join_row] for c in range(n))])[-1]
     span = max(a[-1] for a in col_len)
     scale = min(w / perim, hgt / span / ASPECT)  # UV units per metre along u; v takes ASPECT times (square texels)
