@@ -1323,6 +1323,28 @@ A fresh critic's list on r12 m1 (judged from pictures only), each item checked a
   top's 12.0), a shelf over the seat. Not fixed in r12 R: a fix lets the legs' back hang straight from the seat's
   peak (a side-view hull of the back line) and lowers the band's shelf.
 
+### The toe cap as a rounded rubber shell; the shoe camera; the wash (art #199 r12 S)
+- **The squarish front** was the rubber's wall: under the toe cap it climbed with the trace's sole line to about 5 cm
+  at the tip, vertical, and the canvas stepped in 2 mm (`cap_step`) where the painted cap began: a box nose with a
+  crease. `cap_round` (0..1) keeps the wall under the cap that share nearer its height at the cap's back end (eased
+  over the cap's whole reach, `sneaker_geom.cap_drop_weight`; never under the band's top + 4 mm), so the foxing's
+  two navy lines run level round the toe; where the cap covers the join the step in and the upper's 2 mm inset fade
+  out (`cap_weight`), and the toe box's dome rounds over from the low wall as one rubber shell. The sole's arcs are
+  counted as if the wall kept its height, so the stripes painted by v stay on their rows. A first try lowered the
+  wall by a length weighted by the cap's arc: the arc's 12 mm ease made a step in the navy lines where the cap ends.
+- `cap_lip_n`: `cap_lip` along the surface's normal in the column's plane (`lip_normal`); along the outline's normal
+  a lip on the toe's top moved sideways and did not read (r12 R's 2 mm showed nothing).
+- The recipe: `cap_round=0.8`, `toe_cap=0.034/0.060/0.012` (the cap's arc longer: it covers the taller dome),
+  `cap_lip=0.0015`, `cap_lip_n=1`: 2,822 triangles per shoe (no new rows), width 16.16 cm, profile overlap 0.90.
+- **The shoe camera**: the Godot shoe tiles are centred on the shoe's middle (x 0.12, z -0.03), all at one scale
+  (0.46 m tall), so the heel is no longer cut, and a concept|build page puts the concept's side, front and back
+  crops beside them at that scale (the spec's `px_per_cm` 4.64).
+- **The wash** `--wash` amount 0.18 -> 0.27 (judged in a leg close-up).
+- **The side bulge, a try left out**: hanging the legs' back from the seat's peak by the side view's upper convex hull
+  of the back line barely changed the silhouette (under the peak the line falls convex, the hull follows it) and the
+  carried seat pockets stood out as a knob in the side Idle. The fix needs a hang with a slope limit and the pockets
+  re-laid on the moved cloth, not carried.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
