@@ -50,6 +50,10 @@ if IN_BLENDER:
         pp = np.array([[-0.15, 0.0, 0.5], [-0.1, 0.05, 0.5], [-0.1, -0.05, 0.5]])
         a, rr = D.around_leg(pp, cen)
         r["around"] = [a.round(5).tolist(), rr.round(5).tolist()]
+        # r12 R: the wash on a leg of radius 0.05 round x -0.1: front (-y), back (+y), outseam; at the knee, far above it
+        wp = np.array([[-0.1, -0.05, 0.5], [-0.1, 0.05, 0.5], [-0.15, 0.0, 0.5], [-0.1, -0.05, 0.9]])
+        wa, wr = D.around_leg(wp, cen)
+        r["wash"] = D.wash_weight(wa, wr, wp[:, 2], wp, (0.2, 0.5, 0.06, 0.7, 0.05, 0.8)).round(5).tolist()
         r["stretch"] = D.to_srgb(D.stretch_to(D.to_linear([0.2, 0.2, 0.2]), [0.4, 0.4, 0.4], [0.2, 0.3, 0.4])).round(4).tolist()
         zz = np.array([[k * 0.01, 0.0, 0.004 * (-1) ** k] for k in range(12)])  # a zigzag row, both ends pinned
         nb = [np.array([j for j in (k - 1, k + 1) if 0 <= j < 12]) for k in range(12)]
@@ -409,6 +413,14 @@ else:
             self.assertEqual(second, 1.0)
             self.assertEqual(off_row, 0.0)  # 3.5 mm off the row
             self.assertEqual(next_dash, 1.0)
+
+        def test_wash_weight_on_the_front_at_the_knee_only(self) -> None:
+            front, back, side, high = self.r["wash"]
+            self.assertGreater(front, 0.05)  # the knee's front fades
+            self.assertLessEqual(front, 0.2)  # never past amount
+            self.assertEqual(back, 0.0)  # the back keeps the dark denim
+            self.assertAlmostEqual(side, 0.0, places=4)  # the outseam: a quarter turn from the front
+            self.assertAlmostEqual(high, 0.0, places=4)  # far from both bands
 
         def test_around_leg(self) -> None:
             a, r = self.r["around"]

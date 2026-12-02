@@ -185,6 +185,20 @@ def around_leg(p: np.ndarray, centres: np.ndarray) -> tuple[np.ndarray, np.ndarr
     return r * np.arctan2(back, out_), r
 
 
+def wash_weight(a: np.ndarray, r: np.ndarray, z: np.ndarray, p: np.ndarray, cfg) -> np.ndarray:
+    """art #199 r12 R: the washed denim's soft fade on a leg: per point its share (0..amount) of the lighter denim,
+    from around_leg's arc a and radius r (the front: the arc a quarter turn from the outseam toward -y), its height z
+    and rest position p. cfg: amount, knee z, knee half-width, thigh z, thigh half-width, the thigh's share: two
+    Gaussian bands in z, on the front, fading round the sides (cos^1.5), broken by a slow 6 cm value noise so they
+    read as wear, not stripes or blotches."""
+    amt, kz, ks, tz, ts, tk = (float(x) for x in cfg)
+    th = a / np.maximum(r, 1e-6)
+    front = np.clip(-np.sin(th), 0.0, 1.0) ** 1.5
+    band = np.exp(-((z - kz) / ks) ** 2) + tk * np.exp(-((z - tz) / ts) ** 2)
+    wear = 0.55 + 0.9 * value_noise(p, 0.06, seed=31)
+    return np.clip(amt * front * np.minimum(band, 1.0) * wear, 0.0, amt)
+
+
 def stretch_to(col_lin: np.ndarray, measured_srgb, target_srgb) -> np.ndarray:
     """col_lin scaled per channel by the linear ratio of target to measured (a render's colour to the concept's)."""
     return col_lin * to_linear(target_srgb) / np.maximum(to_linear(measured_srgb), 1e-9)

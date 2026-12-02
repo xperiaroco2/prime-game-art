@@ -2163,6 +2163,9 @@ def main() -> int:
     ap.add_argument("--size", type=int, default=2048, help="the maps' side (px)")
     ap.add_argument("--denim", default="0.157,0.192,0.259", help="the denim's albedo median (sRGB)")
     ap.add_argument("--weft", default="0.62,0.66,0.72", help="the twill's weft colour (sRGB)")
+    ap.add_argument("--wash", default="",
+                    help="art #199 r12 R: amount,knee_z,knee_w,thigh_z,thigh_w,thigh_k: the legs' front fades toward "
+                         "--light-denim by up to amount at the knees and thighs (clothes_denim_tex.wash_weight); empty: off")
     ap.add_argument("--light-denim", default="0.50,0.57,0.66", help="the turn-ups' inside: the denim's back (sRGB)")
     ap.add_argument("--weft-share", type=float, default=0.07,
                     help="the twill's weft show in the albedo (r4's 0.16 drew moire bands)")
@@ -2577,6 +2580,11 @@ def main() -> int:
         crease = np.clip(1 - np.abs(a) / (texel * 1.2), 0, 1) * 0.35  # the seam's own line, a shade darker
         cov[ss] = np.maximum(cov[ss], c2)
         col[ss] *= (1 - crease)[:, None]
+        if args.wash:  # art #199 r12 R: the washed denim's soft fade at the knees and the thighs' front
+            ww = D.wash_weight(a, _r, pos[ss, 2], pos[ss], floats(args.wash))
+            lite = D.denim(pos[ss], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share)
+            col[ss] = col[ss] * (1 - ww)[:, None] + lite * ww[:, None]
+            rep.setdefault("wash", {})["LR"[sg > 0]] = {"mean": round(float(ww.mean()), 4), "max": round(float(ww.max()), 4)}
     # art #199 r12 N: the front's fly and pocket mouths, stitched lines on the legs' front texels by their (x, z)
     fsel = lsel[pos[lsel, 1] < args.front_y]
     for ln in D.parse_lines(args.front_lines):
