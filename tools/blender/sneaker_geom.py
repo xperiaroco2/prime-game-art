@@ -149,6 +149,38 @@ class Params:
     # into the cap with no crease (0: the old wall)
     cap_lip_n: bool = False  # r12 S: cap_lip along the surface's normal in the column's plane (a lip on a dome
     # reads; along the plan's normal it vanished on the toe's top), not along the outline's normal
+    # art #199 r12 V: parts 1: the sneaker built from its parts (sneaker_parts.build: sole, upper, toe cap, collar
+    # roll and binding, lining, tongue, eyelets, laces, bow); the fields below are its own (the outline, the trace,
+    # the slot's ends, the tongue's rise, eyelets, eyelet_r/in/seg, lace, lace_arch, roll_r/seg/ease, lining,
+    # collar_clear, sole_out/round and toe_spring are shared)
+    parts: int = 0
+    fox_k: float = 0.9  # the foxing's top: level, the trace's rubber line's median x this
+    sole_cols: int = 44  # the sole's columns round the outline
+    q_cols: tuple[float, float, float] = (6, 4, 6)  # the quarters' columns per side: along the stay, the collar's
+    # side, half the heel
+    q_rows: int = 8  # the upper's rows (each column's points - 1)
+    q_bez: tuple[float, float] = (0.45, 0.35)  # the quarters' Bezier handles: up from the foot, back from the rim
+    v_bez: tuple[float, float] = (0.6, 0.45)  # the vamp's (fuller: a toe box)
+    v_stations: int = 12
+    vamp_close: float = 0.025  # the throat's gap and the stays' lean close over this run ahead of the throat (m)
+    stay_deg: float = 40.0  # the stays' top tangent over the floor (deg): they stand, the eyelets face out
+    collar_deg: float = 78.0  # the collar's walls' top tangent (the heel cup)
+    collar_z: float = 0.74  # the leg's section for the collar taken at this x the ankle's height
+    collar_smooth: int = 12  # the collar's radii smoothed this many passes: a clean curve round the ankle
+    corner_in: float = 0.5  # the collar's sides arrive at the slot's rear corners turning in by this (dv/du)
+    gap_rear: float = 0.026  # the slot's width at its rear end (gap: at the throat)
+    rim_smooth: int = 6  # the collar's rim heights smoothed this many passes (the corners kept)
+    cap_t: tuple[float, float, float] = (0.060, 0.026, 0.0025)  # the toe cap: reach back from the tip, where it
+    # covers the whole arch (m behind the tip), thickness
+    cap_shape: float = 1.0  # the cap's edge up the arch: (share of the reach) ** this
+    cap_stations: int = 9
+    cap_rows: int = 5
+    bind_r: float = 0.0022  # the stays' binding (the tube along the lace edge), roll_r round the collar
+    tongue_wing: float = 0.012  # the tongue past the slot's edge under each stay
+    tongue_curl: float = 0.006  # the tongue's edges lower than its middle by this
+    eyelet_span: tuple[float, float] = (0.12, 0.9)  # the eyelets from/to this share of the stay (throat -> top)
+    bow: tuple[float, float] = (0.030, 0.014)  # the bow's loops: length out, width
+    bow_droop: float = 35.0  # the loops' droop down the stays (deg under the floor's plane)
 
 
 @dataclass
@@ -871,6 +903,9 @@ def column_full(u: float, foot: "Foot", p: Params) -> float:
 def build(foot: Foot, p: Params | None = None) -> Shoe:
     """One shoe (the left; the right is the same in its mirrored frame) in the foot's frame."""
     p = p or Params()
+    if p.parts:  # art #199 r12 V: the sneaker from its parts
+        import sneaker_parts
+        return sneaker_parts.build(foot, p)
     sh = Shoe()
     out = outline(foot, p)
     n = len(out)
