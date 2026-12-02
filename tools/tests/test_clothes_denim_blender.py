@@ -74,6 +74,7 @@ if IN_BLENDER:
         r["tame"] = [tn.round(4).tolist(), cnt]
         r["stiff"], r["lift"] = stiff_and_lift()
         r["weld"], r["clear"] = weld_and_clear()
+        r["wire"] = drop_wire()
         r["polish"] = bridge_and_unfold()
         r["hide"] = flip_and_hide()
         r["body_top"] = body_top_case(out)
@@ -281,6 +282,22 @@ if IN_BLENDER:
         ys = [round(me.vertices[i].co.y, 5) for i in (8, 9, 10, 11)]
         return [cnt, w], [lift, ys, flip]
 
+    def drop_wire():
+        """r12 Q: drop_wire on a triangle with a wire edge hanging off it near the weld (dropped) and one far (kept)."""
+        import bmesh
+        from mathutils import Vector
+        import clothes_denim as CD
+        bm = bmesh.new()
+        a, b, c = (bm.verts.new(p) for p in ((0, 0, 0), (0.1, 0, 0), (0, 0.1, 0)))
+        bm.faces.new((a, b, c))
+        w1, w2 = bm.verts.new((0.003, 0, 0.001)), bm.verts.new((0.5, 0, 0))
+        bm.edges.new((a, w1))
+        bm.edges.new((b, w2))
+        n = CD.drop_wire(bm, [Vector((0, 0, 0))], 0.01)
+        out = [n, len(bm.verts), len(bm.edges), len(bm.faces)]
+        bm.free()
+        return out
+
     def weld_and_clear():
         """r8: weld_seams on two split quads (welded) and a folded layer (kept); clear_pokes on a closed box with
         skin poking 5 mm out of its top (pushed) and skin facing the other way there (left alone)."""
@@ -434,6 +451,9 @@ else:
             self.assertEqual(verts, 10)
             self.assertEqual(gapw["gaps_closed"], 1)   # the 3 mm seam's middle pair closed, the corners kept
             self.assertEqual(gapw["xs"], [0.0, 0.1, 0.1015, 0.103, 0.2])
+
+        def test_drop_wire(self) -> None:   # r12 Q: the weld's faceless leftovers by the welded points only
+            self.assertEqual(self.r["wire"], [1, 4, 4, 1])
 
         def test_clear_pokes(self) -> None:
             clear, z_low, z_high = self.r["clear"]
