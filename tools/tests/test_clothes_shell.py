@@ -542,6 +542,25 @@ class CuffRing(unittest.TestCase):
         with self.assertRaises(ValueError):
             H.cuff_profile(0.06, 0.04, 0.03, 0.165, 0.155)
 
+    def test_profile_soft_roll(self):
+        """art #199 r12 W: the outer wall's bulge and crease: two more points, the ends kept."""
+        flat = H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118)
+        got = H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118, folds=(0.002, 0.001))
+        self.assertEqual(len(got), 12)
+        self.assertEqual(got[:4], flat[:4])
+        self.assertEqual(got[6:], flat[4:])
+        self.assertAlmostEqual(got[4][0], 0.062)  # the bulge out, a third of the way down
+        self.assertAlmostEqual(got[5][0], 0.059)  # the crease in, two thirds down
+        self.assertTrue(got[3][1] > got[4][1] > got[5][1] > got[6][1])
+        self.assertEqual(H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118, folds=(0.0, 0.0)), flat)
+
+    def test_fold_wave_bounds_and_mirror(self):
+        import math as m_
+        ws = [H.fold_wave(2 * m_.pi * k / 48) for k in range(48)]
+        self.assertTrue(all(0.45 - 1e-9 <= w <= 1.0 + 1e-9 for w in ws))
+        self.assertGreater(max(ws) - min(ws), 0.2)  # it varies round the leg
+        self.assertAlmostEqual(H.fold_wave(0.7, -1.0), H.fold_wave(-0.7, 1.0))  # the right leg mirrors the left
+
     def test_circ_smooth_wraps_and_keeps_a_constant(self):
         self.assertEqual(H.circ_smooth([0.05] * 6), [0.05] * 6)
         got = H.circ_smooth([1.0, 0.0, 0.0, 0.0], 1)
