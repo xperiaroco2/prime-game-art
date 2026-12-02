@@ -1311,6 +1311,32 @@ A fresh critic's list on r12 m1 (judged from pictures only), each item checked a
   `side_k` (`clothes_stiff_geom.side_scale`) multiplies each vertex's pull by |ny|^k, ny its normal's y share: the
   default `side_k` 2 (the recipe runs `--pull-in on`) fades it on the flanks and keeps it facing the back.
 
+### The pull-in's ramp, the band's lower edge, the collar rib (art #199 r12 Q)
+- **The ramp.** The power |ny|^2 also took 10-25 % off the back panel's gently curved middle (|x| 3-5 cm, |ny|
+  0.85-0.95), whose pull the top's room limits: p5's back_standoff 1.38 cm (0.5 +- 0.5) with back_bottom_w 22.57,
+  `side_k` 0's 0.97 with 20.5, `side_k` 1's 1.19 with 22.41 (denim-only builds from p5's dress, measured by
+  `garment_drawing.measure_build`). `PULL_IN` `side_lo`, `side_hi` (hi > lo replaces the power): 0 up to |ny| lo, 1
+  from hi, smooth between. The defaults 0.3, 0.7 give 0.97 and 22.57, both within; 0.15, 0.55 narrowed the bottom
+  to 21.64. A smoothed normal (the spine's groove) changed nothing: the curve, not the groove, was the cause.
+- **The band's lower edge.** Its offsets per half came from the trousers' surface under each station with 3
+  smoothing rounds whose ends stay: the edge followed the trousers' wrinkles (p5's wavy lower edge) and the halves'
+  last station at the centre back kept its raw offset, sunk into the spine's groove (the notch under the centre
+  crease). `--band-low-smooth rounds,reach` (dress; `clothes_shell.band_lows`) takes each offset as the most within
+  `reach` stations first (an envelope: the smoothed edge stays out of the trousers, the end station takes its
+  neighbours'), then the rounds; the default `3,0` is the old rule. Tried in q6 at `12,3`: the sides' lower edge
+  came out smoother, but the centre's crease and notch stayed and a white sliver under it grew (the trousers' open
+  centre under the lifted edge): not in the recipe. Next: probe the legs' top at x = 0 under the band (the notch is
+  theirs, not the band's offsets).
+- **The weld's wire.** `--close-centre` welded a pair across a thin triangle at the front centre (z 1.025); the
+  collapsed triangle's other edge stayed as a faceless wire, two loose vertices that Gate 2's motion classes counted
+  as 1-vertex hardware pieces. `drop_wire` deletes the wire edges within 1 cm of a welded point and the vertices
+  they leave (`wire_dropped` 2).
+- **The collar rib.** `--top-body-cfg rib_w,rib_h,rib_ramp` (off by default): the rebuilt top's vertices within
+  rib_w of the collar's rim (inside the shoulder seams) stand rib_h further out along their offset, falling off over
+  rib_ramp at the band's lower edge, meant to read as a raised white band over a shadow line. Tried in q6 at 12 mm,
+  1.5 mm, 4 mm: no visible band (the neck's rows are about 1 cm apart, so the raise is one row's tilt) and the rim's
+  small triangles grew jagged: not in the recipe. A rib needs its own rows (a cut ring under the rim).
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
