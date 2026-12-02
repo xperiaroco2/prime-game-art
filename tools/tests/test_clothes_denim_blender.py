@@ -65,6 +65,9 @@ if IN_BLENDER:
               (-0.002, -0.088, 1.03), (0.0021, -0.088, 1.03), (0.0025, -0.088, 1.0301), (-0.004, 0.07, 1.02)]
         r["centre_pairs"] = [list(p) for p in CDW.centre_pairs(cp, [True, True, False, False, True, True, True, True],
                                                                 0.006, (0.98, 1.10))]
+        r["centre_pairs_parts"] = [list(p) for p in CDW.centre_pairs(
+            cp, [True, True, False, False, True, True, True, True], 0.006, (0.98, 1.10),
+            labels=["band", "band", "band", "band", "band", "legs", "band", "legs"])]
         r["chain_length"] = D.chain_length(np.array([[0, 0, 0], [0.03, 0, 0], [0.03, 0.04, 0]], float))
         tn, cnt = D.tame_normals(np.array([[0.9, 0.5, 0.55], [0.9, 0.5, 0.55], [0.5, 0.5, 1.0]]),
                                  np.array([True, True, True]), np.array([True, False, False]), 50.0)
@@ -343,6 +346,8 @@ else:
         def test_centre_pairs(self) -> None:  # art #199 r12 N: the band's centre slit
             # the band's top edge (not vertical) and the back point without a partner stay; nearest partner first
             self.assertEqual(self.r["centre_pairs"], [[4, 5], [0, 1]])
+            # r12 P: a pair only within one part: 4 takes 6 (band), not 5 (legs)
+            self.assertEqual(self.r["centre_pairs_parts"], [[4, 6], [0, 1]])
 
         def test_polyline(self) -> None:  # art #199 r12 N: the front's stitched lines
             d, a, lines = self.r["polyline"]
