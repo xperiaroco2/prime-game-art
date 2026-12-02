@@ -1408,10 +1408,30 @@ A fresh critic's list on r12 m1 (judged from pictures only), each item checked a
   `ankle_strip_h` reads 4.45 cm, over its 3.26 + 1.0 (likely the lean: the eyelets sit `eyelet_in` down a steeper
   face, so the tongue and bow, `tongue_rise` over the top eyelets, sit lower; not yet proved). Next: `tongue_rise`
   +4 mm, or the lean off.
+  Proved and fixed in r12 U: the shoe alone at the recipe's spec, lean 0 vs 0.8, has its highest point at the same
+  vertex (the tongue's top) 13.53 vs 13.15 cm; `tongue_rise` 0.016 -> 0.020 puts it at 13.55 (0.024: 13.95);
+  Gate 2 of the recipe's build (r12 u1): `ankle_strip_h` 4.05 cm, within.
 - **The turn-ups**: `--cuff-light` 1.0 -> 0.70 (the concept's side and back turn-up pixels are darker than the build's
   at the same hue: the paleness was its lightness against the darker legs); `--cuff-ring` 0.241/0.065 ->
   0.238/0.062 and the `--plain` cut with it: `turnup_h` 6.45 -> 6.15 cm (spec 6.5 +- 0.5; the concept's side reads
   about 5 cm), the hem and the ankle strip unchanged.
+
+### The black leg smears in Godot (art #199 r12 U)
+The front Idle's black smears on her right thigh (the left of the picture) and the back Idle's on her flank moved
+from frame to frame. `frames --diag` (docs/godot.md) shot one Idle frame (1.875 s) with one switch at a time:
+`noshadow` and `hide=chameleon_char` (the body, so the hands, hidden) took them away, `nossao`, `nonormal` and
+`--lod off` left them as they were. They are the hanging hand's cast shadow from the High look's key light (the key
+comes from her right front, the hand hangs about 8 cm beside the thigh; the light's angular size of 1.5 degrees
+keeps it nearly hard), black because the dark denim in the key's shadow has only the weak sky ambient (0.12). Not a
+fault of the garment: its normals, tangents, LOD, its normal map and the skin under it are clear. What would soften
+it is the look's light (`shadow_opacity` 0.6: a grey patch; `light_size` 4: noisy), a look decision for the
+engineer, or the hands held further from the legs (the body's clips). The faceted dark wedges on the inner knee also
+go with `noshadow` only: the other leg's and the trousers' own shadow edges.
+
+The stripes, measured (r12 U): the concept's sleeve period is 12-16 px (about 15) at its 4.64 px/cm, 3.2 cm, navy
+about 45 %; its torso's 10-11 px, 2.2-2.4 cm. The recipe's `--stripe 0.022,0.455,0.032` is the same, so the stripes
+are not finer than the concept's. At the frames sheets' scale (about 2 px/cm) a torso period is about 4.5 px;
+`--diag aniso` changed the oblique sleeves' stripes only slightly.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
