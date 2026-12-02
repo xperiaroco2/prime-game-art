@@ -1356,7 +1356,9 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
 
 - **Spec numbers** (`garment_drawing.measure_build`): every spec size on the build against its `tol_cm`. The
   hardware and the pocket are measured on the mesh (`garment_drawing.mesh_hardware`): a button is a connected piece of
-  at most `hardware_max_verts` vertices and 3 cm across, its diameter the disc's (`garment_spec.disc_size`: the
+  hardware (`garment_gate2_geom.is_hardware`: every face in the spec's `[gate2.classify] hardware_material` slot,
+  else at most `hardware_max_verts` vertices; art #199 r12 P: the round buttons have 121 vertices, the buckles 128
+  and the pockets 110, so no vertex limit tells them apart) and 3 cm across, its diameter the disc's (`garment_spec.disc_size`: the
   widest width across its thinnest direction); the buckle buttons sit in front over the band's top + 5 cm, the side
   buttons over 6 cm off the centre near the band's top; the pocket is a `*pocket*` material's triangles, else a
   piece on the bib's front. A part looked for and not there (d79's pocket is texture only; its bib ends under her
@@ -1388,7 +1390,7 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   garment plainly (the concept's side arm hides the back at the bust; its bib is narrower than the spec's).
 - **Motion** (`garment_motion.py`, headless Blender, every frame of each clip, measured from `reference_clip`'s first
   frame, the stand; from the T-pose rest every panel moves as the arms come down): the garment's pieces are classed as
-  `strap` (over the collarbone with points in front and behind), `hardware` (at most 60 vertices) or `panel`; a part
+  `strap` (over the collarbone with points in front and behind), `hardware` (its faces all in the `hardware_material` slot, else at most 60 vertices) or `panel`; a part
   is those classes inside a box, cut out of the rest or, with `select_in = "reference"`, out of the stand (the
   M8's bib, r12: `--pose-rest` re-solves a plate's rest for the stand, which lifted the bib's hinge row 1-3 cm over
   the band at rest, and the rest box took that join's ramp in as a 12-33 mm fold). Slip at a join is clothes_bibmove's (each moving vertex tied at rest to its nearest
