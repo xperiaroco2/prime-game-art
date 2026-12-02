@@ -23,7 +23,7 @@ script = "clothes_dress.py"
 args = [
   "--char", "{char}", "--fit", "{fit}", "--name", "chameleon", "--out", "{out}/dress",
   "--shell", "--planes", "bones", "--sneakers", "on", "--toes-cap=", "--sole-floor=",
-  "--sneaker", "toe_len=0.7,canvas=0.97/0.90/0.76,stripe=0.10/0.10/0.12,edge=0.30/0.29/0.29,dome=0.024,taper=0.24,throat=0.020,lace=0.0072/0.0020,lace_arch=0.003,toe_round=0.09,toe_full=0.4,profile=specs/dungarees_m8_dims.toml,eyelet_r=0.0072/0.0021/0.0016,eyelet_in=0.0085,eyelet_hi=0.90/0.90/0.92,eyelet=0.48/0.50/0.54,seam_ridge=0.0015,front_lining=0,pad=0.010,prof_lace=0.014,toe_cap=0.020/0.055/0.010,cap_lip=0,last_k=1.08,straight=1,tongue_front=-0.016/0.020,roll_r=0.007,quarter_step=0.002,dome_n=2.0,dome_r=0.036,toe_round_n=2.0,dome_min=0.006,toe_fade=0.03,rim_z_smooth=8,around=56,bend=6,cap_edge=0.60/0.58/0.56",
+  "--sneaker", "toe_len=0.7,canvas=0.97/0.90/0.76,stripe=0.10/0.10/0.12,edge=0.30/0.29/0.29,dome=0.024,taper=0.24,throat=0.020,lace=0.0072/0.0020,lace_arch=0.003,toe_round=0.09,toe_full=0.4,profile=specs/dungarees_m8_dims.toml,eyelet_r=0.0072/0.0021/0.0016,eyelet_in=0.0085,eyelet_hi=0.90/0.90/0.92,eyelet=0.48/0.50/0.54,seam_ridge=0.0015,front_lining=0,pad=0.010,prof_lace=0.014,toe_cap=0.034/0.060/0.012,last_k=1.08,straight=1,tongue_front=-0.016/0.020,roll_r=0.007,quarter_step=0.002,dome_n=2.0,dome_r=0.036,toe_round_n=2.0,dome_min=0.006,toe_fade=0.03,rim_z_smooth=8,around=56,bend=6,cap_edge=0.60/0.58/0.56,cap_round=0.8,cap_lip=0.0015,cap_lip_n=1",
   "--slots", "garment=trousers,top=top,shoes=shoes,hardware=hardware",
   "--bronze", "0.66,0.68,0.72,0.9,0.32",
   "--waist-z", "1.053", "--waistband", "0.043,0.006,0.242", "--band-button", "0.11", "--band-button-z", "0.029",
@@ -50,7 +50,7 @@ args = [
 script = "clothes_denim.py"
 args = [
   "--blend", "{out}/dress/chameleon_char.blend", "--out", "{out}/den",
-  "--denim", "0.140,0.180,0.258", "--light-denim", "0.46,0.54,0.64", "--wash", "0.18,0.49,0.06,0.68,0.07,0.7", "--cuff-out-light", "--cuff-light", "1.0",
+  "--denim", "0.140,0.180,0.258", "--light-denim", "0.46,0.54,0.64", "--wash", "0.27,0.49,0.06,0.68,0.07,0.7", "--cuff-out-light", "--cuff-light", "1.0",
   "--stiff", "bib=UpperChest:1;back=UpperChest:1;band=Hips:1;peak=UpperChest:0.9+@Shoulder:0.1;hinge=1.054,1.064;legs=0.95,1.0;strap_end=1.295,1.287;strap_top=1.40;strap_smooth=300",
   "--pose-rest", "Idle", "--follow", "0.015,0.02,0.004", "--patch-lift", "0.0015", "--hips", "0.86,0.95,0.005,30",
   "--top-body", "{char}", "--top-body-cfg", "neck_r=0.16,nrounds=14,relax=6,restore_z=1.10,idle_v=2,vsmooth=6",
