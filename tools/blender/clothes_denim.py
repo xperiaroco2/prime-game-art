@@ -2194,6 +2194,15 @@ def main() -> int:
     ap.add_argument("--cuff-light", type=float, default=1.0,
                     help="the turn-ups' outside: a linear gain over the denim (r5: the concept's turn-ups read lighter "
                          "than the legs; 1: the one denim)")
+    ap.add_argument("--cuff-colour", default="",
+                    help="art #199 r12 W: R,G,B sRGB: the turn-ups' outside in this denim (in place of --light-denim "
+                         "under --cuff-out-light; the legs' wash keeps --light-denim); '': --light-denim")
+    ap.add_argument("--cuff-mottle", default="",
+                    help="art #199 r12 W: amp,scale: the turn-ups' outside faded unevenly, as the concept's washed "
+                         "denim: x (1 + amp (noise - 0.5)) with a value noise of this lattice (m); '': off")
+    ap.add_argument("--cuff-seam", default="",
+                    help="art #199 r12 W: half: the legs' outseam carried onto the turn-ups' outside as two stitch "
+                         "rows this far (m) each side of the outseam's line (the seam's inside, turned out); '': off")
     ap.add_argument("--panels", default="0.075,0.10,1.215,0.002,12",
                     help="the built bibs' smoothing: |x| from (weight 0), |x| full, z top (fades out above), "
                          "clearance off the top (m), rounds; empty: off")
@@ -2516,9 +2525,12 @@ def main() -> int:
     cout = idx[part[idx] == PARTS.index("cuff_out")]
     if len(cout):
         if args.cuff_out_light:  # r12 N: the turn-up shows the denim's paler back, as the concept's
-            col[cout] = D.denim(pos[cout], floats(args.light_denim), floats(args.weft), args.pitch,
-                                weft=args.weft_share)
+            col[cout] = D.denim(pos[cout], floats(args.cuff_colour or args.light_denim), floats(args.weft),
+                                args.pitch, weft=args.weft_share)
         col[cout] *= args.cuff_light
+        if args.cuff_mottle:  # r12 W: the concept's turn-ups are a mottled, faded grey-blue
+            amp, sc = floats(args.cuff_mottle)
+            col[cout] *= (1 + amp * (D.value_noise(pos[cout], sc, 11) - 0.5))[:, None]
     off, width, dash, gap = floats(args.stitch)
     cov = np.zeros(n * n)
     pocket_cfg = floats(args.pocket) if args.pocket else []
@@ -2580,6 +2592,15 @@ def main() -> int:
         crease = np.clip(1 - np.abs(a) / (texel * 1.2), 0, 1) * 0.35  # the seam's own line, a shade darker
         cov[ss] = np.maximum(cov[ss], c2)
         col[ss] *= (1 - crease)[:, None]
+        if args.cuff_seam and len(cout):  # r12 W: the outseam's two rows on the turn-up's outside
+            half = floats(args.cuff_seam)[0]
+            cs = cout[np.sign(pos[cout, 0]) == sg]
+            if len(cs):
+                ac, _rc = D.around_leg(pos[cs], cen)
+                cov[cs] = np.maximum(cov[cs], D.stitch(ac, pos[cs, 2], [seam_off - half, seam_off + half], seam_w,
+                                                       dash, gap, texel))
+                rep.setdefault("cuff_seam", {})["LR"[sg > 0]] = int((D.stitch(ac, pos[cs, 2], [seam_off - half,
+                                                                    seam_off + half], seam_w, dash, gap, texel) > 0.5).sum())
         if args.wash:  # art #199 r12 R: the washed denim's soft fade at the knees and the thighs' front
             ww = D.wash_weight(a, _r, pos[ss, 2], pos[ss], floats(args.wash))
             lite = D.denim(pos[ss], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share)
