@@ -380,6 +380,20 @@ class EdgePeel(unittest.TestCase):
         self.assertEqual(H.point_at_z(col, 0.9), col[0])
         self.assertEqual(H.point_at_z(col, 1.1), col[-1])
 
+    def test_band_bridge_lifts_the_groove_only(self):
+        # r12 P: a row round the back, r = 0.10 - 0.5 x^2, with a 13 mm groove at the centre line
+        xs = [0.0, 0.004, 0.008, 0.012, 0.016, 0.020, 0.024, 0.028, 0.032]
+        rs = [0.10 - 0.5 * x * x for x in xs]
+        dented = [r - (0.013 if x < 0.006 else 0.0) for x, r in zip(xs, rs)]
+        out = H.band_bridge(xs, dented, 0.012)
+        for x, r, o in zip(xs, rs, out):
+            self.assertAlmostEqual(o, r, places=6, msg=x)
+        bulged = [r + 0.002 if x < 0.006 else r for x, r in zip(xs, rs)]
+        for b, o in zip(bulged, H.band_bridge(xs, bulged, 0.012)):    # never in
+            self.assertAlmostEqual(o, b, places=9)
+        self.assertEqual(H.band_bridge(xs, dented, 0.0), dented)        # off
+        self.assertEqual(H.band_bridge(xs[:2], dented[:2], 0.012), dented[:2])   # nothing to fit
+
     def test_band_widen_reaches_the_width_on_its_sides(self):
         xs, nxs = [0.02, 0.06, 0.09, 0.105, 0.09], [0.05, 0.3, 0.8, 1.0, 0.8]
         out = H.band_widen(xs, nxs, 0.12)
