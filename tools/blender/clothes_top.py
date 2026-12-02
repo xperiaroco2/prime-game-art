@@ -1366,7 +1366,7 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
             ends.append(under)
         known = sorted(x for x in lows if x is not None)
         fill = known[len(known) // 2] if known else 0.012
-        lows = S.smooth_open([x if x is not None else fill for x in lows], 3)
+        lows = H.band_lows([x if x is not None else fill for x in lows], getattr(args, "band_low_smooth", "3,0"))
         grid, uvs, offs = [], [], []
         n_pulled = n_on = 0
         along = [0.0]

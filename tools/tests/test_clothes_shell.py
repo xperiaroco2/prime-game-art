@@ -394,6 +394,19 @@ class EdgePeel(unittest.TestCase):
         self.assertEqual(H.band_bridge(xs, dented, 0.0), dented)        # off
         self.assertEqual(H.band_bridge(xs[:2], dented[:2], 0.012), dented[:2])   # nothing to fit
 
+    def test_band_lows_smooth_and_stay_out(self):
+        # r12 Q: a wavy lower edge (wrinkles under it): the envelope then the rounds; the old setting kept
+        wavy = [0.010 + (0.003 if i % 3 == 0 else 0.0) for i in range(30)]
+        out = H.band_lows(wavy, "12,2")
+        mid = out[4:-4]
+        self.assertLess(max(mid) - min(mid), 0.0002)                       # smooth: no more station waves
+        self.assertGreaterEqual(min(mid), 0.013 - 1e-9)                   # out: never under a bump
+        import clothes_strap as S
+        self.assertEqual(H.band_lows(wavy, "3,0"), S.smooth_open(wavy, 3))   # the old rounds
+        self.assertEqual(len(out), 30)
+        self.assertAlmostEqual(out[0], 0.013, places=9)                      # ends: the envelope's, kept
+        self.assertAlmostEqual(out[-1], 0.013, places=9)
+
     def test_band_widen_reaches_the_width_on_its_sides(self):
         xs, nxs = [0.02, 0.06, 0.09, 0.105, 0.09], [0.05, 0.3, 0.8, 1.0, 0.8]
         out = H.band_widen(xs, nxs, 0.12)
