@@ -1643,7 +1643,7 @@ def cuff_ring(gar, char, shoe, args) -> dict:
     inv = mw.inverted()
     nm = mw.to_3x3().transposed()  # world -> local for a plane's normal (no shear)
     rep: dict = {"z_top": z_top, "height": height, "thick": thick, "clear": clear, "stations": n_st, "z_cut": z_cut,
-                 "folds": [bulge, crease]}
+                 "folds": [bulge, crease] + ([bulge2] if bulge2 > 0 else []), "wave_lo": wave_lo}
     tris = 0
     folds: list[float] = []
     for sgn, side in ((1.0, "left"), (-1.0, "right")):
