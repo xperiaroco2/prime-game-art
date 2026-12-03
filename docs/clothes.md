@@ -1552,6 +1552,29 @@ stays valid; only the clips differ (the strafes and crouches by up to 16-23 cm a
   and its pockets with it; the seat pockets' patch is now a lighter wash (times `seat_lift`) with the rim's shade
   over `rim_px` texels. The M8 recipe: `0.012,0.004,0.35,1.25,3`.
 
+### The bow's soft loops, metal grommets, a round heel; the turn-ups' two rolls (art #199 r12 Z)
+
+- **The bow** (`--sneaker bow_sag=m`, `sneaker_parts._laces`): each loop's points drop by `bow_sag` x (x / length)^2
+  along it, so the far end hangs lowest and the loop reads as soft lace, not a stiff ring. The M8 recipe: loops 46 x
+  16 mm, `bow_seg=16`, `bow_sag=0.009`, `bow_droop=26`, `bow_yaw=50`, `bow_tilt=20`: long loops lying low on the
+  throat, toward the toe.
+- **The grommets** (`steel_metal`, `steel_rough`, `sneaker_build.orm_pixels`): the shoe stays one material, now with
+  a metallic-roughness map (G roughness, B metallic; the glTF exporter writes it as `metallicRoughnessTexture`): the
+  canvas, rubber and laces at roughness 0.85 and metallic 0, the grommets' texels (the atlas's steel box) at
+  `steel_rough` and `steel_metal`. Without the keys (0.85 and 0) no map is made. The M8 recipe: 0.35 and 0.9.
+- **The heel** (`heel_bulge`, `heel_deg`, `heel_reach`, `sneaker_parts.heel_weight`, `col_curve(..., bulge)`): the
+  quarters' columns at the heel's back, by a weight 1 at the heel's middle column easing to 0 over `back_n` x
+  `heel_reach` columns, have their rim handle moved out by `heel_bulge` (the wall leaves the sole straight up, swells
+  high and rounds into the rim) and/or arrive at the rim at `heel_deg` in place of `collar_deg`; the rim itself is
+  unchanged. The M8 recipe: `heel_deg=45,heel_reach=1.3`, no bulge (the bulge with `heel_deg` showed a light patch
+  low on the heel's back; either alone did not; the bulge alone rounded less).
+- **The turn-ups** (`--cuff-ring` values 10 and 11: `bulge2`, the wave's floor; `clothes_shell.cuff_profile` with
+  three folds, `fold_wave(a, sgn, lo)`): two rolls down the outer wall (a bulge a quarter down, the crease in the
+  middle, a second bulge three quarters down), the second's wave turned against the first's round the leg, and the
+  wave's floor lowered from 0.45 so the rolls deepen and ease as cloth does. The M8 recipe: bulge 3.0 mm, crease 2.5
+  mm, bulge2 2.2 mm, floor 0.25.
+- **The elbows**: `elbow_fill=0.9,elbow_cap=0.012` (r12 Y's fill, stronger).
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
