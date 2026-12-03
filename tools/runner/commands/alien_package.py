@@ -101,6 +101,13 @@ def _row(r: dict) -> str:
             f"{speed} | {serves} |")
 
 
+def _dropped(dropped: list[str]) -> str:
+    """HANDOFF.md's line on the review clips the build dropped (a package GLB rebuilt from itself has none)."""
+    if not dropped:
+        return "Dropped from the source GLB: no review variants (it held none)."
+    return f"Dropped from the source GLB: {len(dropped)} review variants (`{'`, `'.join(dropped)}`)."
+
+
 def handoff(asset_id: str, pkg: dict, glb_bytes: int, dropped: list[str]) -> str:
     h, s, rows = pkg["heights"], pkg["sockets"], pkg["clip_rows"]
     game_rows = [r for r in rows if r["godot_name"] in P.GAME_CLIPS]
@@ -216,7 +223,7 @@ The speeds are measured on the GLB (the median speed of a foot's ball while it s
 assumes 4.5 m/s for the jog, back and strafes, 7.0 for the sprint and 0.75 for the crouch: with these clips the
 strafes and the back jog would slide unless the game divides by their own speeds.
 
-Dropped from the source GLB: {len(dropped)} review variants (`{'`, `'.join(dropped)}`).
+{_dropped(dropped)}
 
 ## Ragdoll (art #115)
 
