@@ -850,6 +850,45 @@ class SeamUnwrap(unittest.TestCase):  # M2l: a cuff laid on its leg's own axis
         self.assertAlmostEqual(s, -math.pi * r / 2)
 
 
+class ElbowFill(unittest.TestCase):
+    """art #199 r12 Y: the sleeve's hollow at the elbow filled toward the profile's upper hull."""
+
+    def test_hull_bridges_the_hollow(self):
+        pts = [(0.0, 0.05), (0.1, 0.04), (0.2, 0.06), (0.1, 0.035)]
+        self.assertEqual(H.upper_hull(pts), [(0.0, 0.05), (0.2, 0.06)])
+        self.assertAlmostEqual(H.hull_at(H.upper_hull(pts), 0.1), 0.055)
+
+    def test_hull_keeps_a_bulge(self):
+        pts = [(0.0, 0.04), (0.1, 0.06), (0.2, 0.04)]
+        self.assertEqual(H.upper_hull(pts), pts)
+        self.assertAlmostEqual(H.hull_at(H.upper_hull(pts), 0.05), 0.05)
+
+    def test_hull_at_ends_and_empty(self):
+        hull = [(0.0, 0.05), (0.2, 0.06)]
+        self.assertEqual(H.hull_at(hull, -1.0), 0.05)
+        self.assertEqual(H.hull_at(hull, 1.0), 0.06)
+        self.assertEqual(H.hull_at([], 0.1), 0.0)
+
+    def test_zone_weight(self):
+        self.assertEqual(H.zone_weight(0.05, 0.08, 0.04), 1.0)
+        self.assertAlmostEqual(H.zone_weight(-0.10, 0.08, 0.04), 0.5)
+        self.assertEqual(H.zone_weight(0.2, 0.08, 0.04), 0.0)
+        self.assertEqual(H.zone_weight(0.09, 0.08, 0.0), 0.0)
+
+    def test_fill_step_outward_capped(self):
+        self.assertAlmostEqual(H.fill_step(0.040, 0.050, 0.5, 0.008, 1.0), 0.005)
+        self.assertAlmostEqual(H.fill_step(0.030, 0.060, 0.5, 0.008, 1.0), 0.008)
+        self.assertAlmostEqual(H.fill_step(0.030, 0.060, 0.5, 0.008, 0.5), 0.004)
+        self.assertEqual(H.fill_step(0.060, 0.050, 0.5, 0.008, 1.0), 0.0)
+
+    def test_tab_half_rounds_the_end(self):
+        self.assertAlmostEqual(H.tab_half(0.0, 0.02, 0.012), 0.008)
+        self.assertAlmostEqual(H.tab_half(0.012, 0.02, 0.012), 0.02)
+        self.assertAlmostEqual(H.tab_half(0.006, 0.02, 0.012), 0.008 + (0.012 ** 2 - 0.006 ** 2) ** 0.5)
+        self.assertEqual(H.tab_half(0.0, 0.02, 0.0), 0.02)
+        self.assertAlmostEqual(H.tab_half(0.0, 0.02, 0.05), 0.0)  # clamped to a half round end
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -1234,3 +1234,59 @@ def lip_depth(offset: float, clear: float) -> float:
     """art #199 r11: how far a rim vertex's lip reaches in toward the body: down to `clear` over the skin (never
     outward)."""
     return max(0.0, offset - clear)
+
+
+def upper_hull(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """art #199 r12 Y: the upper hull of (t, r) points (t along the arm, r the sleeve's radius): the string pulled
+    taut over the profile's bulges, sorted by t (one point per t: the largest r)."""
+    best: dict[float, float] = {}
+    for t, r in pts:
+        best[t] = max(r, best.get(t, r))
+    hull: list[tuple[float, float]] = []
+    for p in sorted(best.items()):
+        while len(hull) >= 2:
+            (t0, r0), (t1, r1) = hull[-2], hull[-1]
+            if (t1 - t0) * (p[1] - r0) - (r1 - r0) * (p[0] - t0) >= 0:  # hull[-1] on or under the chord: drop it
+                hull.pop()
+            else:
+                break
+        hull.append(p)
+    return hull
+
+
+def hull_at(hull: list[tuple[float, float]], t: float) -> float:
+    """The hull's r at t (linear between its points; its end values outside); an empty hull 0."""
+    if not hull:
+        return 0.0
+    if t <= hull[0][0]:
+        return hull[0][1]
+    for (t0, r0), (t1, r1) in zip(hull, hull[1:]):
+        if t <= t1:
+            return r0 + (r1 - r0) * (t - t0) / (t1 - t0) if t1 > t0 else max(r0, r1)
+    return hull[-1][1]
+
+
+def zone_weight(d: float, half: float, ramp: float) -> float:
+    """1 within |d| <= half of a zone's centre, falling linearly to 0 over `ramp` beyond it."""
+    a = abs(d)
+    if a <= half:
+        return 1.0
+    if ramp <= 0:
+        return 0.0
+    return max(0.0, 1.0 - (a - half) / ramp)
+
+
+def fill_step(r: float, r_hull: float, k: float, cap: float, w: float) -> float:
+    """art #199 r12 Y: how far (m) a sleeve vertex at radius r moves out toward the hull's r_hull: the share k of the
+    hollow, at most cap, times the zone weight w; never inward."""
+    return w * min(cap, k * max(0.0, r_hull - r))
+
+
+def tab_half(a: float, half: float, rad: float) -> float:
+    """art #199 r12 Y: a strap's half width at distance `a` (m) from its front end with the end's corners rounded by
+    `rad` (clamped to half): half - rad + sqrt(rad^2 - (rad - a)^2) within rad of the end, half beyond (rad 0: square)."""
+    rad = min(rad, half)
+    if rad <= 0 or a >= rad:
+        return half
+    a = max(0.0, a)
+    return half - rad + math.sqrt(max(0.0, rad * rad - (rad - a) ** 2))

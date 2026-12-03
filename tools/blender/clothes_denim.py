@@ -1228,7 +1228,62 @@ BODY_TOP = {"off": 0.006, "hem_off": 0.002, "full": 1.02, "hem": 0.96, "gap": 0.
             "idle_v": 1, "ao": 0.0, "restore_z": 0.0, "vf_front": 0.0, "vf_back": 0.06,
             "vsmooth": 0, "rib_w": 0.0, "rib_h": 0.0015, "rib_ramp": 0.004,
             "collar_w": 0.0, "collar_h": 0.0015, "collar_ramp": 0.003, "cuff_w": 0.0, "cuff_h": 0.001,
-            "cuff_ramp": 0.003, "rib_px": 4.0, "rib_amp": 0.08, "collar_phase": 0}
+            "cuff_ramp": 0.003, "rib_px": 4.0, "rib_amp": 0.08, "collar_phase": 0,
+            "elbow_fill": 0.0, "elbow_half": 0.06, "elbow_ramp": 0.04, "elbow_cap": 0.008, "elbow_sectors": 12}
+
+
+def elbow_fill(bm, arm, c: dict, seam_x: float) -> dict:
+    """art #199 r12 Y (`elbow_fill` k > 0): the sleeve's hollow at the elbow filled. The top is an offset of the arm's
+    skin, so it keeps the M8 arm's narrow elbow between the biceps and the forearm's bulge (the rest profile: ~40 mm
+    at the elbow, 55-60 mm on the forearm), and in a bend the sleeve's inside reads pinched. A sleeve of cloth bridges
+    the hollow: per sector round the rest arm (UpperArm -> LowerArm -> Hand heads), the upper hull of the sleeve's
+    (t, r) profile within the elbow zone; each sleeve vertex moves out radially by the share k of its hollow under the
+    hull (at most elbow_cap, by the zone weight: full within elbow_half of the elbow, fading over elbow_ramp); the two
+    nearest sectors' hulls blended by angle. Outward only, so no new poke."""
+    import math
+    import clothes_shell as H
+    B, mw = arm.data.bones, arm.matrix_world
+    ns = max(4, int(c["elbow_sectors"]))
+    zone = c["elbow_half"] + c["elbow_ramp"]
+    rep: dict = {}
+    for side, sgn in (("Left", 1), ("Right", -1)):
+        sh, el, wr = (mw @ B[f"{side}{n}"].head_local for n in ("UpperArm", "LowerArm", "Hand"))
+        l1 = (el - sh).length
+        recs = []
+        for v in bm.verts:
+            if sgn * v.co.x <= seam_x:
+                continue
+            best = None
+            for a, b, t0 in ((sh, el, 0.0), (el, wr, l1)):
+                d = b - a
+                ln = d.length
+                d = d / ln
+                s = (v.co - a).dot(d)
+                if -0.02 <= s <= ln + 0.02:
+                    q = v.co - a - d * s
+                    if best is None or q.length < best[1].length:
+                        best = (t0 + s, q, d)
+            if best is None or abs(best[0] - l1) > zone or best[1].length < 1e-6:
+                continue
+            t, q, d = best
+            ref = Vector((0.0, 0.0, 1.0)) - d * d.z
+            ref.normalize()
+            ang = math.atan2(q.dot(d.cross(ref)), q.dot(ref)) % (2 * math.pi)
+            recs.append((v, t, q, ang * ns / (2 * math.pi)))
+        hulls = [H.upper_hull([(round(t, 3), q.length) for _v, t, q, a in recs if int(a) % ns == k]) for k in range(ns)]
+        moved, top = 0, 0.0
+        for v, t, q, a in recs:
+            k0 = int(a) % ns
+            f = a - int(a)
+            r_h = (1 - f) * H.hull_at(hulls[k0], t) + f * H.hull_at(hulls[(k0 + 1) % ns], t)
+            step = H.fill_step(q.length, r_h, c["elbow_fill"], c["elbow_cap"], H.zone_weight(t - l1, c["elbow_half"],
+                                                                                              c["elbow_ramp"]))
+            if step > 0:
+                v.co = v.co + q.normalized() * step
+                moved += 1
+                top = max(top, step)
+        rep[side] = {"verts": len(recs), "moved": moved, "max_mm": round(1000 * top, 2)}
+    return rep
 
 
 BAND_IDS = {"collar": 1, "cuff": 2}
@@ -1541,6 +1596,8 @@ def body_top(args, rep: dict, body, gar, arm):
             pushed += 1
         v.co = q
     out["relax_pushed_out"] = pushed
+    if c["elbow_fill"] > 0:
+        out["elbow_fill"] = elbow_fill(bm, arm, c, seam_x)
     out["offset_mm_min_median_max"] = [round(1000 * min(offs), 2), round(1000 * sorted(offs)[len(offs) // 2], 2),
                                        round(1000 * max(offs), 2)]
     bm.normal_update()
@@ -2380,8 +2437,10 @@ def main() -> int:
                          "turned onto the outermost denim's normal and set lift over it (seat_buttons)[,dia,height,dome (m): each "
                          "rebuilt there as a fresh round button of that size (r12 O)]; '': off")
     ap.add_argument("--pocket", default="",
-                    help="art #199 r12 N: hem,twin,shade: the patch pockets' hem row this far under their top edge (m), "
-                         "a second stitch row this far inside the first (m), their rim this much darker; '': off")
+                    help="art #199 r12 N: hem,twin,shade[,seat_lift[,rim_px]]: the patch pockets' hem row this far under "
+                         "their top edge (m), a second stitch row this far inside the first (m), their rim this much "
+                         "darker; r12 Y: the seat pockets' patch times seat_lift (a lighter wash), the rim's shade over "
+                         "rim_px texels (2); '': off")
     ap.add_argument("--cuff-out-light", action="store_true",
                     help="art #199 r12 N: the turn-up's outside in --light-denim (the denim's back), then --cuff-light")
     ap.add_argument("--cuff-light", type=float, default=1.0,
@@ -2759,7 +2818,12 @@ def main() -> int:
             zt = max((mw @ v.co).z for f in comp for v in f.verts)
             dz = np.abs(pos[sel, 2] - (zt - pocket_cfg[0]))
             cov[sel] = np.maximum(cov[sel], D.stitch(dz, pos[sel, 0], [0.0], width, dash, gap, texel))
-            col[sel] *= (1 - pocket_cfg[2] * np.clip(1 - d / (texel * 2.0), 0, 1))[:, None]
+            rim_px = pocket_cfg[4] if len(pocket_cfg) > 4 else 2.0
+            if kind == "seat_pocket" and len(pocket_cfg) > 3:
+                # art #199 r12 Y: the seat's pockets read at game distance: their patch a lighter wash than the seat
+                # (in the back's shade the seat went near black and the pockets with it), a wider rim shade
+                col[sel] *= pocket_cfg[3]
+            col[sel] *= (1 - pocket_cfg[2] * np.clip(1 - d / (texel * rim_px), 0, 1))[:, None]
         cov[sel] = np.maximum(cov[sel], D.stitch(d, s, rows, width, dash, gap, texel))
     # the legs' outseams
     seam_off, seam_w = floats(args.outseam)
