@@ -2123,7 +2123,55 @@ def drop_wire(bm, near: list, reach: float) -> int:
     return sum(not v.is_valid for v in ends)
 
 
-def zip_back(gar, ti: int, xmax: float, zr: tuple[float, float]) -> dict:
+def copy_loop_layers(face) -> None:
+    """art #199 r12 AA: a new face's corners take every corner layer (UVs, custom normals, ...) from another corner
+    of the same vertex, so the face shades and maps as its neighbours."""
+    for lp in face.loops:
+        donor = next((x for x in lp.vert.link_loops if x.face is not face), None)
+        if donor is None:
+            continue
+        for coll in _LOOP_LAYERS.get("colls", []):
+            for lay in coll.values():
+                if coll is _LOOP_LAYERS.get("uv"):
+                    lp[lay].uv = donor[lay].uv
+                else:
+                    lp[lay] = donor[lay]
+
+
+_LOOP_LAYERS: dict = {}
+
+
+def fill_slit(bm, ti: int, sides: list, mw) -> int:
+    """art #199 r12 AA (--zip-back's 4th value 1): the zipped slit's two chains closed by a strip of triangles
+    (F.zip_strip) before the weld, for sides whose points do not pair up (z1: four and two, the 2 mm wedge open)."""
+    import clothes_fit_geom as F
+    a, b = sides
+    za, zb = [(mw @ v.co).z for v in a], [(mw @ v.co).z for v in b]
+    L = bm.loops.layers
+    _LOOP_LAYERS["uv"] = L.uv
+    _LOOP_LAYERS["colls"] = [L.uv] + [c for c in (getattr(L, n, None) for n in ("float_vector", "float", "int",
+                                                                                 "float_color", "color")) if c is not None]
+    made = 0
+    for tri in F.zip_strip(za, zb):
+        vs = [(a if s == "a" else b)[k] for s, k in tri]
+        if len(set(vs)) < 3 or bm.faces.get(vs) is not None:
+            continue
+        try:
+            f = bm.faces.new(vs)
+        except ValueError:
+            continue
+        nb = next((g for v in vs for g in v.link_faces if g is not f), None)
+        f.material_index = ti
+        f.smooth = nb.smooth if nb is not None else True
+        f.normal_update()
+        if nb is not None and f.normal.dot(nb.normal) < 0:
+            f.normal_flip()
+        copy_loop_layers(f)
+        made += 1
+    return made
+
+
+def zip_back(gar, ti: int, xmax: float, zr: tuple[float, float], fill: bool = False) -> dict:
     """art #199 r12 O (--zip-back xmax,zlo,zhi): the trousers' centre back seam open in a V under the band (n2: the
     critic's white slit in `back_low` and `seat`, from 1.00 m up to the band's lower edge at 1.02 m), its sides not
     mirrored (one at x 6-9 mm, one at 0 to -3 mm), so close_centre's pairs missed it. The open boundary's lowest vertex
@@ -2167,6 +2215,7 @@ def zip_back(gar, ti: int, xmax: float, zr: tuple[float, float]) -> dict:
     for chain, tg in ((sides[0], ta), (sides[1], tb)):
         for v, q in zip(chain[1:], tg[1:]):
             v.co = mi @ Vector(q)
+    filled = fill_slit(bm, ti, sides, mw) if fill else 0
     vs = list({v for c in sides for v in c})
     before = len(bm.verts)
     bmesh.ops.remove_doubles(bm, verts=vs, dist=0.0006)
@@ -2175,7 +2224,101 @@ def zip_back(gar, ti: int, xmax: float, zr: tuple[float, float]) -> dict:
     bm.free()
     me.update()
     return {"apex": [round(x, 4) for x in a[0]], "sides": [len(sides[0]), len(sides[1])],
-            "top_z": [round(a[-1][2], 4), round(b[-1][2], 4)], "welded": welded}
+            "top_z": [round(a[-1][2], 4), round(b[-1][2], 4)], "welded": welded, "filled": filled}
+
+
+def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float, reach: float,
+              clips: list[str], per_clip: int = 4, cap: float = 0.006) -> dict:
+    """art #199 r12 AA (--top-under): z1's white slivers under the bib: in Idle the tucked top lay 0.2 mm under the
+    trousers' front (p3.py's ray at x -0.02, z 1.035), its skin weights carrying it out while the band and bib follow
+    Hips and UpperChest stiffly, and showed through in Godot. In per_clip frames of each clip: every top vertex under
+    zmax, its skin point and normal (the body's nearest), the trousers' inside along that normal (a ray within
+    reach); the depth F.tuck_depth asks for. The most any pose asks is taken off the vertex at rest along its rest
+    skin normal (near the waist the skinning is close to rigid)."""
+    import clothes_fit_geom as F
+    import garment_motion as GM
+    if top is None:
+        return {"top": None}
+
+    skins = [body] + [x for x in (bpy.data.objects.get("body_removed"),) if x is not None]  # the whole skin
+
+    def snap(objs, keep=None):
+        dg = bpy.context.evaluated_depsgraph_get()
+        vs, ps = [], []
+        for obj in objs:
+            ev = obj.evaluated_get(dg)
+            me = ev.to_mesh()
+            n0 = len(vs)
+            vs += [obj.matrix_world @ v.co for v in me.vertices]
+            ps += [tuple(n0 + i for i in p.vertices) for p in me.polygons if keep is None or keep(p)]
+            ev.to_mesh_clear()
+        return vs, BVHTree.FromPolygons(vs, ps)
+    zs = [(top.matrix_world @ v.co).z for v in top.data.vertices]
+    cand = [i for i, z in enumerate(zs) if z < zmax + 0.05]
+    need = {}
+    ad = arm.animation_data
+    keep, keep_pos, keep_f = ad.action, arm.data.pose_position, bpy.context.scene.frame_current
+    arm.data.pose_position = "POSE"
+    poses = 0
+    for clip in clips:
+        act = GM.action_for(clip)
+        if act is None:
+            continue
+        ad.action = act
+        f0, f1 = act.frame_range
+        for k in range(per_clip):
+            bpy.context.scene.frame_set(int(round(f0 + (f1 - f0) * k / max(1, per_clip))))
+            tv, _ = snap([top])
+            _, bt = snap(skins)
+            _, gt = snap([gar], lambda p: p.material_index == ti)
+            poses += 1
+            for i in cand:
+                co = tv[i]
+                if co.z >= zmax:
+                    continue
+                b, nb, _, _ = bt.find_nearest(co)
+                if b is None:
+                    continue
+                depth = (co - b).dot(nb)
+                if depth < -0.002:
+                    continue
+                h = gt.ray_cast(b + nb * 1e-4, nb, reach)
+                if h[0] is None:
+                    continue
+                new = F.tuck_depth(depth, h[3], gap, skin)
+                if new is not None and new < depth:
+                    need[i] = max(need.get(i, 0.0), depth - new)
+    ad.action = keep
+    arm.data.pose_position = keep_pos
+    bpy.context.scene.frame_set(keep_f)
+    # at rest: along the rest skin's normal
+    bv, bp = [], []
+    for obj in skins:
+        n0 = len(bv)
+        bv += [obj.matrix_world @ v.co for v in obj.data.vertices]
+        bp += [tuple(n0 + i for i in p.vertices) for p in obj.data.polygons]
+    brest = BVHTree.FromPolygons(bv, bp)
+    mw, inv = top.matrix_world, top.matrix_world.inverted()
+    kb = top.data.shape_keys.key_blocks[0] if top.data.shape_keys else None
+    moved, most = 0, 0.0
+    for i, m in need.items():
+        v = top.data.vertices[i]
+        co = mw @ v.co
+        b, nb, _, _ = brest.find_nearest(co)
+        if nb is None:
+            continue
+        depth = (co - b).dot(nb)
+        m = min(m, cap, max(0.0, depth - min(skin, depth)))
+        if m <= 0:
+            continue
+        v.co = inv @ (co - nb * m)
+        moved += 1
+        most = max(most, m)
+        if kb is not None:
+            kb.data[i].co = v.co
+    top.data.update()
+    return {"poses": poses, "asked": len(need), "asked_most_mm": round(max(need.values(), default=0.0) * 1000, 2),
+            "moved": moved, "most_mm": round(most * 1000, 2)}
 
 
 def panel_normals(gar, ti: int, zr: tuple[float, float], ymin: float, k: float) -> dict:
@@ -2430,8 +2573,16 @@ def main() -> int:
                     help="art #199 r12 N: xmax,zlo,zhi (m): the trousers' centre seam's open pairs at the band welded "
                          "on x = 0 (close_centre); '': off")
     ap.add_argument("--zip-back", default="",
-                    help="art #199 r12 O: xmax,zlo,zhi (m): the centre back's V slit under the band (its sides not "
-                         "mirrored) zipped shut onto its middle line and welded (zip_back); '': off")
+                    help="art #199 r12 O: xmax,zlo,zhi[,fill] (m): the centre back's V slit under the band (its sides not "
+                         "mirrored) zipped shut onto its middle line and welded (zip_back); fill 1 (r12 AA): the two "
+                         "sides also closed by a strip of triangles (fill_slit); '': off")
+    ap.add_argument("--top-under", default="",
+                    help="art #199 r12 AA: zmax,gap,skin,reach[,per_clip[,cap]] (m): the tucked top's vertices under zmax "
+                         "kept gap under the trousers' inside in per_clip frames of --top-under-clips (along the "
+                         "skin's normal, never nearer the skin than skin, at most cap; the garment looked for within "
+                         "reach) (top_under); '': off")
+    ap.add_argument("--top-under-clips", default="Idle,Walk,Jog_Fwd,Crouch_Idle",
+                    help="art #199 r12 AA: the clips --top-under samples")
     ap.add_argument("--seat-buttons", default="",
                     help="art #199 r12 N: zmax,lift (m): the hardware islands under zmax (the band's side buttons) "
                          "turned onto the outermost denim's normal and set lift over it (seat_buttons)[,dia,height,dome (m): each "
@@ -2959,9 +3110,15 @@ def main() -> int:
         rep["close_centre"] = close_centre(gar, ti, xm, (zlo, zhi))
         say("close centre", rep["close_centre"])
     if args.zip_back:
-        xm, zlo, zhi = floats(args.zip_back)
-        rep["zip_back"] = zip_back(gar, ti, xm, (zlo, zhi))
+        xm, zlo, zhi, *fl = floats(args.zip_back)
+        rep["zip_back"] = zip_back(gar, ti, xm, (zlo, zhi), fill=bool(fl and fl[0]))
         say("zip back", rep["zip_back"])
+    if args.top_under:
+        zmax, gap, skin, reach, *more = floats(args.top_under)
+        rep["top_under"] = top_under(bpy.data.objects.get("top"), gar, body, arm, ti, zmax, gap, skin, reach,
+                                     [c for c in args.top_under_clips.split(",") if c], int(more[0]) if more else 4,
+                                     more[1] if len(more) > 1 else 0.006)
+        say("top under", rep["top_under"])
     if args.seat_buttons:
         zmax, lift, *size = floats(args.seat_buttons)
         rep["seat_buttons"] = seat_buttons(gar, hw[0], ti, zmax, lift, size=tuple(size) if size else None)

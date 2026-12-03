@@ -567,5 +567,29 @@ class BeyondEdge(unittest.TestCase):
         self.assertFalse(F.beyond_edge((0.05, 0.0, 0.0), (0.0, 0.0, 0.0), 0.02))
 
 
+class ZipStripAndTuck(unittest.TestCase):
+    """art #199 r12 AA: the zipped slit's closing strip and the tucked top's depth."""
+
+    def test_strip_uses_every_point_once_as_a_rung(self):
+        tris = F.zip_strip([0.0, 0.01, 0.02, 0.027], [0.0, 0.026])
+        self.assertEqual(len(tris), 3)  # the apex triangle, then one per rung left on the long side
+        used = {c for t in tris for c in t}
+        self.assertEqual(used, {("a", 0), ("a", 1), ("a", 2), ("a", 3), ("b", 1)})
+
+    def test_strip_alternates_by_height(self):
+        tris = F.zip_strip([0.0, 0.01, 0.03], [0.0, 0.02, 0.04])
+        self.assertEqual(tris, [(("a", 0), ("a", 1), ("b", 1)), (("a", 1), ("a", 2), ("b", 1)),
+                                (("a", 2), ("b", 2), ("b", 1))])
+
+    def test_strip_needs_two_points_a_side(self):
+        self.assertEqual(F.zip_strip([0.0], [0.0, 0.01]), [])
+
+    def test_tuck(self):
+        self.assertIsNone(F.tuck_depth(0.004, 0.008, 0.003, 0.0015))  # 4 mm under: fine
+        self.assertAlmostEqual(F.tuck_depth(0.0078, 0.008, 0.003, 0.0015), 0.005)
+        self.assertAlmostEqual(F.tuck_depth(0.0030, 0.0035, 0.003, 0.0015), 0.0015)  # the skin's floor
+        self.assertAlmostEqual(F.tuck_depth(0.0010, 0.0012, 0.003, 0.0015), 0.0010)  # never nearer than it was
+
+
 if __name__ == "__main__":
     unittest.main()
