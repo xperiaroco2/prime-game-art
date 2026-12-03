@@ -1500,6 +1500,33 @@ legs' wash keeps `--light-denim`), `--cuff-mottle amp,scale` (a value-noise fade
 half` (the outseam's two stitch rows carried onto the turn-up, M8 +-4 mm). In Godot (the shoe page's side row, lit
 side) the turn-up samples sRGB (128,137,149) against the concept's (125,135,147); r12 V's was (141,158,174).
 
+### The crew neck's rib and the cuffs as bands of their own (art #199 r12 X)
+
+On the concept the shirt's neck edge is a white rib band (about 1.2-1.6 cm) with the first navy stripe right under
+it, and each sleeve ends in a navy band (about 2.2 cm at the concept's 4.64 px/cm). r12 Q's rib raised the top's
+own rows near the rim; they are about 1 cm apart there, so no band showed. `--top-body-cfg` now builds the bands as
+rows of their own (`clothes_denim.top_bands`, before the lip):
+
+- per band, every vertex's distance from its rim's polyline (the collar: the boundary inside the shoulder seams; the
+  cuffs: outside them); the mesh cut along the iso-lines at the band's width and at width + ramp (edges split where
+  the distance crosses, the points joined across each face; a crossing within 5 % of a vertex moves that vertex
+  instead, so no slivers; boundary edges are never split). The ops re-index the vertices into the deleted ones'
+  slots, so the originals take their own index back afterwards (the lip reads `dirs`/`offs` by index);
+- the band stands `collar_h` / `cuff_h` out along the smoothed normal, falling off over the ramp
+  (`clothes_shell.band_weight`): a lit band over a soft shadow line;
+- after the stripes' v (`idle_stripes`), every face whose vertices all lie in one band (within 0.3 ramp of the cut:
+  a moved vertex sits a little off the level) takes its band's patch in the stripe image (`clothes_denim.band_uvs`):
+  v by the distance from the rim (`band_v`), u kept; the collar's patch (`COLLAR_V`, under the torso's first stripe
+  row) painted the shirt's white, the cuffs' (`CUFF_V`, over the sleeves' shoulder ends, v at most 0.6 there) its
+  navy, both with a knit rib across u (`rib_px`, `rib_amp`, `rib_shade`);
+- `collar_phase=1`: the torso's v shifted so a navy row starts at the front's band edge (`navy_start`; the stripes
+  are horizontal and the neck tilts, so the back's edge lands where it lands).
+
+Keys `collar_w`, `collar_h` (1.5 mm), `collar_ramp` (3 mm), `cuff_w`, `cuff_h` (1 mm), `cuff_ramp` (3 mm), `rib_px`
+(4), `rib_amp` (0.08), `collar_phase`; all off by default. The M8 recipe: `collar_w=0.016,cuff_w=0.025,
+collar_phase=1` (the report: `top_body.bands` per band its cuts' splits and joins, `top_body.band_uv` the faces per
+band, the phase's shift and the highest v outside the bands).
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
