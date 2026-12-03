@@ -101,7 +101,7 @@ textures, so their export and check differ from the flat-colour pack look's:
   `inspect.gd`'s albedo at each vertex from the colour, the vertex colours if used as albedo and the texture at the
   UV: at least 2 % near-white and 2 % near-black vertices, else the eyes have lost their pupils), `texture_size` (no
   albedo or normal texture side over `texture_character_px`) and `surfaces_cap` (the surfaces within
-  `surfaces_per_character_cap`); `inspect.gd` reports each material's `albedo_px`, `normal_mapped` and `normal_px`.
+  `surfaces_per_character_cap`); `inspect.gd` reports each material's `albedo_px`, `normal_mapped` and `normal_px`, and whether a metallic or roughness map came through (`metallic_mapped`, `roughness_mapped`, their channels).
   Every other check is the same.
 
 Measured on 2026-10-09 (`recipes/clay_round_d.json`): m1 8 surfaces, 12 images 4.41 MB, GLB 6.12 MB; w1 7
