@@ -94,7 +94,8 @@ concept, not that one number, is the chest's target** (the director, 2026-12-03)
 the build's rest mesh before the throat, from `body_dims/chest_b.toml`: the relief smoothed (a local quadratic, then
 Taubin rounds), the hollows over and under the old pec mass filled to a cubic bridge (only filled: taking the mass
 away folded its flanks by the armpits), the collarbone's end smoothed (a knob in the side view), then two rounds
-along the level normal (a spheroid's underside, a ramp into the upper chest), their skin weights leaning toward
+along the level normal (a round underside that meets the body with no slope: a parabola's edge left a crease and a
+dark crescent under each round; a ramp into the upper chest), their skin weights leaning toward
 UpperChest. Three variants for the engineer's pick (a 16, b 26, c 36 mm at the rounds' centres); the art manager
 recommends b. A garment for body B is fitted on the picked chest.
 
