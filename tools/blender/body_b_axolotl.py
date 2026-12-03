@@ -217,6 +217,58 @@ def bake_fingers(arm, char, his: dict) -> dict:
     return {"turn_deg": turned, "max_turn_deg": max(turned.values()), "max_vertex_move_mm": round(worst * 1000, 2)}
 
 
+ANKLE_BAND_M = (-0.05, 0.09, 0.09)  # the ankle band: from 5 cm under the Foot joint to 9 cm over it, within 9 cm across
+ANKLE_EDGE_M = 0.015  # the profile eased in over this at the band's ends
+# his Foot share (of Foot + LowerLeg) against the height over his ankle joint, cm: the mean of his front half's
+# vertices per cm (alien_chameleon.glb, measured 2026-12-03 for art#415)
+HIS_ANKLE = ((-4, 0.89), (-3, 0.84), (-2, 0.77), (-1, 0.69), (0, 0.58), (1, 0.49), (2, 0.38), (3, 0.27), (4, 0.24),
+             (5, 0.16), (6, 0.11), (7, 0.07), (8, 0.07))
+LEG_RATIO = 0.828  # her leg length over his (the leg fit's)
+
+
+def his_ankle(dz_cm: float) -> float:
+    """His Foot share at dz_cm over the ankle joint (linear between his rows, held past the ends)."""
+    if dz_cm <= HIS_ANKLE[0][0]:
+        return HIS_ANKLE[0][1]
+    for (z0, s0), (z1, s1) in zip(HIS_ANKLE, HIS_ANKLE[1:]):
+        if dz_cm <= z1:
+            return s0 + (s1 - s0) * (dz_cm - z0) / (z1 - z0)
+    return HIS_ANKLE[-1][1]
+
+
+def ankle_profile(arm, char) -> dict:
+    """art#415: her shin-to-foot weights changed over 3 cm (the Foot's share 0.80 at the joint, 0.30 3 cm up, the
+    instep all Foot) where his change over 8 cm, and her ankle's front folded into a crease in Jog. In the band round
+    each ankle joint the Foot's share of each vertex's Foot + LowerLeg weight becomes his at the same height over the
+    joint scaled by her leg ratio, eased in at the band's ends; the sum is kept."""
+    me = char.data
+    gi = {g.name: g.index for g in char.vertex_groups}
+    lo, hi, across = ANKLE_BAND_M
+    rep = {}
+    for side in ("Left", "Right"):
+        foot, shin = gi[side + "Foot"], gi[side + "LowerLeg"]
+        j = arm.matrix_world @ arm.data.bones[side + "Foot"].head_local
+        n, worst = 0, 0.0
+        for v in me.vertices:
+            p = char.matrix_world @ v.co
+            dz = p.z - j.z
+            if not lo < dz < hi or math.hypot(p.x - j.x, p.y - j.y) >= across:
+                continue
+            w = {g.group: g.weight for g in v.groups}
+            f, sh = w.get(foot, 0.0), w.get(shin, 0.0)
+            if f + sh <= 1e-6:
+                continue
+            ease = min(1.0, (dz - lo) / ANKLE_EDGE_M, (hi - dz) / ANKLE_EDGE_M)
+            share = f / (f + sh)
+            new = share + (his_ankle(dz * 100.0 / LEG_RATIO) - share) * ease
+            char.vertex_groups[side + "Foot"].add([v.index], new * (f + sh), "REPLACE")
+            char.vertex_groups[side + "LowerLeg"].add([v.index], (1.0 - new) * (f + sh), "REPLACE")
+            n += 1
+            worst = max(worst, abs(new - share))
+        rep[side] = {"vertices": n, "largest_change": round(worst, 3)}
+    return rep
+
+
 def build(a) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -283,7 +335,8 @@ def build(a) -> int:
         eb.length = ln
     bpy.ops.object.mode_set(mode="OBJECT")
     finger_bake = bake_fingers(arm, char, crest) if a.fingers == "bake" else {}
-    b_rest = {b.name: (arm.matrix_world @ b.matrix_local) for b in arm.data.bones}
+    ankles = ankle_profile(arm, char) if a.ankles == "his" else {}
+    b_rest ={b.name: (arm.matrix_world @ b.matrix_local) for b in arm.data.bones}
 
     def turn(ma, mb) -> float:
         q = ma.to_3x3().normalized().to_quaternion().rotation_difference(mb.to_3x3().normalized().to_quaternion())
@@ -328,6 +381,7 @@ def build(a) -> int:
                             "dir_deg": max(m["dir_deg"] for m in mirror.values())}, "mirror": mirror,
            "top_m": round(max(v.z for v in verts), 4), "bottom_m": round(min(v.z for v in verts), 4),
            "fingers": a.fingers, "finger_turn_from_his_deg": finger_turns, "finger_bake": finger_bake,
+           "ankles": a.ankles, "ankle_profile": ankles,
            "bones": len(arm.data.bones), "actions": sorted(x.name for x in acts), **clip_rep, "leg_fit": leg}
     for n in ("Hips", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "Neck", "Head", "LeftEye", "LeftUpperArm"):
         rep.setdefault("joints_mm", {})[n] = [round(c * 1000, 1) for c in b_rest[n].to_translation()]
@@ -352,6 +406,8 @@ def main() -> int:
     ap.add_argument("--map", default="")
     ap.add_argument("--donor", default="")
     ap.add_argument("--bob", default="")
+    ap.add_argument("--ankles", choices=("his", "own"), default="his",
+                    help="the Foot/LowerLeg weights round each ankle: his profile (art#415, the default) or her own")
     ap.add_argument("--no-sole", action="store_true", help="the leg fit without B1d's second solve (step 2)")
     ap.add_argument("--fingers", choices=("his", "own", "bake"), default="bake",
                     help="the finger bones' rest turn: his (step 1-4: his turn on her fingers, which crossed them in "

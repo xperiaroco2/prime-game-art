@@ -660,7 +660,9 @@ fit run on her own body, her head kept on it:
   bake` bakes her fingers onto his finger bones' rest turns (each finger bone posed, parents first, to his rest turn
   at its posed head, the mesh and its normals baked, the bone's rest set to the posed one: a bone-local key then
   bends her finger about the axis it bends his; his turns on her own finger shape rotated her fingers about foreign
-  axes and crossed them in his curls); `part-check` (`docs/godot.md`) measures all three;
+  axes and crossed them in his curls); `--ankles his` (the default) sets the Foot's share of each ankle-band vertex's Foot + LowerLeg
+  weight to his at the same height over the joint scaled by her leg ratio (`HIS_ANKLE`: hers went 0.80 to 0.30 in 3 cm, his
+  0.58 to 0.24 in 4 cm; her ankle's front folded into a crease in Jog); `part-check` (`docs/godot.md`) measures all three;
 - B's rest: the fit's joints, the Head and its children moved with the head, and every bone the chameleon has takes
   the chameleon's rest direction and roll (the clips' rig), so a bone-local key means the same on both and
   `rest_turn_max_deg` against it is 0. `body_fit_run.py` itself exits 1 on her own rest (the Neck 9.1 degrees off her
