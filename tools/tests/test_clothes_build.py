@@ -27,7 +27,7 @@ class Recipe(unittest.TestCase):
     def test_lines_fill_inputs_and_out(self):
         lines = C.command_lines(self.recipe, Path("C:/o"), Path("C:/raw"))
         dress, den = lines["dress"], lines["denim"]
-        self.assertEqual(dress[dress.index("--char") + 1], "C:/raw/clothes-m8/body/m8_1729/chameleon_char.blend")
+        self.assertEqual(dress[dress.index("--char") + 1], "C:/raw/clothes-m8/body/m8_v2/chameleon_char.blend")
         self.assertEqual(dress[dress.index("--out") + 1], "C:/o/dress")
         self.assertEqual(den[den.index("--blend") + 1], "C:/o/dress/chameleon_char.blend")
         self.assertEqual(den[den.index("--top-body") + 1], dress[dress.index("--char") + 1])
