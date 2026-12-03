@@ -1216,7 +1216,7 @@ fit run on her own body, her head kept on it:
 
 ### The M8 dungarees' recipe (art #199 r12 I)
 The build is one committed recipe, `recipes/dungarees_m8.toml`: the inputs under the raw root (the M8 body
-`clothes-m8/body/m8_1729/chameleon_char.blend`, prime-game#1729's re-posed clips; the fit with the Meshy trousers
+`clothes-m8/body/m8_v2/chameleon_char.blend`, the package version 2's clips since r12 Y; the fit with the Meshy trousers
 `clothes-m8/dress/r1/fit/fit_base.blend`) and each stage's flags, every flag once (the round scripts under the
 ignored `tools/out/s12/` layered environment overrides and repeated flags; both parsers keep a repeated flag's last
 value). One command rebuilds it from a clean checkout:
@@ -1526,6 +1526,31 @@ Keys `collar_w`, `collar_h` (1.5 mm), `collar_ramp` (3 mm), `cuff_w`, `cuff_h` (
 (4), `rib_amp` (0.08), `collar_phase`; all off by default. The M8 recipe: `collar_w=0.016,cuff_w=0.025,
 collar_phase=1` (the report: `top_body.bands` per band its cuts' splits and joins, `top_body.band_uv` the faces per
 band, the phase's shift and the highest v outside the bands).
+
+### Version 2 of the body; the elbows, the strap tabs, the seat pockets (art #199 r12 Y)
+
+The recipe's body is now the chameleon package version 2 (art PR #414: the round-3 strafes, the old crouches, the new
+Idle/Walk/Jog/Sprint): `clothes-m8/body/m8_v2/chameleon_char.blend`, made from
+`assets/character/alien_chameleon/export/alien_chameleon.glb` (sha256 `772b9bc1...`) as `m8_1729` was (the GLB
+imported, the Icospheres dropped, the pose cleared, every action kept). Its rest skeleton, mesh and weights match
+`m8_1729`'s to 0.0 mm (a dump of both: bones' heads and tails, every vertex, every vertex group), so the fit at rest
+stays valid; only the clips differ (the strafes and crouches by up to 16-23 cm at a bone, Idle by 0).
+
+- **The elbows** (`--top-body-cfg elbow_fill=k`, `clothes_denim.elbow_fill`): the top is an offset of the arm's skin,
+  and the M8 arm is narrow at the elbow (at rest about 40 mm from the bone line there, 55-60 mm over the forearm's
+  bulge and the biceps), so the sleeve kept the hollow and read pinched on the inside in a bend. Each sleeve vertex
+  within `elbow_half` (6 cm) of the elbow, fading over `elbow_ramp` (4 cm), moves out radially by the share k of its
+  hollow under the upper hull of the sleeve's (t, r) profile in its sector round the rest arm (`elbow_sectors` 12,
+  the two nearest blended; `clothes_shell.upper_hull`, `hull_at`, `zone_weight`, `fill_step`), at most `elbow_cap`
+  (8 mm). Outward only. The M8 recipe: `elbow_fill=0.6`. The cause measured first: in Walk the sleeve's gap to the
+  skin on the bend's inside stays 5-7 mm (`tools/out/s12/y/elbow.py`), so the weights were not the cause; the
+  hollow is the body's shape.
+- **The strap tabs** (`--strap-tab-round rad,n`, `clothes_shell.tab_half`): the straps' front ends had square
+  corners; the first station interval is split into n and the strip narrows toward its end as a rounded rectangle of
+  corner radius rad. The M8 recipe: `0.012,4`.
+- **The seat pockets** (`--pocket hem,twin,shade,seat_lift,rim_px`): in the back's shade the seat went near black
+  and its pockets with it; the seat pockets' patch is now a lighter wash (times `seat_lift`) with the rim's shade
+  over `rim_px` texels. The M8 recipe: `0.012,0.004,0.35,1.25,3`.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
