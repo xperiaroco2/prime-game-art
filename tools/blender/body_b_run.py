@@ -9,6 +9,9 @@
    over the S4b-tuned 1 mm); the build keeps the fit's vertices and joints but takes every rest direction from the
    chameleon and measures the turn against it, so the run goes on when fit.json exists and says so;
 3. `body_b_axolotl.py build`: <out>/b/axolotl_b.glb, .blend and build.json.
+Since step 4 the fit gets her triangles (`--faces`, B's `leg_crease`), and her pale throat is faded after the build:
+`body_b_throat.py --blend <out>/b/axolotl_b.blend --ring-z 1.3247 --out <new dir>`, then `alien-posture` with
+`anim_sets/alien_posture_axolotl.toml`.
 """
 from __future__ import annotations
 
@@ -40,7 +43,8 @@ def main() -> int:
     blender.run_script("body_fit_blend.py", ["dump", "--body", (split / "body.blend").as_posix(), "--out",
                                              (split / "dump.json").as_posix()])
     r = subprocess.run([sys.executable, str(HERE / "body_fit_run.py"), "--dump", str(split / "dump.json"),
-                        "--out", str(fit), "--ankle-blend-mm", "40"], capture_output=True, text=True)
+                        "--out", str(fit), "--ankle-blend-mm", "40", "--faces", str(split / "body_faces.json")],
+                       capture_output=True, text=True)
     print("\n".join(r.stdout.splitlines()[-3:]))
     if r.returncode != 0:
         if not (fit / "B" / "fit.json").is_file():
