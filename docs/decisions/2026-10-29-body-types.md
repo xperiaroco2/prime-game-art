@@ -85,3 +85,20 @@ both bodies and the clips carry over (with the leg fit for her leg length).
   within 12 mm of its floor already at the loop's touch-down frame (22 -> 0 -> 1), his is not, so her run includes
   his clip's uneven first step (his 222 vs 187 mm a frame, x 0.83 = 29 mm); the leg fit's ankle miss is 0 there.
 
+
+### Round 3 (2026-12-03): her chest to the concept, the throat
+The director rejected round 2 for one difference from the approved concept C3S: its build kept her own body's pec
+and rib relief through the station fit, so her chest read flat and muscular, a thin boy at game distance, where C3S
+shows two clearly rounded forms. B.toml's chest rounds (+17 mm at 1130) undershoot what the concept shows; **the
+concept, not that one number, is the chest's target** (the director, 2026-12-03). `body_b_chest.py` shapes it on
+the build's rest mesh before the throat, from `body_dims/chest_b.toml`: the relief smoothed (a local quadratic, then
+Taubin rounds), the hollows over and under the old pec mass filled to a cubic bridge (only filled: taking the mass
+away folded its flanks by the armpits), the collarbone's end smoothed (a knob in the side view), then two rounds
+along the level normal (a spheroid's underside, a ramp into the upper chest), their skin weights leaning toward
+UpperChest. Three variants for the engineer's pick (a 16, b 26, c 36 mm at the rounds' centres); the art manager
+recommends b. A garment for body B is fitted on the picked chest.
+
+The throat: `body_b_neck.py`, after `body_b_throat.py`, softens the cream-to-teal edge down the side of the neck and
+onto the chest (the paleness averaged over 18 mm of surface, the painted detail kept) and fixes the dark speck under
+the chin, which was no paint: two triangles of the neck ring's weld had their UVs collapsed onto one teal texel; they
+take their neighbour's UV.

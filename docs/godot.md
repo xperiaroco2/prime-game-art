@@ -1492,11 +1492,18 @@ builds the sockets as `character_rig.gd` does (upright at Idle's first frame; th
 on the Idle too), reports their places and shoots `look_turn.png` (diffed against the review page's turnaround:
 0.0 mean difference on 2026-11-23), `sockets_turn.png` and `sockets_hand.png` with stand-in items on the sockets.
 
-`python tools/blender/alien_beside_run.py --out DIR [--which all|clips|stills] [--ids review,reference]` puts packaged
-aliens side by side at one scale (`godot/alien/beside_shots.gd`, art body-b-m8): it holds the heavy-run lock from the
-staging (`res://import/pkg_<id>/`, as `--check` stages) through the off-screen window and the MP4s, so it never
-stages under another run's import. Front and side Idle, Walk and Jog_Fwd beside the reference, the other clips alone,
-and close-ups (throat, thighs, ankles, head over chest, turnaround).
+`python tools/blender/alien_beside_run.py --out DIR [--which all|clips|stills|closeups|beside|chest] [--ids
+review,reference] [--asset ID=DIR] [--variant LABEL=DIR --ref PNG]` puts packaged aliens side by side at one scale
+(`godot/alien/beside_shots.gd`, art body-b-m8): it holds the heavy-run lock from the staging
+(`res://import/pkg_<id>/`, as `--check` stages) through the off-screen window and the MP4s, so it never stages under
+another run's import. Front and side Idle, Walk and Jog_Fwd beside the reference, the other clips alone, and close-ups
+(throat, thighs, ankles, head over chest, turnaround); `closeups` the gills, hands and neck beside his; `beside` all 18
+clips with both. `chest` (art#415 round 3) stages one package per `--variant` (`pkg_<label>`) and shoots each in Idle
+from the front, 3/4 and side at the game distance (a 75 degree camera 4 m away at 1.6 m eye height, her pixels in the
+720p window unscaled, about 210 px tall) and close up (0.55 m, 0.144 m under the Neck joint), the same close-ups as
+geometry alone and with the normal map, and geometry alone at rest (clip `rest`), in Walk and in Sprint; with `--ref`
+(the body-B blueprint page) the concept C3S's front and side at the same two scales. Each cell is also its own PNG
+(`<shot>/<k>.png`) for a review page's grid.
 
 The colour slots (art body-b-m8 step 2): `--accent PNG --gill PNG --bases JSON` (all three or none;
 `alien_package.slot_files`, tests `test_alien_package.SlotFiles`) add the head's colour-slot masks to `export/look/`

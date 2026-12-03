@@ -670,7 +670,14 @@ fit run on her own body, her head kept on it:
 - the clips: the chameleon package's 18 (with the posture fix) on her armature, the Crest channels dropped (her
   gills are her spring bones, never keyed), carried by the leg-fit rule (`alien_leg_fit.fit`, mode ik, the donor the
   chameleon's armature, `leg_fit_bob` from `alien.toml`): her legs 0.738 m against his 0.892 (0.828). The NLA
-  tracks carry them to the GLB (an action only in `bpy.data`, its slot named for another armature, is not exported).
+  tracks carry them to the GLB (an action only in `bpy.data`, its slot named for another armature, is not exported);
+- after the build (art#415 round 3), each a Blender script on the previous step's `axolotl_b.blend`:
+  `body_b_chest.py --settings body_dims/chest_b.toml --variant <a|b|c>` (her chest to the concept C3S: the relief
+  smoothed, the hollows round the old pec mass filled, the collarbone's knob smoothed, two rounds added; reports the
+  side profile and any folded triangle), `body_b_throat.py --ring-z 1.3247` (the pale throat faded under the ring),
+  `body_b_neck.py` (the throat's side edge softened, the weld's collapsed-UV speck fixed), then `alien-posture` and
+  `alien-package`. A garment for body B is fitted on the chest variant the engineer picks
+  (`docs/decisions/2026-10-29-body-types.md`, round 3).
 
 ## Dressing D3's bodies (E1 to E1i2, art #196)
 - **The heads** (E1): `alien_char_build.py --neck-band flare` (from `alien_char_run.py --neck-band flare`) flares the
