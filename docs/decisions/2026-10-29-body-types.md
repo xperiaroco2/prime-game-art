@@ -55,3 +55,17 @@ sounds fine. We have to try it.) Changing the character contract to body types w
 - Feet can slide a little more on B where a clip's foot placement depends on more than the leg length (B's hip joints
   are 8 mm further out); the loco set's own stride edits measure it per clip.
 - The f1 and f2 targets stay for the record; new female work builds on B.
+
+## Amendment 2026-12-03: body B's axolotl shares her own body's topology (art body-b-m8)
+
+A technical deviation, accepted by the art manager: M8's body B (the axolotl) is D3's fit run on her own recovered
+body, so B shares her body's vertex order, not the chameleon's (body A's). Why:
+- the recovered axolotl's body is `alien_body.py`'s `axolotl_h5` refit, not the chameleon's `chameleon_a` (11,537 and
+  14,526 positions, none in common), and her head's build inputs were lost with D:, so welding her head onto A's
+  mesh would mean rebuilding the head;
+- garments are fitted per body type anyway (this ADR), so nothing downstream needs A's vertex order;
+- her colour masks (`axolotl_mask/_accent/_gill.png`) were made for her UVs, which stay hers.
+
+What holds as decided: every bone's rest direction and roll is the chameleon's, so a bone-local key means the same on
+both bodies and the clips carry over (with the leg fit for her leg length).
+
