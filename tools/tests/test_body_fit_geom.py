@@ -565,5 +565,54 @@ class LegFitSoleFlagTest(unittest.TestCase):
         self.assertIn("--no-sole", b)
 
 
+class AnkleKeepTest(unittest.TestCase):
+    """Body B step 4: the leg map leaves the instep and the lower shin alone up to `top` mm over the ankle."""
+
+    def test_ramp(self):
+        fr = {"ankle": 90.0, "ankle_keep": {"top": 40.0, "span": 40.0}}
+        self.assertEqual(F.ankle_keep(100.0, fr), 1.0)
+        self.assertEqual(F.ankle_keep(130.0, fr), 1.0)
+        self.assertAlmostEqual(F.ankle_keep(150.0, fr), 0.5)
+        self.assertEqual(F.ankle_keep(170.0, fr), 0.0)
+        self.assertEqual(F.ankle_keep(100.0, {"ankle": 90.0}), 0.0)  # no rule: the weights alone
+
+    def test_settings(self):
+        s = tomllib.loads((RUN.DIMS / "fit.toml").read_text(encoding="utf-8"))
+        for body in ("A", "B"):
+            self.assertEqual(s[body]["ankle_keep"], {"top": 40.0, "span": 40.0}, body)
+        self.assertIn("leg_crease", s["B"])
+
+
+class CreaseRelaxTest(unittest.TestCase):
+    """Body B step 4: a fold relaxed along the normal only, the flat part and the outside untouched."""
+
+    def grid(self):
+        n = 7
+        verts = [(float(x) * 10, float(y) * 10, 0.0) for y in range(n) for x in range(n)]
+        verts[3 * n + 3] = (30.0, 30.0, 12.0)  # one spike: a sharp fold round the middle vertex
+        faces, edges = [], set()
+        for y in range(n - 1):
+            for x in range(n - 1):
+                a, b, c, d = y * n + x, y * n + x + 1, (y + 1) * n + x, (y + 1) * n + x + 1
+                faces += [(a, b, d), (a, d, c)]
+                edges |= {tuple(sorted(e)) for e in ((a, b), (b, d), (d, a), (a, c), (c, d))}
+        return verts, sorted(edges), faces
+
+    def test_spike(self):
+        verts, edges, faces = self.grid()
+        out, rep = F.crease_relax(verts, edges, faces, lambda p: True, 20.0, 6, 1)
+        self.assertGreater(rep["sharp_before"], 0)
+        self.assertLess(out[24][2], 6.0)  # the spike more than halved
+        self.assertLess(rep["sharp_after"], rep["sharp_before"])
+        slide = max(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(verts, out))
+        self.assertLess(slide, 0.5)  # along the normal only: the spike's neighbours tilt a little, no slide
+
+    def test_outside(self):
+        verts, edges, faces = self.grid()
+        out, rep = F.crease_relax(verts, edges, faces, lambda p: p[0] > 100.0, 20.0, 6, 1)
+        self.assertEqual(out, [tuple(p) for p in verts])
+        self.assertEqual(rep["sharp_before"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

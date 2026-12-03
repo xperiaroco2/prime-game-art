@@ -198,6 +198,7 @@ def frame_of(table: dict, bones: dict, armpit_u: float) -> dict:
             "arm_s": list(arm["s"]), "arm_u": [s_to_u(s) for s in arm["s"]],
             "keep_front": table.get("fit", {}).get("keep_front", []), "shoulder_top": sh_top, "neck_base": nb,
             "arm_follow": bool(table.get("fit", {}).get("arm_follow", False)),
+            "ankle_keep": table.get("fit", {}).get("ankle_keep"),
             "girdle": table.get("fit", {}).get("girdle")}
 
 
@@ -386,6 +387,17 @@ def round_x(ax: float, cx: float, sigma: float, floor: float) -> float:
     return floor + (1.0 - floor) * b if ax < cx else b
 
 
+def ankle_keep(z: float, frame: dict) -> float:
+    """The share of the body's own shape kept at height z (mm) by the ankle rule (`fit.toml`'s `ankle_keep`, art
+    body-b-m8 step 4): 1 up to `top` mm over the ankle joint, easing to 0 over the next `span` mm; 0 without the rule.
+    A leg station that low cuts the foot's instep as well as the shin, so the legs' y map (front and back about the
+    section's middle) moved the instep's vertices that are part shin by weight: fins at the ankle's front and back."""
+    ak = frame.get("ankle_keep")
+    if not ak:
+        return 0.0
+    return 1.0 - ramp((z - (frame["ankle"] + ak["top"])) / ak["span"])
+
+
 def fit(verts: list, weights: list, edges: list, table: dict, bones: dict, armpit_u: float, ring_idx: list,
         chest: dict | None = None) -> tuple[list, dict]:
     """One pass of the station fit (mm in, mm out); the report holds the maps' ranges."""
@@ -435,7 +447,7 @@ def fit(verts: list, weights: list, edges: list, table: dict, bones: dict, armpi
         ly = map_y(y, lcy, r["lf0"](z), r["lb0"](z), r["lf1"](z), r["lb1"](z))
         t = ramp((z - (zc - 30.0)) / 40.0)
         bx, by = (1 - t) * lx + t * tx, (1 - t) * ly + t * ty
-        keep = f * (1 - t)  # the feet as they are
+        keep = max(f, ankle_keep(z, fr)) * (1 - t)  # the feet as they are; the instep's part-shin vertices too
         bx, by = (1 - keep) * bx + keep * x, (1 - keep) * by + keep * y
         bz = z
         # an arm
@@ -673,6 +685,73 @@ def relax_moves(base: list, verts: list, edges: list, fixed: set, rounds: int, l
             new[i] = tuple(d[i][k] + st[i] * (sum(d[j][k] for j in ns) / m - d[i][k]) for k in range(3))
         d = new
     return [tuple(p[k] + e[k] for k in range(3)) for p, e in zip(base, d)]
+
+
+def face_normal(verts: list, f) -> tuple:
+    """A triangle's unit normal (zero for a degenerate one)."""
+    a, b, c = (verts[i] for i in f)
+    u, v = [b[k] - a[k] for k in range(3)], [c[k] - a[k] for k in range(3)]
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    ln = math.sqrt(sum(x * x for x in n))
+    return tuple(x / ln for x in n) if ln > 0 else (0.0, 0.0, 0.0)
+
+
+def sharp_edges(verts: list, faces: list, inside, deg: float) -> list:
+    """The edges between two triangles whose normals turn more than `deg` degrees, both ends `inside` (a point ->
+    bool); each as (degrees, (a, b))."""
+    nm = [face_normal(verts, f) for f in faces]
+    ef = {}
+    for fi, f in enumerate(faces):
+        for k in range(3):
+            ef.setdefault(tuple(sorted((f[k], f[(k + 1) % 3]))), []).append(fi)
+    out = []
+    for e, fs in ef.items():
+        if len(fs) == 2 and inside(verts[e[0]]) and inside(verts[e[1]]):
+            c = sum(x * y for x, y in zip(nm[fs[0]], nm[fs[1]]))
+            a = math.degrees(math.acos(max(-1.0, min(1.0, c))))
+            if a > deg:
+                out.append((a, e))
+    return out
+
+
+def crease_relax(verts: list, edges: list, faces: list, inside, deg: float, rounds: int, ring: int = 2,
+                 lam: float = 0.5) -> tuple[list, dict]:
+    """Art body-b-m8 step 4 (her inner knees' lines): the folds the fit sharpened, relaxed along the normal only.
+    The vertices of every edge sharper than `deg` inside the zone take the full step, their `ring` rings of
+    neighbours half; each round moves a vertex `lam` x its share of the way toward its neighbours' mean, projected on
+    its area-weighted normal (no sliding across the surface, so the UVs and the outline's sizes stay)."""
+    core = {i for _, e in sharp_edges(verts, faces, inside, deg) for i in e}
+    nb = neighbours(len(verts), edges)
+    share = {i: 1.0 for i in core}
+    front = set(core)
+    for _ in range(ring):
+        front = {j for i in front for j in nb[i]} - set(share)
+        share.update({i: 0.5 for i in front})
+    vf = {}
+    for fi, f in enumerate(faces):
+        for i in f:
+            vf.setdefault(i, []).append(fi)
+    v = [tuple(p) for p in verts]
+    for _ in range(rounds):
+        new = list(v)
+        for i, s in share.items():
+            if not nb[i] or i not in vf:
+                continue
+            n = [0.0, 0.0, 0.0]
+            for fi in vf[i]:  # the cross products' sum: the area-weighted normal
+                a, b, c = (v[j] for j in faces[fi])
+                u, w = [b[k] - a[k] for k in range(3)], [c[k] - a[k] for k in range(3)]
+                n = [n[0] + u[1] * w[2] - u[2] * w[1], n[1] + u[2] * w[0] - u[0] * w[2], n[2] + u[0] * w[1] - u[1] * w[0]]
+            ln = math.sqrt(sum(x * x for x in n)) or 1.0
+            n = [x / ln for x in n]
+            m = [sum(v[j][k] for j in nb[i]) / len(nb[i]) for k in range(3)]
+            dn = sum((m[k] - v[i][k]) * n[k] for k in range(3))
+            new[i] = tuple(v[i][k] + lam * s * dn * n[k] for k in range(3))
+        v = new
+    after = sharp_edges(v, faces, inside, deg)
+    return v, {"sharp_before": len(sharp_edges(verts, faces, inside, deg)), "sharp_after": len(after),
+               "worst_after_deg": round(max((a for a, _ in after), default=0.0), 1), "vertices": len(share),
+               "max_move_mm": round(max(math.dist(p, q) for p, q in zip(verts, v)), 2)}
 
 
 def laplacian(verts: list, nb: list) -> list:

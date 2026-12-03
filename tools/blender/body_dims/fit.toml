@@ -19,11 +19,21 @@ relax = { rounds = 12, lam = 0.5, refits = 3, rounds_after = 2 }
 # body leaves the ring at the same angles and turns into the trapezius (D3f's 18 mm straight cylinder read as a
 # turtleneck under the heads' thin necks).
 neck_tangent = { straight = 10.0, blend = 35.0, side_deg = 22.0, front_deg = 17.0, back_deg = 18.5 }
+# Body B on the axolotl, step 4 (art body-b-m8): a leg station under the ankle + 80 mm cuts the instep as well as the
+# shin, and the legs' y map dragged the instep's part-shin vertices forward and back (fins at the ankle, up to 29 mm
+# off their neighbours). The body's own shape is kept `top` mm over the ankle joint, the fit eased in over `span` mm
+# (body_fit_geom.ankle_keep); the errors table leaves the stations under the ankle + 65 alone anyway ("foot (kept)").
+ankle_keep = { top = 40.0, span = 40.0 }
 
 [B]
 keep_front = []
 relax = { rounds = 12, lam = 0.5, refits = 3, rounds_after = 2 }  # as A's (D3f)
 neck_tangent = { straight = 10.0, blend = 35.0, side_deg = 22.0, front_deg = 17.0, back_deg = 18.5 }  # as A's (D3g)
+ankle_keep = { top = 40.0, span = 40.0 }  # as A's (body-b-m8 step 4)
+# Step 4: the leg passes sharpened the knees' folds (her inner knees: edges over 20 degrees 16 -> 76 from the dump to
+# B); with `--faces` the edges sharper than `deg` inside |x| < `x`, z0 < z < z1 (mm) and `ring` rings round them are
+# relaxed along the normal over `rounds` rounds (body_fit_geom.crease_relax).
+leg_crease = { z0 = 280.0, z1 = 700.0, x = 125.0, deg = 20.0, rounds = 6, ring = 1 }
 # Her concept sets the chest and upper back up to 50 mm ahead of A's on the same neck ring (B.toml's front_y and
 # back_y): the arms follow the trunk's centre shift over the armpit (body_fit_geom.arm_dy), their bones with them,
 # or the trunk slides past the arm root (D3c's diagonal crease from the neck to each shoulder).

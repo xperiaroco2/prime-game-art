@@ -253,11 +253,12 @@ def chest_of(table: dict, s: dict) -> dict:
 
 
 def run_fit(name: str, verts_mm: list, weights: list, edges: list, bones: dict, ring: list, s: dict,
-            chest: dict | None, base: list | None = None) -> tuple[list, dict]:
+            chest: dict | None, base: list | None = None, faces: list | None = None) -> tuple[list, dict]:
     table = F.load_table(DIMS / f"{name}.toml")
     wa = [F.arm_share(w) for w in weights]
     table["fit"] = {"keep_front": s.get("keep_front", []), "neck_base": s.get("neck_base"),
                     "arm_follow": s.get("arm_follow", False), "girdle": s.get("girdle"),
+                    "ankle_keep": s.get("ankle_keep"),
                     "arm_low": min(p[2] for p, a in zip(verts_mm, wa) if a >= 0.5)}
     fr = F.frame_of(table, bones, 0.0)
     au = F.armpit_u(verts_mm, edges, weights, fr["armpit"] - 5.0)
@@ -292,6 +293,12 @@ def run_fit(name: str, verts_mm: list, weights: list, edges: list, bones: dict, 
                  and (w := F.shoulder_share(p, rz, sr)) > 0}
         v = F.taubin(v, edges, share, sr["rounds"], mu=sr.get("mu", -0.53))  # mu 0: plain rounds, a corner shrinks
         reps.append({"shoulder_round": {**sr, "vertices": len(share)}})
+    lc = s.get("leg_crease")
+    if lc and faces:  # body-b-m8 step 4: the folds the leg passes sharpened at the knees, relaxed along the normal
+        def inside(p, lc=lc):
+            return lc["z0"] < p[2] < lc["z1"] and abs(p[0]) < lc["x"]
+        v, crep = F.crease_relax(v, edges, faces, inside, lc["deg"], lc["rounds"], lc.get("ring", 2))
+        reps.append({"leg_crease": {**lc, **crep}})
     if chest is not None and s.get("chest_trim"):  # D3e: the rounds' apex to the table
         mid = F.errors(v, weights, edges, table, bones, au, chest)
         v = F.chest_trim(v, weights, mid["rows"]["trunk"], chest)
@@ -322,6 +329,8 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--ankle-blend-mm", type=float, default=0.0,
                     help="the foot scale blended up the lower shin over this many mm (feet's blend_m; default 0)")
+    ap.add_argument("--faces", default="",
+                    help="the body's triangles (split's body_faces.json): B's `leg_crease` relax needs them")
     a = ap.parse_args()
     d = json.loads(Path(a.dump).read_text(encoding="utf-8"))
     settings = tomllib.loads((DIMS / "fit.toml").read_text(encoding="utf-8"))
@@ -344,8 +353,9 @@ def main() -> int:
     rep["ankle_blend_mm"] = a.ankle_blend_mm
     rest_out = {n: {"head": list(r["head"]), "tail": list(r["tail"]), "parent": r["parent"]} for n, r in rest.items()}
     vb_mm = mm(vb)
+    faces = json.loads(Path(a.faces).read_text(encoding="utf-8")) if a.faces else None
     vbf, eb = run_fit("B", vb_mm, weights, edges, bones_mm(rest_out), ring, sb, chest_of(tb, sb),
-                     mm(d["verts"]))
+                     mm(d["verts"]), faces)
     rep["arm_dy_fit_mm"] = round(sum(eb["arm_dy_fit_mm"]), 3)
     rep["arm_dy_mm"] = round(arm_shift_mm(vb_mm, vbf, weights), 3)
     rest_out = arms_moved(rest_out, rep["arm_dy_mm"])
