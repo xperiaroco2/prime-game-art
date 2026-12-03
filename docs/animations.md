@@ -1741,7 +1741,10 @@ stays as the package had it and the clips the toml does not list keep their keys
 
 (`tools/runner/commands/_alien_posture.py`, `alien_posture.py`; tests `tools/tests/test_alien_posture.py`). It
 writes `<out>/<glb name>` (default `<raw>/posture-m8/`), `posture.json` (each clip's measures before and after, the
-settings) and `posture.md` (the table); `--measure` prints the input's measures only. Per clip
+settings) and `posture.md` (the table); `--measure` prints the input's measures only. The input defaults to
+`<raw>/posture-m8/alien_chameleon_old.glb`, the package's GLB before the edit (sha256 e8a5c3bd..., art PR #398): since
+the package carries the edited clips (prime-game#1729), the tool refuses the package's own GLB, which it would turn
+a second time. Per clip
 (`alien_posture.toml`, `[defaults]` under every `[clips.<name>]`; an unlisted clip is untouched):
 
 | key | What it does |

@@ -17,18 +17,23 @@ NAME = "alien-posture"
 HELP = "a packaged alien's clips re-posed: a symmetric Idle, the trunk and neck of the motion clips turned back"
 
 GLB = common.ROOT / "assets" / "character" / "alien_chameleon" / "export" / "alien_chameleon.glb"
+# The edit's input: the first package's GLB (art PR #398, sha256 e8a5c3bd...), kept beside the edit's output. The
+# package has carried the edited clips since prime-game#1729: re-posing its GLB would turn them a second time.
+SOURCE = Path("posture-m8") / "alien_chameleon_old.glb"
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_posture.toml"
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("glb", type=Path, nargs="?", default=GLB, help="the package's GLB (default: alien_chameleon's)")
+    parser.add_argument("glb", type=Path, nargs="?", help="the GLB to re-pose (default: <raw>/posture-m8/"
+                        "alien_chameleon_old.glb, the chameleon package's GLB before the edit)")
     parser.add_argument("--settings", type=Path, default=SETTINGS, help="per clip edits (default: alien_posture.toml)")
     parser.add_argument("--out", type=Path, help="output folder (default <raw>/posture-m8)")
     parser.add_argument("--measure", action="store_true", help="only measure the input's clips (JSON to stdout)")
 
 
 def run(args: argparse.Namespace) -> int:
-    glb = args.glb if args.glb.is_absolute() else common.ROOT / args.glb
+    glb = common.raw_dir() / SOURCE if args.glb is None else args.glb
+    glb = glb if glb.is_absolute() else common.ROOT / glb
     if not glb.is_file():
         raise common.Failure(f"no GLB {glb.as_posix()}")
     if args.measure:
@@ -39,6 +44,9 @@ def run(args: argparse.Namespace) -> int:
                 for a in gltf.get("animations", [])}
         print(json.dumps(rows, indent=1))
         return 0
+    if GLB.is_file() and glb.resolve() == GLB.resolve():
+        raise common.Failure(f"{GLB.name} in the package already carries the posture edit (prime-game#1729); "
+                             f"re-pose the GLB before it, <raw>/{SOURCE.as_posix()} (--measure reads either)")
     out = (args.out or common.raw_dir() / "posture-m8").resolve()
     report = A.run(glb, out / glb.name, args.settings)
     (out / "posture.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
