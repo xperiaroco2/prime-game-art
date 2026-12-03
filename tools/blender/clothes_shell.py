@@ -1187,6 +1187,40 @@ def rib_weight(d: float, width: float, ramp: float) -> float:
     return 1.0 if ramp <= 0 or d <= width - ramp else (width - d) / ramp
 
 
+# art #199 r12 X: the bands' own patches in the top's stripe image (v ranges no stripe face uses): the collar's rib in
+# the white above the torso's first stripe (the torso's v starts at 0.06), the cuffs' in the rows over the sleeves'
+# shoulder end (a sleeve's v runs from 0.01 at the cuff to about 0.6 at the seam)
+COLLAR_V = (0.010, 0.050)
+CUFF_V = (0.880, 0.960)
+
+
+def band_weight(side: float, width: float, ramp: float) -> float:
+    """art #199 r12 X: how much of a band's raise a top vertex takes by its signed distance `side` (m) from the band's
+    rim plane (0 at the rim, negative into the garment): 1 within the band (side >= -width), falling linearly to 0
+    over `ramp` under its edge; width 0: none."""
+    if width <= 0:
+        return 0.0
+    if side >= -width:
+        return 1.0
+    if ramp <= 0:
+        return 0.0
+    return max(0.0, 1.0 - (-width - side) / ramp)
+
+
+def band_v(side: float, width: float, v_lo: float, v_hi: float) -> float:
+    """art #199 r12 X: a band face's v in its patch: v_lo at the rim (side 0), v_hi at the band's edge (side -width),
+    clamped (the lip inside the rim takes v_lo)."""
+    t = min(1.0, max(0.0, -side / width)) if width > 0 else 0.0
+    return v_lo + (v_hi - v_lo) * t
+
+
+def rib_shade(col: int, period_px: float, amp: float) -> float:
+    """art #199 r12 X: the knit rib's shade at an image column: 1 on a rib's crest, 1 - amp in its groove."""
+    if period_px <= 0 or amp <= 0:
+        return 1.0
+    return 1.0 - amp * (0.5 - 0.5 * math.cos(2 * math.pi * col / period_px))
+
+
 def lip_depth(offset: float, clear: float) -> float:
     """art #199 r11: how far a rim vertex's lip reaches in toward the body: down to `clear` over the skin (never
     outward)."""

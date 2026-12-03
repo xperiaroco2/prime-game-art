@@ -402,6 +402,35 @@ class EdgePeel(unittest.TestCase):
         self.assertEqual(H.rib_weight(0.012, 0.012, 0.004), 0.0)
         self.assertEqual(H.rib_weight(0.0, 0.0, 0.004), 0.0)
 
+    def test_band_weight(self):
+        # r12 X: the collar's and cuffs' bands: full raise in the band, a ramp under its edge, nothing past it or off
+        self.assertEqual(H.band_weight(0.0, 0.016, 0.003), 1.0)
+        self.assertEqual(H.band_weight(-0.016, 0.016, 0.003), 1.0)
+        self.assertAlmostEqual(H.band_weight(-0.0175, 0.016, 0.003), 0.5)
+        self.assertEqual(H.band_weight(-0.020, 0.016, 0.003), 0.0)
+        self.assertEqual(H.band_weight(-0.017, 0.016, 0.0), 0.0)
+        self.assertEqual(H.band_weight(0.0, 0.0, 0.003), 0.0)
+
+    def test_band_v(self):
+        # the rim at the patch's start, the band's edge at its end, the lip (inside the rim) and beyond clamped
+        lo, hi = H.COLLAR_V
+        self.assertAlmostEqual(H.band_v(0.0, 0.016, lo, hi), lo)
+        self.assertAlmostEqual(H.band_v(-0.008, 0.016, lo, hi), (lo + hi) / 2)
+        self.assertAlmostEqual(H.band_v(-0.03, 0.016, lo, hi), hi)
+        self.assertAlmostEqual(H.band_v(0.002, 0.016, lo, hi), lo)
+
+    def test_band_patches_clear_of_the_stripes(self):
+        # the collar's patch lies under the torso's first stripe row (v0 0.06), the cuffs' over a sleeve's shoulder
+        # end (0.01 + ~0.45 m * 1.29 per m)
+        self.assertLess(H.COLLAR_V[1] + 0.008, 0.06)
+        self.assertGreater(H.CUFF_V[0] - 0.008, 0.01 + 0.5 * 1.29)
+
+    def test_rib_shade(self):
+        self.assertAlmostEqual(H.rib_shade(0, 4, 0.08), 1.0)
+        self.assertAlmostEqual(H.rib_shade(2, 4, 0.08), 0.92)
+        self.assertEqual(H.rib_shade(3, 0, 0.08), 1.0)
+        self.assertEqual(H.rib_shade(3, 4, 0.0), 1.0)
+
     def test_band_lows_smooth_and_stay_out(self):
         # r12 Q: a wavy lower edge (wrinkles under it): the envelope then the rounds; the old setting kept
         wavy = [0.010 + (0.003 if i % 3 == 0 else 0.0) for i in range(30)]

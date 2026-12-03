@@ -1226,7 +1226,166 @@ BODY_TOP = {"off": 0.006, "hem_off": 0.002, "full": 1.02, "hem": 0.96, "gap": 0.
             "weld": 1e-4, "nrounds": 6, "relax": 3, "relax_k": 0.3, "lip_clear": 0.0012, "keep": 0.02,
             "neck_r": 0.09, "per_m": 1.29, "follow": 0.04, "follow_tilt": 0.6, "follow_zmax": 1.06, "fix": 8,
             "idle_v": 1, "ao": 0.0, "restore_z": 0.0, "vf_front": 0.0, "vf_back": 0.06,
-            "vsmooth": 0, "rib_w": 0.0, "rib_h": 0.0015, "rib_ramp": 0.004}
+            "vsmooth": 0, "rib_w": 0.0, "rib_h": 0.0015, "rib_ramp": 0.004,
+            "collar_w": 0.0, "collar_h": 0.0015, "collar_ramp": 0.003, "cuff_w": 0.0, "cuff_h": 0.001,
+            "cuff_ramp": 0.003, "rib_px": 4.0, "rib_amp": 0.08}
+
+
+BAND_IDS = {"collar": 1, "cuff": 2}
+
+
+def top_bands(bm, c: dict, dirs: list, hem: float, seam_x: float) -> dict:
+    """art #199 r12 X: the crew neck's rib band and the sleeves' cuffs as rows of their own. Per band (the collar: the
+    rim's boundary edges inside the shoulder seams; a cuff: outside them) every vertex's distance from its rim's
+    polyline; the mesh cut along the iso-lines at the band's width and at width + ramp (edges split where the distance
+    crosses, the split points joined across each face): r12 Q's rib on the old rows (~1 cm apart) showed no band. The
+    band's vertices stand `h` further out along their smoothed normal, falling off over the ramp (clothes_shell
+    .band_weight), so the band reads raised with a shadow line under it. Each vertex keeps its band and distance in
+    the layers top_band / top_band_d (-1: none) for band_uvs; the lip's rows, extruded after, copy their rim's."""
+    import clothes_shell as H
+    lid = bm.verts.layers.int.new("top_band")
+    ld = bm.verts.layers.float.new("top_band_d")
+    for v in bm.verts:
+        v[lid], v[ld] = 0, -1.0
+    orig = {v: v.index for v in bm.verts}  # the caller's per-vertex lists (dirs, offs) by these indices
+    n_orig = len(orig)
+    kd_n = KDTree(len(bm.verts))
+    for v in bm.verts:
+        kd_n.insert(v.co, v.index)
+    kd_n.balance()
+    rim_all = [e for e in bm.edges if e.is_boundary and ((e.verts[0].co + e.verts[1].co) / 2).z > hem + 0.02]
+    out = {}
+    for name, w, h, ramp in (("collar", c["collar_w"], c["collar_h"], c["collar_ramp"]),
+                             ("cuff", c["cuff_w"], c["cuff_h"], c["cuff_ramp"])):
+        if w <= 0:
+            continue
+        neck = name == "collar"
+        segs = [(e.verts[0].co.copy(), e.verts[1].co.copy()) for e in rim_all
+                if (abs(((e.verts[0].co + e.verts[1].co) / 2).x) < seam_x) == neck]
+        if not segs:
+            continue
+        kd = KDTree(len(segs))
+        for i, (a, b) in enumerate(segs):
+            kd.insert((a + b) / 2, i)
+        kd.balance()
+        reach = w + ramp + 0.02
+
+        def dist(p, kd=kd, segs=segs) -> float:
+            best = 1.0
+            for _co, i, _d in kd.find_n(p, 6):
+                a, b = segs[i]
+                ab = b - a
+                t = 0.0 if ab.length_squared == 0 else min(1.0, max(0.0, (p - a).dot(ab) / ab.length_squared))
+                best = min(best, (p - (a + ab * t)).length)
+            return best
+
+        cuts = []
+        for level in (w, w + ramp):
+            dd = {v: dist(v.co) for v in bm.verts if (v.co - kd.find(v.co)[0]).length < reach}
+            new_v, moved = [], set()
+            for e in [e for e in bm.edges if not e.is_boundary and e.verts[0] in dd and e.verts[1] in dd]:
+                a, b = e.verts
+                da, db = dd[a], dd[b]
+                if (da - level) * (db - level) >= 0 or abs(db - da) < 1e-9:
+                    continue
+                t = (level - da) / (db - da)
+                if t < 0.05 or t > 0.95:  # close to a vertex: that vertex moves onto the line, no sliver
+                    near = a if t < 0.5 else b
+                    if near not in moved:
+                        moved.add(near)
+                        near.co = a.co.lerp(b.co, t)
+                    continue
+                _e, nv = bmesh.utils.edge_split(e, a, t)
+                new_v.append(nv)
+            joined = 0
+            on_line = set(new_v) | moved
+            for f in {f for v in new_v for f in v.link_faces}:
+                on = [v for v in f.verts if v in on_line]
+                if len(on) == 2 and not any(e for e in f.edges if set(e.verts) == set(on)):
+                    bmesh.ops.connect_verts(bm, verts=on)
+                    joined += 1
+            cuts.append({"split": len(new_v), "joined": joined})
+        raised = 0
+        for v in bm.verts:
+            if (v.co - kd.find(v.co)[0]).length >= reach:
+                continue
+            d = dist(v.co)
+            if d > w + ramp:
+                continue
+            _co, j, _x = kd_n.find(v.co)
+            wt = H.band_weight(-d, w, ramp)
+            if d <= w + 1e-4:
+                v[lid], v[ld] = BAND_IDS[name], d
+            if wt > 0:
+                v.co = v.co + Vector(dirs[j]) * h * wt
+                raised += 1
+        out[name] = {"rim_edges": len(segs), "cuts": cuts, "raised": raised}
+    # the ops' re-indexing fills the deleted vertices' slots with the new ones: the originals take their own index
+    # back (the caller's per-vertex lists), the new ones follow them
+    k = n_orig
+    for v in bm.verts:
+        if v in orig:
+            v.index = orig[v]
+        else:
+            v.index = k
+            k += 1
+    out["new_verts"] = k - n_orig
+    return out
+
+
+def band_uvs(top, c: dict, mat0: dict) -> dict:
+    """art #199 r12 X: after the stripes' v (idle_stripes), every face whose vertices all lie in a band (top_bands'
+    layers) takes its band's patch: v by its distance from the rim (clothes_shell.band_v), u kept; the patches painted
+    into the top's stripe image: the collar the shirt's white, the cuffs its navy, each with a knit rib across u
+    (clothes_shell.rib_shade). The layers go afterwards (no stray attributes in the GLB)."""
+    import clothes_shell as H
+    import clothes_top as TOP
+    me = top.data
+    lid, ld = me.attributes.get("top_band"), me.attributes.get("top_band_d")
+    if lid is None or ld is None:
+        return {"faces": 0}
+    bid = [a.value for a in lid.data]
+    bd = [a.value for a in ld.data]
+    patch = {1: (c["collar_w"], H.COLLAR_V), 2: (c["cuff_w"], H.CUFF_V)}
+    uv = me.uv_layers.active.data
+    n = {1: 0, 2: 0}
+    vmax_other = 0.0
+    for p in me.polygons:
+        ids = {bid[i] for i in p.vertices}
+        if len(ids) == 1 and 0 not in ids and all(0 <= bd[i] for i in p.vertices):
+            k = ids.pop()
+            w, (v0, v1) = patch[k]
+            for li, vi in zip(p.loop_indices, p.vertices):
+                uv[li].uv = (uv[li].uv[0], H.band_v(-bd[vi], w, v0, v1))
+            n[k] += 1
+        else:
+            vmax_other = max(vmax_other, max(uv[li].uv[1] for li in p.loop_indices))
+    me.attributes.remove(me.attributes["top_band_d"])
+    me.attributes.remove(me.attributes["top_band"])
+    # the patches in the image
+    img = None
+    for node in me.materials[0].node_tree.nodes:
+        if node.type == "TEX_IMAGE" and node.image is not None and any(
+                lk.to_socket.name == "Base Color" for lk in node.outputs["Color"].links):
+            img = node.image
+    if img is None:
+        return {"collar_faces": n[1], "cuff_faces": n[2], "image": None}
+    w_px, h_px = img.size
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(h_px, w_px, img.channels)
+    white = np.array(mat0["white_srgb"], dtype=np.float32) / 255.0
+    navy = np.array(mat0["navy_srgb"], dtype=np.float32) / 255.0
+    shade = np.array([H.rib_shade(x, c["rib_px"], c["rib_amp"]) for x in range(w_px)], dtype=np.float32)
+    for k, col, islands in ((1, white, (H.TORSO,)), (2, navy, (H.LEFT, H.RIGHT))):
+        _w, (v0, v1) = patch[k]
+        r0, r1 = max(0, int((v0 - 0.008) * h_px)), min(h_px, int((v1 + 0.008) * h_px) + 1)
+        for reg in islands:
+            u0, wd = TOP.ISLANDS[reg]
+            x0, x1 = int((u0 - 0.005) * w_px), min(w_px, int((u0 + wd + 0.008) * w_px))
+            px[r0:r1, x0:x1, :3] = col[None, None, :] * shade[None, x0:x1, None]
+    img.pixels[:] = px.ravel()
+    img.update()
+    img.pack()
+    return {"collar_faces": n[1], "cuff_faces": n[2], "image": img.name, "v_max_outside_bands": round(vmax_other, 3)}
 
 
 def body_top(args, rep: dict, body, gar, arm):
@@ -1390,8 +1549,11 @@ def body_top(args, rep: dict, body, gar, arm):
         bm.normal_update()
         bad, cross = folds()
     out["folds_after"] = {"faces": len(bad), "crossing_pairs": cross, "where": where(bad)}
+    # r12 X: the collar's rib and the cuffs as bands of their own rows under the rims, raised (before the lip)
+    if c["collar_w"] > 0 or c["cuff_w"] > 0:
+        out["bands"] = top_bands(bm, c, dirs, c["hem"], seam_x)
     # the lip: the collar's and the cuffs' rims folded in toward the skin (the hem is tucked under the trousers)
-    edges = [e for e in bm.edges if e.is_boundary and ((e.verts[0].co + e.verts[1].co) / 2).z > c["hem"] + 0.02]
+    edges =[e for e in bm.edges if e.is_boundary and ((e.verts[0].co + e.verts[1].co) / 2).z > c["hem"] + 0.02]
     rim_n = {v: Vector(dirs[v.index]) for e in edges for v in e.verts}
     rim_d = {v: offs[v.index] for v in rim_n}
     rl = list(rim_n)
@@ -1551,6 +1713,9 @@ def body_top(args, rep: dict, body, gar, arm):
         for im in olds:
             if im.users == 0:
                 bpy.data.images.remove(im)
+    if c["collar_w"] > 0 or c["cuff_w"] > 0:
+        mat0 = json.loads((Path(args.blend).parent / "dress.json").read_text(encoding="utf-8"))["shell"]["material"]
+        out["band_uv"] = band_uvs(new, c, mat0)
     rep["top_body"] = out
     say("top body", out)
     return new
