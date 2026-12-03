@@ -1492,6 +1492,12 @@ builds the sockets as `character_rig.gd` does (upright at Idle's first frame; th
 on the Idle too), reports their places and shoots `look_turn.png` (diffed against the review page's turnaround:
 0.0 mean difference on 2026-11-23), `sockets_turn.png` and `sockets_hand.png` with stand-in items on the sockets.
 
+`python tools/blender/alien_beside_run.py --out DIR [--which all|clips|stills] [--ids review,reference]` puts packaged
+aliens side by side at one scale (`godot/alien/beside_shots.gd`, art body-b-m8): it holds the heavy-run lock from the
+staging (`res://import/pkg_<id>/`, as `--check` stages) through the off-screen window and the MP4s, so it never
+stages under another run's import. Front and side Idle, Walk and Jog_Fwd beside the reference, the other clips alone,
+and close-ups (throat, thighs, ankles, head over chest, turnaround).
+
 The colour slots (art body-b-m8 step 2): `--accent PNG --gill PNG --bases JSON` (all three or none;
 `alien_package.slot_files`, tests `test_alien_package.SlotFiles`) add the head's colour-slot masks to `export/look/`
 (`<id>_accent.png`: R the lips, G the details; `<id>_gill.png`: the whole gills, grey) and the regions' sRGB medians

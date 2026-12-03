@@ -69,3 +69,19 @@ body, so B shares her body's vertex order, not the chameleon's (body A's). Why:
 What holds as decided: every bone's rest direction and roll is the chameleon's, so a bone-local key means the same on
 both bodies and the clips carry over (with the leg fit for her leg length).
 
+### Step 4 (2026-12-03): the ankle, the knees, the throat
+- **Ankle fins**: a leg station under the ankle + 80 mm cuts the instep as well as the shin, and the station fit's leg
+  y map dragged the instep's part-shin vertices up to 29 mm off their neighbours (the fins at the ankle's front and
+  back; the 40 mm `--ankle-blend-mm` did not touch them). `fit.toml`'s `ankle_keep` (A and B) keeps the body's own
+  shape 40 mm over the ankle joint and eases the fit in over the next 40 mm (`body_fit_geom.ankle_keep`).
+- **Knee lines**: the leg passes sharpened the knees' folds (edges over 20 degrees inside the inner legs: 16 on her
+  dump, 76 after the fit). With `body_fit_run.py --faces` B's `leg_crease` relaxes the edges over 20 degrees and one
+  ring round them along the normal (`body_fit_geom.crease_relax`): 98 -> 29 such edges in its zone, at most 5.2 mm;
+  legs.front's worst goes 3.7 -> 4.8 mm at the knee (target 3), legs.w 3.1 -> 2.9.
+- **Throat**: the recovered axolotl's body albedo carries a pale ventral throat to the upper chest; on B it read as a
+  patch under the neck ring. `body_b_throat.py` fades it to the chest's own colour from 15 to 70 mm under the ring
+  (lighter pixels only), after the build and before the posture.
+- The 31 mm toe "slip" in Jog_Fwd, Jog_Fwd_Left and Strafe_Left is the measure's, not the leg fit's: her left toe is
+  within 12 mm of its floor already at the loop's touch-down frame (22 -> 0 -> 1), his is not, so her run includes
+  his clip's uneven first step (his 222 vs 187 mm a frame, x 0.83 = 29 mm); the leg fit's ankle miss is 0 there.
+
