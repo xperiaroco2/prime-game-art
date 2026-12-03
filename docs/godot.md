@@ -1492,6 +1492,15 @@ builds the sockets as `character_rig.gd` does (upright at Idle's first frame; th
 on the Idle too), reports their places and shoots `look_turn.png` (diffed against the review page's turnaround:
 0.0 mean difference on 2026-11-23), `sockets_turn.png` and `sockets_hand.png` with stand-in items on the sockets.
 
+The colour slots (art body-b-m8 step 2): `--accent PNG --gill PNG --bases JSON` (all three or none;
+`alien_package.slot_files`, tests `test_alien_package.SlotFiles`) add the head's colour-slot masks to `export/look/`
+(`<id>_accent.png`: R the lips, G the details; `<id>_gill.png`: the whole gills, grey) and the regions' sRGB medians
+to the look file (`bases`: `skin`, `lips`, `detail`, `front`, `gill_tips`, `gill_whole`, read from the JSON under the
+asset's `--name` or at its top); `alien_dress.gd` passes them on (`dress(model, look, mask, accent, gill)`), and a
+look file without them dresses as before (the chameleon's). With them `--check` also shoots `colour_slots.png`: probe
+colours in the lips and details slots (they must land on the lips, the cheek freckles and the gill tips), then three
+player colours on skin, lips and detail.
+
 ## The alien parts kit (`godot/alien/`, art #196, step S3)
 The parts-kit alien (not plasticine: a smooth, soft-matte designer-toy look) as one GLB from
 `tools/blender/alien_assemble.py`: the body and head welded into one skinned mesh, every eye design, mouth piece and
