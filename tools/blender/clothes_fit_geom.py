@@ -602,3 +602,33 @@ def spike_out(d: tuple[float, float, float], n: tuple[float, float, float], limi
     """E1g: a vertex is a spike's tip when its offset d from its neighbours' mean reaches more than limit m along the
     body's outward normal n (a unit vector)."""
     return d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > limit
+
+
+def zip_strip(za: list[float], zb: list[float]) -> list[tuple[tuple[str, int], ...]]:
+    """art #199 r12 AA: the faces that close a zipped V slit whose sides did not weld (z1's centre back: one side
+    four points, the other two, a 2 mm wedge left open, the dark notch in `back_low`). Both sides run from the shared
+    apex (index 0) up, their heights za and zb rising; the strip walks up both, each step one triangle that advances
+    the side whose next point is lower. Triangles as (side, index) corners, side "a" or "b"; none when a side has
+    only its apex."""
+    if len(za) < 2 or len(zb) < 2:
+        return []
+    tris = [(("a", 0), ("a", 1), ("b", 1))]  # the apex is shared: the first triangle spans it
+    i, j = 1, 1
+    while i < len(za) - 1 or j < len(zb) - 1:
+        if j >= len(zb) - 1 or (i < len(za) - 1 and za[i + 1] <= zb[j + 1]):
+            tris.append((("a", i), ("a", i + 1), ("b", j)))
+            i += 1
+        else:
+            tris.append((("a", i), ("b", j + 1), ("b", j)))
+            j += 1
+    return tris
+
+
+def tuck_depth(depth: float, outer: float, gap: float, skin: float) -> float | None:
+    """art #199 r12 AA: a tucked-in top's vertex depth over the skin (m, along the skin's normal) when the garment's
+    inside lies `outer` m out along the same normal: None when the top already keeps `gap` under the garment; else
+    outer - gap, but never nearer the skin than `skin` (or than the vertex already was). z1's white slivers under the
+    bib: the top lay 0.2 mm under the trousers' front and showed through in Godot."""
+    if outer - depth >= gap:
+        return None
+    return max(outer - gap, min(skin, depth))
