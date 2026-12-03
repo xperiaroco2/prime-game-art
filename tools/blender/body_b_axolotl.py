@@ -242,7 +242,7 @@ def build(a) -> int:
         clips = tomllib.loads(Path(a.bob).read_text(encoding="utf-8")).get("clips", {})
         bob = {n: float(c["leg_fit_bob"]) for n, c in clips.items() if "leg_fit_bob" in c}
     arm.data.pose_position = "POSE"
-    leg = alien_leg_fit.fit(arm, a.donor, acts, mode="ik", bob=bob)
+    leg = alien_leg_fit.fit(arm, a.donor, acts, mode="ik", bob=bob, sole=not a.no_sole)
     for act in acts:
         act.name = act.name[len(PREFIX):]
     arm.animation_data_clear()
@@ -286,6 +286,7 @@ def main() -> int:
     ap.add_argument("--map", default="")
     ap.add_argument("--donor", default="")
     ap.add_argument("--bob", default="")
+    ap.add_argument("--no-sole", action="store_true", help="the leg fit without B1d's second solve (step 2)")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     return split(a) if a.mode == "split" else build(a)
 

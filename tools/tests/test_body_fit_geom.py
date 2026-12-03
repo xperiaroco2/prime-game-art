@@ -512,5 +512,58 @@ class NeckFlareTest(unittest.TestCase):
         self.assertAlmostEqual(F.shoulder_share((40.0, -20.0, 1244.0), 1324.0, sr), 0.5)
 
 
+class AnkleBlendTest(unittest.TestCase):
+    """Body B on the axolotl (art body-b-m8 step 2): the foot scale blended up the lower shin (no ring)."""
+
+    REST = {"LeftFoot": {"head": (0.11, 0.09, 0.09)}, "LeftToes": {"head": (0.11, -0.03, 0.02)},
+            "RightFoot": {"head": (-0.11, 0.09, 0.09)}, "RightToes": {"head": (-0.11, -0.03, 0.02)}}
+
+    def rest(self):
+        return {n: dict(r, tail=r["head"], parent="") for n, r in self.REST.items()}
+
+    def test_ramp(self):
+        self.assertEqual(RUN.ankle_ramp(0.05, 0.09, 0.04), 1.0)
+        self.assertEqual(RUN.ankle_ramp(0.09, 0.09, 0.04), 1.0)
+        self.assertAlmostEqual(RUN.ankle_ramp(0.11, 0.09, 0.04), 0.5)
+        self.assertEqual(RUN.ankle_ramp(0.14, 0.09, 0.04), 0.0)
+        self.assertEqual(RUN.ankle_ramp(0.05, 0.09, 0.0), 0.0)
+
+    def test_the_shin_takes_part_of_the_scale(self):
+        shin = (0.15, 0.09, 0.11)  # 2 cm over the ankle, 4 cm out
+        w = [{"LeftLowerLeg": 1.0}]
+        plain = RUN.feet([shin], w, self.rest(), 0.9, 0.85)
+        self.assertEqual(plain[0], shin)  # no foot weight: untouched without the blend
+        out = RUN.feet([shin], w, self.rest(), 0.9, 0.85, blend_m=0.04)
+        self.assertAlmostEqual(out[0][0], 0.15 + 0.5 * (0.11 + 0.9 * 0.04 - 0.15))  # half the foot's scale
+        self.assertEqual(out[0][2], 0.11)
+        high = RUN.feet([(0.15, 0.09, 0.2)], w, self.rest(), 0.9, 0.85, blend_m=0.04)
+        self.assertEqual(high[0], (0.15, 0.09, 0.2))  # over the blend: untouched
+
+    def test_other_bones_and_the_foot_keep_their_rule(self):
+        thigh = (0.15, 0.09, 0.11)
+        self.assertEqual(RUN.feet([thigh], [{"LeftUpperLeg": 1.0}], self.rest(), 0.9, 0.85, blend_m=0.04)[0], thigh)
+        foot = (0.15, 0.0, 0.03)
+        a = RUN.feet([foot], [{"LeftFoot": 1.0}], self.rest(), 0.9, 0.85)
+        b = RUN.feet([foot], [{"LeftFoot": 1.0}], self.rest(), 0.9, 0.85, blend_m=0.04)
+        self.assertEqual(a, b)
+
+
+class LegFitSoleFlagTest(unittest.TestCase):
+    """alien_leg_fit.fit's `sole` flag (B1d's second solve, skipped for body B), read from the source (bpy)."""
+
+    def test_flag(self):
+        import ast
+        src = (common.ROOT / "tools" / "blender" / "alien_leg_fit.py").read_text(encoding="utf-8")
+        fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "fit")
+        names = [x.arg for x in fn.args.args]
+        self.assertIn("sole", names)
+        self.assertIs(fn.args.defaults[names.index("sole") - len(names) + len(fn.args.defaults)].value, True)
+        sole_if = [n for n in ast.walk(fn) if isinstance(n, ast.If) and getattr(n.test, "id", "") == "sole"]
+        self.assertEqual(len(sole_if), 1)
+        self.assertIn("sole_dz", ast.unparse(sole_if[0]))  # the second solve only under the flag
+        b = (common.ROOT / "tools" / "blender" / "body_b_axolotl.py").read_text(encoding="utf-8")
+        self.assertIn("--no-sole", b)
+
+
 if __name__ == "__main__":
     unittest.main()

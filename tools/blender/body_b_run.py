@@ -40,7 +40,7 @@ def main() -> int:
     blender.run_script("body_fit_blend.py", ["dump", "--body", (split / "body.blend").as_posix(), "--out",
                                              (split / "dump.json").as_posix()])
     r = subprocess.run([sys.executable, str(HERE / "body_fit_run.py"), "--dump", str(split / "dump.json"),
-                        "--out", str(fit)], capture_output=True, text=True)
+                        "--out", str(fit), "--ankle-blend-mm", "40"], capture_output=True, text=True)
     print("\n".join(r.stdout.splitlines()[-3:]))
     if r.returncode != 0:
         if not (fit / "B" / "fit.json").is_file():
@@ -48,7 +48,7 @@ def main() -> int:
         print("body_fit_run exit 1 (her own rest's turns and arm offsets, B/rest.json): the build takes the "
               "chameleon's rest directions and measures against them")
     res = blender.run_script("body_b_axolotl.py", [
-        "build", "--char", char, "--clips", CLIPS.as_posix(), "--fit", (fit / "B" / "fit.json").as_posix(),
+        "build", "--char", char, "--clips", CLIPS.as_posix(), "--fit", (fit / "B" / "fit.json").as_posix(), "--no-sole",
         "--map", (split / "map.json").as_posix(), "--donor", (split / "donor.blend").as_posix(),
         "--bob", (HERE / "anim_sets" / "alien.toml").as_posix(), "--out", b.as_posix()], timeout=1200)
     print("\n".join(x for x in res.stdout.splitlines() if x.startswith("BUILD"))[:2000])
