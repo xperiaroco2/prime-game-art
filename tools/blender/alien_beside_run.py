@@ -10,7 +10,12 @@ second the reference beside it in the front/side Idle, Walk and Jog_Fwd shots. S
 Jog_Fwd beside the reference; 3/4 and side Jog_Bwd, Crouch_Fwd, Crouch_Run, Sprint_Fwd and the jumps alone; --which
 closeups (art#415): the gills and both hands close, hers above his, in eight clip moments (`close_gills.png`,
 `close_hands.png`) and the neck and throat in Idle as lit and as albedo (`close_neck.png`); --which beside
-(art#415): all 18 game clips with both, 3/4 front (MP4) and side; `--asset ID=DIR` stages a package from a scratch
+(art#415): all 18 game clips with both, 3/4 front (MP4) and side; --which chest (art#415 r3) with `--variant LABEL=DIR`
+per chest variant (one package each) and `--ref` the body-B blueprint page: per variant the chest from the front, 3/4
+and side in Idle at the game distance (4 m, 75 degrees, 720p pixels unscaled) and close up (0.55 m under the Neck
+joint), the same close-ups as geometry alone and with the normal map, then geometry alone at rest, in Walk and
+Sprint (`chest_<k>_shape`), and the concept C3S at the
+same scales (`chest_c3s`), each cell also as `<shot>/<k>.png`; `--asset ID=DIR` stages a package from a scratch
 asset folder; stills:
 the throat (5 columns: as built, no shadow, albedo, geometry, normal map; front and 3/4), the thighs, the ankles
 (Idle, Walk, Jog; four sides), the head over the chest (side, both characters, whole heads) and a turnaround.
@@ -50,6 +55,59 @@ def closeups(pair: bool) -> list:
             {"kind": "stills", "name": "close_neck", "cols": 4, "cells": neck}]
 
 
+# art#415 r3: the chest's variant grid. The game distance: 4 m away at 1.6 m eye height, a 75 degree view in the 720p
+# window, her pixels unscaled (about 210 px tall); the close-up: an orthographic 0.55 m square on the chest's height.
+CHEST_VIEWS = ((0, "front"), (35, "q"), (90, "side"))
+CHEST_AT_Y = 1.13  # m: the close-up's centre in the rest pose (B.toml's chest rounds at 1130 mm)
+CHEST_NECK = 0.144  # m: the close-up's centre under the Neck joint (1274 mm at rest, over the rounds' 1130; in Idle
+# she stands lower, so the close-up follows the joint)
+CHEST_CLOSE_H = 0.55
+GAME_DIST = 4.0
+GAME_FOV = 75.0
+# The concept C3S as the body-B blueprint page draws it (`ref_body_b_target.png`, 1900 px wide: the lower row, front,
+# side, back): each panel's rectangle, the sole's row and mm per pixel (the ring's 1325 mm at row 1070).
+C3S_PANELS = {"front": (91, 880, 333, 728), "side": (796, 880, 173, 728), "back": (1283, 880, 332, 728)}
+C3S_SOLE_ROW = 1603
+C3S_MM_PX = 2.486
+C3S_CENTRE_X = {"front": 257, "side": 880}
+
+
+def chest(n: int, ref: str) -> list:
+    """Per character (the variants under review) the chest from the front, 3/4 and side at the game distance and close
+    up in Idle; then the concept C3S at the same scales (front and side; it has no 3/4 view)."""
+    out = []
+    for i in range(n):
+        cells = []
+        for yaw, _ in CHEST_VIEWS:
+            cells.append({"char": i, "clip": "Idle", "t": 0.0, "bone": "Hips", "at_y": 1.0, "yaw": yaw,
+                          "dist": GAME_DIST, "fov": GAME_FOV, "eye_y": 1.6})
+            cells.append({"char": i, "clip": "Idle", "t": 0.0, "bone": "Neck", "offset": [0, -CHEST_NECK, 0],
+                          "yaw": yaw, "height": CHEST_CLOSE_H})
+        out.append({"kind": "stills", "name": f"chest_{i}", "cols": 6, "cells": cells, "cells_out": True})
+        # the shape alone: the front and side close-ups as geometry only (2) and with the normal map (1)
+        dbg = [{"char": i, "clip": "Idle", "t": 0.0, "bone": "Neck", "offset": [0, -CHEST_NECK, 0], "yaw": yaw,
+                "height": CHEST_CLOSE_H, "debug": d} for yaw in (0, 35, 90) for d in (2, 1)]
+        dbg += [{"char": i, "clip": c, "t": t, "bone": "Neck", "offset": [0, -CHEST_NECK, 0], "yaw": yaw,
+                 "height": CHEST_CLOSE_H, "debug": 2} for c, t in (("rest", 0.0), ("Walk", 0.3), ("Sprint_Fwd", 0.2))
+                for yaw in (0, 90)]
+        out.append({"kind": "stills", "name": f"chest_{i}_shape", "cols": 6, "cells": dbg, "cells_out": True})
+    if ref:
+        import math
+        game_px_mm = 720.0 / (2.0 * GAME_DIST * math.tan(math.radians(GAME_FOV / 2.0))) / 1000.0
+        close_px_mm = 420.0 / (CHEST_CLOSE_H * 1000.0)
+        cells = []
+        for view in ("front", "q", "side"):
+            v = "front" if view == "q" else view  # the concept has no 3/4: its front stands in
+            x, y, w, h = C3S_PANELS[v]
+            cells.append({"image": ref, "rect": [x, y, w, h], "scale": game_px_mm * C3S_MM_PX})
+            half = round(CHEST_CLOSE_H * 1000.0 / C3S_MM_PX / 2.0)
+            cy = round(C3S_SOLE_ROW - CHEST_AT_Y * 1000.0 / C3S_MM_PX)
+            x0, x1 = max(x, C3S_CENTRE_X[v] - half), min(x + w, C3S_CENTRE_X[v] + half)
+            cells.append({"image": ref, "rect": [x0, cy - half, x1 - x0, 2 * half], "scale": close_px_mm * C3S_MM_PX})
+        out.append({"kind": "stills", "name": "chest_c3s", "cols": 6, "cells": cells, "cells_out": True})
+    return out
+
+
 ALL_CLIPS = ("Idle", "Walk", "Jog_Fwd", "Jog_Fwd_Left", "Jog_Fwd_Right", "Jog_Bwd", "Jog_Bwd_Left", "Jog_Bwd_Right",
              "Strafe_Left", "Strafe_Right", "Sprint_Fwd", "Crouch_Idle", "Crouch_Fwd", "Crouch_Run", "Jump_Start",
              "Jump_Air", "Jump_Land", "Talk_Upper")  # the package's 18 game clips
@@ -62,8 +120,10 @@ def beside(pair: bool) -> list:
              "video": side == "q"} for clip in ALL_CLIPS for yaw, side in ((35, "q"), (90, "side"))]
 
 
-def shots(which: str, pair: bool) -> list:
+def shots(which: str, pair: bool, n: int = 1, ref: str = "") -> list:
     out = []
+    if which == "chest":
+        return chest(n, ref)
     if which == "closeups":
         return closeups(pair)
     if which == "beside":
@@ -105,21 +165,29 @@ def shots(which: str, pair: bool) -> list:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--which", choices=("all", "clips", "stills", "closeups", "beside"), default="all")
+    ap.add_argument("--which", choices=("all", "clips", "stills", "closeups", "beside", "chest"), default="all")
     ap.add_argument("--ids", default="alien_axolotl,alien_chameleon")
     ap.add_argument("--asset", action="append", default=[], metavar="ID=DIR",
                     help="stage this id's package from DIR (an alien-package --asset folder) instead of assets/character")
+    ap.add_argument("--variant", action="append", default=[], metavar="LABEL=DIR",
+                    help="--which chest (art#415 r3): one package of the first id per variant, from DIR, in this "
+                         "order, staged as pkg_LABEL (replaces --ids)")
+    ap.add_argument("--ref", default="", help="--which chest: the body-B blueprint page's PNG with the concept C3S")
     a = ap.parse_args()
     ids = [x for x in a.ids.split(",") if x]
     assets = {k: Path(v) for k, v in (x.split("=", 1) for x in a.asset)}
+    variants = [tuple(x.split("=", 1)) for x in a.variant]
+    if variants:
+        assets = {label: Path(d) for label, d in variants}
     out = a.out
     out.mkdir(parents=True, exist_ok=True)
     with common.heavy_lock("alien_beside_run: staging, import, shots, MP4s"):
         os.environ[common.HEAVY_HELD_ENV] = "1"  # the runs below are this holder's children
         chars = []
-        for aid in ids:
-            asset = assets.get(aid, ROOT / "assets" / "character" / aid)
-            stage = _godot.IMPORT_DIR / f"pkg_{aid}"
+        staged = [(label, ids[0]) for label, _ in variants] if variants else [(aid, aid) for aid in ids]
+        for label, aid in staged:
+            asset = assets.get(label, ROOT / "assets" / "character" / aid)
+            stage = _godot.IMPORT_DIR / f"pkg_{label}"
             if stage.exists():
                 shutil.rmtree(stage)
             shutil.copytree(asset / "export", stage)
@@ -128,11 +196,11 @@ def main() -> int:
             (stage / f"{glb.name}.import").write_text(
                 _godot.import_file({**_godot.IMPORT_PARAMS, "animation/fps": 24}, _godot.subresources()),
                 encoding="utf-8", newline="\n")
-            chars.append({"dir": f"res://import/pkg_{aid}", "id": aid})
-        _godot.clear_staged({f"pkg_{x}" for x in ids})
+            chars.append({"dir": f"res://import/pkg_{label}", "id": aid})
+        _godot.clear_staged({f"pkg_{x}" for x, _ in staged})
         for line in _godot.import_project():
             print("import:", line)
-        sh = shots(a.which, len(ids) > 1)
+        sh = shots(a.which, len(staged) > 1, len(staged), str(Path(a.ref).resolve().as_posix()) if a.ref else "")
         job = {"chars": chars, "out": out.resolve().as_posix(), "shots": sh}
         (out / "job.json").write_text(json.dumps(job, indent=1), encoding="utf-8", newline="\n")
         code, output = _godot.window(["--audio-driver", "Dummy", "--path", _godot.PROJECT, "-s",
