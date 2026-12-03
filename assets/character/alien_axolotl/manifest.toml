@@ -13,7 +13,7 @@ ai_generated = true
 approved_by = []
 approved_at = ""
 approval_pr = ""
-notes = "The recovered axolotl (review page 'Alien Bodies A: Step 1', 2026-10-28; its body alien_body.py's axolotl_h5 refit, not the chameleon's chameleon_a; the head Meshy multi-image to 3D from our own OpenAI views, rebuilt in Blender; paint own work, art #196). Route (art body-b-m8): body_b_axolotl.py split, body_fit_run.py --ankle-blend-mm 40 (fit.toml's ankle_keep, wrist_keep and the relax's hand_min; D3's fit to A.toml then B's rest and B.toml; the head moved rigidly with the neck ring), body_b_axolotl.py build --no-sole --fingers bake (every bone's rest direction the chameleon's, her fingers baked onto his finger bones' rest turns, her own normals blended in under the neck ring; art#415); the chameleon package v2's clips, his posture edit in them, carried by alien_leg_fit mode ik without B1d's second solve), then alien-posture with tools/blender/anim_sets/alien_posture_axolotl.toml (her neck turned back to his lean per clip, the Idle symmetric on her hips; per clip one Hips drop, toes_floor_cm, setting her lowest toe where his stands relative to his Idle, scaled by her leg ratio: no float in the runs and crouches; the crouches' poses as the leg fit left them; the Walk's thumbs thumb_curl 1.2; the gills keep their keys in the symmetric Idle, art#415). part-check passes (art#415). One topology with her own body, not the chameleon's (docs/decisions/2026-10-29-body-types.md, amendment 2026-12-03). The colour slots' masks: the recovered colour-slot page's axolotl_accent.png and axolotl_gill.png (made for her UVs), bases from its heads.json."
+notes = "The recovered axolotl (review page 'Alien Bodies A: Step 1', 2026-10-28; its body alien_body.py's axolotl_h5 refit, not the chameleon's chameleon_a; the head Meshy multi-image to 3D from our own OpenAI views, rebuilt in Blender; paint own work, art #196). Route (art body-b-m8): body_b_axolotl.py split, body_fit_run.py --ankle-blend-mm 40 (fit.toml's ankle_keep, wrist_keep and the relax's hand_min; D3's fit to A.toml then B's rest and B.toml; the head moved rigidly with the neck ring), body_b_axolotl.py build --no-sole --fingers bake (every bone's rest direction the chameleon's, her fingers baked onto his finger bones' rest turns, her own normals blended in under the neck ring, his shin-to-foot weight profile at the ankles; art#415); the chameleon package v2's clips, his posture edit in them, carried by alien_leg_fit mode ik without B1d's second solve), then alien-posture with tools/blender/anim_sets/alien_posture_axolotl.toml (her neck turned back to his lean per clip, the Idle symmetric on her hips; per clip one Hips drop, toes_floor_cm, setting her lowest toe where his stands relative to his Idle, scaled by her leg ratio: no float in the runs and crouches; the crouches' poses as the leg fit left them; the Walk's thumbs thumb_curl 1.2; the gills keep their keys in the symmetric Idle, art#415). part-check passes (art#415). One topology with her own body, not the chameleon's (docs/decisions/2026-10-29-body-types.md, amendment 2026-12-03). The colour slots' masks: the recovered colour-slot page's axolotl_accent.png and axolotl_gill.png (made for her UVs), bases from its heads.json."
 tools = ["blender 5.2.2", "prime-game-art body_b_axolotl, body_fit_run, alien_leg_fit, alien-posture, alien-package", "Godot 4.7.2 (checks)"]
 
 [source]
@@ -25,12 +25,12 @@ generated_at = 2026-10-28
 url = "https://claude.ai/artifact/Ff1dvJw6uG541Z6qvTnNcT"
 
 [[raw]]
-file = "body-b-r2/p_b11/axolotl_b.glb"
-sha256 = "64399c82bc7b089d92c72b8ca973b8ec14a7c985779b11923cdc7ab408324c15"
+file = "body-b-r2/p_b14/axolotl_b.glb"
+sha256 = "5c1a00f1516c99e0ede96e13e0a3c45c451a3b6eece0e2b44ecacad9de18be23"
 
 [[raw]]
-file = "body-b-r2/b_b11/axolotl_b.glb"
-sha256 = "17de6e5cbdf21e6ef1bf363b95667925a0a74acc58d6910bdfd8b4dbcc96bcba"
+file = "body-b-r2/b_b14/axolotl_b.glb"
+sha256 = "53494fcb48442e7e38f39ff6ff76225f08313adf6af0dc3420c9a8e3ac65a2d1"
 
 [[raw]]
 file = "recovered/artifact-Ff1dvJw6uG541Z6qvTnNcT/glb/axolotl.glb"
