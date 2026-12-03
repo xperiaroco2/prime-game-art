@@ -180,5 +180,50 @@ class BowAndFoxingTest(unittest.TestCase):
         self.assertGreater(sh.info["tris_parts"]["laces"], 0)
 
 
+class SoftBowAndHeelTest(unittest.TestCase):
+    """art #199 r12 Z: the bow's loops sag along their length; the heel's back columns round in (heel_deg) and
+    swell out (heel_bulge), fading off toward the sides."""
+
+    def test_heel_weight(self):
+        self.assertAlmostEqual(P.heel_weight(10, 10, 6), 1.0)
+        self.assertAlmostEqual(P.heel_weight(16, 10, 6), 0.0)
+        self.assertAlmostEqual(P.heel_weight(4, 10, 6), 0.0)
+        self.assertGreater(P.heel_weight(12, 10, 6), P.heel_weight(14, 10, 6))
+        self.assertGreater(P.heel_weight(16, 10, 6, 1.5), 0.0)
+
+    def test_col_curve_bulge_swells_out_and_keeps_the_ends(self):
+        b, r = (0.0, 0.0, 0.0), (0.02, 0.0, 0.05)  # the rim inward (+x) of the foot
+        flat, bul = P.col_curve(b, r, 78.0), P.col_curve(b, r, 78.0, bulge=0.004)
+        self.assertEqual(bul[0], flat[0])
+        self.assertEqual(bul[-1], flat[-1])
+        self.assertTrue(all(q[0] <= f[0] + 1e-12 for q, f in zip(bul, flat)))  # out = away from the rim's side
+        off = [f[0] - q[0] for q, f in zip(bul, flat)]
+        self.assertGreater(max(off), 0.0016)  # 4/9 of bulge at two thirds up
+        self.assertGreater(off.index(max(off)), len(off) // 2)  # swells high, its foot on the sole
+
+    def _bow_low(self, **kw):
+        sh = G.build(synth_foot(1.2), params(bow=(0.044, 0.016), bow_droop=20.0, bow_yaw=55.0, bow_tilt=35.0,
+                                             bow_seg=14, **kw))
+        lace = [i for i, part in enumerate(sh.part) if part == "lace"]
+        return min(sh.verts[j][2] for i in lace for j in sh.faces[i]), sh
+
+    def test_bow_sag_lowers_the_loops(self):
+        z0, _ = self._bow_low()
+        z1, _ = self._bow_low(bow_sag=0.008)
+        self.assertLessEqual(z1, z0)
+
+    def test_heel_round_changes_only_the_back(self):
+        base = G.build(synth_foot(1.2), params())
+        rnd = G.build(synth_foot(1.2), params(heel_deg=55.0, heel_bulge=0.004))
+        self.assertEqual(len(base.verts), len(rnd.verts))
+        self.assertEqual(base.info["rim"], rnd.info["rim"])  # the opening's rim stays
+        moved = [i for i, (a, c) in enumerate(zip(base.verts, rnd.verts)) if math.dist(a, c) > 1e-6]
+        self.assertTrue(moved)
+        # nothing ahead of the heel's back third moves
+        xs = [v[0] for v in base.verts]
+        cut = min(xs) + 0.4 * (max(xs) - min(xs))
+        self.assertTrue(all(base.verts[i][0] < cut for i in moved))
+
+
 if __name__ == "__main__":
     unittest.main()

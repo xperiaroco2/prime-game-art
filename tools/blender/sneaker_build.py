@@ -162,7 +162,7 @@ def shoes(body, arm, params: G.Params | None = None):
         ob["heel_rim_z"] = min(fr.world(sh.verts[rim_row])[2] for fr in frames.values())
     rep["heel_rim_z"] = round(ob["heel_rim_z"], 4)
     rep["front_plane"] = {"tongue_back_u": round(tb, 4), "top_z": round(top, 4)}
-    rep["material"] = material(ob, sh)
+    rep["material"] = material(ob, sh, params)
     rep["clearance"] = clearance(ob, ft)
     return ob, rep
 
@@ -264,7 +264,7 @@ def paint(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
 LINING = (0.66, 0.64, 0.60)  # art #199 r12 V: the collar's lining and the insole
 
 
-def paint_parts(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
+def paint_parts(sh: G.Shoe, masks: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
     """art #199 r12 V: the parts build's atlas (sneaker_parts.ATLAS): the canvas box with its weave, the seam's
     line and stitches (vamp band's rear edge) and a stitch row over the foxing; the rubber box with its two lines
     (v = the height over the bottom); the cap, the tread, the lining, the steel's bands, the laces."""
@@ -324,11 +324,24 @@ def paint_parts(sh: G.Shoe) -> tuple[np.ndarray, np.ndarray]:
                      + np.asarray(EYELET, np.float32) * 0.7 * k2, steel)
     rgb[sl] = steel[sl]
     rgb[sl & (f > S["inner"] + 0.08)] = EYELET_HOLE
+    if masks is not None:  # art #199 r12 Z: the grommets' texels, for their own roughness and metal
+        masks["steel"] = sl
     return np.clip(rgb, 0, 1), hgt
 
 
-def material(ob, sh: G.Shoe) -> dict:
-    rgb, hgt = paint_parts(sh) if sh.info.get("mode") == "parts" else paint(sh)
+def orm_pixels(steel: np.ndarray, rough: float, metal: float, base_rough: float = 0.85) -> np.ndarray:
+    """art #199 r12 Z: the glTF metallic-roughness map (H x W x 4, linear): R occlusion 1, G roughness, B metallic;
+    the canvas, rubber and laces base_rough and 0, the grommets' texels (steel) rough and metal."""
+    H, W = steel.shape
+    px = np.ones((H, W, 4), np.float32)
+    px[..., 1] = np.where(steel, rough, base_rough)
+    px[..., 2] = np.where(steel, metal, 0.0)
+    return px
+
+
+def material(ob, sh: G.Shoe, p: G.Params | None = None) -> dict:
+    masks: dict = {}
+    rgb, hgt = paint_parts(sh, masks) if sh.info.get("mode") == "parts" else paint(sh)
     mat = bpy.data.materials.new("sneaker_canvas")
     mat.use_nodes = True
     nt = mat.node_tree
@@ -358,7 +371,23 @@ def material(ob, sh: G.Shoe) -> dict:
     nrm.pixels[:] = np.concatenate([0.5 + 0.5 * n, ones], axis=2).ravel()
     nrm.update()
     nrm.pack()
-    return {"albedo_px": [IMG_W, IMG_H], "canvas_srgb": [round(c * 255) for c in CANVAS],
+    orm = None
+    if p is not None and "steel" in masks and (p.steel_metal > 0 or p.steel_rough != 0.85):
+        # r12 Z: the grommets as metal (their own roughness and metallic) in the one material: an ORM map whose
+        # G drives Roughness and B Metallic (the glTF exporter writes it as metallicRoughnessTexture)
+        img = bpy.data.images.new("sneaker_orm", IMG_W, IMG_H, alpha=False)
+        img.colorspace_settings.name = "Non-Color"
+        img.pixels[:] = orm_pixels(masks["steel"], p.steel_rough, p.steel_metal).ravel()
+        img.update()
+        img.pack()
+        to = nt.nodes.new("ShaderNodeTexImage")
+        to.image = img
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(to.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+        orm = {"steel_texels": int(masks["steel"].sum()), "rough": p.steel_rough, "metal": p.steel_metal}
+    return {"orm": orm, "albedo_px": [IMG_W, IMG_H], "canvas_srgb": [round(c * 255) for c in CANVAS],
             "rubber_srgb": [round(c * 255) for c in RUBBER], "stripe_srgb": [round(c * 255) for c in STRIPE]}
 
 

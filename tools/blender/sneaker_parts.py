@@ -88,17 +88,26 @@ def bezier(p0, p1, p2, p3, t):
     return tuple(s ** 3 * a + 3 * s * s * t * b + 3 * s * t * t * c + t ** 3 * d for a, b, c, d in zip(p0, p1, p2, p3))
 
 
-def col_curve(b: Pt3, r: Pt3, deg: float, k1: float = 0.45, k2: float = 0.35, n: int = 8) -> list[Pt3]:
+def col_curve(b: Pt3, r: Pt3, deg: float, k1: float = 0.45, k2: float = 0.35, n: int = 8,
+              bulge: float = 0.0) -> list[Pt3]:
     """A column of the upper: n + 1 points of a cubic Bezier from its foot b (leaving straight up) to its rim point
     r, where it arrives along the plan's direction b -> r risen deg over the floor (90: straight up; the stays at
-    their lean)."""
+    their lean). bulge (art #199 r12 Z): the rim's handle moved out (away from the rim's side in plan) by bulge: the wall
+    leaves the sole straight up, swells high and rounds into the rim (a round heel); its foot stays on the sole."""
     d = _unit((r[0] - b[0], r[1] - b[1], 0.0))
     a = math.radians(deg)
     t_ = (d[0] * math.cos(a), d[1] * math.cos(a), math.sin(a))
     ln = math.dist(b, r)
     p1 = (b[0], b[1], b[2] + k1 * max(r[2] - b[2], 0.0))
-    p2 = _add(r, t_, -k2 * ln)
+    p2 = _add(_add(r, t_, -k2 * ln), d, -bulge)
     return [bezier(b, p1, p2, r, i / n) for i in range(n + 1)]
+
+
+def heel_weight(i: int, ib: int, nb: int, reach: float = 1.0) -> float:
+    """art #199 r12 Z: column i's share of the heel's rounding: 1 at the heel's middle column ib, easing to 0 at
+    nb x reach columns from it."""
+    f = abs(i - ib) / max(1e-6, nb * reach)
+    return 1.0 - G.smoothstep(0.0, 1.0, min(1.0, f))
 
 
 def arc_lengths(pts) -> list[float]:
@@ -380,10 +389,13 @@ def _quarters(m: _Mesh, foot, p, out: list[Pt2], op: dict, F: float) -> dict:
             return p.stay_deg
         f = min(i - kl, km - i) / max(1, op["side_n"])
         return p.stay_deg + (p.collar_deg - p.stay_deg) * G.smoothstep(0.0, 1.0, f)
+    ib = op["back"]
     cols = []
     for i in range(nq):
         b3 = (base[i][0], base[i][1], F - 0.002)
-        cols.append(col_curve(b3, rim[i], deg(i), p.q_bez[0], p.q_bez[1], p.q_rows))
+        w = heel_weight(i, ib, nb, p.heel_reach) if (p.heel_deg >= 0 or p.heel_bulge) else 0.0
+        dg = deg(i) + (p.heel_deg - deg(i)) * w if p.heel_deg >= 0 else deg(i)
+        cols.append(col_curve(b3, rim[i], dg, p.q_bez[0], p.q_bez[1], p.q_rows, p.heel_bulge * w))
     inner = (op["centre"][0], op["centre"][1], 0.5 * F)
     idx = [[m.add(q) for q in col] for col in cols]
     # UV: x the foot line's arc length, y each column's own
@@ -817,7 +829,8 @@ def _laces(m: _Mesh, foot, p, spots: list[dict]) -> dict:
             th = 2 * math.pi * i / p.bow_seg
             x = 0.5 * bl * (1 - math.cos(th))  # out from the knot
             y = 0.5 * bw * math.sin(th) * (0.4 + 0.6 * min(1.0, 2 * x / bl))
-            path.append(_add(_add(k, d1, x), wdir, y))
+            # r12 Z: the loop sags along its length (soft, hanging), the far end lowest
+            path.append(_add(_add(_add(k, d1, x), wdir, y), (0.0, 0.0, -p.bow_sag * (x / bl) ** 2)))
             ups.append(lup)
         _ribbon(m, path, ups, w * 0.9, t, closed=True)
         # the tail: from the knot down and back along the stay
