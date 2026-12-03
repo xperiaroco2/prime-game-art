@@ -1196,6 +1196,10 @@ def straps(gar, char, keep_objs, args) -> dict:
     me = gar.data
     steps = max(8, int(round((ts[-1] - ts[0]) / math.radians(args.shell_strap_step))))
     angles = [ts[0] + (ts[-1] - ts[0]) * i / steps for i in range(steps + 1)]
+    tab_r, tab_n = floats(args.strap_tab_round) if getattr(args, "strap_tab_round", "") else (0.0, 1)
+    if tab_r > 0 and int(tab_n) > 1:  # art #199 r12 Y: finer stations at the front end for its rounded corners
+        n = int(tab_n)
+        angles = [angles[0] + (angles[1] - angles[0]) * j / n for j in range(n)] + angles[1:]
     n_flat = args.shell_strap_lats - 2
     lats = [(-half, -lip)] + [(-half + 2 * half * k / (n_flat - 1), 0.0) for k in range(n_flat)] + [(half, -lip)]
     ufr = H.lat_us(len(lats), args.strap_lip_u)
@@ -1232,6 +1236,8 @@ def straps(gar, char, keep_objs, args) -> dict:
         grid, uvs = [], []
         for i, (c, s, n) in enumerate(zip(ct, sides, nt)):
             widen = H.strap_flare_half(angles[i], ts[-1], half, flare) / half if flare else 1.0
+            if tab_r > 0:  # the tab's corners rounded: the strip narrows toward its front end
+                widen *= H.tab_half(along[i], half, tab_r) / half
             for k, (lat, hgt) in enumerate(lats):
                 q = Vector(c) + Vector(s) * (lat * widen)
                 loc, nor, _i, _d = btree.find_nearest(q)
