@@ -185,6 +185,13 @@ class Params:
     # throat as the concept's, seen from the side
     bow_tilt: float = 0.0  # r12 W: the loops' flat side turned from facing up toward facing out (deg)
     bow_lift: float = 0.0  # r12 W: the knot raised over the top pair's laces by this more (m)
+    bow_sag: float = 0.0  # art #199 r12 Z: the loops sag along their length, the far end lowest by this (m): soft
+    # hanging loops, not stiff rings
+    heel_deg: float = -1.0  # r12 Z: the heel's back columns' top tangent (deg; < 0: collar_deg's): a rounder shoulder
+    heel_bulge: float = 0.0  # r12 Z: the heel's back columns swell out by this at their lower handle (m)
+    heel_reach: float = 1.0  # r12 Z: heel_deg and heel_bulge fade out over back_n x this columns from the heel's middle
+    steel_rough: float = 0.85  # r12 Z: the grommets' roughness (0.85 and steel_metal 0: no roughness/metal map)
+    steel_metal: float = 0.0  # r12 Z: the grommets' metallic
 
 
 @dataclass
