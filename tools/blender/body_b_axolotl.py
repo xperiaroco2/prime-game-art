@@ -353,10 +353,10 @@ def main() -> int:
     ap.add_argument("--donor", default="")
     ap.add_argument("--bob", default="")
     ap.add_argument("--no-sole", action="store_true", help="the leg fit without B1d's second solve (step 2)")
-    ap.add_argument("--fingers", choices=("his", "own", "bake"), default="his",
+    ap.add_argument("--fingers", choices=("his", "own", "bake"), default="bake",
                     help="the finger bones' rest turn: his (step 1-4: his turn on her fingers, which crossed them in "
                          "his curls, art#415), own (hers: breaks the contract's B rest turn), bake (her fingers posed "
-                         "onto his bones' turns and baked into her rest shape, then his turn: the contract holds)")
+                         "onto his bones' turns and baked into her rest shape, then his turn: the contract holds; the default)")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     return split(a) if a.mode == "split" else build(a)
 
