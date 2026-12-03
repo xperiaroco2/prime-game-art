@@ -20,9 +20,13 @@ works on the package GLB's own keys (STEP, one key a frame, on the contract skel
   turned out by `toe_out_deg` from the body's forward at the mean pitch the mirrored pose has; the Hips moved sideways
   by up to `sway_cm` once to each side over the loop (a sine: the seam stays closed); both legs solved again on every
   frame (two bones, each knee bending over its own foot's forward: the mirrored pose's knees, out where the old
-  right leg splayed, bowed the legs).
+  right leg splayed, bowed the legs);
+- `toes_floor_cm` (last, art body-b-m8 step 3): the whole body moved up or down by one constant for the clip (the
+  Hips' key, vertical in the skeleton's space) until the clip's lowest toe joint lies this high: a body whose leg fit
+  left her floating in her runs is set down onto the floor her Idle stands on, every stride and planted foot's speed
+  kept (`_foot_contact` measures both).
 
-The lower body is untouched in every clip without `symmetric`, so the strides, the foot contacts and the planted
+The lower body is untouched in every clip without `symmetric` (but for `toes_floor_cm`'s constant height), so the strides, the foot contacts and the planted
 feet's speeds that the game compensates (prime-game `CharacterProfile.alien()`) stay as they were. `measure` gives
 per clip the torso pitch and neck lean (degrees, + forward), the head's lead over the Hips, the left/right symmetry
 (the hips' shift, the feet's spread and turn, the hands' heights and the elbows' bends), the ankles' slide and the
@@ -42,7 +46,7 @@ from . import _alien_package as P, _ragdoll as R
 
 TRUNK_SHARE = {"Spine": 0.4, "Chest": 0.3, "UpperChest": 0.3}
 KEYS = {"symmetric", "trunk_back_deg", "neck_back_deg", "head_keep", "head_over_chest_cm", "face_pitch_deg",
-        "stance_half_cm", "toe_out_deg", "sway_cm"}
+        "stance_half_cm", "toe_out_deg", "sway_cm", "toes_floor_cm"}
 LEAN_MIN_M = 0.03  # a trunk leaning less than this (Hips to Neck, horizontal) turns about the Hips' side axis
 REACH = 0.9995  # a leg is stretched to at most this share of its length
 
@@ -557,6 +561,27 @@ def edit_clip(rig: Rig, body: Body, frames: list[dict], s: dict[str, Any]) -> li
                    "lean_axis": [round(x, 3) for x in axis]}
     if trunk or neck or head:
         out = [posture(rig, body, f, trunk, neck, s.get("head_keep", 0.7), head, axis) for f in out]
+    if "toes_floor_cm" in s:
+        dy = s["toes_floor_cm"] / 100.0 - lowest_toe_m(rig, out)
+        s["solved"]["hips_dy_cm"] = round(dy * 100.0, 2)
+        out = [lift(rig, f, dy) for f in out]
+    return out
+
+
+def lowest_toe_m(rig: Rig, frames: list[dict]) -> float:
+    """The clip's lowest toe joint (metres, skeleton space)."""
+    return min(min(w["LeftToes"][0][1], w["RightToes"][0][1]) for w in map(rig.fk, frames))
+
+
+def lift(rig: Rig, frame: dict[str, list], dy: float) -> dict[str, list]:
+    """The frame with the whole body moved `dy` metres up (the Hips' local key, the move turned into its parent's
+    space)."""
+    out = {n: list(v) for n, v in frame.items()}
+    move: Vec = (0.0, dy, 0.0)
+    parent = rig.parents["Hips"]
+    if parent is not None:
+        move = q_rot(q_inv(rig.fk(frame)[parent][1]), move)
+    out["Hips"][0] = add(tuple(out["Hips"][0]), move)
     return out
 
 

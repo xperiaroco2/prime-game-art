@@ -115,8 +115,8 @@ sources = ["tools/runner/commands/_alien_package.py", "tools/runner/commands/ali
 tests = ["test_alien_package*"]
 
 [area.alien_posture]
-sources = ["tools/runner/commands/_alien_posture.py", "tools/runner/commands/alien_posture.py", "tools/blender/anim_sets/alien_posture.toml"]  # the alien's posture edit (prime-game#1729, M8); before light's alien_*
-tests = ["test_alien_posture*"]
+sources = ["tools/runner/commands/_alien_posture.py", "tools/runner/commands/alien_posture.py", "tools/runner/commands/_foot_contact.py", "tools/blender/anim_sets/alien_posture.toml"]  # the alien's posture edit (prime-game#1729, M8); before light's alien_*
+tests = ["test_alien_posture*", "test_alien_foot_contact*"]
 
 [area.alien_stride]
 sources = ["tools/blender/alien_stride.py", "tools/blender/alien_stride_math.py", "tools/blender/anim_edit_math.py", "tools/blender/alien_clip_edit.py"]  # the alien locomotion clip tool (#196, option A); before light's alien_*

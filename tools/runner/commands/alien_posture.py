@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 
 from .. import common
-from . import _alien_posture as A
+from . import _alien_posture as A, _foot_contact as C
 
 NAME = "alien-posture"
 HELP = "a packaged alien's clips re-posed: a symmetric Idle, the trunk and neck of the motion clips turned back"
@@ -32,6 +32,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", type=Path, help="output folder (default <raw>/posture-m8); the GLB is named as the "
                         "input without a trailing _old, never the input itself")
     parser.add_argument("--measure", action="store_true", help="only measure the input's clips (JSON to stdout)")
+    parser.add_argument("--contact", action="store_true", help="only measure the foot contact (lowest toe, planted "
+                        "toes' slip) of the input and every --beside GLB")
+    parser.add_argument("--beside", type=Path, nargs="*", default=[], help="with --contact: more GLBs to measure")
 
 
 def run(args: argparse.Namespace) -> int:
@@ -39,6 +42,17 @@ def run(args: argparse.Namespace) -> int:
     glb = glb if glb.is_absolute() else common.ROOT / glb
     if not glb.is_file():
         raise common.Failure(f"no GLB {glb.as_posix()}")
+    if args.contact:
+        rows = {}
+        for path in [glb, *args.beside]:
+            path = path if path.is_absolute() else common.ROOT / path
+            rows[path.as_posix()] = C.glb_contact(path)
+        print(C.table({Path(k).parent.name + "/" + Path(k).name: v for k, v in rows.items()}))
+        if args.out:
+            args.out.mkdir(parents=True, exist_ok=True)
+            (args.out / "contact.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8",
+                                                    newline="\n")
+        return 0
     if args.measure:
         gltf, blob = A.R.read_glb(glb)
         rig = A.Rig(gltf)
