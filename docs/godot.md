@@ -1507,6 +1507,25 @@ look file without them dresses as before (the chameleon's). With them `--check` 
 colours in the lips and details slots (they must land on the lips, the cheek freckles and the gill tips), then three
 player colours on skin, lips and detail.
 
+### Part check (`part-check`, art#415)
+The engineer rejected body B's first package (art#415, 2026-12-03): her gills folded together over her head in
+Idle, fins at her wrists, her fingers crossed and squeezed. `godot-check` passed it: it checks bones, clips and
+sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 6]` (headless Blender,
+`tools/blender/part_check.py`, about 2 minutes; tests `test_part_check.py`) measures and judges, exit 1 on a failure,
+`parts.json` and `parts.md` in DIR:
+- the gills ride the head rigidly: no gill vertex moves over 1 mm in the Head bone's frame in any sampled frame of
+  any clip (the package keys no spring);
+- the gills' rest shape is the source's (`<raw>/recovered/.../axolotl.glb`): the largest nearest-point distance both
+  ways at most 2 mm, centred (the head moves rigidly with the neck ring);
+- the hands and the wrists (the forearm within 5 cm of the wrist) are no rougher than the source's: each vertex's
+  distance from its neighbours' mean, the 99th percentile at most 1 mm and the largest at most 2 mm over the source's
+  (the rejected fins: 18.3 / 32.6 mm against 16.2 / 28.9);
+- per clip the finger tips (intermediate and distal vertices) inside a neighbouring finger's capsule (its bone
+  segment, its rest radius): the share at most 5 points and the deepest at most 2 mm over body A's
+  (`alien_chameleon.glb`) in the same clip; the failure names the finger pair and the frame.
+
+A body's package passes `part-check` before anyone looks at it.
+
 ## The alien parts kit (`godot/alien/`, art #196, step S3)
 The parts-kit alien (not plasticine: a smooth, soft-matte designer-toy look) as one GLB from
 `tools/blender/alien_assemble.py`: the body and head welded into one skinned mesh, every eye design, mouth piece and
