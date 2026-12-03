@@ -1575,6 +1575,30 @@ stays valid; only the clips differ (the strafes and crouches by up to 16-23 cm a
   mm, bulge2 2.2 mm, floor 0.25.
 - **The elbows**: `elbow_fill=0.9,elbow_cap=0.012` (r12 Y's fill, stronger).
 
+### The tucked top's gap, the back slit's strip, a lower bow and a rounder sole (art #199 r12 AA)
+
+- **The white slivers under the bib** were the tucked top showing through the trousers' front: a ray through the
+  sliver (x -0.02, z 1.035 in Idle) met the trousers and then the top 0.2 mm behind them. The band and bib follow
+  Hips and UpperChest stiffly while the top keeps the skin's weights, so the pose closes a gap the rest still had.
+  `--top-under zmax,gap,skin,reach,per_clip,cap` (`clothes_denim.top_under`, after `--zip-back`): in `per_clip`
+  frames of each `--top-under-clips` clip (Idle, Walk, Jog_Fwd, Crouch_Idle), every top vertex under `zmax`: its
+  skin point and normal from the whole skin (`body` and `body_removed`; the dressed body alone has holes under the
+  cloth and found nothing), the trousers' inside along that normal, the depth `clothes_fit_geom.tuck_depth` asks for
+  (`gap` under the trousers, never nearer the skin than `skin`). The most any pose asks comes off the vertex at rest
+  along its rest normal, at most `cap` (a crouch asked 14 mm of one vertex) and never nearer the rest skin. The
+  recipe: `1.06,0.003,0.0015,0.03,4,0.006`.
+- **The back's V slit** under the band: `--zip-back`'s two sides had four and two points, so its weld found no pair
+  and a 2 mm wedge stayed open (the dark notch in `back_low`). The fourth value 1 closes the two chains with a strip
+  of triangles (`clothes_fit_geom.zip_strip`, `fill_slit`; each new corner copies its vertex's UV and custom normal)
+  before the weld.
+- **The shoe**: `bow_lift=-0.010` (the knot 1 cm lower over the top pair), `sole_round=0.011` (the outsole's bottom
+  edge rounded 11 mm, the corners from behind less square), `heel_slim=0.62` with `heel_reach=1.8` (a narrower,
+  rounder heel), `eyelet_hi=0.50/0.51/0.54` (the grommets' rolled tops darker steel: the lit rings in Godot were
+  this colour, 0.80, not a lost map).
+- **The grommets' map in Godot**: the GLB's shoe material carries the metallic-roughness texture (`sneaker_orm`), and
+  `godot/check/inspect.gd` now reports per material `metallic_mapped`, `roughness_mapped` and their texture
+  channels, so a godot-check shows whether the import kept it.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
