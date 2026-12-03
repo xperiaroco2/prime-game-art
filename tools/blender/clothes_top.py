@@ -1633,6 +1633,8 @@ def cuff_ring(gar, char, shoe, args) -> dict:
     most = vals[6] if len(vals) > 6 else 0.010  # the shoe pushes the outer wall out by at most this (d69: 90 mm)
     bulge = vals[7] if len(vals) > 7 else 0.0  # art #199 r12 W: the outer wall's soft roll (H.cuff_profile folds),
     crease = vals[8] if len(vals) > 8 else 0.0  # varied round the leg by fold_wave so the ring reads as cloth
+    bulge2 = vals[9] if len(vals) > 9 else 0.0  # r12 Z: a second roll under the crease (H.cuff_profile)
+    wave_lo = vals[10] if len(vals) > 10 else 0.45  # r12 Z: fold_wave's floor
     z_bot, z_cut = z_top - height, z_top - lap
     dg = bpy.context.evaluated_depsgraph_get()
     btree = BVHTree.FromObject(char, dg)
@@ -1706,8 +1708,11 @@ def cuff_ring(gar, char, shoe, args) -> dict:
             ri_t = min(ri_t, r_out[k] - 0.004)
             ri_b = r_skin_b[k] + clear if r_skin_b[k] is not None else ri_t
             ri_b = max(0.005, min(ri_b, ri_t))
-            wv = H.fold_wave(2 * math.pi * k / n_st, sgn)
-            profs.append(H.cuff_profile(r_out[k], ri_t, ri_b, z_top, z_bot, folds=(bulge * wv, crease * wv)))
+            wv = H.fold_wave(2 * math.pi * k / n_st, sgn, wave_lo)
+            # r12 Z: the second roll swells against the first's wave (one deep where the other eases)
+            wv2 = H.fold_wave(2 * math.pi * k / n_st + 1.3, -sgn, wave_lo)
+            profs.append(H.cuff_profile(r_out[k], ri_t, ri_b, z_top, z_bot,
+                                        folds=(bulge * wv, crease * wv) + ((bulge2 * wv2,) if bulge2 > 0 else ())))
         # the old leg's weights and UVs for the ring, by its nearest vertices (before the cut)
         kd = KDTree(len(old))
         for i, v in enumerate(old):

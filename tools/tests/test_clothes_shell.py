@@ -591,6 +591,26 @@ class CuffRing(unittest.TestCase):
         self.assertTrue(got[3][1] > got[4][1] > got[5][1] > got[6][1])
         self.assertEqual(H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118, folds=(0.0, 0.0)), flat)
 
+    def test_two_rolls(self):
+        """art #199 r12 Z: folds (bulge, crease, bulge2): 13 points, out, in, out down the outer wall."""
+        got = H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118, folds=(0.003, 0.0025, 0.002))
+        self.assertEqual(len(got), 13)
+        r = [p[0] for p in got[4:7]]
+        self.assertAlmostEqual(r[0], 0.063)
+        self.assertAlmostEqual(r[1], 0.0575)
+        self.assertAlmostEqual(r[2], 0.062)
+        z = [p[1] for p in got[3:8]]
+        self.assertEqual(z, sorted(z, reverse=True))  # going down
+        self.assertEqual(len(H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118, folds=(0.003, 0.0025, 0.0))), 13)
+
+    def test_fold_wave_floor(self):
+        import math as m_
+        ws = [H.fold_wave(2 * m_.pi * k / 96, 1.0, 0.2) for k in range(96)]
+        self.assertGreaterEqual(min(ws), 0.2 - 1e-9)
+        self.assertLessEqual(max(ws), 1.0 + 1e-9)
+        self.assertLess(min(ws), 0.3)
+        self.assertAlmostEqual(H.fold_wave(1.1), H.fold_wave(1.1, 1.0, 0.45))  # the old default
+
     def test_fold_wave_bounds_and_mirror(self):
         import math as m_
         ws = [H.fold_wave(2 * m_.pi * k / 48) for k in range(48)]
