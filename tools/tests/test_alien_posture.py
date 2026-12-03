@@ -1,9 +1,12 @@
 """The alien's posture edit (prime-game#1729, M8; tools/runner/commands/_alien_posture.py, alien_posture.py): the
-quaternion helpers, the two-bone solve, the settings file, and on the committed chameleon GLB (when Git LFS has it)
-the symmetric Idle (exactly mirrored, centred, feet planted at today's height) and a motion clip's posture (the trunk
-and neck back, the legs, the seam and every non-animation byte kept). No Godot or Blender needed."""
+quaternion helpers, the two-bone and secant solves, the command's input and output guards, and on the chameleon's GLB
+before the edit (<raw>/posture-m8/alien_chameleon_old.glb, when the raw folder has it; the package's GLB carries the
+edit since version 2) the symmetric Idle (exactly mirrored, centred, feet planted at today's height) and a motion
+clip's posture (the trunk and neck back, the legs, the seam and every non-animation byte kept), and that the
+package's crouch clips are the pre-edit GLB's. No Godot or Blender needed."""
 
 import math
+import shutil
 import sys
 import tempfile
 import unittest
@@ -12,10 +15,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from runner import common  # noqa: E402
-from runner.commands import _alien_posture as A  # noqa: E402
+from runner.commands import _alien_posture as A, alien_posture as C  # noqa: E402
 
 GLB = common.ROOT / "assets" / "character" / "alien_chameleon" / "export" / "alien_chameleon.glb"
 HAVE_GLB = GLB.is_file() and GLB.stat().st_size > 100_000  # not a Git LFS pointer
+SRC = common.raw_dir() / C.SOURCE  # the package's GLB before the edit (version 1, sha256 e8a5c3bd...)
+HAVE_SRC = SRC.is_file()
+CROUCH = ("Crouch_Fwd_Loop", "Crouch_Idle_Loop", "Crouch_Run_Loop")
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_posture.toml"
 
 
@@ -72,7 +78,60 @@ class Settings(unittest.TestCase):
                 A.settings(p)
 
 
-@unittest.skipUnless(HAVE_GLB, "the chameleon GLB is not in this checkout (Git LFS)")
+class Solve(unittest.TestCase):
+    def test_the_secant_reaches_a_target(self):
+        self.assertAlmostEqual(A._solve(lambda x: 2.0 * x + 1.0, 4.0, 0.0, 10.0), 1.5, delta=0.03)
+
+    def test_an_unreachable_target_is_refused(self):
+        with self.assertRaises(ValueError):
+            A._solve(lambda x: math.tanh(x), 3.0, 0.0, 1.0, "head_over_chest_cm")  # tanh never reaches 3
+        with self.assertRaises(ValueError):
+            A._solve(lambda x: 5.0, 1.0, 0.0, 1.0)  # flat
+
+
+class Guards(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.d = Path(self.dir.name)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_the_output_name_drops_old(self):
+        self.assertEqual(C.out_name(Path("x/alien_chameleon_old.glb")), "alien_chameleon.glb")
+        self.assertEqual(C.out_name(Path("x/body_b.glb")), "body_b.glb")
+
+    def test_an_output_onto_the_input_is_refused(self):
+        src = self.d / "body_b.glb"
+        src.write_bytes(b"glTF")
+        with self.assertRaises(common.Failure):
+            C.check_paths(src, self.d / C.out_name(src), package=self.d / "none.glb")
+        C.check_paths(src, self.d / "out" / "body_b.glb", package=self.d / "none.glb")
+
+    @unittest.skipUnless(HAVE_GLB, "the chameleon GLB is not in this checkout (Git LFS)")
+    def test_the_package_glb_is_refused_wherever_it_lies(self):
+        copy = self.d / "alien_chameleon_old.glb"
+        shutil.copyfile(GLB, copy)
+        for src in (GLB, copy):
+            with self.assertRaises(common.Failure):
+                C.check_paths(src, self.d / "out" / "alien_chameleon.glb")
+
+    @unittest.skipUnless(HAVE_GLB and HAVE_SRC, "the package GLB (Git LFS) or the pre-edit raw GLB is missing")
+    def test_the_package_crouch_clips_are_the_pre_edit_ones(self):
+        (g1, b1), (g2, b2) = A.R.read_glb(SRC), A.R.read_glb(GLB)
+        for name in CROUCH:
+            a1 = next(a for a in g1["animations"] if a["name"] == name)
+            a2 = next(a for a in g2["animations"] if a["name"] == name)
+            self.assertEqual(len(a1["channels"]), len(a2["channels"]), name)
+            for c1, c2 in zip(a1["channels"], a2["channels"]):
+                s1, s2 = a1["samplers"][c1["sampler"]], a2["samplers"][c2["sampler"]]
+                self.assertEqual(c1["target"], c2["target"], name)
+                self.assertEqual(s1.get("interpolation"), s2.get("interpolation"), name)
+                for k in ("input", "output"):
+                    self.assertEqual(A.R.accessor(g1, b1, s1[k]), A.R.accessor(g2, b2, s2[k]), (name, k))
+
+
+@unittest.skipUnless(HAVE_SRC, "the chameleon GLB before the edit is not in the raw folder")
 class OnTheChameleon(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -85,8 +144,8 @@ class OnTheChameleon(unittest.TestCase):
                      "face_pitch_deg = -6.0\n\n[clips.Strafe_Right_Loop]\ntrunk_back_deg = 18.0\nface_pitch_deg = -6.0\n",
                      encoding="utf-8")
         cls.out = d / "out.glb"
-        cls.report = A.run(GLB, cls.out, s)
-        cls.before = A.R.read_glb(GLB)
+        cls.report = A.run(SRC, cls.out, s)
+        cls.before = A.R.read_glb(SRC)
         cls.after = A.R.read_glb(cls.out)
 
     @classmethod

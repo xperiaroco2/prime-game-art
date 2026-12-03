@@ -295,6 +295,9 @@ class Body:
         lean = _mean([sub(w["Neck"][0], w["Hips"][0]) for w in ws])
         flat = (lean[0], 0.0, lean[2])
         d = horizontal(flat) if length(flat) > LEAN_MIN_M else horizontal(_mean([self.forward(w) for w in ws]))
+        if length(d) < 0.5:  # unit() leaves a zero vector as it is: a zero axis would skip the trunk's turn silently
+            raise ValueError("no lean axis: the trunk barely leans and the Hips' mean forward is vertical or "
+                             "cancels out")
         return unit(cross(d, UP))
 
 
@@ -336,14 +339,21 @@ def posture(rig: Rig, body: Body, frame: dict[str, list], trunk_deg: float, neck
     return f
 
 
-def _solve(f, target: float, x0: float, x1: float) -> float:
-    """x with f(x) = target by the secant method (f smooth and monotonic near the answer)."""
+SOLVE_TOL = 0.05  # the secant stops within this of the target (cm or degrees)
+SOLVE_FAIL = 0.1  # and refuses an answer further off than this
+
+
+def _solve(f, target: float, x0: float, x1: float, what: str = "target") -> float:
+    """x with f(x) = target by the secant method (f smooth and monotonic near the answer); a ValueError when 8 steps
+    leave it more than SOLVE_FAIL off (an unreachable target or a flat f)."""
     y0, y1 = f(x0) - target, f(x1) - target
     for _ in range(8):
-        if abs(y1) < 0.05 or y1 == y0:
+        if abs(y1) < SOLVE_TOL or y1 == y0:
             break
         x0, x1 = x1, x1 - y1 * (x1 - x0) / (y1 - y0)
         y0, y1 = y1, f(x1) - target
+    if not abs(y1) <= SOLVE_FAIL:
+        raise ValueError(f"{what} {target}: not reached, {y1:+.3f} off after 8 secant steps")
     return x1
 
 
@@ -362,14 +372,17 @@ def solve_posture(rig: Rig, body: Body, frames: list[dict], s: dict[str, Any]) -
         return sum(fn(w) for w in ws) / len(ws)
 
     face = "face_pitch_deg" in s
-    head = _solve(lambda h: mean_of(body.face_pitch_deg, neck, h), s["face_pitch_deg"], 0.0, 10.0) if face else None
+    head = (_solve(lambda h: mean_of(body.face_pitch_deg, neck, h), s["face_pitch_deg"], 0.0, 10.0, "face_pitch_deg")
+            if face else None)
     if "head_over_chest_cm" in s:
         # the face's tip moves the eyes about the Head joint and the Neck's turn moves the face's aim little:
         # solved in turn until both hold
         for _ in range(3):
-            neck = _solve(lambda n: mean_of(body.chest_lead_cm, n, head), s["head_over_chest_cm"], neck, neck + 10.0)
+            neck = _solve(lambda n: mean_of(body.chest_lead_cm, n, head), s["head_over_chest_cm"], neck, neck + 10.0,
+                          "head_over_chest_cm")
             if face:
-                head = _solve(lambda h: mean_of(body.face_pitch_deg, neck, h), s["face_pitch_deg"], head, head + 2.0)
+                head = _solve(lambda h: mean_of(body.face_pitch_deg, neck, h), s["face_pitch_deg"], head, head + 2.0,
+                              "face_pitch_deg")
     return neck, head, axis
 
 

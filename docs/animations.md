@@ -1743,8 +1743,12 @@ stays as the package had it and the clips the toml does not list keep their keys
 writes `<out>/<glb name>` (default `<raw>/posture-m8/`), `posture.json` (each clip's measures before and after, the
 settings) and `posture.md` (the table); `--measure` prints the input's measures only. The input defaults to
 `<raw>/posture-m8/alien_chameleon_old.glb`, the package's GLB before the edit (sha256 e8a5c3bd..., art PR #398): since
-the package carries the edited clips (prime-game#1729), the tool refuses the package's own GLB, which it would turn
-a second time. Per clip
+the package carries the edited clips (prime-game#1729), the tool refuses any input with the package GLB's bytes (by
+SHA-256, wherever the copy lies), which it would turn a second time. The output is named as the input without a
+trailing `_old` (`<raw>/posture-m8/alien_chameleon.glb`, the manifest's `[[raw]]` entry), and an output that would be
+the input is refused, so a plain run never overwrites the GLB before the edit. A `head_over_chest_cm` or
+`face_pitch_deg` target the secant cannot reach within 0.1 (cm or degrees) after 8 steps stops the run, as does a
+clip with no lean axis (a trunk that barely leans on Hips whose mean forward cancels out). Per clip
 (`alien_posture.toml`, `[defaults]` under every `[clips.<name>]`; an unlisted clip is untouched):
 
 | key | What it does |
