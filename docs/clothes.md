@@ -650,7 +650,17 @@ fit run on her own body, her head kept on it:
   body side, 95 vertices at 1.390 m), fitted to `A.toml`, then to B's rest and `B.toml` (worst stations 6-8 mm at the
   waist side and the seat crease);
 - the head, the gills and the bridge's head side move rigidly by the ring's mean move (0, 0, -65.3 mm): never
-  reshaped; the body's normals come from the fitted body, the head keeps its own;
+  reshaped; the body's normals come from the fitted body, the head keeps its own, and over the 3 cm under the ring
+  her own normals blend into the fitted body's (`RING_BLEND_M`; the fitted body's open edge leaned its normals out
+  and lit a seam line round her neck, art#415);
+- the hands (art#415: fins at her wrists, her fingers squeezed and crossed): the arm stations' section scale ends
+  before the wrist (`fit.toml` `wrist_keep = { top = 10, span = 80 }`: full scale up to 90 mm above the wrist joint,
+  none from 10 mm above it; it used to fade out over the 40 mm past the wrist, scaling the thumb's root and the
+  palm's heel), and the relax keeps every vertex whose hand share is over `hand_min = 0.5` fixed; `build --fingers
+  bake` bakes her fingers onto his finger bones' rest turns (each finger bone posed, parents first, to his rest turn
+  at its posed head, the mesh and its normals baked, the bone's rest set to the posed one: a bone-local key then
+  bends her finger about the axis it bends his; his turns on her own finger shape rotated her fingers about foreign
+  axes and crossed them in his curls); `part-check` (`docs/godot.md`) measures all three;
 - B's rest: the fit's joints, the Head and its children moved with the head, and every bone the chameleon has takes
   the chameleon's rest direction and roll (the clips' rig), so a bone-local key means the same on both and
   `rest_turn_max_deg` against it is 0. `body_fit_run.py` itself exits 1 on her own rest (the Neck 9.1 degrees off her

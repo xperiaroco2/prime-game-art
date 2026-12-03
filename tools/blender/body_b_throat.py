@@ -38,9 +38,13 @@ def body_image(me):
     raise SystemExit(f"{mat.name}: no base colour image")
 
 
-def raster(me, body_mat: int, w: int, h: int):
-    """Per pixel the rest z and the face normal's y of the body triangle covering it (NaN where none)."""
+def raster(me, body_mat: int, w: int, h: int, mw):
+    """Per pixel the rest height (world z) and the face normal's world y of the body triangle covering it (NaN where
+    none), in world space: the ring height is a world height (the build's character has an identity transform today,
+    checked in the report's matrix_world, art#415)."""
     me.calc_loop_triangles()
+    wz = [(mw @ v.co).z for v in me.vertices]
+    nm = mw.to_3x3()
     uv = me.uv_layers.active.data
     zmap = np.full((h, w), np.nan, dtype=np.float32)
     nymap = np.full((h, w), np.nan, dtype=np.float32)
@@ -48,7 +52,7 @@ def raster(me, body_mat: int, w: int, h: int):
         if t.material_index != body_mat:
             continue
         p = np.array([[uv[li].uv[0] * w, uv[li].uv[1] * h] for li in t.loops])
-        z = np.array([me.vertices[vi].co.z for vi in t.vertices])
+        z = np.array([wz[vi] for vi in t.vertices])
         x0, y0 = np.floor(p.min(0)).astype(int)
         x1, y1 = np.ceil(p.max(0)).astype(int)
         x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, w - 1), min(y1, h - 1)
@@ -67,7 +71,7 @@ def raster(me, body_mat: int, w: int, h: int):
         sub = zmap[y0:y1 + 1, x0:x1 + 1]
         sub[inside] = zz[inside]
         nsub = nymap[y0:y1 + 1, x0:x1 + 1]
-        nsub[inside] = t.normal.y
+        nsub[inside] = (nm @ t.normal).normalized().y
     return zmap, nymap
 
 
@@ -98,7 +102,7 @@ def main() -> int:
     px = np.empty(w * h * 4, dtype=np.float32)
     img.pixels.foreach_get(px)
     px = px.reshape(h, w, 4)
-    zmap, nymap = raster(me, body_mat, w, h)
+    zmap, nymap = raster(me, body_mat, w, h, char.matrix_world)
     ring = a.ring_z
     ref = (zmap < ring - a.ref[0]) & (zmap > ring - a.ref[1]) & (nymap < -0.5)
     if ref.sum() < 50:
@@ -126,7 +130,8 @@ def main() -> int:
     res = bpy.ops.export_scene.gltf(filepath=str(out / "axolotl_b.glb"), **opts)
     if res != {"FINISHED"}:
         raise SystemExit(f"export: {res}")
-    rep = {"blend": a.blend, "material": mat.name, "image": img.name, "size": [w, h], "ring_z": ring,
+    rep = {"blend": a.blend, "matrix_world": [list(r) for r in char.matrix_world], "material": mat.name,
+           "image": img.name, "size": [w, h], "ring_z": ring,
            "start_m": a.start, "full_m": a.full, "ref_m": list(a.ref), "pale_span": a.pale_span,
            "target_rgb": [round(float(c), 4) for c in target], "pixels_changed": changed,
            "max_change": round(float(np.abs(new - px).max()), 4)}

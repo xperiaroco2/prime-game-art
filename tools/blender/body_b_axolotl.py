@@ -33,15 +33,17 @@ import tomllib
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import alien_leg_fit  # noqa: E402
 import export_glb  # noqa: E402
 
+RING_BLEND_M = 0.03  # below the neck ring the normals blend from her own into the fitted body's (art#415)
 KEY_DIGITS = 5  # positions equal to 1e-5 m are one vertex (the GLB splits a vertex at UV and normal seams)
 PREFIX = "CharacterArmature|"
+FINGERS = ("Thumb", "Index", "Middle", "Ring", "Little")  # the finger bones (--fingers)
 
 
 def key(co) -> tuple:
@@ -163,6 +165,58 @@ def descendants(arm, name: str) -> set:
     return {b.name for b in arm.data.bones[name].children_recursive} | {name}
 
 
+def bake_fingers(arm, char, his: dict) -> dict:
+    """Her fingers onto his finger bones' rest turns (art#415). The finger bones stand at her fit's joints with her
+    own turn, along her finger meshes; each is posed (parents first) to his rest turn at its posed head, the skinned
+    mesh and its corner normals are baked from that pose into her rest shape, and the finger bones' rest becomes the
+    posed one (his turn, the posed heads). So a bone-local finger key bends her finger about the axis it bends his
+    (the ADR's rule), where his turn on her own finger shape rotated her fingers about foreign axes and crossed them
+    in his curls. Returns the per-bone turn applied (degrees) and the largest vertex move (mm)."""
+    names = sorted((b.name for b in arm.data.bones if any(f in b.name for f in FINGERS)),
+                   key=lambda n: len(arm.data.bones[n].parent_recursive))  # parents first
+    arm.data.pose_position = "POSE"
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
+    turned = {}
+    for n in names:
+        bpy.context.view_layer.update()
+        pb = arm.pose.bones[n]
+        rot = his[n].to_3x3().normalized()
+        turned[n] = round(math.degrees(pb.matrix.to_3x3().normalized().to_quaternion().rotation_difference(
+            rot.to_quaternion()).angle), 2)
+        m = rot.to_4x4()
+        m.translation = pb.head.copy()
+        pb.matrix = m
+    bpy.context.view_layer.update()
+    posed = {n: (arm.pose.bones[n].head.copy(), arm.pose.bones[n].length) for n in names}
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = char.evaluated_get(dg)
+    em = ev.to_mesh()
+    me = char.data
+    if len(em.vertices) != len(me.vertices):
+        raise SystemExit(f"bake: the evaluated mesh has {len(em.vertices)} vertices, the character {len(me.vertices)}")
+    cos = [v.co.copy() for v in em.vertices]
+    nrm = [tuple(cn.vector) for cn in em.corner_normals]
+    ev.to_mesh_clear()
+    worst = max((cos[i] - me.vertices[i].co).length for i in range(len(cos)))
+    for i, c in enumerate(cos):
+        me.vertices[i].co = c
+    me.normals_split_custom_set(nrm)
+    me.update()
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for n in names:
+        eb = arm.data.edit_bones[n]
+        m = his[n].to_3x3().normalized().to_4x4()
+        m.translation = posed[n][0]
+        eb.matrix = m
+        eb.length = posed[n][1]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return {"turn_deg": turned, "max_turn_deg": max(turned.values()), "max_vertex_move_mm": round(worst * 1000, 2)}
+
+
 def build(a) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -189,10 +243,15 @@ def build(a) -> int:
     vnorm = [Vector() for _ in me.vertices]
     for li, lp in enumerate(me.loops):
         vnorm[lp.vertex_index] = Vector(me.corner_normals[li].vector)
+    # the ring is the fitted body's open edge: its normals there lean out (no faces above) while the head's side of
+    # the weld keeps its own, so the neck showed a lit seam line all round (art#415). Below the ring the character's
+    # own normal (smooth across the weld; the ring moves rigidly) blends into the fitted body's over RING_BLEND_M.
+    ring_z = sum(fv[i].z for i in ring) / len(ring)
     for vi, bi in enumerate(vmap):
         if bi >= 0:
             me.vertices[vi].co = fv[bi]
-            vnorm[vi] = bnorm[bi]
+            k = min(1.0, max(0.0, (ring_z - fv[bi].z) / RING_BLEND_M))
+            vnorm[vi] = vnorm[vi].normalized() * (1.0 - k) + bnorm[bi] * k if vnorm[vi].length else bnorm[bi]
         else:
             me.vertices[vi].co = me.vertices[vi].co + move
     me.normals_split_custom_set_from_vertices([tuple(n.normalized()) for n in vnorm])
@@ -216,12 +275,14 @@ def build(a) -> int:
         else:
             r = fit["rest"][n]
             h, ln = Vector(r["head"]), (Vector(r["tail"]) - Vector(r["head"])).length
-        rot = (crest[n] if n in crest else a_rest[n]).to_3x3().normalized()
+        own = a.fingers != "his" and any(f in n for f in FINGERS)
+        rot = (crest[n] if n in crest and not own else a_rest[n]).to_3x3().normalized()
         m = rot.to_4x4()
         m.translation = h
         eb.matrix = m
         eb.length = ln
     bpy.ops.object.mode_set(mode="OBJECT")
+    finger_bake = bake_fingers(arm, char, crest) if a.fingers == "bake" else {}
     b_rest = {b.name: (arm.matrix_world @ b.matrix_local) for b in arm.data.bones}
 
     def turn(ma, mb) -> float:
@@ -229,6 +290,10 @@ def build(a) -> int:
         return math.degrees(abs(q.angle if q.angle <= math.pi else 2 * math.pi - q.angle))
 
     turns = {n: turn(crest[n] if n in crest else a_rest[n], b_rest[n]) for n in b_rest}
+    finger_turns = {}
+    if a.fingers == "own":  # measured against her own rest, which they keep; their turn from his is reported apart
+        finger_turns = {n: round(t, 3) for n, t in turns.items() if any(f in n for f in FINGERS)}
+        turns.update({n: turn(a_rest[n], b_rest[n]) for n in finger_turns})
     worst = max(turns, key=turns.get)
     mirror = {}
     for n in b_rest:
@@ -262,6 +327,7 @@ def build(a) -> int:
            "mirror_worst": {"head_mm": max(m["head_mm"] for m in mirror.values()),
                             "dir_deg": max(m["dir_deg"] for m in mirror.values())}, "mirror": mirror,
            "top_m": round(max(v.z for v in verts), 4), "bottom_m": round(min(v.z for v in verts), 4),
+           "fingers": a.fingers, "finger_turn_from_his_deg": finger_turns, "finger_bake": finger_bake,
            "bones": len(arm.data.bones), "actions": sorted(x.name for x in acts), **clip_rep, "leg_fit": leg}
     for n in ("Hips", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "Neck", "Head", "LeftEye", "LeftUpperArm"):
         rep.setdefault("joints_mm", {})[n] = [round(c * 1000, 1) for c in b_rest[n].to_translation()]
@@ -287,6 +353,10 @@ def main() -> int:
     ap.add_argument("--donor", default="")
     ap.add_argument("--bob", default="")
     ap.add_argument("--no-sole", action="store_true", help="the leg fit without B1d's second solve (step 2)")
+    ap.add_argument("--fingers", choices=("his", "own", "bake"), default="his",
+                    help="the finger bones' rest turn: his (step 1-4: his turn on her fingers, which crossed them in "
+                         "his curls, art#415), own (hers: breaks the contract's B rest turn), bake (her fingers posed "
+                         "onto his bones' turns and baked into her rest shape, then his turn: the contract holds)")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     return split(a) if a.mode == "split" else build(a)
 
