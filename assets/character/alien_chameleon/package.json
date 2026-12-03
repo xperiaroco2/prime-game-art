@@ -1,11 +1,36 @@
 {
  "asset": "alien_chameleon",
  "game_dir": "assets/characters/alien_chameleon",
+ "version": 2,
+ "version_notes": {
+  "1": "art PR #398 (art #393): the recovered chameleon's clips",
+  "2": "prime-game#1729, the posture edit (alien-posture, round 3b), approved https://github.com/xperiaroco2/prime-game/issues/1729#issuecomment-7372917969: the head over the chest and the face looking ahead in motion, a symmetric Idle; the crouch clips are version 1's byte for byte; clip names, lengths, loops and speeds unchanged (no rename in the game); every file but the GLB unchanged; meshes, skin, materials and images unchanged"
+ },
+ "clip_notes": {
+  "Idle": "v2: made symmetric (each frame averaged with its mirror), feet under the hips 26 cm apart and turned 7 degrees out, no foot slide, a 2.5 cm weight sway; trunk 5.7 -> 4.6 deg, face -12.7 -> -11.2 deg",
+  "Walk": "v2: trunk 9.0 -> 2.9 deg, head over the chest 17.0 -> 7.3 cm, face -14.7 -> -6 deg",
+  "Jog_Fwd": "v2: trunk 24.1 -> 13.3 deg, head over the chest 28.8 -> 10.0 cm, face -18.5 -> -6 deg",
+  "Jog_Fwd_Left": "v2: trunk 23.5 -> 12.9 deg, head over the chest 25.3 -> 10.0 cm, face -18.5 -> -6 deg",
+  "Jog_Fwd_Right": "v2: trunk 23.4 -> 12.7 deg, head over the chest 24.9 -> 10.0 cm, face -18.5 -> -6 deg",
+  "Sprint_Fwd": "v2: trunk 40.2 -> 25.8 deg, head over the chest 37.9 -> 14.0 cm, face -25.4 -> -6 deg",
+  "Strafe_Left": "v2: trunk 22.7 -> 12.3 deg along its lean, head upright and looking ahead (roll as before), face -18.5 -> -6 deg",
+  "Strafe_Right": "v2: trunk 22.5 -> 12.1 deg along its lean, head upright and looking ahead (roll as before), face -18.5 -> -6 deg",
+  "Jog_Bwd": "v2: trunk 15.5 -> 10.7 deg, head over the chest 20.7 -> 12.4 cm, face -10 -> -6 deg",
+  "Jog_Bwd_Left": "v2: trunk 15.0 -> 10.2 deg, head over the chest 17.5 -> 9.8 cm, face -10 -> -6 deg",
+  "Jog_Bwd_Right": "v2: trunk 15.0 -> 10.3 deg, head over the chest 17.6 -> 9.9 cm, face -9.9 -> -6 deg",
+  "Jump_Start": "v2: trunk 6.6 -> 5.5 deg, face -29.6 -> -8.2 deg",
+  "Jump_Air": "v2: neck 29.0 -> 19.0 deg, face -36.7 -> -8 deg",
+  "Jump_Land": "v2: trunk 27.6 -> 22.8 deg, face -41.4 -> -15 deg",
+  "Talk_Upper": "v2: trunk 5.2 -> 4.0 deg, neck 14.0 -> 8.0 deg (matches the Idle under it)",
+  "Crouch_Idle": "v1, kept byte for byte (the engineer: the old crouch was better)",
+  "Crouch_Fwd": "v1, kept byte for byte (the engineer: the old crouch was better)",
+  "Crouch_Run": "v1, kept byte for byte (the engineer: the old crouch was better)"
+ },
  "files": [
   {
    "name": "alien_chameleon.glb",
-   "bytes": 9375908,
-   "sha256": "e8a5c3bdf766dd2ddc0d33f4042025b7a8ba59b3a50286fe9818bf05d26ef55d"
+   "bytes": 9523980,
+   "sha256": "772b9bc1c8429239776ef40bd99b033d8a080093e1ac7ef47c40bf61c7f86053"
   },
   {
    "name": "look/alien_chameleon_look.json",
@@ -77,15 +102,15 @@
   "Hand": {
    "bone": "RightHand",
    "point": [
-    -0.0262,
+    -0.0259,
     0.1645,
-    0.0123
+    0.0124
    ],
    "fitted_carrying": false,
    "rest_skeleton_m": [
-    -0.8267,
-    1.2642,
-    -0.052
+    -0.8266,
+    1.2644,
+    -0.0519
    ],
    "slice_rest_skeleton_m": [
     -0.6525,

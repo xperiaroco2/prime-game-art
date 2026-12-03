@@ -1,0 +1,114 @@
+# The alien's posture edit (prime-game#1729, M8): `tools/run.py alien-posture` on the package GLB
+# (tools/runner/commands/_alien_posture.py; docs/animations.md, "The alien's posture (M8)"). Angles in degrees.
+# Only the clips listed are edited; `[defaults]` applies to those alone.
+# Measured on the chameleon package (art #393) before the edit, the mean over each clip: the trunk's pitch (Hips to
+# Neck, + forward) and the neck's lean (Neck to Head) from the vertical; at rest 0.2 and 8.6 (the anatomy's own).
+#   Idle 5.7 / 14.5 (the right foot 31 degrees out against the left's 7.5, the elbows 31 / 44, the ankles 45 cm apart)
+#   Walk 9.0 / 17.7, Jog_Fwd 24.1 / 30.7, Jog_Fwd_L/R 23.5 / 27.5, Jog_Bwd 15.5 / 33.7, Strafe 22.6 / 21.5,
+#   Sprint 40.2 / 48.4, Crouch_Fwd and Crouch_Run 39.5 / 37.5, Crouch_Idle 34.5 / 51.9, Jump_Air 6.6 / 29.0,
+#   Jump_Start 6.6 / 29.5, Jump_Land 27.6 / 37.5, Talk_Upper 5.2 / 14.0.
+# The trunk's pitch drops by about 0.6 of trunk_back_deg (the turn is shared down the spine, the Hips stay).
+# The neck's lean after is about its lean before less trunk_back_deg and neck_back_deg (the neck rides the trunk).
+
+# Round 2 (the critic: the head still led in Walk, Jog, Crouch and Strafe): a variant grid per clip, old | v1 face
+# levelled only | v2 the neck pulled to a head-over-chest target | v3 the trunk turned back half as much again; chosen
+# v3 for the upright clips (Walk, Jog, Strafe, Sprint: the head over the chest, a jog still leaning) and v2 for the
+# crouches (the trunk stays low, the neck alone brings the head back over the chest). face_pitch_deg -6 holds the
+# face just under level (the Idle's own aim is -11; the motion clips' was -15 to -19, looking at the floor).
+#   head_over_chest_cm: the Neck's turn solved so the eyes' mean lead over the UpperChest joint is this (rest 4.1);
+#   face_pitch_deg: the Head's turn solved so the face's mean aim is this (0 at rest, + up); both replace head_keep.
+# Round 2b (the critic: Jog_Fwd's flight frames still bent the neck forward at its base, the head a head-width ahead
+# of the pelvis): full-size side views v3 | head_over_chest_cm 10 | 7. Chosen 10 for the forward jogs (14.0 -> 10.0,
+# the neck upright over the chest, the trunk's lean kept); 7 needed the neck 17 degrees backwards, a goose neck.
+# Sprint showed the same kink: 14 there (18.2 -> 14.0, the neck upright; 10 leaned it 14 degrees back).
+# Round 3 (the engineer: the strafes got worse, "what's with the head?"): no key changed; the tool now turns the
+# trunk and neck about each clip's own lean axis and keeps the head's own turn in the world, only its face tipped.
+# The strafes' Hips face 60 degrees toward their travel, so the old Hips-axis turn tipped the head 20 degrees.
+
+[defaults]
+head_keep = 0.7  # the Head turned forward again by 70% of the trunk's and neck's turn: the face keeps most of its aim
+
+[clips.Idle_Loop]
+symmetric = true
+stance_half_cm = 13.0  # the ankles 13 cm either side of the middle: 1.7 cm out of the hip joints (11.3 cm)
+toe_out_deg = 7.0  # both feet as the left one stood (7.5); the right one stood 31 out
+sway_cm = 2.5  # a slow weight shift, once to each side over the 7.5 s loop (1.0 read as frozen, round 2)
+trunk_back_deg = 2.0
+neck_back_deg = 4.0
+
+[clips.Talk_Upper_Loop]  # played over the Idle: the same trunk and neck
+trunk_back_deg = 2.0
+neck_back_deg = 4.0
+
+[clips.Walk_Loop]
+trunk_back_deg = 10.0
+neck_back_deg = 4.0
+face_pitch_deg = -6.0
+
+[clips.Jog_Fwd_Loop]
+trunk_back_deg = 18.0
+neck_back_deg = 4.0
+head_over_chest_cm = 10.0
+face_pitch_deg = -6.0
+
+[clips.Jog_Fwd_Left_Loop]
+trunk_back_deg = 18.0
+neck_back_deg = 2.0
+head_over_chest_cm = 10.0
+face_pitch_deg = -6.0
+
+[clips.Jog_Fwd_Right_Loop]
+trunk_back_deg = 18.0
+neck_back_deg = 2.0
+head_over_chest_cm = 10.0
+face_pitch_deg = -6.0
+
+[clips.Jog_Bwd_Loop]
+trunk_back_deg = 8.0
+neck_back_deg = 10.0
+face_pitch_deg = -6.0
+
+[clips.Jog_Bwd_Left_Loop]
+trunk_back_deg = 8.0
+neck_back_deg = 10.0
+face_pitch_deg = -6.0
+
+[clips.Jog_Bwd_Right_Loop]
+trunk_back_deg = 8.0
+neck_back_deg = 10.0
+face_pitch_deg = -6.0
+
+[clips.Strafe_Left_Loop]
+trunk_back_deg = 18.0
+neck_back_deg = 0.0
+face_pitch_deg = -6.0
+
+[clips.Strafe_Right_Loop]
+trunk_back_deg = 18.0
+neck_back_deg = 0.0
+face_pitch_deg = -6.0
+
+[clips.Sprint_Fwd_Loop]
+trunk_back_deg = 24.0
+neck_back_deg = 8.0
+head_over_chest_cm = 14.0
+face_pitch_deg = -6.0
+
+# Round 3b (the engineer, prime-game#1729 comment 7346491236: "the old crouch was better"): Crouch_Fwd,
+# Crouch_Run and Crouch_Idle are left out, so their keys stay the package's own, byte for byte (rounds 1-3 had
+# Crouch_Fwd/Run trunk_back_deg 15, head_over_chest_cm 15; Crouch_Idle 12, 18; face_pitch_deg -6). The game's
+# 0.15 s cross-fade between the edited Idle / Walk / Jog_Fwd and the old crouches: docs/animations.md.
+
+[clips.Jump_Start]
+trunk_back_deg = 2.0
+neck_back_deg = 10.0
+face_pitch_deg = -8.0
+
+[clips.Jump_Air_Loop]
+neck_back_deg = 10.0
+face_pitch_deg = -8.0
+
+[clips.Jump_Land]
+trunk_back_deg = 8.0
+neck_back_deg = 8.0
+face_pitch_deg = -15.0

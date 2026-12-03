@@ -98,6 +98,10 @@ class CleanTest(unittest.TestCase):
         data = P.glb_bytes(g2, b2)
         self.assertEqual(struct.unpack_from("<I", data, 8)[0], len(data))
 
+    def test_the_handoff_line_on_dropped_clips(self):
+        self.assertIn("2 review variants (`A__v`, `B__v`)", alien_package._dropped(["A__v", "B__v"]))
+        self.assertIn("no review variants", alien_package._dropped([]))  # a package GLB rebuilt from itself (#1729)
+
     def test_sparse_accessors_are_refused(self):
         g, b = toy()
         g["accessors"][0]["sparse"] = {}
