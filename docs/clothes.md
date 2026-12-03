@@ -637,6 +637,29 @@ keeps A's rest direction (`rest_turns`: B's largest turn is the Neck's, 0.38 deg
 `body_fit_run.py` exits 1 above the contract's `[body_types.B] rest_turn_max_deg` or an arm offset over 1 mm, `apply`
 above it again from Blender's rest matrices.
 
+### Body B for M8: the axolotl (after the D: loss)
+No body-B GLB survived the D: loss. The recovered axolotl (`<raw>/recovered/artifact-Ff1dvJw6uG541Z6qvTnNcT/glb/
+axolotl.glb`, 2026-10-28, "Alien Bodies A: Step 1") is her head welded on her own refit body (`alien_body.py`'s
+`axolotl_h5` targets: the ring at the standard 1.390 m, 11,537 body positions), not on the M8 chameleon's body
+(`chameleon_a`: the ring at 1.443 m, 14,526 positions): the two share no vertex position, and S4b's
+`alien_body.blend` is lost, so B cannot be "A's mesh" of M8's A without a new head weld. The route (M8 step 1): D3's
+fit run on her own body, her head kept on it:
+`python tools/blender/body_b_run.py [--out <raw>/body-b-m8]` (`body_b_axolotl.py split`, `body_fit_blend.py dump`,
+`body_fit_run.py`, `body_b_axolotl.py build`):
+- her body is cut out by material and position (the bridge to the head left out, so its one open loop is the weld's
+  body side, 95 vertices at 1.390 m), fitted to `A.toml`, then to B's rest and `B.toml` (worst stations 6-8 mm at the
+  waist side and the seat crease);
+- the head, the gills and the bridge's head side move rigidly by the ring's mean move (0, 0, -65.3 mm): never
+  reshaped; the body's normals come from the fitted body, the head keeps its own;
+- B's rest: the fit's joints, the Head and its children moved with the head, and every bone the chameleon has takes
+  the chameleon's rest direction and roll (the clips' rig), so a bone-local key means the same on both and
+  `rest_turn_max_deg` against it is 0. `body_fit_run.py` itself exits 1 on her own rest (the Neck 9.1 degrees off her
+  H5 rest, the arm offsets 1.4-1.8 mm against the 1 mm S4b's B held), which the build replaces;
+- the clips: the chameleon package's 18 (with the posture fix) on her armature, the Crest channels dropped (her
+  gills are her spring bones, never keyed), carried by the leg-fit rule (`alien_leg_fit.fit`, mode ik, the donor the
+  chameleon's armature, `leg_fit_bob` from `alien.toml`): her legs 0.738 m against his 0.892 (0.828). The NLA
+  tracks carry them to the GLB (an action only in `bpy.data`, its slot named for another armature, is not exported).
+
 ## Dressing D3's bodies (E1 to E1i2, art #196)
 - **The heads** (E1): `alien_char_build.py --neck-band flare` (from `alien_char_run.py --neck-band flare`) flares the
   head's neck into D3's ring over 70 mm with `body_fit_geom.neck_flare_morph`, then the 8 mm bridge and the seam
