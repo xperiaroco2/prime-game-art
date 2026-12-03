@@ -558,14 +558,16 @@ def outward_only(r_new: float, r_old: float) -> float:
 
 
 def cuff_profile(r_out: float, r_in_top: float, r_in_bot: float, z_top: float, z_bot: float,
-                 r_bot: float = 0.004, folds: tuple[float, float] = (0.0, 0.0)) -> list[tuple[float, float]]:
+                 r_bot: float = 0.004, folds: tuple[float, ...] = (0.0, 0.0)) -> list[tuple[float, float]]:
     """M2j: the built cuff's cross-section at one angle round the leg, a closed loop of (radius, height) points: a
     rolled top (a half round from the inner wall over to the outer), the outer wall straight down, its lower edge
     rounded by r_bot, a flat bottom in to the inner wall (narrowed to r_in_bot, the ankle's opening), its edge
     rounded too, and the inner wall back up: 10 points (M2j's d69 had 13 at 32 stations, 60,672 triangles). The leg's cut edge sits between the walls under the roll. Refuses an
     inner wall outside the outer or a cuff lower than its rounds. art #199 r12 W: folds (bulge, crease) > 0: the
     outer wall's soft roll, two more points on it, a bulge out by bulge a third of the way down and a crease in by
-    crease two thirds down (12 points)."""
+    crease two thirds down (12 points). r12 Z: folds (bulge, crease, bulge2): two rolls, a bulge a
+    quarter of the way down, the crease in the middle, the second bulge three quarters down (13 points): the
+    turn-up reads as rolled cloth, not one tall band."""
     if not (0.0 < r_in_top < r_out and 0.0 < r_in_bot < r_out):
         raise ValueError("the cuff's inner wall must lie inside its outer wall")
     rt = (r_out - r_in_top) / 2
@@ -575,21 +577,26 @@ def cuff_profile(r_out: float, r_in_top: float, r_in_bot: float, z_top: float, z
     c = math.cos(math.radians(45))
     cr, cz = r_in_top + rt, z_top - rt
     pts = [(cr - rt * math.cos(math.radians(a)), cz + rt * math.sin(math.radians(a))) for a in (0, 60, 120, 180)]
-    bulge, crease = folds
-    if bulge > 0 or crease > 0:
-        za, zb = pts[-1][1], z_bot + rb
-        pts += [(r_out + bulge, za + (zb - za) * 0.35), (max(r_in_top + 0.001, r_out - crease), za + (zb - za) * 0.7)]
+    bulge, crease = folds[0], folds[1]
+    bulge2 = folds[2] if len(folds) > 2 else 0.0
+    za, zb = pts[-1][1], z_bot + rb
+    cin = max(r_in_top + 0.001, r_out - crease)
+    if len(folds) > 2:  # the two-roll shape whatever bulge2's size (a fixed point count round the leg)
+        pts += [(r_out + bulge, za + (zb - za) * 0.25), (cin, za + (zb - za) * 0.5),
+                (r_out + bulge2, za + (zb - za) * 0.75)]
+    elif bulge > 0 or crease > 0:
+        pts += [(r_out + bulge, za + (zb - za) * 0.35), (cin, za + (zb - za) * 0.7)]
     pts += [(r_out, z_bot + rb), (r_out - rb + rb * c, z_bot + rb - rb * c), (r_out - rb, z_bot)]
     pts += [(r_in_bot + rb, z_bot), (r_in_bot + rb - rb * c, z_bot + rb - rb * c), (r_in_bot, z_bot + rb)]
     return pts
 
 
-def fold_wave(a: float, sgn: float = 1.0) -> float:
+def fold_wave(a: float, sgn: float = 1.0, lo: float = 0.45) -> float:
     """art #199 r12 W: the turn-up's soft roll's weight at the angle a round the leg (rad): between 0.45 and 1.0, two
     slow waves and a third, the legs mirrored by sgn, so the roll swells and eases as cloth does (no even ring, no
-    lumps)."""
+    lumps). r12 Z: lo the weight's floor (0.45 before): lower, the roll deepens and eases more round the leg."""
     w = 0.5 * math.sin(2 * a * sgn + 0.9) + 0.25 * math.sin(3 * a * sgn + 2.1)  # in -0.75..0.75
-    return 0.725 + 0.275 * w / 0.75
+    return 0.5 * (1 + lo) + 0.5 * (1 - lo) * w / 0.75
 
 
 def circ_smooth(xs: list[float], rounds: int = 2) -> list[float]:
