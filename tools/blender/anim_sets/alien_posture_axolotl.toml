@@ -1,0 +1,82 @@
+# The axolotl on body B's posture (M8, art body-b-m8 step 2): `tools/run.py alien-posture <her GLB> --settings
+# tools/blender/anim_sets/alien_posture_axolotl.toml` (docs/animations.md, "The alien's posture (M8)").
+# Her clips are the chameleon's v2 package clips (his posture edit already in them, alien_posture.toml round 3b),
+# carried to her legs by the leg fit (body_b_axolotl.py build --no-sole); this file only brings her to the same rule.
+# Measured on her build before this edit (alien-posture --measure), against his package: her neck leans about 6
+# degrees further in every clip (her head sits further forward on her neck: her own H5 neck, the head kept rigid),
+# so her head led her chest by 4-9 cm more (Idle 18.1 cm against his 12.3, Jog_Fwd 18.8 against 10.0).
+# Tried first (raw p1): head_over_chest_cm = his per clip. It bent her neck 30-60 degrees backwards (Sprint's lean
+# 6.6 -> -55.2): most of her extra lead is her head's shape (the eyes about 12 cm ahead of the Head joint, the
+# axolotl's long face), not her carriage. So per clip: no trunk turn of its own (his are in the keys), her neck
+# turned back by her lean less his (neck_back_deg: the Neck-to-Head line then leans as his does in that clip,
+# measured by alien-posture --measure on both), the face's aim his (face_pitch_deg).
+# The Idle: made symmetric again (that cancels the sway the leg fit carried), the ankles 13.0 cm either side of the
+# middle (her hip joints at +-11.3 cm, his rule: 1.7 cm out), the feet 7 degrees out, the sway his 2.5 cm times her
+# leg ratio (0.828): 2.1 cm. The crouches are left out, so their keys stay the leg fit's (his stay his own too).
+
+[defaults]
+head_keep = 0.7
+
+[clips.Idle_Loop]
+symmetric = true
+stance_half_cm = 13.0
+toe_out_deg = 7.0
+sway_cm = 2.1
+neck_back_deg = 5.9
+face_pitch_deg = -11.2
+
+[clips.Talk_Upper_Loop]
+neck_back_deg = 5.8
+face_pitch_deg = -11.1
+
+[clips.Walk_Loop]
+neck_back_deg = 5.9
+face_pitch_deg = -6.0
+
+[clips.Jog_Fwd_Loop]
+neck_back_deg = 5.8
+face_pitch_deg = -6.0
+
+[clips.Jog_Fwd_Left_Loop]
+neck_back_deg = 5.4
+face_pitch_deg = -6.0
+
+[clips.Jog_Fwd_Right_Loop]
+neck_back_deg = 5.3
+face_pitch_deg = -6.0
+
+[clips.Jog_Bwd_Loop]
+neck_back_deg = 5.9
+face_pitch_deg = -6.0
+
+[clips.Jog_Bwd_Left_Loop]
+neck_back_deg = 5.4
+face_pitch_deg = -6.0
+
+[clips.Jog_Bwd_Right_Loop]
+neck_back_deg = 5.4
+face_pitch_deg = -6.0
+
+[clips.Strafe_Left_Loop]
+neck_back_deg = 4.5
+face_pitch_deg = -6.0
+
+[clips.Strafe_Right_Loop]
+neck_back_deg = 4.4
+face_pitch_deg = -6.0
+
+[clips.Sprint_Fwd_Loop]
+neck_back_deg = 5.7
+face_pitch_deg = -6.0
+
+[clips.Jump_Start]
+neck_back_deg = 5.9
+face_pitch_deg = -8.2
+
+[clips.Jump_Air_Loop]
+neck_back_deg = 5.9
+face_pitch_deg = -8.0
+
+[clips.Jump_Land]
+neck_back_deg = 5.9
+face_pitch_deg = -15.0
