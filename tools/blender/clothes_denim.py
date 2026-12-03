@@ -1228,7 +1228,7 @@ BODY_TOP = {"off": 0.006, "hem_off": 0.002, "full": 1.02, "hem": 0.96, "gap": 0.
             "idle_v": 1, "ao": 0.0, "restore_z": 0.0, "vf_front": 0.0, "vf_back": 0.06,
             "vsmooth": 0, "rib_w": 0.0, "rib_h": 0.0015, "rib_ramp": 0.004,
             "collar_w": 0.0, "collar_h": 0.0015, "collar_ramp": 0.003, "cuff_w": 0.0, "cuff_h": 0.001,
-            "cuff_ramp": 0.003, "rib_px": 4.0, "rib_amp": 0.08}
+            "cuff_ramp": 0.003, "rib_px": 4.0, "rib_amp": 0.08, "collar_phase": 0}
 
 
 BAND_IDS = {"collar": 1, "cuff": 2}
@@ -1314,8 +1314,8 @@ def top_bands(bm, c: dict, dirs: list, hem: float, seam_x: float) -> dict:
                 continue
             _co, j, _x = kd_n.find(v.co)
             wt = H.band_weight(-d, w, ramp)
-            if d <= w + 1e-4:
-                v[lid], v[ld] = BAND_IDS[name], d
+            if d <= w + 0.3 * ramp:  # the cut's line (a vertex moved onto it sits a little off the level)
+                v[lid], v[ld] = BAND_IDS[name], min(d, w)
             if wt > 0:
                 v.co = v.co + Vector(dirs[j]) * h * wt
                 raised += 1
@@ -1333,7 +1333,7 @@ def top_bands(bm, c: dict, dirs: list, hem: float, seam_x: float) -> dict:
     return out
 
 
-def band_uvs(top, c: dict, mat0: dict) -> dict:
+def band_uvs(top, c: dict, mat0: dict, seam: tuple[float, float] = (0.0, 0.0)) -> dict:
     """art #199 r12 X: after the stripes' v (idle_stripes), every face whose vertices all lie in a band (top_bands'
     layers) takes its band's patch: v by its distance from the rim (clothes_shell.band_v), u kept; the patches painted
     into the top's stripe image: the collar the shirt's white, the cuffs its navy, each with a knit rib across u
@@ -1360,6 +1360,33 @@ def band_uvs(top, c: dict, mat0: dict) -> dict:
             n[k] += 1
         else:
             vmax_other = max(vmax_other, max(uv[li].uv[1] for li in p.loop_indices))
+    phase = {}
+    if c["collar_phase"] > 0 and n[1]:
+        # the concept's first navy stripe starts right under the rib: the front's band edge (its vertices at the
+        # band's width, |x| < 3 cm, y < 0) read in the torso's stripe faces, the torso's v shifted so a navy row
+        # begins there (clothes_shell.stripe_cover: each period white first)
+        tw = top.matrix_world
+        per, duty = float(mat0["stripe_period_m"]), float(mat0["navy_share"])
+        v0 = TOP.V0[H.TORSO]
+        tor, edge = [], []
+        for p in me.polygons:
+            m = tw @ p.center
+            ids = {bid[i] for i in p.vertices}
+            if (len(ids) == 1 and 0 not in ids) or H.region(m.x, m.z, *seam) != H.TORSO:
+                continue
+            tor.extend(p.loop_indices)
+            for li, vi in zip(p.loop_indices, p.vertices):
+                q = tw @ me.vertices[vi].co
+                if bid[vi] == 1 and abs(bd[vi] - c["collar_w"]) < 1e-3 and abs(q.x) < 0.03 and q.y < 0:
+                    edge.append((uv[li].uv[1] - v0) / c["per_m"])
+        if edge:
+            d_edge = sorted(edge)[len(edge) // 2]
+            target = H.navy_start(d_edge, per, duty)
+            shift = (target - d_edge) * c["per_m"]
+            for li in set(tor):
+                uv[li].uv = (uv[li].uv[0], uv[li].uv[1] + shift)
+            phase = {"front_edge_mm": round(1000 * d_edge, 1), "navy_from_mm": round(1000 * target, 1),
+                     "shift_v": round(shift, 4), "loops": len(set(tor))}
     me.attributes.remove(me.attributes["top_band_d"])
     me.attributes.remove(me.attributes["top_band"])
     # the patches in the image
@@ -1385,7 +1412,8 @@ def band_uvs(top, c: dict, mat0: dict) -> dict:
     img.pixels[:] = px.ravel()
     img.update()
     img.pack()
-    return {"collar_faces": n[1], "cuff_faces": n[2], "image": img.name, "v_max_outside_bands": round(vmax_other, 3)}
+    return {"collar_faces": n[1], "cuff_faces": n[2], "image": img.name, "v_max_outside_bands": round(vmax_other, 3),
+            "collar_phase": phase}
 
 
 def body_top(args, rep: dict, body, gar, arm):
@@ -1715,7 +1743,7 @@ def body_top(args, rep: dict, body, gar, arm):
                 bpy.data.images.remove(im)
     if c["collar_w"] > 0 or c["cuff_w"] > 0:
         mat0 = json.loads((Path(args.blend).parent / "dress.json").read_text(encoding="utf-8"))["shell"]["material"]
-        out["band_uv"] = band_uvs(new, c, mat0)
+        out["band_uv"] = band_uvs(new, c, mat0, (seam_x, arm_z))
     rep["top_body"] = out
     say("top body", out)
     return new
