@@ -4,16 +4,16 @@ id = "alien_chameleon"
 kind = "character"
 slot = ""
 title = "The base alien for M8: the chameleon man (body A) of art #196, recovered, with its clips, look and ragdoll"
-notes = "The engineer's pick of 2026-11-23 through the director (prime-game#1095): the recovered chameleon (option A) as M8's base alien, the clips the game lacks (Carry_Upper, Pickup_One, Putdown_One, Pickup_Package, Putdown_Package) skipped in M8. The rigged GLB is the one recovered from the review page 'Alien Bodies A: Step 1' (2026-10-28, updated with the locomotion clips); its build inputs were lost with D: (docs/research/2026-11-18-d-loss.md). The body: Universal Base Characters' male body refitted to the approved concept (tools/blender/alien_body.py, chameleon_a); the head: Meshy multi-image to 3D from our own OpenAI turnaround views, rebuilt in Blender; the paint and the look: own work (art #196). The clips' sources follow anim_sets/alien_loco.toml as committed; the recovered GLB's own build log is lost, so its round is not checked against it. The package drops the GLB's 19 review variants."
-tools = ["blender 5.2.2", "prime-game-art alien_body, alien_loco, alien-package", "Godot 4.7.2 (checks)"]
+notes = "The engineer's pick of 2026-11-23 through the director (prime-game#1095): the recovered chameleon (option A) as M8's base alien, the clips the game lacks (Carry_Upper, Pickup_One, Putdown_One, Pickup_Package, Putdown_Package) skipped in M8. The rigged GLB is the one recovered from the review page 'Alien Bodies A: Step 1' (2026-10-28, updated with the locomotion clips); its build inputs were lost with D: (docs/research/2026-11-18-d-loss.md). The body: Universal Base Characters' male body refitted to the approved concept (tools/blender/alien_body.py, chameleon_a); the head: Meshy multi-image to 3D from our own OpenAI turnaround views, rebuilt in Blender; the paint and the look: own work (art #196). The clips' sources follow anim_sets/alien_loco.toml as committed; the recovered GLB's own build log is lost, so its round is not checked against it. The package drops the GLB's 19 review variants. The posture edit (prime-game#1729, the engineer's yes of 2026-12-03 through the director: https://github.com/xperiaroco2/prime-game/issues/1729#issuecomment-7372917969; review page https://claude.ai/artifact/NkzRFnHKBwzMyZQT2GkYUS v3): `tools/run.py alien-posture` on the first package's GLB (sha256 e8a5c3bd..., art PR #398) with tools/blender/anim_sets/alien_posture.toml at commit 48c5b3e0 (round 3b), plain Python on the baked keys: the Idle made symmetric with its feet under the hips; the motion, jump and talk clips' Spine, Chest, UpperChest, Neck and Head turned so the head sits over the chest and the face looks ahead (legs untouched: 0.0 mm); the three crouch clips kept byte for byte (the engineer: the old crouch was better). Meshes, skin, materials, images and nodes are the first package's byte for byte; the look and the ragdoll files are unchanged."
+tools = ["blender 5.2.2", "prime-game-art alien_body, alien_loco, alien-package", "prime-game-art alien-posture (tools/runner/commands/_alien_posture.py, tools/blender/anim_sets/alien_posture.toml at 48c5b3e073bbbffee88f317d1066e4484d232c96)", "Godot 4.7.2 (checks)"]
 licence = "own-work"
 licence_url = "https://github.com/xperiaroco2/prime-game"
 credit = "Universal Base Characters by Quaternius (CC0 1.0); Universal Animation Library by Quaternius (CC0 1.0); The 100STYLE Dataset - Ian Mason (CC BY 4.0, https://doi.org/10.5281/zenodo.8127870)"
 public_repo_ok = true
 ai_generated = true
-approved_by = ["xperiaroco2"]
-approved_at = 2026-11-23
-approval_pr = "https://github.com/xperiaroco2/prime-game-art/pull/398"
+approved_by = []
+approved_at = ""
+approval_pr = ""
 
 [source]
 service = "own"
@@ -24,13 +24,17 @@ generated_at = 2026-10-28
 url = "https://claude.ai/artifact/Ff1dvJw6uG541Z6qvTnNcT"
 
 [[raw]]
+file = "posture-m8/alien_chameleon.glb"
+sha256 = "772b9bc1c8429239776ef40bd99b033d8a080093e1ac7ef47c40bf61c7f86053"
+
+[[raw]]
 file = "recovered/artifact-Ff1dvJw6uG541Z6qvTnNcT/glb/chameleon.glb"
 sha256 = "acb781d12e2988c3da9476d9e535503079850b10657487bc5caa53880ff9ab12"
 
 [[clips]]
 name = "Crouch_Fwd_Loop"
 loop = true
-source = "tm:crouch-run (stride fitted to 2.0 m/s)"
+source = "tm:crouch-run (stride fitted to 2.0 m/s) (left as it was by the posture edit, prime-game#1729 round 3b)"
 record = "batches/2026-10-25-alien-locomotion-ttm.toml"
 licence = "owned-paid-output"
 licence_url = "https://www.meshy.ai/terms-of-use"
@@ -41,7 +45,7 @@ task_id = "unrecorded: the id was only in the raw run log, lost with D: (docs/re
 [[clips]]
 name = "Crouch_Idle_Loop"
 loop = true
-source = "ual:Crouch_Idle_Loop"
+source = "ual:Crouch_Idle_Loop (left as it was by the posture edit, prime-game#1729 round 3b)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -51,7 +55,7 @@ ai_generated = false
 [[clips]]
 name = "Crouch_Run_Loop"
 loop = true
-source = "tm:crouch-run (2.8 m/s, a higher cadence)"
+source = "tm:crouch-run (2.8 m/s, a higher cadence) (left as it was by the posture edit, prime-game#1729 round 3b)"
 record = "batches/2026-10-25-alien-locomotion-ttm.toml"
 licence = "owned-paid-output"
 licence_url = "https://www.meshy.ai/terms-of-use"
@@ -62,7 +66,7 @@ task_id = "unrecorded: the id was only in the raw run log, lost with D: (docs/re
 [[clips]]
 name = "Idle_Loop"
 loop = true
-source = "ual:Idle_Loop"
+source = "ual:Idle_Loop + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -72,7 +76,7 @@ ai_generated = false
 [[clips]]
 name = "Jog_Bwd_Left_Loop"
 loop = true
-source = "100style:Neutral_BR (turned 45 degrees)"
+source = "100style:Neutral_BR (turned 45 degrees) + the posture edit (alien-posture, prime-game#1729)"
 record = "100style"
 licence = "CC-BY-4.0"
 credit = "The 100STYLE Dataset - Ian Mason (CC BY 4.0, https://doi.org/10.5281/zenodo.8127870)"
@@ -83,7 +87,7 @@ ai_generated = false
 [[clips]]
 name = "Jog_Bwd_Loop"
 loop = true
-source = "100style:Neutral_BR (fitted to 2.0 m/s)"
+source = "100style:Neutral_BR (fitted to 2.0 m/s) + the posture edit (alien-posture, prime-game#1729)"
 record = "100style"
 licence = "CC-BY-4.0"
 credit = "The 100STYLE Dataset - Ian Mason (CC BY 4.0, https://doi.org/10.5281/zenodo.8127870)"
@@ -94,7 +98,7 @@ ai_generated = false
 [[clips]]
 name = "Jog_Bwd_Right_Loop"
 loop = true
-source = "100style:Neutral_BR (Jog_Bwd_Left mirrored)"
+source = "100style:Neutral_BR (Jog_Bwd_Left mirrored) + the posture edit (alien-posture, prime-game#1729)"
 record = "100style"
 licence = "CC-BY-4.0"
 credit = "The 100STYLE Dataset - Ian Mason (CC BY 4.0, https://doi.org/10.5281/zenodo.8127870)"
@@ -105,7 +109,7 @@ ai_generated = false
 [[clips]]
 name = "Jog_Fwd_Left_Loop"
 loop = true
-source = "ual:Jog_Fwd_Loop (turned 45 degrees)"
+source = "ual:Jog_Fwd_Loop (turned 45 degrees) + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -115,7 +119,7 @@ ai_generated = false
 [[clips]]
 name = "Jog_Fwd_Loop"
 loop = true
-source = "ual:Jog_Fwd_Loop (fitted to 4.5 m/s)"
+source = "ual:Jog_Fwd_Loop (fitted to 4.5 m/s) + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -125,7 +129,7 @@ ai_generated = false
 [[clips]]
 name = "Jog_Fwd_Right_Loop"
 loop = true
-source = "ual:Jog_Fwd_Loop (Jog_Fwd_Left mirrored)"
+source = "ual:Jog_Fwd_Loop (Jog_Fwd_Left mirrored) + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -135,7 +139,7 @@ ai_generated = false
 [[clips]]
 name = "Jump_Air_Loop"
 loop = true
-source = "ual:Jump_Loop"
+source = "ual:Jump_Loop + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -145,7 +149,7 @@ ai_generated = false
 [[clips]]
 name = "Jump_Land"
 loop = false
-source = "ual:Jump_Land"
+source = "ual:Jump_Land + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -155,7 +159,7 @@ ai_generated = false
 [[clips]]
 name = "Jump_Start"
 loop = false
-source = "ual:Jump_Start"
+source = "ual:Jump_Start + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -165,7 +169,7 @@ ai_generated = false
 [[clips]]
 name = "Sprint_Fwd_Loop"
 loop = true
-source = "ual:Sprint_Loop (fitted to 7.0 m/s)"
+source = "ual:Sprint_Loop (fitted to 7.0 m/s) + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -175,7 +179,7 @@ ai_generated = false
 [[clips]]
 name = "Strafe_Left_Loop"
 loop = true
-source = "ual:Jog_Fwd_Loop (turned to the side, fitted to 3.0 m/s)"
+source = "ual:Jog_Fwd_Loop (turned to the side, fitted to 3.0 m/s) + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -185,7 +189,7 @@ ai_generated = false
 [[clips]]
 name = "Strafe_Right_Loop"
 loop = true
-source = "ual:Jog_Fwd_Loop (Strafe_Left mirrored)"
+source = "ual:Jog_Fwd_Loop (Strafe_Left mirrored) + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -195,7 +199,7 @@ ai_generated = false
 [[clips]]
 name = "Talk_Upper_Loop"
 loop = true
-source = "ual:Idle_Talking_Loop"
+source = "ual:Idle_Talking_Loop + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
@@ -205,7 +209,7 @@ ai_generated = false
 [[clips]]
 name = "Walk_Loop"
 loop = true
-source = "ual:Walk_Loop"
+source = "ual:Walk_Loop + the posture edit (alien-posture, prime-game#1729)"
 record = "quaternius_ual1_standard"
 licence = "CC0-1.0"
 licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"

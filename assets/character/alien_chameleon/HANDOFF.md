@@ -6,6 +6,47 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 2: the posture edit (prime-game#1729)
+
+The engineer's yes (2026-12-03, through the director):
+https://github.com/xperiaroco2/prime-game/issues/1729#issuecomment-7372917969 (review page
+https://claude.ai/artifact/NkzRFnHKBwzMyZQT2GkYUS v3): the round-3 strafes, the new Idle, Walk, Jog and Sprint, and
+the **old** crouch clips. Made by `tools/run.py alien-posture` (`tools/blender/anim_sets/alien_posture.toml`) on
+version 1's GLB; a rerun at this commit gives this GLB byte for byte.
+
+**What the game takes:** only `export/alien_chameleon.glb` changed. The look files and the ragdoll JSON are version
+1's byte for byte; in the GLB the meshes, skin, materials, images and nodes are too. **The clip names, lengths, loops
+and ground speeds are unchanged**, so the game code needs no rename and `AvatarClips` keeps its numbers. The legs of
+every motion clip moved 0.0 mm (stride, foot contacts and planted-foot speeds as before); only the Idle's legs changed.
+
+| Godot name | Version 2 (old -> new; trunk = Hips to Neck from vertical, face aim 0 = level) |
+|---|---|
+| `Idle` | symmetric: feet under the hips 26 cm apart (was 45, the right foot 31 deg out), 7 deg out each, no slide, a 2.5 cm weight sway; hands level; trunk 5.7 -> 4.6 deg |
+| `Walk` | trunk 9.0 -> 2.9 deg, head over the chest 17.0 -> 7.3 cm, face -14.7 -> -6 deg |
+| `Jog_Fwd` | trunk 24.1 -> 13.3 deg, head over the chest 28.8 -> 10.0 cm, face -18.5 -> -6 deg |
+| `Jog_Fwd_Left`, `Jog_Fwd_Right` | as `Jog_Fwd` (trunk 23.5 -> 12.9 / 23.4 -> 12.7 deg) |
+| `Sprint_Fwd` | trunk 40.2 -> 25.8 deg, head over the chest 37.9 -> 14.0 cm, face -25.4 -> -6 deg |
+| `Strafe_Left`, `Strafe_Right` | trunk 22.7 -> 12.3 / 22.5 -> 12.1 deg along the clip's own lean; the head upright and looking ahead (its roll and yaw as before), face -18.5 -> -6 deg |
+| `Jog_Bwd`, `Jog_Bwd_Left`, `Jog_Bwd_Right` | trunk 15.5 -> 10.7 deg (the diagonals 15.0 -> 10.2 / 10.3), face -10 -> -6 deg |
+| `Jump_Start`, `Jump_Air`, `Jump_Land` | the face lifted (-30 / -37 / -41 -> -8 / -8 / -15 deg), the trunk a little upright |
+| `Talk_Upper` | trunk and neck as the new Idle's (5.2 -> 4.0, 14.0 -> 8.0 deg), so the layer sits on it |
+| `Crouch_Idle`, `Crouch_Fwd`, `Crouch_Run` | **version 1's clips, byte for byte** (the engineer: the old crouch was better) |
+
+**Sockets:** the points in their bones' frames are version 1's but for `Hand`, 0.3 mm off (it is measured on the
+Idle's first frame; the table below). Where they stand at the Idle changed with the new stance (`alien-package
+--check`, in the model's space): Carry 9.7 cm (centred: the hips no longer stand off to one side), Hand 11.1 cm (10.8
+cm of it in depth: the symmetric arms hang differently), Belt 4.4 cm. The game fits them as before.
+
+**Transitions.** The game's 0.15 s crossfade (`CharacterRig.XFADE_S`) covers the switches between the new upright
+clips and the old crouch: measured per bone over every frame pair, the fade is continuous, never overshoots, and the
+head's world turn at a switch is smaller than in today's pairing. One pair is faster than today's: Walk ->
+Crouch_Fwd moves the head forward at up to 3.8 m/s against 3.2 today (the new walk holds the head over the chest, the
+old crouch 29 cm ahead of it). If it reads as a dive in the game, the smallest fix is game-side: a 0.2 s fade into
+and out of the crouch slots (about 2.8 m/s); the clips stay.
+
+`package.json` carries `version` 2, `version_notes` and `clip_notes`; a rebuild with `alien-package` rewrites this file
+and `package.json` without them (the section and the keys are written by hand).
+
 Rest height 1.938 m to the crest, feet at 0.000 m, eyes at 1.702 m, the `Head`
 joint at 1.508 m, `Hips` at 0.870 m. Not scaled: art #196 sized body A to its 1.95 m cap.
 slice_m1 was scaled so its eyes are at 1.60 m (the game's camera); here the eyes are 10 cm higher and the crest
@@ -27,7 +68,7 @@ ragdoll are in the bones' frames and scale with it).
 
 | From (this folder) | To (prime-game) | Bytes |
 |---|---|---|
-| `export/alien_chameleon.glb` | `assets/characters/alien_chameleon/alien_chameleon.glb` | 9,375,908 |
+| `export/alien_chameleon.glb` | `assets/characters/alien_chameleon/alien_chameleon.glb` | 9,523,980 |
 | `export/alien_chameleon.ragdoll.json` | `assets/characters/alien_chameleon/alien_chameleon.ragdoll.json` | 10,547 |
 | `export/look/alien_chameleon_look.json` | `assets/characters/alien_chameleon/look/alien_chameleon_look.json` | 479 |
 | `export/look/alien_chameleon_mask.png` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png` | 508,668 |
@@ -65,7 +106,7 @@ review page's shots). Without a pick the skin is the build's own teal.
 
 ## Sizes
 
-- GLB 9.38 MB: one mesh of 2 surfaces on one skeleton of 59 bones, 6 embedded images (2048 px at most);
+- GLB 9.52 MB: one mesh of 2 surfaces on one skeleton of 59 bones, 6 embedded images (2048 px at most);
 - in place: no root motion; the game moves the body (play a move clip at speed / its `speed_m_s`).
 
 ## The game's bones on this skeleton
@@ -92,7 +133,7 @@ stands in the curled fingers, not in a closed fist):
 
 | Socket | Bone | Point | Fitted carrying | How |
 |---|---|---|---|---|
-| `Hand` | `RightHand` | `Vector3(-0.0262, 0.1645, 0.0123)` | false | the middle finger's curl centre at the Idle's first frame (the alien has no grip pose) |
+| `Hand` | `RightHand` | `Vector3(-0.0259, 0.1645, 0.0124)` | false | the middle finger's curl centre at the Idle's first frame (the alien has no grip pose) |
 | `Belt` | `Hips` | `Vector3(0.1810, 0.0455, -0.0533)` | false | +5.3 cm off the trunk's left side, -5.8 cm against its middle in depth |
 | `Carry` | `UpperChest` | `Vector3(0.0147, -0.3519, 0.4038)` | true | +40.8 cm in front of the trunk's front |
 
@@ -133,7 +174,7 @@ The speeds are measured on the GLB (the median speed of a foot's ball while it s
 assumes 4.5 m/s for the jog, back and strafes, 7.0 for the sprint and 0.75 for the crouch: with these clips the
 strafes and the back jog would slide unless the game divides by their own speeds.
 
-Dropped from the source GLB: 19 review variants (`Crouch_Fwd__p2_Loop`, `Crouch_Fwd__ual_Loop`, `Crouch_Run__p2_Loop`, `Crouch_Run__s4b_Loop`, `Jog_Bwd__p2_Loop`, `Jog_Bwd__p3_Loop`, `Jog_Bwd__s4b_Loop`, `Jog_Bwd_Left__p2_Loop`, `Jog_Bwd_Left__p3_Loop`, `Jog_Fwd__arm100_f21_Loop`, `Jog_Fwd__arm100_f22_Loop`, `Jog_Fwd__arm60_f21_Loop`, `Jog_Fwd__arm60_f22_Loop`, `Jog_Fwd__arm75_f21_Loop`, `Jog_Fwd__arm75_f22_Loop`, `Jog_Fwd_Left__p2_Loop`, `Strafe_Left__p2_Loop`, `Strafe_Left__s4b_Loop`, `Strafe_Left__w03_Loop`).
+Dropped from the source GLB: no review variants (it held none).
 
 ## Ragdoll (art #115)
 
