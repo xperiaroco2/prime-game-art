@@ -27,8 +27,8 @@ ragdoll are in the bones' frames and scale with it).
 
 | From (this folder) | To (prime-game) | Bytes |
 |---|---|---|
-| `export/alien_axolotl.glb` | `assets/characters/alien_axolotl/alien_axolotl.glb` | 13,172,896 |
-| `export/alien_axolotl.ragdoll.json` | `assets/characters/alien_axolotl/alien_axolotl.ragdoll.json` | 10,605 |
+| `export/alien_axolotl.glb` | `assets/characters/alien_axolotl/alien_axolotl.glb` | 13,172,828 |
+| `export/alien_axolotl.ragdoll.json` | `assets/characters/alien_axolotl/alien_axolotl.ragdoll.json` | 10,604 |
 | `export/look/alien_axolotl_accent.png` | `assets/characters/alien_axolotl/look/alien_axolotl_accent.png` | 1,467,652 |
 | `export/look/alien_axolotl_accent.png.import` | `assets/characters/alien_axolotl/look/alien_axolotl_accent.png.import` | 254 |
 | `export/look/alien_axolotl_gill.png` | `assets/characters/alien_axolotl/look/alien_axolotl_gill.png` | 775,519 |
