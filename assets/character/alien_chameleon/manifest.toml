@@ -28,6 +28,10 @@ file = "posture-m8/alien_chameleon.glb"
 sha256 = "772b9bc1c8429239776ef40bd99b033d8a080093e1ac7ef47c40bf61c7f86053"
 
 [[raw]]
+file = "posture-m8/alien_chameleon_old.glb"
+sha256 = "e8a5c3bdf766dd2ddc0d33f4042025b7a8ba59b3a50286fe9818bf05d26ef55d"
+
+[[raw]]
 file = "recovered/artifact-Ff1dvJw6uG541Z6qvTnNcT/glb/chameleon.glb"
 sha256 = "acb781d12e2988c3da9476d9e535503079850b10657487bc5caa53880ff9ab12"
 
