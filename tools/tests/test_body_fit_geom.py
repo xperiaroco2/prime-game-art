@@ -583,6 +583,24 @@ class AnkleKeepTest(unittest.TestCase):
         self.assertIn("leg_crease", s["B"])
 
 
+class WristKeepTest(unittest.TestCase):
+    """art#415: the arm map leaves the hand and the forearm's last `top` mm alone, eased in over `span` mm."""
+
+    def test_ramp(self):
+        fr = {"wrist_u": 620.0, "wrist_keep": {"top": 10.0, "span": 40.0}}
+        self.assertEqual(F.wrist_keep(560.0, fr), 0.0)
+        self.assertAlmostEqual(F.wrist_keep(590.0, fr), 0.5)
+        self.assertEqual(F.wrist_keep(610.0, fr), 1.0)
+        self.assertEqual(F.wrist_keep(660.0, fr), 1.0)
+        self.assertIsNone(F.wrist_keep(640.0, {"wrist_u": 620.0}))  # no rule: the old ease past the wrist
+
+    def test_settings(self):
+        s = tomllib.loads((RUN.DIMS / "fit.toml").read_text(encoding="utf-8"))
+        for body in ("A", "B"):
+            self.assertEqual(s[body]["wrist_keep"], {"top": 10.0, "span": 80.0}, body)
+            self.assertEqual(s[body]["relax"]["hand_min"], 0.5, body)
+
+
 class CreaseRelaxTest(unittest.TestCase):
     """Body B step 4: a fold relaxed along the normal only, the flat part and the outside untouched."""
 

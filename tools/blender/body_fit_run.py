@@ -258,7 +258,7 @@ def run_fit(name: str, verts_mm: list, weights: list, edges: list, bones: dict, 
     wa = [F.arm_share(w) for w in weights]
     table["fit"] = {"keep_front": s.get("keep_front", []), "neck_base": s.get("neck_base"),
                     "arm_follow": s.get("arm_follow", False), "girdle": s.get("girdle"),
-                    "ankle_keep": s.get("ankle_keep"),
+                    "ankle_keep": s.get("ankle_keep"), "wrist_keep": s.get("wrist_keep"),
                     "arm_low": min(p[2] for p, a in zip(verts_mm, wa) if a >= 0.5)}
     fr = F.frame_of(table, bones, 0.0)
     au = F.armpit_u(verts_mm, edges, weights, fr["armpit"] - 5.0)
@@ -275,7 +275,10 @@ def run_fit(name: str, verts_mm: list, weights: list, edges: list, bones: dict, 
     if rl and base is not None:  # D3f: the moves diffused over the mesh (the regions' hard edges); the ring, hands
         # and feet keep theirs. The diffusion also blurs the fit's sizes, so `refits` rounds of one station pass (its
         # small corrections) and a shorter diffusion (`rounds_after`) follow.
-        fixed = set(ring) | {i for i, w in enumerate(weights) if F.hand_share(w) > 0 or F.foot_share(w) > 0.5}
+        # art#415: `hand_min` (0 before): the wrist band under it relaxes with the forearm (wrist_keep's ease drew a
+        # step in the outline there while every vertex with any hand weight kept its move)
+        hm = rl.get("hand_min", 0.0)
+        fixed = set(ring) | {i for i, w in enumerate(weights) if F.hand_share(w) > hm or F.foot_share(w) > 0.5}
         v = F.relax_moves(base, v, edges, fixed, rl["rounds"], rl.get("lam", 0.5))
         for _ in range(rl.get("refits", 0)):
             v, rep = F.fit(v, weights, edges, table, bones, au, ring, chest)

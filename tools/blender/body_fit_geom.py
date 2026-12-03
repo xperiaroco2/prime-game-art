@@ -199,6 +199,7 @@ def frame_of(table: dict, bones: dict, armpit_u: float) -> dict:
             "keep_front": table.get("fit", {}).get("keep_front", []), "shoulder_top": sh_top, "neck_base": nb,
             "arm_follow": bool(table.get("fit", {}).get("arm_follow", False)),
             "ankle_keep": table.get("fit", {}).get("ankle_keep"),
+            "wrist_keep": table.get("fit", {}).get("wrist_keep"),
             "girdle": table.get("fit", {}).get("girdle")}
 
 
@@ -398,6 +399,18 @@ def ankle_keep(z: float, frame: dict) -> float:
     return 1.0 - ramp((z - (frame["ankle"] + ak["top"])) / ak["span"])
 
 
+def wrist_keep(ax: float, frame: dict) -> float:
+    """The share of the arm's own shape kept at |x| = ax (mm, the T rest) by the wrist rule (`fit.toml`'s
+    `wrist_keep`, art#415): 0 up to `top` + `span` mm short of the wrist joint, easing to 1 at `top` mm short of it
+    and over the whole hand; None without the rule (the old ease: the section scale fading out over the 40 mm past
+    the wrist, which scaled the thumb's root and the palm's heel about the forearm's last section while the rest of
+    the hand kept its shape: fins at the wrist, up to 16 mm off their neighbours on her B)."""
+    wk = frame.get("wrist_keep")
+    if not wk:
+        return None
+    return ramp((ax - (frame["wrist_u"] - wk["top"] - wk["span"])) / wk["span"])
+
+
 def fit(verts: list, weights: list, edges: list, table: dict, bones: dict, armpit_u: float, ring_idx: list,
         chest: dict | None = None) -> tuple[list, dict]:
     """One pass of the station fit (mm in, mm out); the report holds the maps' ranges."""
@@ -453,7 +466,8 @@ def fit(verts: list, weights: list, edges: list, table: dict, bones: dict, armpi
         # an arm
         if a > 0:
             k = r["ak"](ax)
-            k = 1.0 + (k - 1.0) * ramp((ax - (fr["armpit_u"] + ARM_ROOT[0])) / (ARM_ROOT[1] - ARM_ROOT[0]))                 * (1.0 - ramp((ax - fr["wrist_u"]) / 40.0))
+            wk = wrist_keep(ax, fr)
+            k = 1.0 + (k - 1.0) * ramp((ax - (fr["armpit_u"] + ARM_ROOT[0])) / (ARM_ROOT[1] - ARM_ROOT[0]))                 * (1.0 - (ramp((ax - fr["wrist_u"]) / 40.0) if wk is None else wk))
             yc, zcen = r["ayc"](ax), r["azc"](ax)
             amx, amy, amz = x, yc + (y - yc) * k + ady, zcen + (z - zcen) * k
             bx, by, bz = (1 - a) * bx + a * amx, (1 - a) * by + a * amy, (1 - a) * bz + a * amz
