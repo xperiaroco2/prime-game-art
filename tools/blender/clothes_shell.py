@@ -1214,6 +1214,15 @@ def band_v(side: float, width: float, v_lo: float, v_hi: float) -> float:
     return v_lo + (v_hi - v_lo) * t
 
 
+def navy_start(d: float, period: float, duty: float) -> float:
+    """art #199 r12 X: the first navy row's start at or after d (m from the stripes' edge; stripe_cover's phase: each
+    period white for period * (1 - duty), then navy)."""
+    white = period * (1 - duty)
+    k = math.floor((d - white) / period)
+    s = k * period + white
+    return s if s >= d - 1e-9 else s + period
+
+
 def rib_shade(col: int, period_px: float, amp: float) -> float:
     """art #199 r12 X: the knit rib's shade at an image column: 1 on a rib's crest, 1 - amp in its groove."""
     if period_px <= 0 or amp <= 0:

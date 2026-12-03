@@ -425,6 +425,14 @@ class EdgePeel(unittest.TestCase):
         self.assertLess(H.COLLAR_V[1] + 0.008, 0.06)
         self.assertGreater(H.CUFF_V[0] - 0.008, 0.01 + 0.5 * 1.29)
 
+    def test_navy_start(self):
+        # period 22 mm, 45.5 % navy: white 12 mm, then navy; the next navy start at or after d
+        self.assertAlmostEqual(H.navy_start(0.0, 0.022, 0.455), 0.01199, places=4)
+        self.assertAlmostEqual(H.navy_start(0.0119, 0.022, 0.455), 0.01199, places=4)
+        self.assertAlmostEqual(H.navy_start(0.0125, 0.022, 0.455), 0.03399, places=4)
+        self.assertGreater(H.stripe_cover(H.navy_start(0.02, 0.022, 0.455) + 1e-4,
+                                          H.navy_start(0.02, 0.022, 0.455) + 2e-4, 0.022, 0.455), 0.99)
+
     def test_rib_shade(self):
         self.assertAlmostEqual(H.rib_shade(0, 4, 0.08), 1.0)
         self.assertAlmostEqual(H.rib_shade(2, 4, 0.08), 0.92)
