@@ -21,6 +21,11 @@
 # the Hips per clip, the strides and the planted toes' slip unchanged. The jumps' start and air and the Talk layer are
 # left as they are.
 
+# The Walk's thumbs (art#415, part-check): with her fingers baked onto his finger bones (body_b_axolotl.py build
+# --fingers bake), his Walk laid her thumb's tip into her index (5.17 mm inside it against his 2.99). A variant grid of
+# the thumbs' turn from their rest (thumb_curl): 0.7 on every clip 6.37 mm, 0.85 7.87; on the Walk alone 1.1 3.3 mm,
+# 1.2 0.62 mm (taken): her thumb then tucks under the index as his does.
+
 [defaults]
 head_keep = 0.7
 
@@ -37,6 +42,7 @@ neck_back_deg = 5.8
 face_pitch_deg = -11.1
 
 [clips.Walk_Loop]
+thumb_curl = 1.2
 neck_back_deg = 5.9
 face_pitch_deg = -6.0
 toes_floor_cm = 2.97

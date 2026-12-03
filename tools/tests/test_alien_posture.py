@@ -47,6 +47,37 @@ class Maths(unittest.TestCase):
         self.assertEqual(A.mirror_name("RightEye"), "LeftEye")
         self.assertEqual(A.mirror_name("Neck"), "Neck")
 
+    def test_symmetric_keeps_off_centre_bones_without_a_twin(self):
+        """art#415: the axolotl's gills (GillL1.., no Left/Right twin, off the centre line) were averaged with their
+        own mirror image, which pulled them onto the centre line: they keep their keys; a centre bone and a
+        Left/Right pair are still made symmetric."""
+        q = A.q_norm((0.1, 0.2, 0.05, 0.97))
+        frame = {"GillL1": [(0.06, 0.02, 0.01), q], "Neck": [(0.003, 0.1, 0.0), q],
+                 "LeftHand": [(0.02, 0.2, 0.0), q], "RightHand": [(-0.04, 0.2, 0.0), q]}
+        rest = {"GillL1": [(0.06, 0.02, 0.01), (0, 0, 0, 1)], "Neck": [(0.0, 0.1, 0.0), (0, 0, 0, 1)],
+                "LeftHand": [(0.03, 0.2, 0.0), (0, 0, 0, 1)], "RightHand": [(-0.03, 0.2, 0.0), (0, 0, 0, 1)]}
+        out = A.symmetric(frame, rest)
+        self.assertEqual(out["GillL1"], [(0.06, 0.02, 0.01), q])
+        self.assertAlmostEqual(out["Neck"][0][0], 0.0, places=12)
+        self.assertTrue(close(out["LeftHand"][0], (0.03, 0.2, 0.0), 1e-12))
+        self.assertTrue(close(A.mirror_local(*out["RightHand"])[0], out["LeftHand"][0], 1e-12))
+        self.assertAlmostEqual(A.symmetric(frame)["GillL1"][0][0], 0.0, places=12)  # without the rest: the old rule
+
+    def test_thumb_curl_scales_only_the_thumbs_turn_from_rest(self):
+        """art#415: body B's thumbs keep share k of their keyed turn from the rest; other bones and the moves stay."""
+
+        class Rig:
+            rest = {"LeftThumbProximal": [(0.0, 0.03, 0.0), (0.0, 0.0, 0.0, 1.0)]}
+
+        q = A.q_axis((0.0, 0.0, 1.0), 40.0)
+        frame = {"LeftThumbProximal": [(0.0, 0.03, 0.001), q], "LeftIndexProximal": [(0.0, 0.05, 0.0), q]}
+        out = A.thumb_curl(Rig, frame, 0.75)
+        self.assertAlmostEqual(A.q_angle(out["LeftThumbProximal"][1], (0.0, 0.0, 0.0, 1.0)), 30.0, delta=0.3)
+        self.assertEqual(out["LeftThumbProximal"][0], (0.0, 0.03, 0.001))
+        self.assertEqual(out["LeftIndexProximal"], [(0.0, 0.05, 0.0), q])
+        self.assertTrue(close(A.thumb_curl(Rig, frame, 1.0)["LeftThumbProximal"][1], q, 1e-12))
+        self.assertTrue("thumb_curl" in A.KEYS)
+
     def test_two_bone_reaches_and_keeps_the_plane(self):
         hip, knee = (0.0, 1.0, 0.0), (0.0, 0.55, 0.05)
         target = (0.05, 0.15, 0.1)

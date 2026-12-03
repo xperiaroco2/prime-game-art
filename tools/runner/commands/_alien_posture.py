@@ -46,7 +46,7 @@ from . import _alien_package as P, _ragdoll as R
 
 TRUNK_SHARE = {"Spine": 0.4, "Chest": 0.3, "UpperChest": 0.3}
 KEYS = {"symmetric", "trunk_back_deg", "neck_back_deg", "head_keep", "head_over_chest_cm", "face_pitch_deg",
-        "stance_half_cm", "toe_out_deg", "sway_cm", "toes_floor_cm"}
+        "stance_half_cm", "toe_out_deg", "sway_cm", "toes_floor_cm", "thumb_curl"}
 LEAN_MIN_M = 0.03  # a trunk leaning less than this (Hips to Neck, horizontal) turns about the Hips' side axis
 REACH = 0.9995  # a leg is stretched to at most this share of its length
 
@@ -140,11 +140,21 @@ def mirror_local(t: Vec, q: Quat) -> tuple[Vec, Quat]:
     return (-t[0], t[1], t[2]), (q[0], -q[1], -q[2], q[3])
 
 
-def symmetric(frame: dict[str, list]) -> dict[str, list]:
-    """One frame averaged with its mirror image: an exactly symmetric pose."""
+CENTRE_M = 1e-4  # a bone with no Left/Right twin is on the centre line when its rest's local x is within this
+
+
+def symmetric(frame: dict[str, list], rest: dict[str, list] | None = None) -> dict[str, list]:
+    """One frame averaged with its mirror image: an exactly symmetric pose. A bone with no Left/Right twin is its own
+    mirror only when it sits on the centre line (its rest's local x within CENTRE_M): an off-centre bone without a
+    twin by name (the axolotl's GillL1-3/GillR1-3) keeps its keys, since averaging it with its own image would pull it
+    onto the centre line (art#415: her gills folded together over the head in Idle)."""
     out = {}
     for name, (t, q) in frame.items():
-        mt, mq = mirror_local(*frame[mirror_name(name)])
+        twin = mirror_name(name)
+        if twin == name and rest is not None and abs(rest[name][0][0]) > CENTRE_M:
+            out[name] = [tuple(t), tuple(q)]
+            continue
+        mt, mq = mirror_local(*frame[twin])
         out[name] = [scale(add(t, mt), 0.5), q_mean([q, mq])]
     return out
 
@@ -548,11 +558,26 @@ def settings(path: Path) -> dict[str, dict[str, Any]]:
     return out
 
 
+def thumb_curl(rig: Rig, frame: dict[str, list], k: float) -> dict[str, list]:
+    """The frame with every thumb bone's local turn brought to share k of its turn from the rest (k 1: as keyed, 0:
+    the rest): body B's thicker thumb closed onto her index in his Walk (part-check, art#415)."""
+    out = {n: list(v) for n, v in frame.items()}
+    for n, (t, q) in frame.items():
+        if "Thumb" not in n:
+            continue
+        r = rig.rest[n][1]
+        sign = 1.0 if dot(q, r) >= 0.0 else -1.0
+        out[n] = [tuple(t), q_norm(tuple(a * (1.0 - k) + sign * b * k for a, b in zip(r, q)))]
+    return out
+
+
 def edit_clip(rig: Rig, body: Body, frames: list[dict], s: dict[str, Any]) -> list[dict]:
     out = [{n: list(v) for n, v in f.items()} for f in frames]
+    if "thumb_curl" in s:
+        out = [thumb_curl(rig, f, s["thumb_curl"]) for f in out]
     if s.get("symmetric"):
         ankle_y = sum(min(w["LeftFoot"][0][1], w["RightFoot"][0][1]) for w in map(rig.fk, frames)) / len(frames)
-        out = [symmetric(f) for f in out]
+        out = [symmetric(f, rig.rest) for f in out]
         out = stance(rig, body, out, s.get("stance_half_cm", 11.0) / 100.0, s.get("toe_out_deg", 6.0),
                      s.get("sway_cm", 0.0) / 100.0, ankle_y)
     trunk = s.get("trunk_back_deg", 0.0)
