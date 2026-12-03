@@ -25,8 +25,8 @@ generated_at = 2026-10-28
 url = "https://claude.ai/artifact/Ff1dvJw6uG541Z6qvTnNcT"
 
 [[raw]]
-file = "body-b-m8/p3/axolotl_b.glb"
-sha256 = "fcd35b0e2712e8bb0798b02378709316671d3cfc8769296767ac4b6f140599dd"
+file = "body-b-m8/p5/axolotl_b.glb"
+sha256 = "d844cbaeccc326031e1c422dff464800bc46d1fae931a2f110a93f0e73001ee9"
 
 [[raw]]
 file = "body-b-m8/b3/axolotl_b.glb"
