@@ -12,7 +12,14 @@
 # measured by alien-posture --measure on both), the face's aim his (face_pitch_deg).
 # The Idle: made symmetric again (that cancels the sway the leg fit carried), the ankles 13.0 cm either side of the
 # middle (her hip joints at +-11.3 cm, his rule: 1.7 cm out), the feet 7 degrees out, the sway his 2.5 cm times her
-# leg ratio (0.828): 2.1 cm. The crouches are left out, so their keys stay the leg fit's (his stay his own too).
+# leg ratio (0.828): 2.1 cm. The crouches only get their floor (below), so their poses stay the leg fit's.
+
+# The floor (step 3): the leg fit left her lowest toe 4.0-4.7 cm high in the runs and crouches against 2.2 cm in her
+# Idle (she floated about 2 cm). toes_floor_cm per clip = her Idle's 2.16 + (his clip's lowest toe - his Idle's 2.60)
+# x her leg ratio 0.828, measured by `alien-posture --contact` on both (his: Walk 3.58, Jog_Fwd and Strafe 2.56,
+# Jog_Bwd 2.26, Sprint 2.95, Crouch_Fwd 3.35, Crouch_Run 3.34, Crouch_Idle 3.06, Jump_Land 2.83): one constant drop of
+# the Hips per clip, the strides and the planted toes' slip unchanged. The jumps' start and air and the Talk layer are
+# left as they are.
 
 [defaults]
 head_keep = 0.7
@@ -32,42 +39,52 @@ face_pitch_deg = -11.1
 [clips.Walk_Loop]
 neck_back_deg = 5.9
 face_pitch_deg = -6.0
+toes_floor_cm = 2.97
 
 [clips.Jog_Fwd_Loop]
 neck_back_deg = 5.8
 face_pitch_deg = -6.0
+toes_floor_cm = 2.13
 
 [clips.Jog_Fwd_Left_Loop]
 neck_back_deg = 5.4
 face_pitch_deg = -6.0
+toes_floor_cm = 2.13
 
 [clips.Jog_Fwd_Right_Loop]
 neck_back_deg = 5.3
 face_pitch_deg = -6.0
+toes_floor_cm = 2.13
 
 [clips.Jog_Bwd_Loop]
 neck_back_deg = 5.9
 face_pitch_deg = -6.0
+toes_floor_cm = 1.88
 
 [clips.Jog_Bwd_Left_Loop]
 neck_back_deg = 5.4
 face_pitch_deg = -6.0
+toes_floor_cm = 1.88
 
 [clips.Jog_Bwd_Right_Loop]
 neck_back_deg = 5.4
 face_pitch_deg = -6.0
+toes_floor_cm = 1.88
 
 [clips.Strafe_Left_Loop]
 neck_back_deg = 4.5
 face_pitch_deg = -6.0
+toes_floor_cm = 2.13
 
 [clips.Strafe_Right_Loop]
 neck_back_deg = 4.4
 face_pitch_deg = -6.0
+toes_floor_cm = 2.13
 
 [clips.Sprint_Fwd_Loop]
 neck_back_deg = 5.7
 face_pitch_deg = -6.0
+toes_floor_cm = 2.45
 
 [clips.Jump_Start]
 neck_back_deg = 5.9
@@ -80,3 +97,13 @@ face_pitch_deg = -8.0
 [clips.Jump_Land]
 neck_back_deg = 5.9
 face_pitch_deg = -15.0
+toes_floor_cm = 2.35
+
+[clips.Crouch_Fwd_Loop]
+toes_floor_cm = 2.78
+
+[clips.Crouch_Run_Loop]
+toes_floor_cm = 2.77
+
+[clips.Crouch_Idle_Loop]
+toes_floor_cm = 2.54
