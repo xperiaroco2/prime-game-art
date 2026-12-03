@@ -27,8 +27,8 @@ ragdoll are in the bones' frames and scale with it).
 
 | From (this folder) | To (prime-game) | Bytes |
 |---|---|---|
-| `export/alien_axolotl.glb` | `assets/characters/alien_axolotl/alien_axolotl.glb` | 13,176,308 |
-| `export/alien_axolotl.ragdoll.json` | `assets/characters/alien_axolotl/alien_axolotl.ragdoll.json` | 10,597 |
+| `export/alien_axolotl.glb` | `assets/characters/alien_axolotl/alien_axolotl.glb` | 13,172,896 |
+| `export/alien_axolotl.ragdoll.json` | `assets/characters/alien_axolotl/alien_axolotl.ragdoll.json` | 10,602 |
 | `export/look/alien_axolotl_accent.png` | `assets/characters/alien_axolotl/look/alien_axolotl_accent.png` | 1,467,652 |
 | `export/look/alien_axolotl_accent.png.import` | `assets/characters/alien_axolotl/look/alien_axolotl_accent.png.import` | 254 |
 | `export/look/alien_axolotl_gill.png` | `assets/characters/alien_axolotl/look/alien_axolotl_gill.png` | 775,519 |
@@ -69,7 +69,7 @@ review page's shots). Without a pick the skin is the build's own teal.
 
 ## Sizes
 
-- GLB 13.18 MB: one mesh of 2 surfaces on one skeleton of 59 bones, 6 embedded images (2048 px at most);
+- GLB 13.17 MB: one mesh of 2 surfaces on one skeleton of 59 bones, 6 embedded images (2048 px at most);
 - in place: no root motion; the game moves the body (play a move clip at speed / its `speed_m_s`).
 
 ## The game's bones on this skeleton
@@ -96,7 +96,7 @@ stands in the curled fingers, not in a closed fist):
 
 | Socket | Bone | Point | Fitted carrying | How |
 |---|---|---|---|---|
-| `Hand` | `RightHand` | `Vector3(-0.0138, 0.1238, 0.0065)` | false | the middle finger's curl centre at the Idle's first frame (the alien has no grip pose) |
+| `Hand` | `RightHand` | `Vector3(-0.0193, 0.1180, 0.0083)` | false | the middle finger's curl centre at the Idle's first frame (the alien has no grip pose) |
 | `Belt` | `Hips` | `Vector3(0.2230, 0.0358, -0.0491)` | false | +5.3 cm off the trunk's left side, -5.8 cm against its middle in depth |
 | `Carry` | `UpperChest` | `Vector3(0.0147, -0.3279, 0.4327)` | true | +40.8 cm in front of the trunk's front |
 
