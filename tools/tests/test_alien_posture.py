@@ -19,6 +19,8 @@ from runner.commands import _alien_posture as A, alien_posture as C  # noqa: E40
 
 GLB = common.ROOT / "assets" / "character" / "alien_chameleon" / "export" / "alien_chameleon.glb"
 HAVE_GLB = GLB.is_file() and GLB.stat().st_size > 100_000  # not a Git LFS pointer
+GLB_B = common.ROOT / "assets" / "character" / "alien_axolotl" / "export" / "alien_axolotl.glb"
+HAVE_GLB_B = GLB_B.is_file() and GLB_B.stat().st_size > 100_000
 SRC = common.raw_dir() / C.SOURCE  # the package's GLB before the edit (version 1, sha256 e8a5c3bd...)
 HAVE_SRC = SRC.is_file()
 CROUCH = ("Crouch_Fwd_Loop", "Crouch_Idle_Loop", "Crouch_Run_Loop")
@@ -226,6 +228,43 @@ class Guards(unittest.TestCase):
     def test_the_package_has_no_moving_step_channel(self):
         # art #423: the edit wrote its channels STEP, so the chest, neck and head jumped at every 24 fps key in play
         self.assertEqual(moving_steps(*A.R.read_glb(GLB)), [])
+
+    @unittest.skipUnless(HAVE_GLB_B, "body B's package GLB (Git LFS) is missing")
+    def test_body_b_package_has_no_moving_step_channel(self):
+        # art #423 carried: her leg fit took the chameleon's STEP trunk channels into her clips (Spine, Chest and
+        # UpperChest in every motion clip, the Idle's arms), and her own edit wrote its channels STEP
+        self.assertEqual(moving_steps(*A.R.read_glb(GLB_B)), [])
+
+    @unittest.skipUnless(HAVE_GLB, "the package GLB (Git LFS) is missing")
+    def test_relinear_turns_only_moving_step_channels_on_the_full_times(self):
+        g, b = A.R.read_glb(GLB)
+        rig = A.Rig(g)
+        anim = next(a for a in g["animations"] if a["name"] == "Jog_Fwd_Loop")
+        times, _ = A.decode(g, b, anim, rig)
+        moving = static = None
+        for ch in anim["channels"]:
+            s = anim["samplers"][ch["sampler"]]
+            vals = A.R.accessor(g, b, s["output"])
+            n = len(A.R.accessor(g, b, s["input"]))
+            name = g["nodes"][ch["target"]["node"]]["name"]
+            if name not in rig.index or sum(1 for c in anim["channels"] if c["sampler"] == ch["sampler"]) > 1:
+                continue
+            still = max(abs(x - y) for v in vals for x, y in zip(v, vals[0])) <= 1e-4
+            if moving is None and not still and n == len(times):
+                moving = ch
+            if static is None and still:
+                static = ch
+        self.assertIsNotNone(moving)
+        self.assertIsNotNone(static)
+        for ch in (moving, static):
+            anim["samplers"][ch["sampler"]]["interpolation"] = "STEP"
+        done = A.relinear(g, b, anim, rig, times)
+        name = g["nodes"][moving["target"]["node"]]["name"]
+        self.assertEqual(done, [f"{name}.{moving['target']['path']}"])
+        self.assertEqual(anim["samplers"][moving["sampler"]]["interpolation"], "LINEAR")
+        self.assertEqual(anim["samplers"][static["sampler"]]["interpolation"], "STEP")
+        anim["samplers"][moving["sampler"]]["interpolation"] = "STEP"
+        self.assertEqual(A.relinear(g, b, anim, rig, times[:-1]), [])  # keyed on other times: left alone
 
     @unittest.skipUnless(HAVE_GLB and HAVE_SRC, "the package GLB (Git LFS) or the pre-edit raw GLB is missing")
     def test_the_package_crouch_clips_are_the_pre_edit_ones(self):

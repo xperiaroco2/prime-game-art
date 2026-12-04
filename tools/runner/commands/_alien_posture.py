@@ -266,6 +266,29 @@ def encode(gltf: dict[str, Any], blob: bytearray, anim: dict[str, Any], rig: Rig
     return changed
 
 
+def relinear(gltf: dict[str, Any], blob: bytes, anim: dict[str, Any], rig: Rig, times: list[float]) -> list[str]:
+    """Writes LINEAR every moving STEP channel keyed on the clip's full key times (art #423): this tool wrote its edited
+    channels STEP before, and body B's leg fit carried the chameleon's so into her clips (her Spine, Chest and
+    UpperChest in every motion clip, the Idle's arms), so in the game they held each 24 fps key and jumped. A STEP
+    channel that holds still, or is keyed on fewer times (a held pose), stays. The keys are untouched. Returns the
+    channels as `bone.path`."""
+    out = []
+    for ch in anim["channels"]:
+        name = gltf["nodes"][ch["target"]["node"]]["name"]
+        s = anim["samplers"][ch["sampler"]]
+        if name not in rig.index or s.get("interpolation", "LINEAR") != "STEP":
+            continue
+        ts = [v[0] for v in R.accessor(gltf, blob, s["input"])]
+        vals = R.accessor(gltf, blob, s["output"])
+        if len(ts) != len(times) or any(abs(a - b) > 1e-6 for a, b in zip(ts, times)):
+            continue
+        if all(max(abs(x - y) for x, y in zip(v, vals[0])) <= 1e-4 for v in vals):  # the exporter's float noise
+            continue
+        s["interpolation"] = "LINEAR"
+        out.append(f"{name}.{ch['target']['path']}")
+    return out
+
+
 # ---- the body's axes ------------------------------------------------------------------------------------------------
 
 UP: Vec = (0.0, 1.0, 0.0)
@@ -716,6 +739,7 @@ def run(src: Path, dst: Path, settings_path: Path) -> dict[str, Any]:
             row["after"] = measure(rig, body, new)
             row["legs_moved_mm"] = lower_body_change_mm(rig, frames, new)
             row["changed"] = len(encode(gltf, out, anim, rig, times, frames, new))
+        row["relinear"] = len(relinear(gltf, bytes(out), anim, rig, times))
         report["clips"][name] = row
     g, b, _ = P.clean(gltf, bytes(out))
     dst.parent.mkdir(parents=True, exist_ok=True)
