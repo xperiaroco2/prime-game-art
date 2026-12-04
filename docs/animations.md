@@ -1925,7 +1925,7 @@ to 2 (both legs alike, the clip's own), and its landing key 7 turns 118 degrees,
 run warns of it). Only `Sprint_Fwd`'s left leg rotations changed from version 3. Body B's sprint takes this only when her
 route reruns on version 4.
 
-### The H1 grips on the package (M8, art #419)
+### The H1 grips on the package (M8, art #419, #422)
 
 The M8 visual review found `Talk_Upper`'s fingers crooked, hooked and partly fused, the hands touching each other and
 the upper body turned 13-18 degrees to the right. The chameleon package's GLB was recovered from a review page made
@@ -1938,8 +1938,10 @@ own baked keys:
     tools/run.py alien-grips [<glb>] [--settings tools/blender/anim_sets/alien_grips.toml] [--out DIR] [--measure]
 
 (`tools/runner/commands/_alien_grips.py`, `alien_grips.py`; tests `tools/tests/test_alien_grips.py`). The input
-defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-419/` (the GLB, `grips.json`,
-`grips.md`; never onto the input). Per listed clip (`alien_grips.toml`, `[defaults]` under every `[clips.<name>]`):
+defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-422r2/` (the GLB,
+`grips.json`, `grips.md`; never onto the input; art #419's Talk-only run is in `<raw>/grips-419/`, art #422's first,
+uncapped one in `<raw>/grips-422/`). Per listed clip
+(`alien_grips.toml`, `[defaults]` under every `[clips.<name>]`):
 - **the grips:** every finger bone of both hands (the five chains, the thumb's too) from the clip's H1 plan,
   `alien_hands_math.clip_plan` on `alien_hands.toml` (Talk: the default `relaxed`), keyed grips turned between their
   keys (slerp by key; H1 in Blender eased them on BEZIER curves). The rig's finger bones are Blender's (Y along the
@@ -1954,6 +1956,14 @@ defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<r
   0.5 degrees) that opens it, eased over `abduct_reach` keys (a running maximum, then a mean); a key that needs more
   than `abduct_max_deg` stops the run. About the body's forward (up and out) took 20 degrees where the forearms point
   forward.
+- **`thighs_clear`** (art #422): each hand's finger vertices (the skinned mesh, finger weights at least half) checked
+  against the nearest vertex of its own thigh (`UpperLeg` at least half), behind it along that vertex's normal; where
+  they come within 3 mm, that upper arm turns by the least angle (0.5 degree grid) that takes them out, about one
+  axis for the clip (square to the arm and the thigh's normal at the deepest key: the hand moves straight off the
+  thigh), eased the same way (a one-shot held at its ends); more than `abduct_max_deg` stops the run.
+- **`spread_max_deg`, `thumb_swing_max_deg`** (art #422): the clip's grips with their `spread` value capped at the
+  first (not a finger's own side turn) and the thumb's swing (`ThumbTurn`'s second value) capped either way at the second, before they are posed;
+  `alien_hands.toml` stays as it is. For a body whose fingers sit closer than H1's (the chameleon's, below).
 A loop's last key is its first again within 1 degree and 1 mm (Talk closes within 0.42 degrees); the edited loop closes
 exactly. Every other clip and channel stays (within float rounding).
 
@@ -1964,10 +1974,25 @@ On the chameleon package (version 4 -> 5; `<raw>/grips-419/grips.md`), Talk_Uppe
 | before | -13.3 / -18.1 | 0.2 (key 36) | 2.1 / 2.1 | 0.1 / 17.3 | 12.2 / 8.6 | 10.7 / 11.7 |
 | after | 0.0 / 0.0 | 5.1 (key 55) | 3.1 / 3.1 | 0 / 0 | 0 / 0 | 6.0 / 6.0 (the grip's spread) |
 
-The Hips turned back 13.3 degrees and the Spine 4.8, the feet within 0.02 mm, the knees within 2 degrees; the upper arms up to 7.5 degrees (every
-key eased, 5 cm of axis gap is about 2 cm of skin). In the gesture's middle (keys 33-40) the hands still pass one in
-front of the other seen from the front, 5 cm apart in depth. Body B had the same defect; its Talk takes this through
-its own route (`assets/character/alien_chameleon/HANDOFF.md`, version 5).
+The Hips turned back 13.3 degrees and the Spine 4.8, the feet within 0.02 mm, the knees within 2 degrees; the upper
+arms up to 7.5 degrees (every key eased, 5 cm of axis gap is about 2 cm of skin). In the gesture's middle (keys
+33-40) the hands still pass one in front of the other seen from the front, 5 cm apart in depth. Body B had the same
+defect; its Talk takes this through its own route (`assets/character/alien_chameleon/HANDOFF.md`, version 5).
+
+Version 5 -> 6 (art #422, `<raw>/grips-422r2/grips.md`): the three jump clips take their H1 plans (Jump_Start relaxed,
+opening flat from 60% of the clip; Jump_Air flat; Jump_Land flat, closing to relaxed by its middle) in place of the
+A3 cap, with `thighs_clear`. Jump_Start's crouch had the left index and middle fingers 2.85 cm into the left thigh at
+keys 4-5 (2.3 cm with the H1 grip alone); the left upper arm now turns up to 3.5 degrees there, eased over keys 0-11
+(1.4 at the first key), and no finger comes within 4.5 mm of its thigh in any jump by the nearest-vertex measure
+(`grips.json`'s `thigh_least_gap_cm`; a check of each finger vertex against the thigh's radius in its direction gives
+2.2 mm; Godot's capsules in the review's render find no finger in a leg). The measure reads low past about 2 cm deep (a
+lower bound, never "outside" for a finger inside) and checks each hand against its own thigh only, the vertices more
+than half `UpperLeg`'s. The first run (`<raw>/grips-422/`) took H1's `flat` as it is, and `part-check` found the
+chameleon's right ring finger 12.4 mm into the little one in every jump (his ring and little finger sit closer than
+H1's: 3 mm already in Walk) and the left thumb, swung -30 degrees, in the index's root; the jumps now cap the spread
+at 8 degrees and the thumb's swing at 20. On version 4, the deepest tip in a neighbour in any jump: spread 12, 5.0 mm
+(ring in little); 8 or 4, 4.4 mm (the thumb); 8 with the thumb's swing 20 or 10, 0.12 mm (0.02% of tips; version 5's
+A3 cap: 3.2-3.3 mm). Talk_Upper and every other clip are version 5's (0.0 degrees).
 
 ## The first-person hands (art #136)
 

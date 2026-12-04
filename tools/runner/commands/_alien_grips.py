@@ -1,7 +1,7 @@
-"""The H1 grips on a package's baked keys (art #419, M8), plain Python: a packaged alien GLB's listed clips with their
-finger bones set to the hand shapes of Hands H1 (art #196: `tools/blender/anim_sets/alien_hands.toml`,
-`alien_hands_math`), optionally the trunk turned to face forward and the hands held apart, every other byte of the
-model kept.
+"""The H1 grips on a package's baked keys (art #419, #422, M8), plain Python: a packaged alien GLB's listed clips with
+their finger bones set to the hand shapes of Hands H1 (art #196: `tools/blender/anim_sets/alien_hands.toml`,
+`alien_hands_math`), optionally the trunk turned to face forward, the hands held apart and the fingers kept out of the
+thighs, every other byte of the model kept.
 
 The M8 visual review found `Talk_Upper` with crooked, hooked fingers that partly fuse, hands that touch each other and
 an upper body turned 13-18 degrees to the right. The chameleon package's GLB was recovered from a review page made
@@ -22,6 +22,13 @@ Per listed clip, in this order:
   Spine by what is left of the shoulders' yaw, both once for the whole clip (its own sway stays); the legs solved
   again so each ankle and foot stays where and as it was and each knee bends the way it did
   (`_alien_posture.solve_leg`).
+- `spread_max_deg` (on request; art #422's review): every grip the clip takes has its `spread` value (the fingers'
+  side turn, alien_pose_math.grip_quats; not a finger's own 4th value) at most this angle, the grips' own definitions
+  untouched: H1's `flat` (18) laid the chameleon's right ring finger 12.4 mm into its little finger in the jumps
+  (`part-check`; his right hand's ring and little finger are closer than the left's: 3 mm already in the package's
+  Walk); `thumb_swing_max_deg` likewise
+  caps the thumb's swing toward the palm (`ThumbTurn`'s second value, either way): `flat`'s -30 laid the left thumb
+  into the index's base.
 - `grips`: every finger bone of both hands (the five chains, the thumb's too) from the clip's H1 plan
   (`alien_hands_math.clip_plan`: the first `[clips]` pattern of `alien_hands.toml` matching the clip, else its
   default grip), keyed grips turned between their keys (slerp by key; H1 in Blender eased them on BEZIER curves).
@@ -31,6 +38,13 @@ Per listed clip, in this order:
   each side (a running maximum, then a mean); a key that needs more than `abduct_max_deg` stops the run. Turning them
   up and out about the body's forward instead took up to 20 degrees where the forearms point forward; about the
   vertical 6.5 degrees.
+- `thighs_apart` (`thighs_clear`, any clip; art #422: Jump_Start's crouch put the left index and middle fingers
+  2.9 cm into the left thigh): the skinned mesh's finger vertices (finger weights at least half) against the nearest
+  vertex of the same side's thigh (`UpperLeg` at least half), behind it along its normal (`Skin.thigh_depth`). Where
+  a hand's fingers come within `THIGH_GAP_M` of its thigh, that upper arm turns by the least angle (a grid of 0.5
+  degrees) that takes them out, about one axis for the clip: square to the arm and the thigh's normal at the deepest
+  key, so the hand moves straight off the thigh. Eased like the hands' turn (a one-shot clip held at its ends); a key
+  that needs more than `abduct_max_deg` stops the run.
 
 Everything else stays: the arms' own motion, the neck and head (they follow the trunk's turn) and every clip not
 listed. Tested in `tools/tests/test_alien_grips.py`; docs/animations.md, "The H1 grips on the package (M8)".
@@ -54,9 +68,17 @@ import alien_hands_math as HM  # noqa: E402  (pure Python, no bpy)
 SIDES = ("Left", "Right")
 FINGERS = ("Index", "Middle", "Ring", "Little")
 SEGMENTS = ("Proximal", "Intermediate", "Distal")
-KEYS = {"face_forward", "hands_gap_cm", "abduct_max_deg", "abduct_reach"}
-DEFAULTS: dict[str, Any] = {"face_forward": False, "hands_gap_cm": 0.0, "abduct_max_deg": 15.0, "abduct_reach": 3}
+KEYS = {"face_forward", "hands_gap_cm", "thighs_clear", "abduct_max_deg", "abduct_reach", "spread_max_deg",
+        "thumb_swing_max_deg"}
+DEFAULTS: dict[str, Any] = {"face_forward": False, "hands_gap_cm": 0.0, "thighs_clear": False, "abduct_max_deg": 15.0,
+                            "abduct_reach": 3, "spread_max_deg": None,
+                            "thumb_swing_max_deg": None}
 ABDUCT_STEP = 0.5  # degrees per step of the upper arms' search
+THIGH_GAP_M = 0.003  # `thighs_clear`: every finger vertex at least this far outside its thigh's skin
+_CELL = 0.02  # the skin's vertex grid (m) for the nearest-vertex search
+# a hand's bones this far from its thigh's bone: no finger near the thigh (its skin is not posed); the thigh's skin
+# reaches 11.9 cm from its bone and the fingers 10.1 cm from theirs (the critic's measure of the chameleon)
+FAR_M = 0.25
 # A loop's last key is its first again, within these (the package's Talk_Upper closes within 0.42 degrees, its left
 # upper arm); the edited loop closes exactly: its last key is written as its first
 SEAM_DEG = 1.0
@@ -243,6 +265,20 @@ def grips(rig: A.Rig, keys: list[dict], cfg: dict, name: str) -> str:
     return pattern
 
 
+def spread_capped(cfg: dict, spread: float | None, swing: float | None = None) -> dict:
+    """`cfg` with every grip's `spread` (its fingers drawn together, degrees) at most `spread` and its thumb's swing
+    toward the palm (`ThumbTurn`'s second value) at most `swing` either way (None: as it is); the input untouched."""
+    def cap(g: dict) -> dict:
+        out = dict(g)
+        if spread is not None and g.get("spread"):
+            out["spread"] = min(g["spread"], spread)
+        if swing is not None and g.get("ThumbTurn"):
+            roll, sw = g["ThumbTurn"]
+            out["ThumbTurn"] = [roll, max(-swing, min(swing, sw))]
+        return g if out == g else out
+    return {**cfg, "grips": {n: cap(g) for n, g in cfg["grips"].items()}}
+
+
 def _loop_mean(values: list[float], reach: int) -> list[float]:
     n = len(values)
     return [sum(values[(k + d) % n] for d in range(-reach, reach + 1)) / (2 * reach + 1) for k in range(n)]
@@ -263,6 +299,130 @@ def _outward(rig: A.Rig, frame: dict[str, list]) -> A.Vec:
     gap = A.length(A.sub(w["LeftHand"][0], w["RightHand"][0]))
     w2 = rig.fk(_abduct(rig, frame, A.UP, 5.0))
     return A.UP if A.length(A.sub(w2["LeftHand"][0], w2["RightHand"][0])) > gap else A.scale(A.UP, -1.0)
+
+
+class Skin:
+    """The skinned mesh's finger and thigh vertices (rest positions, normals and bone weights) and their pose."""
+
+    FINGER_CHAINS = ("Thumb",) + FINGERS
+
+    def __init__(self, gltf: dict[str, Any], blob: bytes, rig: A.Rig):
+        names = A.R.skeleton(gltf)["names"]
+        self.rest_w = rig.fk({n: list(v) for n, v in rig.rest.items()})
+        self.fingers: dict[str, list] = {s: [] for s in SIDES}
+        self.thighs: dict[str, list] = {s: [] for s in SIDES}
+        for node in gltf["nodes"]:
+            if "mesh" not in node or "skin" not in node:
+                continue
+            for prim in gltf["meshes"][node["mesh"]]["primitives"]:
+                a = prim["attributes"]
+                rows = zip(*(A.R.accessor(gltf, blob, a[k]) for k in ("POSITION", "NORMAL", "JOINTS_0", "WEIGHTS_0")))
+                for pos, nrm, joints, weights in rows:
+                    inf = [(names[j], w) for j, w in zip(joints, weights) if w > 0.0]
+                    for side in SIDES:
+                        finger = sum(w for n, w in inf
+                                     if n.startswith(side) and any(c in n for c in self.FINGER_CHAINS))
+                        if finger >= 0.5:
+                            self.fingers[side].append((pos, nrm, inf))
+                        if sum(w for n, w in inf if n == side + "UpperLeg") >= 0.5:
+                            self.thighs[side].append((pos, nrm, inf))
+
+    def _posed(self, w: dict, rows: list) -> list[tuple[A.Vec, A.Vec]]:
+        turns = {}
+        out = []
+        for pos, nrm, inf in rows:
+            p = n = (0.0, 0.0, 0.0)
+            for bone, wt in inf:
+                if bone not in turns:
+                    p0, q0 = self.rest_w[bone]
+                    turns[bone] = (p0, w[bone][0], A.q_mul(w[bone][1], A.q_inv(q0)))
+                p0, p1, r = turns[bone]
+                p = A.add(p, A.scale(A.add(p1, A.q_rot(r, A.sub(pos, p0))), wt))
+                n = A.add(n, A.scale(A.q_rot(r, nrm), wt))
+            out.append((p, A.scale(n, 1.0 / max(A.length(n), 1e-9))))
+        return out
+
+    def thigh_depth(self, w: dict, side: str) -> tuple[float, A.Vec, A.Vec]:
+        """How deep (m) a hand's finger vertices sit in its thigh, each against the nearest thigh vertex within
+        `_CELL`, behind it along its normal (negative: outside by that much; -1 when no finger is near the thigh),
+        with the deepest vertex and that normal. Past about 2 cm deep the nearest skin vertex is out of reach and
+        the depth reads low (a lower bound: never "outside" for a finger inside)."""
+        hand = (w[side + "Hand"][0], w[side + "MiddleDistal"][0])
+        if _seg_gap(*hand, w[side + "UpperLeg"][0], w[side + "LowerLeg"][0]) > FAR_M:
+            return (-1.0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+        grid: dict[tuple, list] = {}
+        for q, n in self._posed(w, self.thighs[side]):
+            grid.setdefault(tuple(math.floor(v / _CELL) for v in q), []).append((q, n))
+        worst: tuple[float, A.Vec, A.Vec] = (-1.0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+        for p, _ in self._posed(w, self.fingers[side]):
+            c = tuple(math.floor(v / _CELL) for v in p)
+            near = [qn for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)
+                    for qn in grid.get((c[0] + dx, c[1] + dy, c[2] + dz), ())]
+            if not near:
+                continue
+            q, n = min(near, key=lambda qn: A.length(A.sub(p, qn[0])))
+            depth = -A.dot(A.sub(p, q), n)
+            if depth > worst[0]:
+                worst = (depth, p, n)
+        return worst
+
+
+def thigh_depths(rig: A.Rig, skin: Skin, frames: list[dict]) -> dict[str, Any]:
+    """Per hand the deepest a finger goes into its thigh over the keys (cm, 0 when none does), that key, and the
+    least gap between a finger and its thigh's skin (cm, negative: inside; None when no finger comes near)."""
+    out = {}
+    for side in SIDES:
+        d = [skin.thigh_depth(rig.fk(f), side)[0] for f in frames]
+        near = max(d) > -1.0
+        out[side] = {"thigh_depth_cm": round(max(0.0, max(d)) * 100, 2),
+                     "thigh_key": d.index(max(d)) if near else None,
+                     "thigh_least_gap_cm": round(-max(d) * 100, 2) if near else None}
+    return out
+
+
+def _turn_arm(rig: A.Rig, frame: dict[str, list], side: str, axis: A.Vec, deg: float) -> dict[str, list]:
+    fr = {n: list(v) for n, v in frame.items()}
+    A._turn_world(rig, fr, rig.fk(fr), side + "UpperArm", A.q_axis(axis, deg))
+    return fr
+
+
+def _ease(need: list[float], reach: int, loop: bool) -> list[float]:
+    """A running maximum over `reach` keys each side, then their mean: never under `need`, no step at its edges."""
+    n = len(need)
+    at = (lambda k: need[k % n]) if loop else (lambda k: need[min(max(k, 0), n - 1)])
+    peak = [max(at(k + d) for d in range(-reach, reach + 1)) for k in range(n)]
+    pk = (lambda k: peak[k % n]) if loop else (lambda k: peak[min(max(k, 0), n - 1)])
+    return [sum(pk(k + d) for d in range(-reach, reach + 1)) / (2 * reach + 1) for k in range(n)]
+
+
+def thighs_apart(rig: A.Rig, skin: Skin, keys: list[dict], s: dict[str, Any], loop: bool) -> dict[str, float]:
+    """In place: per hand whose fingers go into its thigh, that upper arm turned by the least angle that takes every
+    finger vertex `THIGH_GAP_M` out, about one axis for the clip (square to the arm and the thigh's normal at the
+    deepest key, so the hand moves straight out of the thigh), eased over `abduct_reach` keys. Returns each hand's
+    largest turn (degrees)."""
+    out = {}
+    for side in SIDES:
+        deep = [skin.thigh_depth(rig.fk(f), side) for f in keys]
+        k = max(range(len(keys)), key=lambda i: deep[i][0])
+        if deep[k][0] <= -THIGH_GAP_M:
+            continue
+        shoulder = rig.fk(keys[k])[side + "UpperArm"][0]
+        axis = A.unit(A.cross(A.sub(deep[k][1], shoulder), deep[k][2]))
+        need = []
+        for i, fr in enumerate(keys):
+            deg = 0.0
+            while skin.thigh_depth(rig.fk(_turn_arm(rig, fr, side, axis, deg)), side)[0] > -THIGH_GAP_M:
+                if deg >= s["abduct_max_deg"]:
+                    raise ValueError(f"key {i}: the {side.lower()} hand's fingers stay in the thigh with the arm "
+                                     f"turned abduct_max_deg ({s['abduct_max_deg']})")
+                deg += ABDUCT_STEP
+            need.append(deg)
+        turn = _ease(need, int(s["abduct_reach"]), loop)
+        for i, fr in enumerate(keys):
+            if turn[i] > 0.0:
+                keys[i] = _turn_arm(rig, fr, side, axis, turn[i])
+        out[side] = round(max(turn), 2)
+    return out
 
 
 def _knee_way(w: dict, side: str) -> A.Vec | None:
@@ -297,7 +457,8 @@ def hands_apart(rig: A.Rig, keys: list[dict], s: dict[str, Any]) -> list[float]:
     return [round(t, 2) for t in turn]
 
 
-def edit(rig: A.Rig, frames: list[dict], cfg: dict, name: str, s: dict[str, Any]) -> tuple[list[dict], dict]:
+def edit(rig: A.Rig, frames: list[dict], cfg: dict, name: str, s: dict[str, Any],
+         skin: Skin | None = None) -> tuple[list[dict], dict]:
     """A clip's keys (a loop's last one its first again) with the edits of the module's doc; returns the new keys and
     the log."""
     s = {**DEFAULTS, **s}
@@ -310,12 +471,22 @@ def edit(rig: A.Rig, frames: list[dict], cfg: dict, name: str, s: dict[str, Any]
     if s["face_forward"]:
         hips, spine = face_forward(rig, keys)
         log["hips_turn_deg"], log["spine_turn_deg"] = round(hips, 1), round(spine, 1)
+    if s["spread_max_deg"] is not None or s["thumb_swing_max_deg"] is not None:
+        cfg = spread_capped(cfg, s["spread_max_deg"], s["thumb_swing_max_deg"])
+        log["spread_max_deg"], log["thumb_swing_max_deg"] = s["spread_max_deg"], s["thumb_swing_max_deg"]
     log["grip"] = grips(rig, keys, cfg, name)
+    body = keys[:-1] if loop else keys
+    if loop and s["hands_gap_cm"] > 0.0:
+        turn = hands_apart(rig, body, s)
+        log["abduct_max_deg"], log["abducted_keys"] = max(turn), sum(1 for t in turn if t > 0.0)
+    if s["thighs_clear"]:
+        if skin is None:
+            raise ValueError(f"{name}: thighs_clear needs the skinned mesh")
+        try:
+            log["thigh_turn_deg"] = thighs_apart(rig, skin, body, s, loop)
+        except ValueError as e:
+            raise ValueError(f"{name}: {e}") from e
     if loop:
-        body = keys[:-1]
-        if s["hands_gap_cm"] > 0.0:
-            turn = hands_apart(rig, body, s)
-            log["abduct_max_deg"], log["abducted_keys"] = max(turn), sum(1 for t in turn if t > 0.0)
         keys = body + [{n: list(v) for n, v in body[0].items()}]
     return keys, log
 
@@ -332,6 +503,11 @@ def settings(path: Path) -> dict[str, dict[str, Any]]:
         bad = set(merged) - KEYS
         if bad:
             raise ValueError(f"{path.name} [clips.{name}]: unknown keys {sorted(bad)}")
+        for key in ("spread_max_deg", "thumb_swing_max_deg"):
+            cap = merged[key]
+            if cap is not None and (isinstance(cap, bool) or not isinstance(cap, (int, float))
+                                    or not math.isfinite(cap) or not 0.0 <= cap <= 90.0):
+                raise ValueError(f"{path.name} [clips.{name}]: {key} {cap!r} is not degrees within 0 to 90")
         if merged["hands_gap_cm"] > 0.0 and not name.endswith("_Loop"):
             raise ValueError(f"{path.name} [clips.{name}]: hands_gap_cm only on looping clips (named *_Loop)")
         out[name] = merged
@@ -348,15 +524,17 @@ def run(src: Path, dst: Path, settings_path: Path, hands_path: Path = HM.DATA) -
     if missing:
         raise ValueError(f"no such clips in {src.name}: {missing}")
     axes = bend_axes(rig, [A.decode(gltf, blob, a, rig)[1] for a in anims.values()])
+    skin = Skin(gltf, blob, rig)
     out = bytearray(blob)
     report: dict[str, Any] = {"source": src.as_posix(), "settings": per, "clips": {}}
     for name, anim in anims.items():
         if name not in per:
             continue
         times, frames = A.decode(gltf, blob, anim, rig)
-        new, log = edit(rig, frames, cfg, name, per[name])
-        report["clips"][name] = {"keys": len(times), "before": measure(rig, frames, axes),
-                                 "after": measure(rig, new, axes), "log": log,
+        new, log = edit(rig, frames, cfg, name, per[name], skin)
+        before = {**measure(rig, frames, axes), "thighs": thigh_depths(rig, skin, frames)}
+        after = {**measure(rig, new, axes), "thighs": thigh_depths(rig, skin, new)}
+        report["clips"][name] = {"keys": len(times), "before": before, "after": after, "log": log,
                                  "changed": A.encode(gltf, out, anim, rig, times, frames, new)}
     g, b, _ = A.P.clean(gltf, bytes(out))
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -366,8 +544,9 @@ def run(src: Path, dst: Path, settings_path: Path, hands_path: Path = HM.DATA) -
 
 def table(report: dict[str, Any]) -> str:
     rows = ["| clip | grip | hips / shoulders yaw (deg) | hands' least gap (cm, key) | finger gap L / R (cm) | "
-            "backward L / R (deg) | hook L / R (deg) | bend step L / R (deg) | off-axis L / R (deg) |",
-            "|---|---|---|---|---|---|---|---|---|"]
+            "backward L / R (deg) | hook L / R (deg) | bend step L / R (deg) | off-axis L / R (deg) | "
+            "fingers in the thigh L / R (cm) |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
     for name, r in report["clips"].items():
         for when in ("before", "after"):
             m = r[when]
@@ -375,5 +554,5 @@ def table(report: dict[str, Any]) -> str:
                         f"{m['shoulders_yaw_deg']} | {m['hands_gap_cm']} (k{m['hands_gap_key']}) | " + " | ".join(
                             f"{m['Left'][k]} / {m['Right'][k]}"
                             for k in ("finger_gap_cm", "backward_deg", "hook_deg", "bend_step_deg", "off_axis_deg"))
-                        + " |")
+                        + f" | {m['thighs']['Left']['thigh_depth_cm']} / {m['thighs']['Right']['thigh_depth_cm']} |")
     return "\n".join(rows) + "\n"
