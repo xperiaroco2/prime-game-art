@@ -1737,13 +1737,22 @@ lost with D: (`docs/research/2026-11-18-d-loss.md`), so the edit cannot rerun `a
 skeleton), in plain Python with no Blender round trip, so every other byte (meshes, skin, images, materials, nodes)
 stays as the package had it and the clips the toml does not list keep their keys. An edited channel is written LINEAR,
 as the input's moving channels are (its STEP samplers hold constant channels only): written STEP, as the first
-version 2 did, a bone holds each 24 fps key in the game and jumps to the next (art #423):
+version 2 did, a bone holds each 24 fps key in the game and jumps to the next (art #423). Every other moving STEP
+channel keyed on the clip's full key times is written LINEAR too, its keys kept (`relinear`): body B's leg fit carried
+the chameleon's STEP trunk into her clips (Spine, Chest and UpperChest in every motion clip, the Idle's arms; 47
+channels besides her own edit's 205); a STEP channel that holds still or holds a pose on fewer keys stays:
 
     tools/run.py alien-posture [<glb>] [--settings tools/blender/anim_sets/alien_posture.toml] [--out DIR] [--measure]
+    tools/run.py alien-posture <glb> --contact [--beside GLB...] [--out DIR]
 
 (`tools/runner/commands/_alien_posture.py`, `alien_posture.py`; tests `tools/tests/test_alien_posture.py`). It
 writes `<out>/<glb name>` (default `<raw>/posture-m8/`), `posture.json` (each clip's measures before and after, the
-settings) and `posture.md` (the table); `--measure` prints the input's measures only. The input defaults to
+settings) and `posture.md` (the table); `--measure` prints the input's measures only; `--contact` prints the foot
+contact of the input and every `--beside` GLB (`_foot_contact.py`, tests `test_alien_foot_contact.py`: per clip the
+lowest toe joint in cm and the planted toes' worst slip in mm: a toe within 12 mm of its own lowest is planted, runs of
+3 frames or more trimmed by one at each end, a run's slip the larger of its residual span about its own line and its
+speed's miss against the clip's ground speed, the median of every run's line; coarse on short fast runs) and writes
+`contact.json` into `--out`. The input defaults to
 `<raw>/posture-m8/alien_chameleon_old.glb`, the package's GLB before the edit (sha256 e8a5c3bd..., art PR #398): since
 the package carries the edited clips (prime-game#1729), the tool refuses any input with the package GLB's keys (its
 binary chunk, wherever the copy lies, whatever its interpolation), which it would turn a second time. The output is
@@ -1756,10 +1765,14 @@ clip with no lean axis (a trunk that barely leans on Hips whose mean forward can
 
 | key | What it does |
 |---|---|
-| `symmetric` | each frame averaged with its mirror image: the left and right bones swapped and every local transform reflected across the body's middle (`(-x, y, z)` and `(x, -y, -z, w)`: the contract skeleton's left and right rests are each other's images under exactly this rule), the centre bones' yaw and roll averaged out. The hips centred, the arms level with the same bends, the head straight; the breathing, symmetric, stays |
+| `symmetric` | each frame averaged with its mirror image: the left and right bones swapped and every local transform reflected across the body's middle (`(-x, y, z)` and `(x, -y, -z, w)`: the contract skeleton's left and right rests are each other's images under exactly this rule), the centre bones' yaw and roll averaged out; a bone without a Left/Right twin whose rest sits off the centre line (the axolotl's `GillL1-3`, `GillR1-3`) keeps its keys (averaging it with its own mirror zeroed its x: her gills folded together over her head in Idle, art#415). The hips centred, the arms level with the same bends, the head straight; the breathing, symmetric, stays |
 | `stance_half_cm`, `toe_out_deg`, `sway_cm` | after `symmetric`: both ankles held at one place on every frame (no slide), `stance_half_cm` either side of the middle at the clip's mean ankle height (today's ground) and depth, each foot turned out `toe_out_deg` from the body's forward at the mirrored pose's mean pitch; the Hips swayed sideways by up to `sway_cm`, once to each side over the loop (a sine, the seam closed); both legs solved on every frame (two bones, each knee bending over its own foot's forward: the mirrored pose's own knees, out where the old right leg splayed, bowed the legs in the first try) |
 | `trunk_back_deg`, `neck_back_deg`, `head_keep` | Spine, Chest and UpperChest (0.4, 0.3, 0.3 of `trunk_back_deg`) and the Neck turned back about the clip's lean axis (one side axis a clip, square to the trunk's own mean lean, Hips to Neck; the Hips' side axis when the trunk leans under 3 cm), the Head keeping each frame's own turn in the world, its face tipped up by (1 - `head_keep`) of the sum about the face's own side axis (default 0.7). So the head keeps its own sway and its look ahead while the hips turn toward a strafe's or a diagonal's travel (round 3). The legs are untouched, so the strides, the foot contacts and the planted feet's speeds the game compensates (`CharacterProfile.alien()`) stay; the trunk's pitch drops by about 0.6 of `trunk_back_deg` (the Hips stay), the neck's lean by `trunk_back_deg + neck_back_deg` |
 | `head_over_chest_cm`, `face_pitch_deg` | targets solved per clip (one Neck turn and one face tip for the whole clip, solved in turn, so its own motion stays): the Neck turned until the eyes' mean lead over the UpperChest joint along the body's forward is `head_over_chest_cm` (rest 4.1; the eyes, not the Head joint, which sits at the skull's base while the face pushes forward), the face tipped about its own side axis until its mean aim is `face_pitch_deg` (0 at rest, + up); either replaces `head_keep` |
+| `toes_floor_cm` | applied last: the whole body moved up or down by one constant for the clip (the Hips' key, vertical in the skeleton's space) until the clip's lowest toe joint lies this high (cm). The strides, the planted toes' slip and every pose stay; the transition between two clips carries the difference in hip height. Body B's runs and crouches floated 2 cm after her leg fit (art body-b-m8 step 3) |
+| `thumb_curl` | applied first: every thumb bone's local turn brought to this share of its keyed turn from the rest (1: as keyed; above 1 curls further). Body B's Walk: 1.2, her thumb's tip out of her index (`part-check`, art#415) |
+| `finger_curl` | after `thumb_curl`: a table of finger keys to shares, the same rule per matched bone. A key is a bone-name prefix without Left/Right (`Little`, `ThumbDistal`: both hands) or with it (`RightLittle`: one hand); the longest matching key wins; a key that names no finger bone, or a share outside 0 to 1.5, is refused; it runs on `thumb_curl`'s result when a clip has both (a normalised linear blend: above 1 only for small turns). Body B's fists (art#415, 2026-12-04): the runs `{ Thumb = 0.7 }`, the crouches the four fingers 0.8 |
+| `finger_spread_deg` | after `finger_curl`: per matched finger its knuckle (the proximal bone, the thumb's metacarpal) turned away from the middle finger by this angle about the palm's normal at rest (index and little knuckles from the wrist), before its keyed bend: the knuckle's side-to-side turn. Body B: the runs' thumb 6 (on the index's side instead of in it), the crouches' little finger 6 (off the ring finger) |
 
 The measures (`measure`, every frame, means unless named): the trunk's pitch (Hips joint to Neck joint) and the
 neck's lean (Neck to Head) from the vertical in the body's forward-up plane, + forward (at rest 0.2 and 8.6: the
@@ -1815,6 +1828,18 @@ degrees out, the hands at 84.6 cm both, the elbows 37.7 degrees both, the ankles
 at today's 13.5 cm. Body B (the female body) takes the same step on her own package GLB once her clips come by the
 leg-fit rule: her own measures first (`--measure`), her own amounts (her hips are narrower: `stance_half_cm` from her
 hip joints), the same keys.
+
+Body B (art body-b-m8, the axolotl on her own body; `docs/decisions/2026-10-29-body-types.md`, amendment 2026-12-03):
+her clips are the chameleon package's v2 clips carried to her legs by `tools/blender/body_b_axolotl.py build
+--no-sole` (`alien_leg_fit.fit(..., sole=False)`: the IK solve without B1d's second, `sole_dz`, solve, which pressed
+her soles 1-2 cm into the floor and left her Jog_Bwd's planted toe slipping 240 mm; the report's `sole` is false and
+`sole_dz_mm` None), then this edit with her own file, `tools/blender/anim_sets/alien_posture_axolotl.toml`: per
+clip her neck turned back by her lean less his (`neck_back_deg`, his neck lean exactly; aiming at his head over chest
+instead bent her neck 30-60 degrees backwards, her head's shape, not her carriage: the engineer judges that gap on
+her look page), his face aim, the Idle symmetric on her hips (13.0 cm stance, 7 degrees out, a 2.1 cm sway: his
+2.5 cm times her leg ratio 0.828), and `toes_floor_cm` per clip: her Idle's 2.16 cm plus his clip's lowest toe less
+his Idle's (2.60), times 0.828 (Jog_Fwd and the strafes 4.19 -> 2.13, Sprint 4.66 -> 2.45, the crouches 4.05 ->
+2.78, the slip unchanged). `--contact` measures both packages for a new body's numbers.
 
 ### The swing keys (M8, art #417)
 

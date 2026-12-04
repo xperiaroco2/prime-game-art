@@ -1,0 +1,146 @@
+# The axolotl on body B's posture (M8, art body-b-m8 step 2): `tools/run.py alien-posture <her GLB> --settings
+# tools/blender/anim_sets/alien_posture_axolotl.toml` (docs/animations.md, "The alien's posture (M8)").
+# Her clips are the chameleon's v2 package clips (his posture edit already in them, alien_posture.toml round 3b),
+# carried to her legs by the leg fit (body_b_axolotl.py build --no-sole); this file only brings her to the same rule.
+# Measured on her build before this edit (alien-posture --measure), against his package: her neck leans about 6
+# degrees further in every clip (her head sits further forward on her neck: her own H5 neck, the head kept rigid),
+# so her head led her chest by 4-9 cm more (Idle 18.1 cm against his 12.3, Jog_Fwd 18.8 against 10.0).
+# Tried first (raw p1): head_over_chest_cm = his per clip. It bent her neck 30-60 degrees backwards (Sprint's lean
+# 6.6 -> -55.2): most of her extra lead is her head's shape (the eyes about 12 cm ahead of the Head joint, the
+# axolotl's long face), not her carriage. So per clip: no trunk turn of its own (his are in the keys), her neck
+# turned back by her lean less his (neck_back_deg: the Neck-to-Head line then leans as his does in that clip,
+# measured by alien-posture --measure on both), the face's aim his (face_pitch_deg).
+# The Idle: made symmetric again (that cancels the sway the leg fit carried), the ankles 13.0 cm either side of the
+# middle (her hip joints at +-11.3 cm, his rule: 1.7 cm out), the feet 7 degrees out, the sway his 2.5 cm times her
+# leg ratio (0.828): 2.1 cm. The crouches only get their floor (below), so their poses stay the leg fit's.
+
+# The floor (step 3): the leg fit left her lowest toe 4.0-4.7 cm high in the runs and crouches against 2.2 cm in her
+# Idle (she floated about 2 cm). toes_floor_cm per clip = her Idle's 2.16 + (his clip's lowest toe - his Idle's 2.60)
+# x her leg ratio 0.828, measured by `alien-posture --contact` on both (his: Walk 3.58, Jog_Fwd and Strafe 2.56,
+# Jog_Bwd 2.26, Sprint 2.95, Crouch_Fwd 3.35, Crouch_Run 3.34, Crouch_Idle 3.06, Jump_Land 2.83): one constant drop of
+# the Hips per clip, the strides and the planted toes' slip unchanged. The jumps' start and air and the Talk layer are
+# left as they are.
+
+# The Walk's thumbs (art#415, part-check): with her fingers baked onto his finger bones (body_b_axolotl.py build
+# --fingers bake), his Walk laid her thumb's tip into her index (5.17 mm inside it against his 2.99). A variant grid of
+# the thumbs' turn from their rest (thumb_curl): 0.7 on every clip 6.37 mm, 0.85 7.87; on the Walk alone 1.1 3.3 mm,
+# 1.2 0.62 mm (taken): her thumb then tucks under the index as his does.
+
+# The fists (art#415, 2026-12-04: the engineer saw fingers inside fingers in the runs' fists). part-check judged her
+# fingers against his, and his own fists sink 12-14 mm, so hers passed at 6-8 mm; part-check is absolute now (2 mm).
+# Measured at 12 frames a clip (raw body-b-r4/fing): the runs' (Jog_Fwd and its diagonals, Sprint, the strafes) index
+# lay 6.6-7.9 mm in her thumb's tip: a variant grid of the thumb's curl and its knuckle's turn from the middle finger
+# (finger_curl, finger_spread_deg): curl 0.7 alone 5.1-5.6 mm, a 8 degree turn alone 5.4-6.1, curl 1.3 7.7-8.2, both
+# (0.7 and 6 degrees) 1.3-1.4 mm (taken); her thumb then rests on the index's side instead of in it. The crouches'
+# (Crouch_Fwd, Crouch_Run) little finger lay 5.9 mm in her ring finger; freeing it alone moved the crush on (ring in
+# middle 3.8 mm, middle in ring 5.0): the four fingers' curl 0.85 with the little turned out 6 degrees 2.1 mm, 0.8
+# and 6 degrees 0.82 (taken; 0.75 0.0, a looser fist), 0.8 with the little 9 and the ring 3 degrees 0.53.
+# At 24 frames a clip her Talk_Upper's gesture laid the index 3.0 mm in her thumb's tip (6 frames had missed it):
+# the thumb's knuckle turned out 6 degrees alone 1.4 mm (taken; with its curl 0.8 or 0.7, or the index's 0.85, the same).
+
+[defaults]
+head_keep = 0.7
+
+[clips.Idle_Loop]
+symmetric = true
+stance_half_cm = 13.0
+toe_out_deg = 7.0
+sway_cm = 2.1
+neck_back_deg = 5.9
+face_pitch_deg = -11.2
+
+[clips.Talk_Upper_Loop]
+finger_spread_deg = { Thumb = 6.0 }
+neck_back_deg = 5.8
+face_pitch_deg = -11.1
+
+[clips.Walk_Loop]
+thumb_curl = 1.2
+neck_back_deg = 5.9
+face_pitch_deg = -6.0
+toes_floor_cm = 2.97
+
+[clips.Jog_Fwd_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
+neck_back_deg = 5.8
+face_pitch_deg = -6.0
+toes_floor_cm = 2.13
+
+[clips.Jog_Fwd_Left_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
+neck_back_deg = 5.4
+face_pitch_deg = -6.0
+toes_floor_cm = 2.13
+
+[clips.Jog_Fwd_Right_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
+neck_back_deg = 5.3
+face_pitch_deg = -6.0
+toes_floor_cm = 2.13
+
+[clips.Jog_Bwd_Loop]
+neck_back_deg = 5.9
+face_pitch_deg = -6.0
+toes_floor_cm = 1.88
+
+[clips.Jog_Bwd_Left_Loop]
+neck_back_deg = 5.4
+face_pitch_deg = -6.0
+toes_floor_cm = 1.88
+
+[clips.Jog_Bwd_Right_Loop]
+neck_back_deg = 5.4
+face_pitch_deg = -6.0
+toes_floor_cm = 1.88
+
+[clips.Strafe_Left_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
+neck_back_deg = 4.5
+face_pitch_deg = -6.0
+toes_floor_cm = 2.13
+
+[clips.Strafe_Right_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
+neck_back_deg = 4.4
+face_pitch_deg = -6.0
+toes_floor_cm = 2.13
+
+[clips.Sprint_Fwd_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
+neck_back_deg = 5.7
+face_pitch_deg = -6.0
+toes_floor_cm = 2.45
+
+[clips.Jump_Start]
+neck_back_deg = 5.9
+face_pitch_deg = -8.2
+
+[clips.Jump_Air_Loop]
+neck_back_deg = 5.9
+face_pitch_deg = -8.0
+
+[clips.Jump_Land]
+neck_back_deg = 5.9
+face_pitch_deg = -15.0
+toes_floor_cm = 2.35
+
+[clips.Crouch_Fwd_Loop]
+finger_curl = { Index = 0.8, Middle = 0.8, Ring = 0.8, Little = 0.8 }
+finger_spread_deg = { Little = 6.0 }
+toes_floor_cm = 2.78
+
+[clips.Crouch_Run_Loop]
+finger_curl = { Index = 0.8, Middle = 0.8, Ring = 0.8, Little = 0.8 }
+finger_spread_deg = { Little = 6.0 }
+toes_floor_cm = 2.77
+
+[clips.Crouch_Idle_Loop]
+finger_curl = { Index = 0.8, Middle = 0.8, Ring = 0.8, Little = 0.8 }
+finger_spread_deg = { Little = 6.0 }
+toes_floor_cm = 2.54
