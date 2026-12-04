@@ -1816,6 +1816,40 @@ at today's 13.5 cm. Body B (the female body) takes the same step on her own pack
 leg-fit rule: her own measures first (`--measure`), her own amounts (her hips are narrower: `stance_half_cm` from her
 hip joints), the same keys.
 
+### The swing keys (M8, art #417)
+
+The M8 visual review measured every clip at 120 Hz in the game and found the running strafe's twitch in time: at key
+5 (the left leg) and key 16 (the right) of `Jog_Fwd`, its diagonals and the strafes built from it, the swing knee,
+ankle or toe reversed by 130-142 degrees within one 24 fps key at speed. Just after the toe leaves the floor the foot
+went back 5-10 cm in one key, forward 6-7 cm in the next, then back again for four keys before the swing. The keys
+came that way from the lost build, so, like the posture edit, the ease works on the package's own keys, after it:
+
+    tools/run.py alien-swing [<glb>] [--settings tools/blender/anim_sets/alien_swing.toml] [--out DIR] [--measure]
+
+(`tools/runner/commands/_alien_swing.py`, `alien_swing.py`; tests `tools/tests/test_alien_swing.py`). The input
+defaults to `<raw>/posture-m8/r4-linear-423/alien_chameleon.glb` (the posture edit's output, the package before art
+#417), the output to `<raw>/swing-417/` (the GLB under the input's name, `swing.json`, `swing.md`; never onto the
+input). Per listed clip (`alien_swing.toml`, `[defaults]` under every `[clips.<name>]`; only loops, the last key the
+first) and per leg, the key where the knee (`LowerLeg` joint), ankle (`Foot`) or ball (`Toes`) turns most between the
+step into the key and the step out of it, both faster than `speed_min_m_s` (1.0), is eased while that turn is over
+`turn_max_deg` (90): its `UpperLeg`, `LowerLeg`, `Foot` and `Toes` rotations move toward the halfway pose of the two
+neighbouring keys, and so may one neighbouring key where the foot is not down, first, toward its own neighbours'
+halfway pose. The shares (a grid of 0.05 each) are the least in total that bring every turn near the key (it and two
+keys on each side) to `target_deg` (85) or under and keep every velocity change near it (a joint's step out of a key
+less its step into it, m/s) at or under the larger of its own before and the clip's largest elsewhere. The first
+build eased the flick key alone, and the fresh review found the brake moved to the key after toe-off: the toe left
+the floor at 6.5-7.4 m/s and then crawled at 1.7-1.9 m/s, a velocity change of 6.1 m/s in one key where the clip's
+largest elsewhere was 4.8; the neighbour's share spreads it. The turns that count are those of every joint that moved
+faster than `speed_min_m_s` both ways before the move, measured at any speed after it: the ease has to lower the turn
+itself, since a step slowed just under the gate would pass the measure with the reversal still there (the first try
+did exactly that). A key whose bounds are out of reach takes, once, the shares that come closest (the least ratio of
+a turn or a velocity change to its bound), and the run warns of any key still over `turn_max_deg`. A key where that foot is down (its
+ankle or `Toes` joint within `down_cm`, 3, of its lowest in the clip; the key before a landing is one by its ankle) is
+never moved, so the contacts, the planted feet and their speeds stay, as do the Hips, the trunk, the arms and the
+other leg (within float rounding: `encode` writes every key of a changed channel back). The ease is idempotent (a
+clean clip is left alone) and deterministic; `--measure` and the report count every key, contacts too. The changed
+channels are written LINEAR on the clip's key times (`_alien_posture.encode`).
+
 ## The first-person hands (art #136)
 
 The hands a player sees in first person (xperiaroco2/prime-game#1587): concept A, "the hand as on the character",
