@@ -4,16 +4,24 @@
 #   Jog_Fwd 139 (k5) / 130 (k16), Jog_Fwd_Left 142 / 138, Jog_Fwd_Right 138 / 142, Strafe_Left 137 / 132,
 #   Strafe_Right 132 / 137 (the flick after toe-off); next the foot's reach before it lands, keys 9 and 20, 91-107
 #   (over the limit, eased too); every other key 68 or less.
-# Sprint_Fwd is art #418 (its knee pop at keys 3-4 and its landing key) and not listed here.
+# Sprint_Fwd (art #418): the left knee locked straight (176 degrees) off the floor at keys 3-4 (the push-off) and
+#   14-15 (the reach before landing), where the right leg bends to 146 at most; then the knee folded 75 degrees from
+#   key 4 to 5 and 56 across the seam. Its knees are capped at the other leg's straightest off the floor
+#   ("other"), then eased.
 
 [defaults]
 turn_max_deg = 90.0  # a knee, ankle or toe turning more than this within one key, at speed on both sides, is eased
 target_deg = 85.0  # an eased key and one free neighbour move until the turns near it (at speed before) are this or less
 speed_min_m_s = 1.0  # a turn counts only where the joint moves faster than this into the key and out of it
 down_cm = 3.0  # a key where the foot's ankle or Toes joint is within this of its lowest is a contact, never moved
+knee_max_deg = 180.0  # a knee off the floor (Toes over down_cm) straighter than this is bent to it before the ease,
+#   the ankle pulled toward the hip ("other": the other leg's straightest knee off the floor)
 
 [clips.Jog_Fwd_Loop]
 [clips.Jog_Fwd_Left_Loop]
 [clips.Jog_Fwd_Right_Loop]
 [clips.Strafe_Left_Loop]
 [clips.Strafe_Right_Loop]
+
+[clips.Sprint_Fwd_Loop]
+knee_max_deg = "other"

@@ -1828,9 +1828,10 @@ came that way from the lost build, so, like the posture edit, the ease works on 
 
 (`tools/runner/commands/_alien_swing.py`, `alien_swing.py`; tests `tools/tests/test_alien_swing.py`). The input
 defaults to `<raw>/posture-m8/r4-linear-423/alien_chameleon.glb` (the posture edit's output, the package before art
-#417), the output to `<raw>/swing-417/` (the GLB under the input's name, `swing.json`, `swing.md`; never onto the
-input). Per listed clip (`alien_swing.toml`, `[defaults]` under every `[clips.<name>]`; only loops, the last key the
-first) and per leg, the key where the knee (`LowerLeg` joint), ankle (`Foot`) or ball (`Toes`) turns most between the
+#417), the output to `<raw>/swing-418/` (the GLB under the input's name, `swing.json`, `swing.md`; never onto the
+input; version 3, art #417, was built into `<raw>/swing-417/`). Per listed clip (`alien_swing.toml`, `[defaults]`
+under every `[clips.<name>]`; only loops, the last key the first) and per leg, the key where the knee
+(`LowerLeg` joint), ankle (`Foot`) or ball (`Toes`) turns most between the
 step into the key and the step out of it, both faster than `speed_min_m_s` (1.0), is eased while that turn is over
 `turn_max_deg` (90): its `UpperLeg`, `LowerLeg`, `Foot` and `Toes` rotations move toward the halfway pose of the two
 neighbouring keys, and so may one neighbouring key where the foot is not down, first, toward its own neighbours'
@@ -1871,11 +1872,31 @@ ankle's 3.29 against 3.23: the only velocity changes over the clip's own peaks (
 Before the ease every key other than 5, 16, 9 and 20 turned 68 degrees or less; after, a key next to a moved one
 turns up to 84 (`Jog_Fwd`'s right key 9, whose neighbour 8 moved; its left key 18: 79).
 Measured in Godot 4.7.2 at 120 Hz on the eased GLB (the M8 review's scratch renderer, the evidence on the PR): no
-knee, ankle or toe of these clips turns over 90 degrees at a key at more than 1 m/s. What is left is the swing starting from a near standstill behind the body (keys 10 and 21: in under 1 m/s, out
-fast, 158-163 degrees), the same as before. `Sprint_Fwd` (art #418) is not listed: its worst turns are at its landing
-key, which the ease never moves, and at the keys after its toe-off. Body B's clips are carried from the package's by
-her leg fit, so they take the ease when her route reruns on this package; `--measure` on her GLB then shows what is
-left.
+knee, ankle or toe of these clips turns over 90 degrees at a key at more than 1 m/s. What is left is the swing
+starting from a near standstill behind the body (keys 10 and 21: in under 1 m/s, out fast, 158-163 degrees), the same
+as before. Body B's clips are carried from the package's by her leg fit, so they take the ease when her route reruns
+on this package; `--measure` on her GLB then shows what is left.
+
+`Sprint_Fwd` (art #418, version 4) had another cause: its left knee locked straight, 176 degrees, off the floor at
+keys 3-4 (the push-off) and 14-15 (the reach before landing), where the right knee bends to 145.6 at most, so the knee
+folded 75 degrees in one key (4 -> 5) and 56 across the seam (15 -> 0), a hitch once a cycle. Before the ease,
+`knee_max_deg` (default 180, off) bends every knee off the floor straighter than it (`cap_knees`): the ankle is pulled
+toward the hip along their line until the knee has that angle (`_alien_posture.solve_leg`: the knee in its own plane,
+the foot's world rotation kept). "Off the floor" here is by the toes alone (`airborne`: `Toes` more than `down_cm` over
+its lowest), since a sprint lands on its toes: its left ankle is lowest (17.2 cm) at the straight-leg reach of key 15,
+the toes still 17.6 cm up, a contact by the ease's ankle rule that the cap does move (the ankle 3.1 cm up, as the
+right leg's landing key 7). A heel planted with its toes up counts as off the floor too, so `knee_max_deg` is set only
+on a clip that lands on its toes (a number on a jog would move its heel strikes, keys 10 and 21).
+`Sprint_Fwd` sets `"other"`, the other leg's straightest knee off the floor (145.6, at its landing key 7; at its
+push-off, key 11, 141.9, and the left's push-off keys 3-4 end at 138.7 and 125.0), and the four keys bend to it (the
+ankle 3.4-3.5 cm nearer the hip); the ease then moves key 4 (0.8, the ankle 9.8 cm) with key 3, and key 14 (0.2) with
+key 13, both out of reach of the 85 target, so they take the closest shares. After: the left knee's largest step is 31
+degrees (was 75) and 25 across the seam (was 56), its straightest knee off the floor 145.6 as the right's, its worst
+turn at speed 87.9 (was 155.4), its largest velocity change 5.79 m/s (was 8.37). The right leg is unchanged: its
+push-off steps 41.4 degrees at the hip and 37.5 at the knee from key 10 to 11, as the left's hip does 37.5 from key 1
+to 2 (both legs alike, the clip's own), and its landing key 7 turns 118 degrees, a contact the ease never moves (the
+run warns of it). Only `Sprint_Fwd`'s left leg rotations changed from version 3. Body B's sprint takes this only when her
+route reruns on version 4.
 
 ## The first-person hands (art #136)
 

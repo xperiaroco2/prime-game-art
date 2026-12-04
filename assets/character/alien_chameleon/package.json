@@ -1,11 +1,12 @@
 {
  "asset": "alien_chameleon",
  "game_dir": "assets/characters/alien_chameleon",
- "version": 3,
+ "version": 4,
  "version_notes": {
   "1": "art PR #398 (art #393): the recovered chameleon's clips",
   "2": "prime-game#1729, the posture edit (alien-posture, round 3b), approved https://github.com/xperiaroco2/prime-game/issues/1729#issuecomment-7372917969: the head over the chest and the face looking ahead in motion, a symmetric Idle; the crouch clips are version 1's byte for byte; clip names, lengths, loops and speeds unchanged (no rename in the game); every file but the GLB unchanged; meshes, skin, materials and images unchanged. art #423: the edited channels interpolate LINEAR (they were STEP, so the chest, neck and head jumped at every 24 fps key); the keys are the same",
-  "3": "art #417, the swing keys' ease (alien-swing on version 2's GLB, tools/blender/anim_sets/alien_swing.toml): in Jog_Fwd, Jog_Fwd_Left, Jog_Fwd_Right, Strafe_Left and Strafe_Right the swing leg's outlier keys moved toward their neighbours, with one neighbouring key where that keeps every velocity change near them within the clip's own (the flick after toe-off at keys 5 and 16, 130-142 degrees within one key at speed, with keys 4 and 15; the foot's reach before landing at keys 9 and 20, with keys 8 and 19); only those clips' leg rotations on the keys named in clip_notes changed: no contact key, no Hips, trunk, arm or other clip; clip names, lengths, loops and speeds unchanged; every file but the GLB unchanged"
+  "3": "art #417, the swing keys' ease (alien-swing on version 2's GLB, tools/blender/anim_sets/alien_swing.toml): in Jog_Fwd, Jog_Fwd_Left, Jog_Fwd_Right, Strafe_Left and Strafe_Right the swing leg's outlier keys moved toward their neighbours, with one neighbouring key where that keeps every velocity change near them within the clip's own (the flick after toe-off at keys 5 and 16, 130-142 degrees within one key at speed, with keys 4 and 15; the foot's reach before landing at keys 9 and 20, with keys 8 and 19); only those clips' leg rotations on the keys named in clip_notes changed: no contact key, no Hips, trunk, arm or other clip; clip names, lengths, loops and speeds unchanged; every file but the GLB unchanged",
+  "4": "art #418, the sprint's locked knee (alien-swing on version 2's GLB, Sprint_Fwd listed with knee_max_deg \"other\"): Sprint_Fwd's left knee, locked straight (176 degrees) off the floor at keys 3-4 and 14-15, bent to the right leg's straightest (145.6) by pulling the ankle 3.4-3.5 cm toward the hip, then keys 3-4 and 13-14 eased; the knee no longer folds 75 degrees in one key (4 -> 5) or 56 across the seam (now 31 and 25 at most); only Sprint_Fwd's left leg rotations changed from version 3: no other clip, no Hips, trunk or arm, no key with the toes down (key 15, the ankle's lowest just before the toes land, raised 3.1 cm as the right leg's landing key 7); clip names, lengths, loops and speeds unchanged; every file but the GLB unchanged"
  },
  "clip_notes": {
   "Idle": "v2: made symmetric (each frame averaged with its mirror), feet under the hips 26 cm apart and turned 7 degrees out, no foot slide, a 2.5 cm weight sway; trunk 5.7 -> 4.6 deg, face -12.7 -> -11.2 deg",
@@ -13,7 +14,7 @@
   "Jog_Fwd": "v2: trunk 24.1 -> 13.3 deg, head over the chest 28.8 -> 10.0 cm, face -18.5 -> -6 deg; v3 (art #417): swing keys L4 L5 L19 L20 R8 R15 R16 eased, no knee, ankle or toe turns over 90 deg in one key at speed (was 139)",
   "Jog_Fwd_Left": "v2: trunk 23.5 -> 12.9 deg, head over the chest 25.3 -> 10.0 cm, face -18.5 -> -6 deg; v3 (art #417): swing keys L4 L5 R8 R9 R15 R16 eased, no knee, ankle or toe turns over 90 deg in one key at speed (was 142)",
   "Jog_Fwd_Right": "v2: trunk 23.4 -> 12.7 deg, head over the chest 24.9 -> 10.0 cm, face -18.5 -> -6 deg; v3 (art #417): swing keys R15 R16 L4 L5 L19 L20 eased, no knee, ankle or toe turns over 90 deg in one key at speed (was 142)",
-  "Sprint_Fwd": "v2: trunk 40.2 -> 25.8 deg, head over the chest 37.9 -> 14.0 cm, face -25.4 -> -6 deg",
+  "Sprint_Fwd": "v2: trunk 40.2 -> 25.8 deg, head over the chest 37.9 -> 14.0 cm, face -25.4 -> -6 deg; v4 (art #418): left knee no longer locked straight off the floor (keys L3 L4 L14 L15 bent to 145.6 deg, keys L3 L4 L13 L14 eased), its largest step per key 75 -> 31 deg, the seam 56 -> 25",
   "Strafe_Left": "v2: trunk 22.7 -> 12.3 deg along its lean, head upright and looking ahead (roll as before), face -18.5 -> -6 deg; v3 (art #417): swing keys L4 L5 R9 R16 eased, no knee, ankle or toe turns over 90 deg in one key at speed (was 137)",
   "Strafe_Right": "v2: trunk 22.5 -> 12.1 deg along its lean, head upright and looking ahead (roll as before), face -18.5 -> -6 deg; v3 (art #417): swing keys R15 R16 L5 L20 eased, no knee, ankle or toe turns over 90 deg in one key at speed (was 137)",
   "Jog_Bwd": "v2: trunk 15.5 -> 10.7 deg, head over the chest 20.7 -> 12.4 cm, face -10 -> -6 deg",
@@ -30,8 +31,8 @@
  "files": [
   {
    "name": "alien_chameleon.glb",
-   "bytes": 9525548,
-   "sha256": "edcee069a4f0fc2e27e34dfdede252ac2571654a859851b185db6b4ba97a7b57"
+   "bytes": 9525776,
+   "sha256": "1d33a8ac77f7ba89018fda92f106a25711ad906d2016592e5a3c822ced9164bf"
   },
   {
    "name": "look/alien_chameleon_look.json",
