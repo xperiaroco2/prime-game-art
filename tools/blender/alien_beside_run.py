@@ -11,7 +11,7 @@ Jog_Fwd beside the reference; 3/4 and side Jog_Bwd, Crouch_Fwd, Crouch_Run, Spri
 closeups (art#415): the gills and both hands close, hers above his, in eight clip moments (`close_gills.png`,
 `close_hands.png`) and the neck and throat in Idle as lit and as albedo (`close_neck.png`); --which beside
 (art#415): all 18 game clips with both, 3/4 front (MP4) and side; --which fists (art#415, 2026-12-04): per game clip
-`fists_<clip>.png`, both hands close (from outside and from the front), hers above his, at the clip's moment from
+`fists_<clip>.png`, both hands close (from outside, the front and the back), hers above his, at the clip's moment from
 `--moments` (a JSON of clip to seconds: where her fingers sank deepest), else 0.25 s; --which chest (art#415 r3) with `--variant LABEL=DIR`
 per chest variant (one package each) and `--ref` the body-B blueprint page: per variant the chest from the front, 3/4
 and side in Idle at the game distance (4 m, 75 degrees, 720p pixels unscaled) and close up (0.55 m under the Neck
@@ -61,10 +61,13 @@ def fists(pair: bool, moments: dict) -> list:
     """art#415 (2026-12-04, the engineer: fingers inside fingers in the runs' fists): every game clip's hands at one
     moment, a sheet per clip, hers in the first row and his below."""
     who = (0, 1) if pair else (0,)
-    return [{"kind": "stills", "name": f"fists_{clip}", "cols": 4,
+    # centred on the middle finger's knuckle, from outside, the front and the back: a hand swung forward shows its
+    # finger tips from the front, one swung back behind the hip from the back
+    return [{"kind": "stills", "name": f"fists_{clip}", "cols": 6,
              "cells": [{"char": i, "clip": clip, "t": float(moments.get(clip, 0.25)), "bone": b,
-                        "offset": [0, -0.04, 0], "height": 0.2, "yaw": y}
-                       for i in who for b, ys in (("LeftHand", (90, 20)), ("RightHand", (-90, -20))) for y in ys]}
+                        "offset": [0, 0, 0], "height": 0.2, "yaw": y}
+                       for i in who for b, ys in (("LeftMiddleProximal", (90, 20, 160)),
+                                                  ("RightMiddleProximal", (-90, -20, -160))) for y in ys]}
             for clip in ALL_CLIPS]
 
 
