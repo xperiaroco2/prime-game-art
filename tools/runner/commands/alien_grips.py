@@ -1,9 +1,9 @@
 """`alien-grips`: a packaged alien's listed clips with their finger bones set to the Hands H1 grips (art #196,
-`tools/blender/anim_sets/alien_hands.toml`) on the baked keys, optionally the trunk facing forward and the hands held
-apart (art #419, M8; `_alien_grips`, docs/animations.md, "The H1 grips on the package (M8)"), per clip from
-`tools/blender/anim_sets/alien_grips.toml`. Writes `<out>/<glb name>` (every byte but the edited clips' keys as the
-input had them, never onto the input), `grips.json` (the measures before and after, the turns made) and `grips.md`
-(the table). `--measure` only measures the input."""
+`tools/blender/anim_sets/alien_hands.toml`) on the baked keys, optionally the trunk facing forward, the hands held
+apart and the fingers out of the thighs (art #419, #422, M8; `_alien_grips`, docs/animations.md, "The H1 grips on the
+package (M8)"), per clip from `tools/blender/anim_sets/alien_grips.toml`. Writes `<out>/<glb name>` (every byte but
+the edited clips' keys as the input had them, never onto the input), `grips.json` (the measures before and after, the
+turns made) and `grips.md` (the table). `--measure` only measures the input."""
 
 from __future__ import annotations
 
@@ -15,11 +15,12 @@ from .. import common
 from . import _alien_grips as H
 
 NAME = "alien-grips"
-HELP = "a packaged alien's clips with the Hands H1 grips on their baked keys, the trunk forward, the hands apart"
+HELP = ("a packaged alien's clips with the Hands H1 grips on their baked keys, the trunk forward, the hands apart, "
+        "the fingers out of the thighs")
 
 # The edit's input: the chameleon package's GLB version 4 (art #418's swing keys, sha256 1d33a8ac...).
 SOURCE = Path("swing-418") / "alien_chameleon.glb"
-OUT = Path("grips-419")
+OUT = Path("grips-422")  # art #422's run (#419's was grips-419: Talk alone)
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_grips.toml"
 
 
@@ -43,7 +44,12 @@ def run(args: argparse.Namespace) -> int:
         per = H.settings(args.settings)
         anims = {H.A.P.set_name(a["name"]): a for a in gltf.get("animations", [])}
         axes = H.bend_axes(rig, [H.A.decode(gltf, blob, a, rig)[1] for a in anims.values()])
-        rows = {n: H.measure(rig, H.A.decode(gltf, blob, anims[n], rig)[1], axes) for n in per if n in anims}
+        skin = H.Skin(gltf, blob, rig)
+        rows = {}
+        for n in per:
+            if n in anims:
+                frames = H.A.decode(gltf, blob, anims[n], rig)[1]
+                rows[n] = {**H.measure(rig, frames, axes), "thighs": H.thigh_depths(rig, skin, frames)}
         print(json.dumps(rows, indent=1))
         return 0
     out = (args.out or common.raw_dir() / OUT).resolve()

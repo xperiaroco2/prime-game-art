@@ -20,14 +20,19 @@ GLB = common.ROOT / "assets" / "character" / "alien_chameleon" / "export" / "ali
 HAVE_GLB = GLB.is_file() and GLB.stat().st_size > 100_000  # not a Git LFS pointer
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_grips.toml"
 TALK = "Talk_Upper_Loop"
+JUMPS = ("Jump_Start", "Jump_Air_Loop", "Jump_Land")
 
 
 class Settings(unittest.TestCase):
     def test_committed_settings_read(self):
         per = G.settings(SETTINGS)
-        self.assertEqual(list(per), [TALK])
+        self.assertEqual(list(per), [TALK, *JUMPS])
         self.assertTrue(per[TALK]["face_forward"])
         self.assertEqual(per[TALK]["hands_gap_cm"], 5.0)
+        self.assertFalse(per[TALK]["thighs_clear"])
+        for name in JUMPS:
+            self.assertTrue(per[name]["thighs_clear"], name)
+            self.assertFalse(per[name]["face_forward"], name)
 
     def test_bad_settings_refused(self):
         with tempfile.TemporaryDirectory() as d:
@@ -72,7 +77,9 @@ class OnTheChameleon(unittest.TestCase):
         cls.clips = {n: A.decode(cls.gltf, cls.blob, a, cls.rig)[1] for n, a in cls.anims.items()}
         cls.axes = G.bend_axes(cls.rig, list(cls.clips.values()))
         cls.cfg = HM.load()
-        cls.s = G.settings(SETTINGS)[TALK]
+        cls.per = G.settings(SETTINGS)
+        cls.s = cls.per[TALK]
+        cls.skin = G.Skin(cls.gltf, cls.blob, cls.rig)
 
     def test_the_finger_bones_bend_about_their_x(self):
         # H1's grips curl each finger bone about its own X (alien_pose_math.grip_quats): true of this rig, whose
@@ -140,21 +147,59 @@ class OnTheChameleon(unittest.TestCase):
                 self.assertLess(math.degrees(math.acos(min(1.0, A.dot(way, k0[side])))), 3.0, side)
         self.assertEqual(new[-1], new[0])  # the loop closes exactly
 
+    def test_the_package_jumps_keep_the_fingers_out_of_the_thighs(self):
+        # art #422, before (version 5): the left index and middle fingers 2.9 cm into the left thigh at Jump_Start
+        # keys 4-5 (the review's Godot capsules: 3.6); the jumps' fingers at the A3 cap, not their H1 grips
+        for name in JUMPS:
+            frames = self.clips[name]
+            for side in G.SIDES:
+                worst = max(self.skin.thigh_depth(self.rig.fk(f), side)[0] for f in frames)
+                self.assertLessEqual(worst, 0.0, f"{name} {side}: {worst * 100:.2f} cm into the thigh")
+        pattern, plan = HM.clip_plan(self.cfg, "Jump_Air_Loop")
+        self.assertEqual(plan["Left"], [(0.0, "flat")])
+        for side in G.SIDES:
+            for bone, q in HM.grip_pose(self.cfg, "flat", side).items():
+                want = A.q_mul(self.rig.rest[bone][1], (q[1], q[2], q[3], q[0]))
+                worst = max(A.q_angle(f[bone][1], want) for f in self.clips["Jump_Air_Loop"])
+                self.assertLess(worst, 0.05, bone)
+
+    def test_fingers_in_a_thigh_are_taken_out_with_the_arm(self):
+        # the package's Jump_Start with the left arm turned 6 degrees back into the thigh at keys 2-7
+        rig, skin, keys = self.rig, self.skin, [dict(f) for f in self.clips["Jump_Start"]]
+        depth, point, normal = skin.thigh_depth(rig.fk(keys[4]), "Left")
+        axis = A.unit(A.cross(A.sub(point, rig.fk(keys[4])["LeftUpperArm"][0]), normal))
+        for k in range(2, 8):
+            keys[k] = G._turn_arm(rig, keys[k], "Left", axis, -6.0)
+        before = max(skin.thigh_depth(rig.fk(f), "Left")[0] for f in keys)
+        self.assertGreater(before, 0.01)
+        new, log = G.edit(rig, keys, self.cfg, "Jump_Start", self.per["Jump_Start"], skin)
+        self.assertGreater(log["thigh_turn_deg"]["Left"], 0.0)
+        self.assertNotIn("Right", log["thigh_turn_deg"])
+        for f in new:
+            self.assertLessEqual(skin.thigh_depth(rig.fk(f), "Left")[0], 0.0)
+        for f, f0 in zip(new, keys):  # only the left arm turns: the body, legs and the right arm stay
+            for n in ("Hips", "UpperChest", "LeftUpperLeg", "LeftFoot", "RightUpperArm", "RightLowerArm"):
+                self.assertLess(A.q_angle(f[n][1], f0[n][1]), 1e-3, n)
+        with self.assertRaisesRegex(ValueError, "thighs_clear needs"):
+            G.edit(rig, keys, self.cfg, "Jump_Start", self.per["Jump_Start"])
+        with self.assertRaisesRegex(ValueError, "Jump_Start: key .* abduct_max_deg"):  # past the cap: the run stops
+            G.edit(rig, keys, self.cfg, "Jump_Start", {**self.per["Jump_Start"], "abduct_max_deg": 1.0}, skin)
+
     def test_hands_that_need_more_than_the_cap_stop_the_run(self):
         keys = [G._abduct(self.rig, f, G._outward(self.rig, f), -8.0) for f in self.clips[TALK]]
         with self.assertRaisesRegex(ValueError, "abduct_max_deg"):
             G.edit(self.rig, keys, self.cfg, TALK, {**self.s, "abduct_max_deg": 1.0})
 
-    def test_the_run_changes_only_the_listed_clip(self):
+    def test_the_run_changes_only_the_listed_clips(self):
         with tempfile.TemporaryDirectory() as d:
             dst = Path(d) / GLB.name
             report = G.run(GLB, dst, SETTINGS)
-            self.assertEqual(list(report["clips"]), [TALK])
+            self.assertEqual(sorted(report["clips"]), sorted([TALK, *JUMPS]))
             g, b = A.R.read_glb(dst)
             rig = A.Rig(g)
             for a in g["animations"]:
                 name = A.P.set_name(a["name"])
-                if name == TALK:
+                if name == TALK or name in JUMPS:
                     continue
                 new = A.decode(g, b, a, rig)[1]
                 old = self.clips[name]

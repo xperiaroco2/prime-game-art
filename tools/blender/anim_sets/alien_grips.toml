@@ -11,9 +11,22 @@
 [defaults]
 face_forward = false  # the hips and the shoulders turned back to the rest's forward (one turn for the clip)
 hands_gap_cm = 0.0  # the two hands' finger chains (joint axes) at least this far apart (0: not checked; loops only)
-abduct_max_deg = 15.0  # the upper arms turn outward (about the vertical) at most this far (more needed: the run stops)
+thighs_clear = false  # each hand's fingers kept 3 mm out of its thigh's skin by turning that upper arm (any clip)
+abduct_max_deg = 15.0  # the upper arms turn at most this far for either (more needed: the run stops)
 abduct_reach = 3  # that turn eased over this many keys each side
 
 [clips.Talk_Upper_Loop]  # art #419: played over the Idle, it should not twist a talking player
 face_forward = true
 hands_gap_cm = 5.0  # about 2 cm of skin between the hands' fingers
+
+# art #422: the jumps take their H1 grips (the crouch relaxed, the hands opening flat into the air, closing on landing)
+# and keep the fingers out of the thighs (version 5: the left index and middle 2.9 cm into the left thigh at
+# Jump_Start keys 4-5, the crouch's hands on the thighs)
+[clips.Jump_Start]
+thighs_clear = true
+
+[clips.Jump_Air_Loop]
+thighs_clear = true
+
+[clips.Jump_Land]
+thighs_clear = true
