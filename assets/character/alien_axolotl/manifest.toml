@@ -1,0 +1,242 @@
+# Written by hand (art body-b-m8 step 2): the provenance of `tools/run.py alien-package`'s package of the axolotl on
+# body B; a rebuild changes the files' hashes in package.json, not this file. Not approved: her look goes to the
+# engineer first (no approval fields).
+id = "alien_axolotl"
+kind = "character"
+slot = ""
+title = "M8's female alien on body B: the recovered axolotl's body fitted to body B (D3), her head kept, the chameleon's v2 clips carried by the leg fit, her posture, the colour slots"
+licence = "own-work"
+licence_url = "https://github.com/xperiaroco2/prime-game"
+credit = "Universal Base Characters by Quaternius (CC0 1.0); Universal Animation Library by Quaternius (CC0 1.0); The 100STYLE Dataset - Ian Mason (CC BY 4.0, https://doi.org/10.5281/zenodo.8127870)"
+public_repo_ok = true
+ai_generated = true
+approved_by = []
+approved_at = ""
+approval_pr = ""
+notes = "The recovered axolotl (review page 'Alien Bodies A: Step 1', 2026-10-28; its body alien_body.py's axolotl_h5 refit, not the chameleon's chameleon_a; the head Meshy multi-image to 3D from our own OpenAI views, rebuilt in Blender; paint own work, art #196). Route (art body-b-m8): body_b_axolotl.py split, body_fit_run.py --ankle-blend-mm 40 (fit.toml's ankle_keep, wrist_keep and the relax's hand_min; D3's fit to A.toml then B's rest and B.toml; the head moved rigidly with the neck ring), body_b_axolotl.py build --no-sole --fingers bake (every bone's rest direction the chameleon's, her fingers baked onto his finger bones' rest turns, her own normals blended in under the neck ring, his shin-to-foot weight profile at the ankles; art#415); then body_b_chest.py --variant b (her chest to the concept C3S: the relief smoothed, two rounds of 26 mm, art#415 round 3, their profile fixed 2026-12-04: two ellipsoids tipped up for the Idle's chest lean, a soft lower fold; settings tools/blender/body_dims/chest_b.toml), body_b_throat.py --ring-z 1.3247, body_b_neck.py (the throat's side edge softened, the weld's collapsed UVs under the chin fixed); the chameleon package v2's clips, his posture edit in them, carried by alien_leg_fit mode ik without B1d's second solve), then alien-posture with tools/blender/anim_sets/alien_posture_axolotl.toml (her neck turned back to his lean per clip, the Idle symmetric on her hips; per clip one Hips drop, toes_floor_cm, setting her lowest toe where his stands relative to his Idle, scaled by her leg ratio: no float in the runs and crouches; the crouches' poses as the leg fit left them; the Walk's thumbs thumb_curl 1.2; the fists' fingers out of each other: the runs' thumb curl 0.7 and turned out 6 degrees, the crouches' four fingers curl 0.8 and the little finger out 6 degrees, Talk_Upper's thumb out 6 degrees, every clip's tips within 2 mm, part-check 2026-12-04; the gills keep their keys in the symmetric Idle, art#415). part-check passes (art#415). Rerun for art #423 (body A's posture edit wrote its channels STEP, and her leg fit carried his STEP trunk into her clips, so in the game her spine, chest, neck and head held each 24 fps key and jumped): the same alien-posture run on body-b-r5/final/n_b, the same keys byte for byte, 252 moving channels now LINEAR (her edit's 205 and the 47 carried), none left STEP. One topology with her own body, not the chameleon's (docs/decisions/2026-10-29-body-types.md, amendment 2026-12-03). The colour slots' masks: the recovered colour-slot page's axolotl_accent.png and axolotl_gill.png (made for her UVs), bases from its heads.json."
+tools = ["blender 5.2.2", "prime-game-art body_b_axolotl, body_fit_run, alien_leg_fit, alien-posture, alien-package", "Godot 4.7.2 (checks)"]
+
+[source]
+service = "own"
+plan = "own-work; Meshy paid plan (monthly) for the head (multi-image to 3D) and the crouch run (text to motion); OpenAI gpt-image-2.5-sunburst for the head's concept views"
+model_version = "meshy-7.1 multi-image to 3D; meshy text-to-motion (prime)"
+task_ids = ["batch 2026-10-22-alien-pilot-3d item axolotl: unrecorded (the id was only in the raw run log, lost with D:, docs/research/2026-11-18-d-loss.md)"]
+generated_at = 2026-10-28
+url = "https://claude.ai/artifact/Ff1dvJw6uG541Z6qvTnNcT"
+
+[[raw]]
+file = "body-b-r5/final/p_b_linear/axolotl_b.glb"
+sha256 = "dca17d79db925e09b3eebfe92b59beb5bbf4219a27e32dc939d707378019379b"
+
+[[raw]]
+file = "body-b-r5/final/p_b/axolotl_b.glb"
+sha256 = "c6388676cb8b28a0bf624b4173ddc7a291a621f4b9c37f2a0b40159c8196fee4"
+
+[[raw]]
+file = "body-b-r5/final/n_b/axolotl_b.glb"
+sha256 = "b63ecca677e4b938a5dedbacebb4b89648c528645f9d6dbbc37668a296b450d6"
+
+[[raw]]
+file = "body-b-r2/b_b14/axolotl_b.glb"
+sha256 = "53494fcb48442e7e38f39ff6ff76225f08313adf6af0dc3420c9a8e3ac65a2d1"
+
+[[raw]]
+file = "recovered/artifact-Ff1dvJw6uG541Z6qvTnNcT/glb/axolotl.glb"
+sha256 = "2f18585ad21b2b2680902ff1f61ef0d6bf7c483a70c0fbf4343f17ae955c51fd"
+
+[[raw]]
+file = "recovered/artifact-4rCEn4ifpNouCdN6xWpjPV/cs/axolotl_accent.png"
+sha256 = "cb79d1d53b3c86968dabede9b281478b504074cbac745df0bf06cb2d9bc62b47"
+
+[[raw]]
+file = "recovered/artifact-4rCEn4ifpNouCdN6xWpjPV/cs/axolotl_gill.png"
+sha256 = "ac7e5c34ca4907fbf1d983aa172d715862dc693c7172acaf68ff68d3f11fd861"
+
+[[raw]]
+file = "recovered/artifact-4rCEn4ifpNouCdN6xWpjPV/cs/heads.json"
+sha256 = "80084b0184f8111aac13860f388c188fbae3ede935b0293154240bf3d802c88f"
+
+[[clips]]
+name = "Crouch_Fwd_Loop"
+loop = true
+source = "tm:crouch-run (stride fitted to 2.0 m/s) (left as it was by the posture edit, prime-game#1729 round 3b); carried to body B by the leg fit (alien_leg_fit ik, no sole solve)"
+record = "batches/2026-10-25-alien-locomotion-ttm.toml"
+licence = "owned-paid-output"
+licence_url = "https://www.meshy.ai/terms-of-use"
+public_repo_ok = true
+ai_generated = true
+task_id = "unrecorded: the id was only in the raw run log, lost with D: (docs/research/2026-11-18-d-loss.md); Meshy lists no task of that age"
+
+[[clips]]
+name = "Crouch_Idle_Loop"
+loop = true
+source = "ual:Crouch_Idle_Loop (left as it was by the posture edit, prime-game#1729 round 3b); carried to body B by the leg fit (alien_leg_fit ik, no sole solve)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Crouch_Run_Loop"
+loop = true
+source = "tm:crouch-run (2.8 m/s, a higher cadence) (left as it was by the posture edit, prime-game#1729 round 3b); carried to body B by the leg fit (alien_leg_fit ik, no sole solve)"
+record = "batches/2026-10-25-alien-locomotion-ttm.toml"
+licence = "owned-paid-output"
+licence_url = "https://www.meshy.ai/terms-of-use"
+public_repo_ok = true
+ai_generated = true
+task_id = "unrecorded: the id was only in the raw run log, lost with D: (docs/research/2026-11-18-d-loss.md); Meshy lists no task of that age"
+
+[[clips]]
+name = "Idle_Loop"
+loop = true
+source = "ual:Idle_Loop + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Jog_Bwd_Left_Loop"
+loop = true
+source = "100style:Neutral_BR (turned 45 degrees) + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "100style"
+licence = "CC-BY-4.0"
+credit = "The 100STYLE Dataset - Ian Mason (CC BY 4.0, https://doi.org/10.5281/zenodo.8127870)"
+licence_url = "https://creativecommons.org/licenses/by/4.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Jog_Bwd_Loop"
+loop = true
+source = "100style:Neutral_BR (fitted to 2.0 m/s) + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "100style"
+licence = "CC-BY-4.0"
+credit = "The 100STYLE Dataset - Ian Mason (CC BY 4.0, https://doi.org/10.5281/zenodo.8127870)"
+licence_url = "https://creativecommons.org/licenses/by/4.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Jog_Bwd_Right_Loop"
+loop = true
+source = "100style:Neutral_BR (Jog_Bwd_Left mirrored) + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "100style"
+licence = "CC-BY-4.0"
+credit = "The 100STYLE Dataset - Ian Mason (CC BY 4.0, https://doi.org/10.5281/zenodo.8127870)"
+licence_url = "https://creativecommons.org/licenses/by/4.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Jog_Fwd_Left_Loop"
+loop = true
+source = "ual:Jog_Fwd_Loop (turned 45 degrees) + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Jog_Fwd_Loop"
+loop = true
+source = "ual:Jog_Fwd_Loop (fitted to 4.5 m/s) + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Jog_Fwd_Right_Loop"
+loop = true
+source = "ual:Jog_Fwd_Loop (Jog_Fwd_Left mirrored) + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Jump_Air_Loop"
+loop = true
+source = "ual:Jump_Loop + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Jump_Land"
+loop = false
+source = "ual:Jump_Land + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Jump_Start"
+loop = false
+source = "ual:Jump_Start + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Sprint_Fwd_Loop"
+loop = true
+source = "ual:Sprint_Loop (fitted to 7.0 m/s) + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Strafe_Left_Loop"
+loop = true
+source = "ual:Jog_Fwd_Loop (turned to the side, fitted to 3.0 m/s) + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Strafe_Right_Loop"
+loop = true
+source = "ual:Jog_Fwd_Loop (Strafe_Left mirrored) + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Talk_Upper_Loop"
+loop = true
+source = "ual:Idle_Talking_Loop + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
+
+[[clips]]
+name = "Walk_Loop"
+loop = true
+source = "ual:Walk_Loop + the posture edit (alien-posture, prime-game#1729); carried to body B by the leg fit (alien_leg_fit ik, no sole solve) + her posture (alien_posture_axolotl.toml)"
+record = "quaternius_ual1_standard"
+licence = "CC0-1.0"
+licence_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+public_repo_ok = true
+ai_generated = false
