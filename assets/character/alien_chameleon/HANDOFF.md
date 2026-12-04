@@ -6,6 +6,20 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 6: the jumps' hands (art #422)
+
+The M8 visual review found the left index and middle fingers sunk into the left thigh at `Jump_Start` keys 4-5 (the
+crouch's hands on the thighs; 2.85 cm measured on the skinned mesh). Made by `tools/run.py alien-grips` on version 4's
+GLB with the three jump clips listed (`thighs_clear`): their finger bones take their Hands H1 plans in place of the A3
+cap (`Jump_Start` relaxed, opening flat from 60% of the clip; `Jump_Air` flat; `Jump_Land` flat, closing to relaxed
+by its middle), and `Jump_Start`'s left upper arm turns up to 3.5 degrees at keys 0-11 (1.4 at the first key) so no
+finger comes within 4.5 mm of its thigh in any jump (the tool's nearest-vertex measure; 2.2 mm by the
+thigh's radius; Godot's capsules find none in a leg). `Talk_Upper` is version 5's.
+
+**What the game takes:** only `export/alien_chameleon.glb` changed, and in it only the three jump clips (the game does
+not play them yet: prime-game#1772); clip names, lengths and loops unchanged. **Body B** takes the same run on its own
+GLB (`alien-grips` with its jumps listed) once its branch carries this tool.
+
 ## Version 5: the talking hands (art #419)
 
 The M8 visual review found `Talk_Upper`'s fingers crooked, hooked and partly fused, the hands touching (their finger
