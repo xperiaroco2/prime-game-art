@@ -1,6 +1,6 @@
 """Packaged aliens side by side at one scale (art body-b-m8, steps 3-4), plain Python:
 
-    python tools/blender/alien_beside_run.py --out DIR [--which all|clips|stills|closeups|beside] [--ids alien_axolotl,alien_chameleon]
+    python tools/blender/alien_beside_run.py --out DIR [--which all|clips|stills|closeups|beside|fists] [--ids alien_axolotl,alien_chameleon]
 
 Holds the heavy-run lock for the whole run (step 3 staged its packages unlocked and collided with another builder's
 Godot import), stages each package under godot/import/pkg_<id>/ as `alien-package --check` does, imports, and runs
@@ -10,7 +10,9 @@ second the reference beside it in the front/side Idle, Walk and Jog_Fwd shots. S
 Jog_Fwd beside the reference; 3/4 and side Jog_Bwd, Crouch_Fwd, Crouch_Run, Sprint_Fwd and the jumps alone; --which
 closeups (art#415): the gills and both hands close, hers above his, in eight clip moments (`close_gills.png`,
 `close_hands.png`) and the neck and throat in Idle as lit and as albedo (`close_neck.png`); --which beside
-(art#415): all 18 game clips with both, 3/4 front (MP4) and side; --which chest (art#415 r3) with `--variant LABEL=DIR`
+(art#415): all 18 game clips with both, 3/4 front (MP4) and side; --which fists (art#415, 2026-12-04): per game clip
+`fists_<clip>.png`, both hands close (from outside and from the front), hers above his, at the clip's moment from
+`--moments` (a JSON of clip to seconds: where her fingers sank deepest), else 0.25 s; --which chest (art#415 r3) with `--variant LABEL=DIR`
 per chest variant (one package each) and `--ref` the body-B blueprint page: per variant the chest from the front, 3/4
 and side in Idle at the game distance (4 m, 75 degrees, 720p pixels unscaled) and close up (0.55 m under the Neck
 joint), the same close-ups as geometry alone and with the normal map, then geometry alone at rest, in Walk and
@@ -53,6 +55,17 @@ def closeups(pair: bool) -> list:
     return [{"kind": "stills", "name": "close_gills", "cols": 4, "cells": gills},
             {"kind": "stills", "name": "close_hands", "cols": 4, "cells": hands},
             {"kind": "stills", "name": "close_neck", "cols": 4, "cells": neck}]
+
+
+def fists(pair: bool, moments: dict) -> list:
+    """art#415 (2026-12-04, the engineer: fingers inside fingers in the runs' fists): every game clip's hands at one
+    moment, a sheet per clip, hers in the first row and his below."""
+    who = (0, 1) if pair else (0,)
+    return [{"kind": "stills", "name": f"fists_{clip}", "cols": 4,
+             "cells": [{"char": i, "clip": clip, "t": float(moments.get(clip, 0.25)), "bone": b,
+                        "offset": [0, -0.04, 0], "height": 0.2, "yaw": y}
+                       for i in who for b, ys in (("LeftHand", (90, 20)), ("RightHand", (-90, -20))) for y in ys]}
+            for clip in ALL_CLIPS]
 
 
 # art#415 r3: the chest's variant grid. The game distance: 4 m away at 1.6 m eye height, a 75 degree view in the 720p
@@ -120,8 +133,10 @@ def beside(pair: bool) -> list:
              "video": side == "q"} for clip in ALL_CLIPS for yaw, side in ((35, "q"), (90, "side"))]
 
 
-def shots(which: str, pair: bool, n: int = 1, ref: str = "") -> list:
+def shots(which: str, pair: bool, n: int = 1, ref: str = "", moments: dict | None = None) -> list:
     out = []
+    if which == "fists":
+        return fists(pair, moments or {})
     if which == "chest":
         return chest(n, ref)
     if which == "closeups":
@@ -165,7 +180,9 @@ def shots(which: str, pair: bool, n: int = 1, ref: str = "") -> list:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--which", choices=("all", "clips", "stills", "closeups", "beside", "chest"), default="all")
+    ap.add_argument("--which", choices=("all", "clips", "stills", "closeups", "beside", "chest", "fists"),
+                    default="all")
+    ap.add_argument("--moments", type=Path, help="--which fists: a JSON of clip name to seconds")
     ap.add_argument("--ids", default="alien_axolotl,alien_chameleon")
     ap.add_argument("--asset", action="append", default=[], metavar="ID=DIR",
                     help="stage this id's package from DIR (an alien-package --asset folder) instead of assets/character")
@@ -200,7 +217,9 @@ def main() -> int:
         _godot.clear_staged({f"pkg_{x}" for x, _ in staged})
         for line in _godot.import_project():
             print("import:", line)
-        sh = shots(a.which, len(staged) > 1, len(staged), str(Path(a.ref).resolve().as_posix()) if a.ref else "")
+        moments = json.loads(a.moments.read_text(encoding="utf-8")) if a.moments else {}
+        sh = shots(a.which, len(staged) > 1, len(staged), str(Path(a.ref).resolve().as_posix()) if a.ref else "",
+                   moments)
         job = {"chars": chars, "out": out.resolve().as_posix(), "shots": sh}
         (out / "job.json").write_text(json.dumps(job, indent=1), encoding="utf-8", newline="\n")
         code, output = _godot.window(["--audio-driver", "Dummy", "--path", _godot.PROJECT, "-s",
