@@ -239,7 +239,7 @@ class Guards(unittest.TestCase):
     def test_relinear_turns_only_moving_step_channels_on_the_full_times(self):
         g, b = A.R.read_glb(GLB)
         rig = A.Rig(g)
-        anim = next(a for a in g["animations"] if a["name"] == "Jog_Fwd_Loop")
+        anim = next(a for a in g["animations"] if a["name"] == "Talk_Upper_Loop")  # a still Spine on the full times
         times, _ = A.decode(g, b, anim, rig)
         moving = static = None
         for ch in anim["channels"]:
@@ -252,7 +252,7 @@ class Guards(unittest.TestCase):
             still = max(abs(x - y) for v in vals for x, y in zip(v, vals[0])) <= 1e-4
             if moving is None and not still and n == len(times):
                 moving = ch
-            if static is None and still:
+            if static is None and still and n == len(times):  # still, not merely keyed on other times
                 static = ch
         self.assertIsNotNone(moving)
         self.assertIsNotNone(static)
@@ -265,6 +265,14 @@ class Guards(unittest.TestCase):
         self.assertEqual(anim["samplers"][static["sampler"]]["interpolation"], "STEP")
         anim["samplers"][moving["sampler"]]["interpolation"] = "STEP"
         self.assertEqual(A.relinear(g, b, anim, rig, times[:-1]), [])  # keyed on other times: left alone
+        # its sampler shared with a channel on a node outside the rig: the bone's channel takes a LINEAR copy
+        outside = next(i for i, n in enumerate(g["nodes"]) if n.get("name") not in rig.index)
+        own = moving["sampler"]
+        anim["channels"].append({"sampler": own, "target": {"node": outside, "path": "rotation"}})
+        self.assertEqual(A.relinear(g, b, anim, rig, times), [f"{name}.{moving['target']['path']}"])
+        self.assertNotEqual(moving["sampler"], own)
+        self.assertEqual(anim["samplers"][moving["sampler"]]["interpolation"], "LINEAR")
+        self.assertEqual(anim["samplers"][own]["interpolation"], "STEP")
 
     @unittest.skipUnless(HAVE_GLB and HAVE_SRC, "the package GLB (Git LFS) or the pre-edit raw GLB is missing")
     def test_the_package_crouch_clips_are_the_pre_edit_ones(self):
