@@ -6,6 +6,22 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 7: the backpedal's feet (art #422)
+
+The M8 visual review saw `Jog_Bwd` shuffle: the swinging sole stayed 0.6-3.7 cm over the floor, so the left foot read
+as touching down three times a cycle, and the planted soles sank up to 1.2 cm under the floor; its diagonals the
+same. Made by `tools/run.py alien-feet` on version 6's GLB (its capped run, `<raw>/grips-422r2/`; into
+`<raw>/feet-422r2/`; `tools/blender/anim_sets/alien_feet.toml`): in `Jog_Bwd`, `Jog_Bwd_Left` and `Jog_Bwd_Right`
+each foot's planted keys sit on the floor (0 to 0.31 cm) and its swing lifts by a sine arc of 5 cm at its middle (the
+ankle straight up, two-bone IK, the foot's turn kept), so each foot touches down once a cycle and clears the floor by
+2.0-8.2 cm in the swing (a scratch render in Godot of the first version 7 run, `<raw>/feet-422/`, whose backpedal keys
+this one keeps byte for byte; art #422's handoff: at least 1.9).
+
+**What the game takes:** only `export/alien_chameleon.glb` changed, and in it only the three backpedal clips' thigh,
+shin and foot rotations; the Hips, trunk, arms, every other clip, clip names, lengths, loops and speeds unchanged.
+**Body B** takes the same run on its own GLB (`alien-feet`, after measuring its backpedal with `--measure`) once its
+branch carries this tool.
+
 ## Version 6: the jumps' hands (art #422)
 
 The M8 visual review found the left index and middle fingers sunk into the left thigh at `Jump_Start` keys 4-5 (the

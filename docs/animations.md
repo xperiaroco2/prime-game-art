@@ -1994,6 +1994,47 @@ at 8 degrees and the thumb's swing at 20. On version 4, the deepest tip in a nei
 (ring in little); 8 or 4, 4.4 mm (the thumb); 8 with the thumb's swing 20 or 10, 0.12 mm (0.02% of tips; version 5's
 A3 cap: 3.2-3.3 mm). Talk_Upper and every other clip are version 5's (0.0 degrees).
 
+### The backpedal's feet (M8, art #422 item 3)
+
+The M8 visual review saw `Jog_Bwd` shuffle and tap: the swinging foot's sole stayed 0.6-3.7 cm over the floor (the
+forward jog lifts it about 25 cm), so the left sole came within 1.5 cm of it three times a cycle (keys 0-5, 7 and
+10-11 of 14) and read as two or three steps; the planted soles sank up to 0.7 (left) and 1.2 cm (right) under the
+floor. Its diagonals had the same (Jog_Bwd_Left: 3 and 2 touches; Jog_Bwd_Right mirrors it). The keys came that way
+from the lost build, so the fix works on the package's own baked keys:
+
+    tools/run.py alien-feet [<glb>] [--settings tools/blender/anim_sets/alien_feet.toml] [--out DIR] [--measure]
+
+(`tools/runner/commands/_alien_feet.py`, `alien_feet.py`; tests `tools/tests/test_alien_feet.py`). The input defaults
+to `<raw>/grips-422r2/alien_chameleon.glb` (version 6), the output to `<raw>/feet-422r2/` (the GLB, `feet.json`,
+`feet.md`; never onto the input; the first run, on version 6's uncapped first build, is in `<raw>/feet-422/`). Per
+listed loop (`[defaults]` under every `[clips.<name>]`) and foot:
+- **the sole:** per key the lowest of the foot's skinned vertices (those weighted at least half to its `Foot` and
+  `Toes`), posed by linear blend skinning as the game draws them, in the skeleton's space (floor 0; the game imports it
+  at `root_scale` 0.94, prime-game's `assets/characters/alien_chameleon/alien_chameleon.glb.import`);
+- **the planted keys:** the run around the sole's lowest key (the loop wraps) within `stance_cm` (1.5) of that
+  lowest; one under `floor_cm` (0) lifts to it, one over it stays;
+- **the swing:** every other key, in loop order from the last planted one, lifts by `lift_m` * sin(pi * s), s its
+  place between the planted runs, so the lift is 0 at the contacts and largest mid-swing (`lift_m` 0.05: a detail
+  taken by recommendation, about a fifth of the forward jog's).
+Each moved key's ankle goes straight up by its lift (`_alien_posture.solve_leg`, two-bone IK with the foot's world
+rotation kept), so the sole moves by exactly that and the toes keep their bend. The Hips, trunk, arms, toes and every
+other clip stay (within float rounding).
+
+On the chameleon package (version 6 -> 7; `<raw>/feet-422r2/feet.md`):
+
+| clip | touches a cycle (L / R) | planted soles (cm) | swing clearance (cm) |
+|---|---|---|---|
+| Jog_Bwd before | 3 / 1 | -0.71..0.31 / -1.21..-0.93 | 0.9-3.3 / 0.6-3.7 |
+| Jog_Bwd after | 1 / 1 | 0..0.31 / 0..0 | 2.3-6.8 / 2.0-8.2 |
+| Jog_Bwd_Left before -> after | 3 / 2 -> 1 / 1 | down to -1.21 -> 0..0 | from 0.6 -> from 2.0 |
+| Jog_Bwd_Right before -> after | 2 / 3 -> 1 / 1 | down to -1.23 -> 0..0 | from 0.6 -> from 2.0 |
+
+Between the keys (each pair slerped at four steps, as the game blends them) Jog_Bwd's soles went from -1.32 at the
+lowest with three touches to -0.23 with one. Measured once in Godot 4.7.2 (a scratch render of the first run's GLB,
+`<raw>/feet-422/`, whose backpedal keys this one keeps byte for byte, at the game's import scale, the skinned soles'
+lowest vertex per frame; the command and output are in art #422's handoff) the planted soles sit at 0-0.47 cm and the
+swing clears at least 1.9 cm. The arms are left as the P4 carry pose has them (a taste call, in the card's handoff).
+
 ## The first-person hands (art #136)
 
 The hands a player sees in first person (xperiaroco2/prime-game#1587): concept A, "the hand as on the character",

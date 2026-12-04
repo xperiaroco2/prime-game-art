@@ -130,6 +130,10 @@ tests = ["test_alien_swing*", "test_alien_posture*"]  # it builds on the posture
 sources = ["tools/runner/commands/_alien_grips.py", "tools/runner/commands/alien_grips.py", "tools/blender/anim_sets/alien_grips.toml"]  # the H1 grips on the package's keys (art #419, M8); before light's alien_*
 tests = ["test_alien_grips*", "test_alien_posture*"]  # it builds on the posture edit's Rig, decode and encode and on H1's alien_hands_math
 
+[area.alien_feet]
+sources = ["tools/runner/commands/_alien_feet.py", "tools/runner/commands/alien_feet.py", "tools/blender/anim_sets/alien_feet.toml"]  # the backpedal's feet on the package's keys (art #422 item 3, M8); before light's alien_*
+tests = ["test_alien_feet*", "test_alien_posture*"]  # it builds on the posture edit's Rig, decode, encode and solve_leg
+
 [area.alien_stride]
 sources = ["tools/blender/alien_stride.py", "tools/blender/alien_stride_math.py", "tools/blender/anim_edit_math.py", "tools/blender/alien_clip_edit.py"]  # the alien locomotion clip tool (#196, option A); before light's alien_*
 tests = ["test_alien_stride_*", "test_alien_poses_*"]  # the poses build on its FK
