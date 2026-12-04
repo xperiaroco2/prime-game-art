@@ -1492,6 +1492,49 @@ builds the sockets as `character_rig.gd` does (upright at Idle's first frame; th
 on the Idle too), reports their places and shoots `look_turn.png` (diffed against the review page's turnaround:
 0.0 mean difference on 2026-11-23), `sockets_turn.png` and `sockets_hand.png` with stand-in items on the sockets.
 
+`python tools/blender/alien_beside_run.py --out DIR [--which all|clips|stills|closeups|beside|chest] [--ids
+review,reference] [--asset ID=DIR] [--variant LABEL=DIR --ref PNG]` puts packaged aliens side by side at one scale
+(`godot/alien/beside_shots.gd`, art body-b-m8): it holds the heavy-run lock from the staging
+(`res://import/pkg_<id>/`, as `--check` stages) through the off-screen window and the MP4s, so it never stages under
+another run's import. Front and side Idle, Walk and Jog_Fwd beside the reference, the other clips alone, and close-ups
+(throat, thighs, ankles, head over chest, turnaround); `closeups` the gills, hands and neck beside his; `beside` all 18
+clips with both. `chest` (art#415 round 3) stages one package per `--variant` (`pkg_<label>`) and shoots each in Idle
+from the front, 3/4 and side at the game distance (a 75 degree camera 4 m away at 1.6 m eye height, her pixels in the
+720p window unscaled, about 210 px tall) and close up (0.55 m, 0.144 m under the Neck joint), the same close-ups as
+geometry alone and with the normal map, and geometry alone at rest (clip `rest`), in Walk and in Sprint; with `--ref`
+(the body-B blueprint page) the concept C3S's front and side at the same two scales. Each cell is also its own PNG
+(`<shot>/<k>.png`) for a review page's grid.
+
+The colour slots (art body-b-m8 step 2): `--accent PNG --gill PNG --bases JSON` (all three or none;
+`alien_package.slot_files`, tests `test_alien_package.SlotFiles`) add the head's colour-slot masks to `export/look/`
+(`<id>_accent.png`: R the lips, G the details; `<id>_gill.png`: the whole gills, grey) and the regions' sRGB medians
+to the look file (`bases`: `skin`, `lips`, `detail`, `front`, `gill_tips`, `gill_whole`, read from the JSON under the
+asset's `--name` or at its top); `alien_dress.gd` passes them on (`dress(model, look, mask, accent, gill)`), and a
+look file without them dresses as before (the chameleon's). With them `--check` also shoots `colour_slots.png`: probe
+colours in the lips and details slots (they must land on the lips, the cheek freckles and the gill tips), then three
+player colours on skin, lips and detail.
+
+### Part check (`part-check`, art#415)
+The engineer rejected body B's first package (art#415, 2026-12-03): her gills folded together over her head in
+Idle, fins at her wrists, her fingers crossed and squeezed. `godot-check` passed it: it checks bones, clips and
+sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 24]` (headless Blender,
+`tools/blender/part_check.py`, under a minute at 24 frames a clip (body B, 2026-12-04); tests `test_part_check.py`) measures and judges, exit 1 on a failure,
+`parts.json` and `parts.md` in DIR:
+- the gills ride the head rigidly: no gill vertex moves over 1 mm in the Head bone's frame in any sampled frame of
+  any clip (the package keys no spring);
+- the gills' rest shape is the source's (`<raw>/recovered/.../axolotl.glb`): the largest nearest-point distance both
+  ways at most 2 mm, centred (the head moves rigidly with the neck ring);
+- the hands and the wrists (the forearm within 5 cm of the wrist) are no rougher than the source's: each vertex's
+  distance from its neighbours' mean, the 99th percentile at most 1 mm and the largest at most 2 mm over the source's
+  (the rejected fins: 18.3 / 32.6 mm against 16.2 / 28.9);
+- per clip the finger tips (intermediate and distal vertices) inside a neighbouring finger's capsule (its bone
+  segment, its rest radius): the share at most 5% and the deepest at most 2 mm, absolute; the failure names the
+  finger pair and the frame. Body A's (`alien_chameleon.glb`) numbers are measured and shown beside them, no longer
+  a baseline: until 2026-12-04 the limits were over A's in the same clip, and A's own fists sink 12-14 mm (Jog_Fwd,
+  Strafe, Sprint, the crouches), so her fists passed with 6-8 mm and the engineer saw fingers inside fingers.
+
+A body's package passes `part-check` before anyone looks at it.
+
 ## The alien parts kit (`godot/alien/`, art #196, step S3)
 The parts-kit alien (not plasticine: a smooth, soft-matte designer-toy look) as one GLB from
 `tools/blender/alien_assemble.py`: the body and head welded into one skinned mesh, every eye design, mouth piece and
