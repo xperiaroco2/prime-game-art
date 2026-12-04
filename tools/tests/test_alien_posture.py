@@ -143,6 +143,11 @@ class Guards(unittest.TestCase):
         with self.assertRaises(common.Failure):
             C.check_paths(stepped, self.d / "out" / "alien_chameleon.glb")
 
+    @unittest.skipUnless(HAVE_GLB, "the package GLB (Git LFS) is missing")
+    def test_the_package_has_no_moving_step_channel(self):
+        # art #423: the edit wrote its channels STEP, so the chest, neck and head jumped at every 24 fps key in play
+        self.assertEqual(moving_steps(*A.R.read_glb(GLB)), [])
+
     @unittest.skipUnless(HAVE_GLB and HAVE_SRC, "the package GLB (Git LFS) or the pre-edit raw GLB is missing")
     def test_the_package_crouch_clips_are_the_pre_edit_ones(self):
         (g1, b1), (g2, b2) = A.R.read_glb(SRC), A.R.read_glb(GLB)
