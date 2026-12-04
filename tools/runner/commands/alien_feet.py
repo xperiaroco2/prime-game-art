@@ -16,9 +16,10 @@ from . import _alien_feet as F
 NAME = "alien-feet"
 HELP = "a packaged alien's listed clips with the planted feet on the floor and the swinging feet lifted over it"
 
-# The edit's input: the grips' output that the chameleon package carried as version 6 (art #422 item 1, PR #428).
-SOURCE = Path("grips-422") / "alien_chameleon.glb"
-OUT = Path("feet-422")
+# The edit's input: the grips' output that the chameleon package carries as version 6 (art #422 item 1, PR #428; its
+# fingers' spread capped).
+SOURCE = Path("grips-422r2") / "alien_chameleon.glb"
+OUT = Path("feet-422r2")  # on the capped version 6 (feet-422: on its first, uncapped run)
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_feet.toml"
 GLB = common.ROOT / "assets" / "character" / "alien_chameleon" / "export" / "alien_chameleon.glb"
 
