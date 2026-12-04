@@ -39,8 +39,9 @@ from . import _alien_posture as A
 CHAIN = ("UpperLeg", "LowerLeg", "Foot", "Toes")  # the leg's bones whose rotations an eased key moves
 JOINTS = ("LowerLeg", "Foot", "Toes")  # the joints whose paths are measured: the knee, the ankle, the ball of the foot
 SIDES = ("Left", "Right")
-KEYS = {"turn_max_deg", "target_deg", "speed_min_m_s", "down_cm"}
-DEFAULTS = {"turn_max_deg": 90.0, "target_deg": 85.0, "speed_min_m_s": 1.0, "down_cm": 3.0}
+KEYS = {"turn_max_deg", "target_deg", "speed_min_m_s", "down_cm", "knee_max_deg"}
+DEFAULTS = {"turn_max_deg": 90.0, "target_deg": 85.0, "speed_min_m_s": 1.0, "down_cm": 3.0, "knee_max_deg": 180.0}
+STEP_BONES = ("UpperLeg", "LowerLeg", "Foot")  # the hip, knee and ankle rotations whose step per key is measured
 GRID = 20  # shares tried per moved key: 0, 0.05 .. 1
 NEAR = 2  # the keys on each side of an eased key whose turns and velocity changes are bounded
 
@@ -83,6 +84,59 @@ def down_keys(ws: list[dict], side: str, down_cm: float) -> list[bool]:
         lo = min(ys)
         down = [d or y <= lo + down_cm / 100.0 for d, y in zip(down, ys)]
     return down
+
+
+def knee_deg(w: dict, side: str) -> float:
+    """The knee's angle between the thigh and the shin at their joint (degrees; 180 is a straight leg)."""
+    hip, knee, ankle = w[side + "UpperLeg"][0], w[side + "LowerLeg"][0], w[side + "Foot"][0]
+    u, v = A.sub(hip, knee), A.sub(ankle, knee)
+    return math.degrees(math.acos(max(-1.0, min(1.0, A.dot(u, v) / (A.length(u) * A.length(v))))))
+
+
+def airborne(ws: list[dict], side: str, down_cm: float) -> list[bool]:
+    """Per key whether `side`'s foot is off the floor: its `Toes` joint more than `down_cm` over its lowest (unlike
+    `down_keys`, the ankle does not count: a sprint lands on the toes, its ankle lowest at the straight-leg reach just
+    before they land). A heel planted with its toes up counts as off the floor too, so a numeric `knee_max_deg` on a
+    jog would move its heel strikes (keys 10 and 21, knees 140-151): set it only on a clip that lands on its toes."""
+    ys = [w[side + "Toes"][0][1] for w in ws]
+    lo = min(ys)
+    return [y > lo + down_cm / 100.0 for y in ys]
+
+
+def knee_limit(ws: list[dict], side: str, s: dict[str, Any]) -> float:
+    """`knee_max_deg` for `side`: a number, or "other": the other leg's straightest knee off the floor."""
+    if s["knee_max_deg"] != "other":
+        return float(s["knee_max_deg"])
+    other = SIDES[1 - SIDES.index(side)]
+    up = airborne(ws, other, s["down_cm"])
+    return max(knee_deg(w, other) for w, a in zip(ws, up) if a)
+
+
+def cap_knees(rig: A.Rig, frames: list[dict], s: dict[str, Any]) -> tuple[list[dict], list[dict[str, Any]]]:
+    """A closed loop's keys with every knee off the floor (`airborne`) straighter than `knee_max_deg` bent to it: the
+    ankle pulled toward the hip along their line (two-bone IK, `_alien_posture.solve_leg`: the knee in its own plane,
+    the foot's world rotation kept). Returns the new keys and one row per capped key."""
+    s = {**DEFAULTS, **s}
+    keys = [{n: list(v) for n, v in f.items()} for f in frames[:-1]]
+    ws = [rig.fk(f) for f in keys]
+    log: list[dict[str, Any]] = []
+    for side in SIDES:
+        limit = knee_limit(ws, side, s)
+        for k, up in enumerate(airborne(ws, side, s["down_cm"])):
+            w = ws[k]
+            before = knee_deg(w, side)
+            if not up or before <= limit + 0.05:  # a knee already at the limit (a rerun) is left alone
+                continue
+            l1, l2 = A.length(keys[k][side + "LowerLeg"][0]), A.length(keys[k][side + "Foot"][0])
+            reach = math.sqrt(l1 * l1 + l2 * l2 - 2.0 * l1 * l2 * math.cos(math.radians(limit)))
+            hip, ankle = w[side + "UpperLeg"][0], w[side + "Foot"][0]
+            target = A.add(hip, A.scale(A.unit(A.sub(ankle, hip)), reach))
+            A.solve_leg(rig, keys[k], side, target, w[side + "Foot"][1])
+            after = rig.fk(keys[k])
+            log.append({"side": side, "key": k, "knee_deg": round(before, 1), "limit_deg": round(limit, 1),
+                        "knee_after_deg": round(knee_deg(after, side), 1),
+                        "ankle_moved_cm": round(A.length(A.sub(after[side + "Foot"][0], ankle)) * 100, 1)})
+    return keys + [keys[0]], log
 
 
 def velocity_change(ws: list[dict], fps: float, bone: str, k: int) -> float:
@@ -169,8 +223,9 @@ def ease(rig: A.Rig, frames: list[dict], fps: float, s: dict[str, Any]) -> tuple
 
 def measure(rig: A.Rig, frames: list[dict], fps: float, s: dict[str, Any]) -> dict[str, Any]:
     """A closed loop's worst leg turns at speed (`speed_min_m_s`): per side the largest turn at any key, contacts
-    included, its key and joint, every key over `turn_max_deg`, and the largest velocity change (any key, any of the
-    three joints), its key and joint."""
+    included, its key and joint, every key over `turn_max_deg`, the largest velocity change (any key, any of the
+    three joints), its key and joint, the largest step of a hip, knee or ankle rotation between neighbouring keys (the
+    seam too: the last key is the first), and the straightest knee off the floor."""
     s = {**DEFAULTS, **s}
     ws = [rig.fk(f) for f in frames[:-1]]
     out: dict[str, Any] = {}
@@ -179,9 +234,14 @@ def measure(rig: A.Rig, frames: list[dict], fps: float, s: dict[str, Any]) -> di
         free = [(row[k][0], k) for k in range(len(ws))]
         worst, k = max(free) if free else (0.0, 0)
         dv = max((velocity_change(ws, fps, side + j, q), q, side + j) for j in JOINTS for q in range(len(ws)))
+        step = max((A.q_angle(frames[q][side + b][1], frames[q + 1][side + b][1]), q, side + b)
+                   for b in STEP_BONES for q in range(len(ws)))
+        up = airborne(ws, side, s["down_cm"])
         out[side] = {"worst_deg": round(worst, 1), "key": k, "joint": row[k][1],
                      "over": [k2 for t, k2 in sorted(free, reverse=True) if t > s["turn_max_deg"]],
-                     "worst_dv_m_s": round(dv[0], 2), "dv_key": dv[1], "dv_joint": dv[2]}
+                     "worst_dv_m_s": round(dv[0], 2), "dv_key": dv[1], "dv_joint": dv[2],
+                     "max_step_deg": round(step[0], 1), "step_key": step[1], "step_bone": step[2],
+                     "straightest_airborne_knee_deg": round(max(knee_deg(w, side) for w, a in zip(ws, up) if a), 1)}
     return out
 
 
@@ -195,6 +255,8 @@ def settings(path: Path) -> dict[str, dict[str, Any]]:
         bad = set(merged) - KEYS
         if bad:
             raise ValueError(f"{path.name} [clips.{name}]: unknown keys {sorted(bad)}")
+        if not isinstance(merged.get("knee_max_deg", 180.0), (int, float)) and merged["knee_max_deg"] != "other":
+            raise ValueError(f"{path.name} [clips.{name}]: knee_max_deg is a number or \"other\"")
         if not name.endswith("_Loop"):
             raise ValueError(f"{path.name} [clips.{name}]: only looping clips (named *_Loop) are eased")
         out[name] = merged
@@ -217,9 +279,10 @@ def run(src: Path, dst: Path, settings_path: Path) -> dict[str, Any]:
             continue
         times, frames = A.decode(gltf, blob, anim, rig)
         fps = round((len(times) - 1) / (times[-1] - times[0]))
-        new, log = ease(rig, frames, fps, per[name])
+        capped, caps = cap_knees(rig, frames, per[name])
+        new, log = ease(rig, capped, fps, per[name])
         report["clips"][name] = {"fps": fps, "keys": len(times) - 1, "before": measure(rig, frames, fps, per[name]),
-                                 "after": measure(rig, new, fps, per[name]), "eased": log,
+                                 "after": measure(rig, new, fps, per[name]), "capped": caps, "eased": log,
                                  "changed": A.encode(gltf, out, anim, rig, times, frames, new)}
     g, b, _ = A.P.clean(gltf, bytes(out))
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -229,14 +292,19 @@ def run(src: Path, dst: Path, settings_path: Path) -> dict[str, Any]:
 
 def table(report: dict[str, Any]) -> str:
     rows = ["| clip | worst turn before (L / R, key) | after | worst velocity change before (L / R, m/s) | after | "
-            "eased keys (side key: turn -> share, ankle cm; + the neighbour key: share, ankle cm) |",
+            "knees capped (side key: knee deg before -> after, ankle cm); eased keys (side key: turn -> share, "
+            "ankle cm; + the neighbour key: share, ankle cm) |",
             "|---|---|---|---|---|---|"]
     for name, r in report["clips"].items():
         b, a = r["before"], r["after"]
         eased = ", ".join(f"{e['side'][0]}{e['key']}: {e['turn_deg']} -> {e['share']}, {e['ankle_moved_cm']}"
                           + (f" + k{e['with_key']}: {e['with_share']}, {e['with_ankle_moved_cm']}"
                              if e["with_key"] is not None else "") + ("" if e["in_reach"] else " (out of reach)")
-                          for e in r["eased"]) or "none"
+                          for e in r["eased"])
+        caps = ", ".join(f"{e['side'][0]}{e['key']}: knee {e['knee_deg']} -> {e['knee_after_deg']}, "
+                         f"{e['ankle_moved_cm']}"
+                         for e in r.get("capped", []))
+        eased = "; ".join(x for x in (caps and "knees " + caps, eased) if x) or "none"
         rows.append(f"| {name} | {b['Left']['worst_deg']} (k{b['Left']['key']}) / {b['Right']['worst_deg']} "
                     f"(k{b['Right']['key']}) | {a['Left']['worst_deg']} / {a['Right']['worst_deg']} | "
                     f"{b['Left']['worst_dv_m_s']} (k{b['Left']['dv_key']}) / {b['Right']['worst_dv_m_s']} "

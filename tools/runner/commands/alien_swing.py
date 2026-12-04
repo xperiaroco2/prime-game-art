@@ -21,7 +21,7 @@ HELP = "a packaged alien's run clips with the swing legs' outlier keys eased (a 
 # sha256 ffc0bc34...). The ease is idempotent (an eased clip has no key left over the threshold), so a rerun on its
 # own output changes no key.
 SOURCE = Path("posture-m8") / "r4-linear-423" / "alien_chameleon.glb"
-OUT = Path("swing-417")
+OUT = Path("swing-418")
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_swing.toml"
 
 
