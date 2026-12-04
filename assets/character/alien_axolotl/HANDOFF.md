@@ -13,6 +13,14 @@ passes the game's 1.8 m capsule by -7 cm. The game decides: its camera and capsu
 it scales the model by 1.072 at import (eyes at 1.60 m, the crest at 1.86 m; the sockets and the
 ragdoll are in the bones' frames and scale with it).
 
+## The clips interpolate LINEAR (art #423)
+
+Her first package had 115 moving channels written STEP: the posture edit wrote its channels STEP, and her leg fit
+carried body A's STEP trunk into her clips, so in the game her spine, chest, neck and head held each 24 fps key and
+jumped to the next. `alien-posture` reran on the same input (`<raw>/body-b-r5/final/n_b/axolotl_b.glb`) with the same
+settings: the same keys byte for byte, 252 moving channels now LINEAR, none left STEP. **What the game takes:** only
+`export/alien_axolotl.glb` changed; clip names, lengths, loops and speeds unchanged.
+
 ## Known deviations
 
 - An older build than art #196's last polish (the walk hop, the crouch plant and the hands of art PRs #369, #371,
