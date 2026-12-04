@@ -6,6 +6,24 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 3: the swing keys (art #417)
+
+The M8 visual review found the running strafe's leg twitch in time: just after the toe left the floor, the swing
+knee, ankle or toe reversed 130-142 degrees within one 24 fps key at speed (keys 5 and 16 of `Jog_Fwd`, its diagonals
+and the strafes). Made by `tools/run.py alien-swing` (`tools/blender/anim_sets/alien_swing.toml`) on version 2's GLB:
+in those five clips each swing key where a knee, ankle or toe turns over 90 degrees at speed moved toward its
+neighbours' halfway pose, with one neighbouring key where that keeps every velocity change near it within the clip's
+own (the leg's four rotations, the least shares that lower the turns themselves to 85 degrees). At the flick key the
+turn is now 85 degrees or less at any speed, and the key after toe-off took part of the move so the foot does not
+brake there harder than anywhere else in the clip. Just before the foot lands (keys 8-9 and 19-20, which turned
+91-107) its path moved 1.8-3.7 cm. Measured in Godot 4.7.2 at 120 Hz: no knee, ankle or toe of these clips turns over
+90 degrees at a key at more than 1 m/s (before: up to 142).
+
+**What the game takes:** only `export/alien_chameleon.glb` changed. Only those five clips' leg rotations on the eased
+keys differ from version 2: no key where a foot is down (contacts, planted feet and their speeds as before, within
+float rounding), no Hips, trunk or arm, no other clip; clip names, lengths, loops and ground speeds unchanged.
+Version 2's line below that the motion clips' legs moved 0.0 mm holds for version 2 against version 1.
+
 ## Version 2: the posture edit (prime-game#1729)
 
 The engineer's yes (2026-12-03, through the director):
@@ -46,7 +64,7 @@ Crouch_Fwd moves the head forward at up to 3.8 m/s against 3.2 today (the new wa
 old crouch 29 cm ahead of it). If it reads as a dive in the game, the smallest fix is game-side: a 0.2 s fade into
 and out of the crouch slots (about 2.8 m/s); the clips stay.
 
-`package.json` carries `version` 2, `version_notes` and `clip_notes`; a rebuild with `alien-package` rewrites this file
+`package.json` carries `version` 3, `version_notes` and `clip_notes`; a rebuild with `alien-package` rewrites this file
 and `package.json` without them (the section and the keys are written by hand).
 
 Rest height 1.938 m to the crest, feet at 0.000 m, eyes at 1.702 m, the `Head`
