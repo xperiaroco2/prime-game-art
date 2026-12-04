@@ -2046,6 +2046,47 @@ lowest with three touches to -0.23 with one. Measured once in Godot 4.7.2 (a scr
 lowest vertex per frame; the command and output are in art #422's handoff) the planted soles sit at 0-0.47 cm and the
 swing clears at least 1.9 cm. The arms are left as the P4 carry pose has them (a taste call, in the card's handoff).
 
+### The four-digit hand on the packages (M8, art#431)
+
+The engineer on 2026-12-04: the hand "looks odd"; he wants it very high quality, ideally with four digits. Four is
+already the rule (a thumb and three fingers, 2026-11-20; the contract's `fingers_unweighted = ["Little"]`), but both
+packages were recovered after the D: loss with five slim digits, and their fists sank digits into each other and the
+palm (art#416, #430). Their build inputs are lost, so the hand is rebuilt on each package's own GLB:
+
+    tools/run.py alien-hand4 <package glb> --body A|B --out DIR [--variant c1] [--shots default|label:clip:share,...]
+        [--grips TOML] [--hands TOML] [--no-grips] [--shots-only]
+
+(`tools/runner/commands/alien_hand4.py`, `_alien_hand4.py`, `tools/blender/alien_hand4.py`; settings
+`specs/alien_hand_dims.toml`; tests `tools/tests/test_alien_hand4.py`, `test_alien_hand4_blender.py`). In order:
+1. **The hand** (headless Blender): the approved first-person hand's design (`specs/fp_hand_dims.toml`, built by
+   `fp_hand_model.Hand` as a signed distance field in its own mm: u along the forearm, v toward the thumb, w the back)
+   at the body's scale k (the package's old hand length, wrist to the middle finger's tip, over the design's 208.4 mm:
+   A 1.269, B 0.875), meshed by surface nets, remeshed (a 1.2 mm voxel remesh, then QuadriFlow to about 2,300 quads a
+   hand) and projected back onto the field, cut across the forearm at u -70.
+2. **The graft:** each old hand past the same cut is deleted (the arm's UV-seam duplicates welded first), the new
+   hand's end ring fitted radially to the body's cut ring and eased over 50 mm, the two rings zipped by a triangle
+   strip (the zipper walks both rings by arc length) and a 14 mm band either side smoothed. The new faces take the
+   first-person hand's weights (its `weights`, `smooth_thumb`, top four), with nothing on the Little chain, and planar
+   UVs inside a plain corner of the body's atlas (`uv_rect`; both bodies' albedo is one teal there and the normal map
+   flat). Custom normals are kept on the old body and recomputed on the new skin.
+3. **The joints:** Blender's glTF importer turns the bones' frames, so no bone is exported from Blender. The splice
+   (`_alien_hand4.splice`, plain Python) writes the package's own GLB with the Index, Middle, Ring and Thumb joints
+   moved onto the design's joints: each keeps its rest rotation (every rotation key turns the new finger about the
+   same axes as the old one), only its translation changes, each clip's translation keys on it move by the same step,
+   and its inverse bind matrix is the new rest's inverse. The body's primitive is replaced; the head, materials,
+   images and every rotation key stay byte for byte. `check` proves it (the same joints and channels, rest rotations
+   and rotation keys unchanged, every inverse bind matrix the rest's inverse, no weight on Little, the body away from
+   the hands unmoved).
+4. **The grips:** the packages' finger keys were made for five slim digits, so every clip's fingers take a four-digit
+   grip (`tools/blender/anim_sets/alien_hand4_hands.toml`) through alien-grips' edit (`_alien_grips.run`, per clip from
+   `alien_hand4_grips.toml`): the runs the first-person hand's approved fist, the crouches a half-closed hand, Idle,
+   Walk and Talk H1's relaxed hand, the jumps relaxed into `flat`; Talk keeps the hands apart and the jumps keep the
+   fingers out of the thighs.
+
+`--shots` shoots the result in headless Blender (Workbench clay): per pose the hand from six sides (back, palm,
+thumb, outer, tips, wrist; the wrist view's open ring is the camera's near plane cutting the arm, not a hole), the
+palm close up at 0.45 m and the body at game distance (4.5 m).
+
 ## The first-person hands (art #136)
 
 The hands a player sees in first person (xperiaroco2/prime-game#1587): concept A, "the hand as on the character",
