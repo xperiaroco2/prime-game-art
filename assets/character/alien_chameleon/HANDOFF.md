@@ -6,6 +6,19 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 4: the sprint's locked knee (art #418)
+
+The M8 visual review found a hitch once a cycle in `Sprint_Fwd`: the left knee locked straight (176 degrees) off the
+floor at keys 3-4 (the push-off) and 14-15 (the reach before landing), where the right knee bends to 145.6 at most,
+then folded 75 degrees in one 24 fps key (4 -> 5) and 56 across the seam. Made by the same `tools/run.py alien-swing`
+with `Sprint_Fwd` listed (`knee_max_deg = "other"`): those four keys' left knee bent to 145.6 by pulling the ankle
+3.4-3.5 cm toward the hip (the foot's world rotation kept), then the swing ease (keys 3-4 and 13-14). The left knee's
+largest step per key is now 31 degrees and 25 across the seam.
+
+**What the game takes:** only `export/alien_chameleon.glb` changed, and in it only `Sprint_Fwd`'s left leg rotations
+(no key with the toes down; key 15, the ankle's lowest just before the toes land, is 3.1 cm higher, as the right
+leg's landing; no Hips, trunk or arm, no other clip); clip names, lengths, loops and ground speeds unchanged.
+
 ## Version 3: the swing keys (art #417)
 
 The M8 visual review found the running strafe's leg twitch in time: just after the toe left the floor, the swing
@@ -64,7 +77,7 @@ Crouch_Fwd moves the head forward at up to 3.8 m/s against 3.2 today (the new wa
 old crouch 29 cm ahead of it). If it reads as a dive in the game, the smallest fix is game-side: a 0.2 s fade into
 and out of the crouch slots (about 2.8 m/s); the clips stay.
 
-`package.json` carries `version` 3, `version_notes` and `clip_notes`; a rebuild with `alien-package` rewrites this file
+`package.json` carries `version` 4, `version_notes` and `clip_notes`; a rebuild with `alien-package` rewrites this file
 and `package.json` without them (the section and the keys are written by hand).
 
 Rest height 1.938 m to the crest, feet at 0.000 m, eyes at 1.702 m, the `Head`

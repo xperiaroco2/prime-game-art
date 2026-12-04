@@ -30,10 +30,12 @@ class Settings(unittest.TestCase):
         per = S.settings(SETTINGS)
         self.assertIn("Strafe_Left_Loop", per)
         self.assertEqual(per["Jog_Fwd_Loop"]["turn_max_deg"], 90.0)
+        self.assertEqual(per["Sprint_Fwd_Loop"]["knee_max_deg"], "other")
 
     def test_unknown_key_and_one_shot_refused(self):
         with tempfile.TemporaryDirectory() as d:
-            for text in ("[clips.Jog_Fwd_Loop]\nturn_max = 90\n", "[clips.Jump_Land]\n"):
+            for text in ("[clips.Jog_Fwd_Loop]\nturn_max = 90\n", "[clips.Jump_Land]\n",
+                         "[clips.Sprint_Fwd_Loop]\nknee_max_deg = \"mirror\"\n"):
                 p = Path(d) / "s.toml"
                 p.write_text(text, encoding="utf-8")
                 with self.assertRaises(ValueError):
@@ -49,12 +51,58 @@ class OnTheChameleon(unittest.TestCase):
         cls.per = S.settings(SETTINGS)
 
     def test_the_package_runs_have_no_flick_left(self):
-        # art #417: at keys 5 and 16 the swing knee, ankle or toe reversed 130-142 degrees at speed, every key counted
+        # art #417: at keys 5 and 16 the swing knee, ankle or toe reversed 130-142 degrees at speed, every key counted;
+        # Sprint_Fwd's right key 7 is its landing, a contact the ease never moves (118 degrees, as the clip has it)
         for name, s in self.per.items():
             fps, frames = clip(self.gltf, self.blob, self.rig, name)
             m = S.measure(self.rig, frames, fps, s)
             for side in S.SIDES:
-                self.assertEqual(m[side]["over"], [], f"{name} {side}: {m[side]}")
+                left = [7] if (name, side) == ("Sprint_Fwd_Loop", "Right") else []
+                self.assertEqual(m[side]["over"], left, f"{name} {side}: {m[side]}")
+
+    def test_the_package_sprint_has_no_locked_knee(self):
+        # art #418: the left knee locked straight (176 degrees) off the floor at keys 3-4 and 14-15, where the right
+        # bends to 146 at most, then folded 75 degrees in one key (4 -> 5) and 56 across the seam
+        fps, frames = clip(self.gltf, self.blob, self.rig, "Sprint_Fwd_Loop")
+        m = S.measure(self.rig, frames, fps, self.per["Sprint_Fwd_Loop"])
+        straightest = [m[side]["straightest_airborne_knee_deg"] for side in S.SIDES]
+        self.assertLessEqual(straightest[0], straightest[1] + 0.1)
+        # the right leg, never locked, keeps its own push-off: 37.5 degrees from key 10 to 11, the clip's largest
+        for side, most in (("Left", 35.0), ("Right", 37.6)):
+            knee = [A.q_angle(frames[k][side + "LowerLeg"][1], frames[k + 1][side + "LowerLeg"][1])
+                    for k in range(len(frames) - 1)]  # the seam too: the last key is the first
+            self.assertLessEqual(max(knee), most, f"{side} knee steps {[round(x) for x in knee]}")
+            self.assertLessEqual(knee[-1], 35.0, f"{side} the seam")
+        steps = {b: [A.q_angle(frames[k]["Left" + b][1], frames[k + 1]["Left" + b][1]) for k in range(len(frames) - 1)]
+                 for b in S.STEP_BONES}
+        self.assertLessEqual(max(steps["Foot"]), 35.0, "the left ankle")
+        # the left hip's largest, 37.5 from key 1 to 2, is between two keys with the toes down, as the clip had it
+        self.assertLessEqual(max(steps["UpperLeg"]), 37.6, "the left hip")
+        # the trailing leg no straighter than the other leg's push-off (its first key off the floor, right key 11)
+        w = [self.rig.fk(f) for f in frames[:-1]]
+        push = S.knee_deg(w[11], "Right")
+        for k in (3, 4):
+            self.assertLessEqual(S.knee_deg(w[k], "Left"), push, f"left key {k}")
+
+    def test_a_knee_cap_bends_only_the_knees_off_the_floor(self):
+        fps, frames = clip(self.gltf, self.blob, self.rig, "Jog_Fwd_Loop")
+        s = {**self.per["Jog_Fwd_Loop"], "knee_max_deg": 120.0}
+        new, log = S.cap_knees(self.rig, frames, s)
+        self.assertTrue(log)
+        w0, w1 = [self.rig.fk(f) for f in frames[:-1]], [self.rig.fk(f) for f in new[:-1]]
+        for side in S.SIDES:
+            for k, up in enumerate(S.airborne(w0, side, s["down_cm"])):
+                legs = [n for n in self.rig.index if n.startswith(side)]
+                if not up:  # a foot on the floor: its leg as it was
+                    self.assertTrue(all(frames[k][n] == new[k][n] for n in legs), f"{side} key {k}")
+                    continue
+                self.assertLessEqual(S.knee_deg(w1[k], side), 120.0 + 0.05, f"{side} key {k}")
+                self.assertLess(A.q_angle(w0[k][side + "Foot"][1], w1[k][side + "Foot"][1]), 0.01)  # the foot's turn
+                self.assertLess(A.length(A.sub(w0[k][side + "UpperLeg"][0], w1[k][side + "UpperLeg"][0])), 1e-9)
+        for k, (f0, f1) in enumerate(zip(frames[:-1], new[:-1])):  # the Hips, trunk and arms
+            for n in self.rig.index:
+                if not (n.startswith(("Left", "Right")) and any(n.endswith(j) for j in S.CHAIN)):
+                    self.assertEqual(f0[n], f1[n], f"key {k} {n}")
 
     def test_a_clean_clip_is_left_alone(self):
         fps, frames = clip(self.gltf, self.blob, self.rig, "Strafe_Left_Loop")
