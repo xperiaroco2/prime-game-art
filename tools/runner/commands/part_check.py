@@ -9,7 +9,10 @@ shape. This command measures them in headless Blender (`tools/blender/part_check
   its neighbours' mean, at most ROUGH_P99_MM and ROUGH_MAX_MM over the source's);
 - per clip, the fingers' tips inside a neighbouring finger: the share at most PEN_SHARE and the deepest at most
   PEN_MM, absolute (2026-12-04: the limits were over body A's in the same clip, but A's own fists sink 12-14 mm, so
-  her fists passed with 6-8 mm; the engineer saw them). Body A's numbers are still measured and shown beside hers.
+  her fists passed with 6-8 mm; the engineer saw them). Body A's numbers are still measured and shown beside hers;
+- per clip, every digit's tip (the thumb's too) inside the rest of its hand's mesh (the palm and the thumb's base,
+  the other digits, its own base, the forearm): the same limits (prime-game#1782: a curled digit sank into the palm,
+  and the finger test measures a tip against the other fingers only). Body A's numbers beside them.
 
 Writes <out>/parts.json (every measure) and parts.md (the table); exit 1 when any check fails.
 """
@@ -23,7 +26,8 @@ from pathlib import Path
 from .. import blender, common
 
 NAME = "part-check"
-HELP = "the gills' and hands' shape against the head's source, fingers absolute, body A shown (art#415): exit 1 on a failure"
+HELP = ("the gills' and hands' shape against the head's source, fingers and tips in the hand absolute, body A shown "
+        "(art#415, prime-game#1782): exit 1 on a failure")
 
 SOURCE = Path("recovered") / "artifact-Ff1dvJw6uG541Z6qvTnNcT" / "glb" / "axolotl.glb"
 REF = common.ROOT / "assets" / "character" / "alien_chameleon" / "export" / "alien_chameleon.glb"
@@ -68,17 +72,26 @@ def judge(m: dict) -> list[str]:
             bad.append(f"fingers: {clip}: {p['share']:.1%} of the tips inside a neighbour, {p['deepest_mm']} mm deep "
                        f"(max {PEN_SHARE:.0%}, {PEN_MM} mm; {p.get('deepest_at', '')}; body A {r['share']:.1%}, "
                        f"{r['deepest_mm']} mm)")
+    for clip, p in h.get("part_pen", {}).items():
+        r = h.get("ref_part_pen", {}).get(clip, {"share": 0.0, "deepest_mm": 0.0})
+        if p["share"] > PEN_SHARE or p["deepest_mm"] > PEN_MM:
+            bad.append(f"hand: {clip}: {p['share']:.1%} of the tips inside the rest of the hand, {p['deepest_mm']} mm "
+                       f"deep (max {PEN_SHARE:.0%}, {PEN_MM} mm; {p.get('deepest_at', '')}; body A {r['share']:.1%}, "
+                       f"{r['deepest_mm']} mm)")
     return bad
 
 
 def table(m: dict, bad: list[str]) -> str:
     g, h = m["gills"], m["hands"]
-    rows = ["| clip | gill drift mm | finger tips inside | deepest mm | A: inside | A: deepest mm |",
-            "|---|---|---|---|---|---|"]
+    rows = ["| clip | gill drift mm | finger tips inside | deepest mm | A: inside | A: deepest mm "
+            "| tips in the hand | deepest mm | A: in the hand | A: deepest mm |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
     for clip in sorted(h["pen"]):
         p, r = h["pen"][clip], h["ref_pen"].get(clip, {})
+        q, rq = h.get("part_pen", {}).get(clip, {}), h.get("ref_part_pen", {}).get(clip, {})
         rows.append(f"| {clip} | {g.get('drift_mm', {}).get(clip, '-')} | {p['share']:.1%} | {p['deepest_mm']} | "
-                    f"{r.get('share', 0):.1%} | {r.get('deepest_mm', '-')} |")
+                    f"{r.get('share', 0):.1%} | {r.get('deepest_mm', '-')} | {q.get('share', 0):.1%} | "
+                    f"{q.get('deepest_mm', '-')} | {rq.get('share', 0):.1%} | {rq.get('deepest_mm', '-')} |")
     head = [f"# part-check: {Path(m['glb']).name}", "",
             f"- gills: {g.get('vertices', 0)} vertices, rest shape {g.get('shape_mm', '-')} mm off the source's",
             f"- hands and wrists, roughness p99 / max: {h['rough_p99_mm']} / {h['rough_max_mm']} mm "

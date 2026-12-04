@@ -1531,7 +1531,16 @@ sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 
   segment, its rest radius): the share at most 5% and the deepest at most 2 mm, absolute; the failure names the
   finger pair and the frame. Body A's (`alien_chameleon.glb`) numbers are measured and shown beside them, no longer
   a baseline: until 2026-12-04 the limits were over A's in the same clip, and A's own fists sink 12-14 mm (Jog_Fwd,
-  Strafe, Sprint, the crouches), so her fists passed with 6-8 mm and the engineer saw fingers inside fingers.
+  Strafe, Sprint, the crouches), so her fists passed with 6-8 mm and the engineer saw fingers inside fingers;
+- per clip every digit's tip (the thumb's too; its intermediate and distal vertices) inside the rest of its hand's
+  mesh (the palm and the thumb's base, the other digits, its own base, the forearm): the same limits, 5% and 2 mm,
+  body A's beside them (prime-game#1782: the engineer saw a curled digit sink into the palm, and the finger test
+  measures a tip against the other fingers' capsules only). A tip vertex is inside where it lies behind the nearest
+  triangle and its generalized winding number about those triangles is over a half; its depth is the distance to
+  that surface. The tip's root (within 8 mm of the palm or the digit's own base at rest) is not tested: it lies on
+  the opening the tip leaves in that surface. On body A version 7's runs it measures the thumb 11.8 mm in the index
+  (the capsule test 12.5). It sees a tip inside the hand, not one hanging in a half-open fist: version 8's thumb tip,
+  17 mm off any skin, read as sunk in the centre and passed both tests (its 2.15 mm is the ring on the little finger).
 
 A body's package passes `part-check` before anyone looks at it.
 
