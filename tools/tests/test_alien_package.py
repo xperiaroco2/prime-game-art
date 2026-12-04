@@ -203,5 +203,51 @@ class ManifestTest(unittest.TestCase):
         self.assertTrue(any("needs credit" in e for e in errors), errors)
 
 
+class SlotFiles(unittest.TestCase):
+    """alien-package's --accent, --gill and --bases (art body-b-m8 step 2): together or not at all, every base
+    present, the files PNGs; the bases under the asset's name or at the top."""
+
+    KEYS = ("skin", "lips", "detail", "front", "gill_tips", "gill_whole")
+
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.TemporaryDirectory()
+        self.d = Path(self.dir.name)
+        self.png = self.d / "a.png"
+        self.png.write_bytes(bytes.fromhex("89504e470d0a1a0a") + b"rest")
+        self.bases = self.d / "bases.json"
+        self.bases.write_text(json.dumps({"axolotl": {k: [0.1, 0.2, 0.3] for k in self.KEYS}}), encoding="utf-8")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_none_given_is_no_slots(self):
+        self.assertEqual(alien_package.slot_files(None, None, None, "axolotl"), ({}, {}))
+
+    def test_all_given(self):
+        look, files = alien_package.slot_files(self.png, self.png, self.bases, "axolotl")
+        self.assertEqual(sorted(look["bases"]), sorted(self.KEYS))
+        self.assertEqual(look["bases"]["skin"], [0.1, 0.2, 0.3])
+        self.assertEqual(set(files), {"accent", "gill"})
+        self.assertTrue(files["gill"].startswith(bytes.fromhex("89504e47")))
+
+    def test_bases_at_the_top_level(self):
+        self.bases.write_text(json.dumps({k: [0.5, 0.5, 0.5] for k in self.KEYS}), encoding="utf-8")
+        look, _ = alien_package.slot_files(self.png, self.png, self.bases, "other")
+        self.assertEqual(look["bases"]["lips"], [0.5, 0.5, 0.5])
+
+    def test_partial_lacking_and_not_png_refused(self):
+        with self.assertRaises(common.Failure):
+            alien_package.slot_files(self.png, None, self.bases, "axolotl")
+        self.bases.write_text(json.dumps({"axolotl": {"skin": [0, 0, 0]}}), encoding="utf-8")
+        with self.assertRaisesRegex(common.Failure, "no base"):
+            alien_package.slot_files(self.png, self.png, self.bases, "axolotl")
+        self.bases.write_text(json.dumps({"axolotl": {k: [0, 0, 0] for k in self.KEYS}}), encoding="utf-8")
+        txt = self.d / "a.txt"
+        txt.write_bytes(b"not a png")
+        with self.assertRaisesRegex(common.Failure, "not a PNG"):
+            alien_package.slot_files(txt, self.png, self.bases, "axolotl")
+
+
 if __name__ == "__main__":
     unittest.main()
