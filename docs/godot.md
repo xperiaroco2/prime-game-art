@@ -1517,7 +1517,7 @@ player colours on skin, lips and detail.
 ### Part check (`part-check`, art#415)
 The engineer rejected body B's first package (art#415, 2026-12-03): her gills folded together over her head in
 Idle, fins at her wrists, her fingers crossed and squeezed. `godot-check` passed it: it checks bones, clips and
-sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 6]` (headless Blender,
+sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 24]` (headless Blender,
 `tools/blender/part_check.py`, about 2 minutes; tests `test_part_check.py`) measures and judges, exit 1 on a failure,
 `parts.json` and `parts.md` in DIR:
 - the gills ride the head rigidly: no gill vertex moves over 1 mm in the Head bone's frame in any sampled frame of
@@ -1528,8 +1528,10 @@ sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 
   distance from its neighbours' mean, the 99th percentile at most 1 mm and the largest at most 2 mm over the source's
   (the rejected fins: 18.3 / 32.6 mm against 16.2 / 28.9);
 - per clip the finger tips (intermediate and distal vertices) inside a neighbouring finger's capsule (its bone
-  segment, its rest radius): the share at most 5 points and the deepest at most 2 mm over body A's
-  (`alien_chameleon.glb`) in the same clip; the failure names the finger pair and the frame.
+  segment, its rest radius): the share at most 5% and the deepest at most 2 mm, absolute; the failure names the
+  finger pair and the frame. Body A's (`alien_chameleon.glb`) numbers are measured and shown beside them, no longer
+  a baseline: until 2026-12-04 the limits were over A's in the same clip, and A's own fists sink 12-14 mm (Jog_Fwd,
+  Strafe, Sprint, the crouches), so her fists passed with 6-8 mm and the engineer saw fingers inside fingers.
 
 A body's package passes `part-check` before anyone looks at it.
 

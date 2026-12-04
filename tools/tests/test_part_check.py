@@ -11,12 +11,12 @@ from runner.commands import part_check as P  # noqa: E402
 
 
 def measures(**kw) -> dict:
-    """A passing set: gills on the head, shaped as the source, hands as smooth as the source, fingers as body A's."""
+    """A passing set: gills on the head, shaped as the source, hands as smooth as the source, fingers within 2 mm."""
     m = {"glb": "x/alien_axolotl.glb",
          "gills": {"present": True, "vertices": 10, "drift_mm": {"Idle": 0.0, "Walk": 0.4}, "shape_mm": 0.02},
          "hands": {"rough_p99_mm": 15.5, "rough_max_mm": 27.6, "source_rough_p99_mm": 16.2,
                    "source_rough_max_mm": 28.9,
-                   "pen": {"Walk": {"share": 0.01, "deepest_mm": 3.0, "deepest_at": "RightIndex in Thumb, frame 13"}},
+                   "pen": {"Walk": {"share": 0.01, "deepest_mm": 1.5, "deepest_at": "RightIndex in Thumb, frame 13"}},
                    "ref_pen": {"Walk": {"share": 0.0066, "deepest_mm": 2.99}}}}
     for path, v in kw.items():
         d = m
@@ -52,17 +52,25 @@ class Judge(unittest.TestCase):
         self.assertEqual(len(bad), 2)
         self.assertTrue(any("fins" in b for b in bad))
 
-    def test_fingers_against_body_a(self):
-        ok = {"Walk": {"share": 0.0066 + P.PEN_SHARE, "deepest_mm": 2.99 + P.PEN_MM}}
+    def test_fingers_absolute(self):
+        ok = {"Walk": {"share": P.PEN_SHARE, "deepest_mm": P.PEN_MM}}
         self.assertEqual(P.judge(measures(hands__pen=ok)), [])
         deep = {"Walk": {"share": 0.01, "deepest_mm": 5.17, "deepest_at": "RightIndex in Thumb, frame 13"}}
         bad = P.judge(measures(hands__pen=deep))
         self.assertEqual(len(bad), 1)
         self.assertIn("RightIndex in Thumb", bad[0])
-        crossed = {"Walk": {"share": 0.212, "deepest_mm": 3.0}}
+        crossed = {"Walk": {"share": 0.212, "deepest_mm": 1.0}}
         self.assertEqual(len(P.judge(measures(hands__pen=crossed))), 1)
 
-    def test_a_clip_body_a_lacks_counts_from_zero(self):
+    def test_body_a_no_longer_excuses_a_fist(self):
+        # round 3: her Jog_Fwd 6.9% and 7.87 mm passed against body A's 9.9% and 12.54 mm (2026-12-04)
+        pen = {"Jog_Fwd": {"share": 0.069, "deepest_mm": 7.87, "deepest_at": "RightIndex in RightThumbDistal, frame 18"}}
+        ref = {"Jog_Fwd": {"share": 0.099, "deepest_mm": 12.54}}
+        bad = P.judge(measures(hands__pen=pen, hands__ref_pen=ref))
+        self.assertEqual(len(bad), 1)
+        self.assertIn("body A 9.9%", bad[0])
+
+    def test_a_clip_body_a_lacks(self):
         pen = {"Wave": {"share": 0.0, "deepest_mm": P.PEN_MM + 0.1}}
         self.assertEqual(len(P.judge(measures(hands__pen=pen))), 1)
 
@@ -72,7 +80,7 @@ class Table(unittest.TestCase):
         m = measures()
         md = P.table(m, P.judge(m))
         self.assertIn("verdict: PASS", md)
-        self.assertIn("| Walk | 0.4 | 1.0% | 3.0 | 0.7% | 2.99 |", md)
+        self.assertIn("| Walk | 0.4 | 1.0% | 1.5 | 0.7% | 2.99 |", md)
         m = measures(gills__shape_mm=9.0)
         self.assertIn("verdict: FAIL", P.table(m, P.judge(m)))
 

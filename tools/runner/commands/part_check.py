@@ -7,8 +7,9 @@ shape. This command measures them in headless Blender (`tools/blender/part_check
 - the gills' rest shape is the source's (largest nearest-point distance both ways at most GILL_SHAPE_MM);
 - the hands and wrists are no rougher than the source's (99th percentile and largest of each vertex's distance from
   its neighbours' mean, at most ROUGH_P99_MM and ROUGH_MAX_MM over the source's);
-- per clip, the fingers' tips inside a neighbouring finger: the share at most PEN_SHARE over body A's in the same
-  clip, the deepest at most PEN_MM over A's.
+- per clip, the fingers' tips inside a neighbouring finger: the share at most PEN_SHARE and the deepest at most
+  PEN_MM, absolute (2026-12-04: the limits were over body A's in the same clip, but A's own fists sink 12-14 mm, so
+  her fists passed with 6-8 mm; the engineer saw them). Body A's numbers are still measured and shown beside hers.
 
 Writes <out>/parts.json (every measure) and parts.md (the table); exit 1 when any check fails.
 """
@@ -22,7 +23,7 @@ from pathlib import Path
 from .. import blender, common
 
 NAME = "part-check"
-HELP = "the gills' and hands' shape against the head's source and body A (art#415): exit 1 on a failure"
+HELP = "the gills' and hands' shape against the head's source, fingers absolute, body A shown (art#415): exit 1 on a failure"
 
 SOURCE = Path("recovered") / "artifact-Ff1dvJw6uG541Z6qvTnNcT" / "glb" / "axolotl.glb"
 REF = common.ROOT / "assets" / "character" / "alien_chameleon" / "export" / "alien_chameleon.glb"
@@ -33,6 +34,7 @@ ROUGH_P99_MM = 1.0
 ROUGH_MAX_MM = 2.0
 PEN_SHARE = 0.05
 PEN_MM = 2.0
+FRAMES = 24  # 2026-12-04: at 6 a clip her Talk_Upper's thumb read 1.4 mm, at 24 3.0 (a pass between samples)
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -40,7 +42,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--source", type=Path, help="the head's source GLB (default: <raw>/" + SOURCE.as_posix() + ")")
     parser.add_argument("--ref", type=Path, default=REF, help="body A's GLB (default: the chameleon package's)")
     parser.add_argument("--out", type=Path, required=True, help="the folder for parts.json and parts.md")
-    parser.add_argument("--frames", type=int, default=6, help="sampled frames per clip (default 6)")
+    parser.add_argument("--frames", type=int, default=FRAMES, help=f"sampled frames per clip (default {FRAMES})")
 
 
 def judge(m: dict) -> list[str]:
@@ -61,10 +63,11 @@ def judge(m: dict) -> list[str]:
         bad.append(f"hands: roughness max {h['rough_max_mm']} mm against the source's {h['source_rough_max_mm']} "
                    f"(max +{ROUGH_MAX_MM}: fins)")
     for clip, p in h["pen"].items():
-        r = h["ref_pen"].get(clip, {"share": 0.0, "deepest_mm": 0.0})
-        if p["share"] > r["share"] + PEN_SHARE or p["deepest_mm"] > r["deepest_mm"] + PEN_MM:
+        r = h.get("ref_pen", {}).get(clip, {"share": 0.0, "deepest_mm": 0.0})
+        if p["share"] > PEN_SHARE or p["deepest_mm"] > PEN_MM:
             bad.append(f"fingers: {clip}: {p['share']:.1%} of the tips inside a neighbour, {p['deepest_mm']} mm deep "
-                       f"({p.get('deepest_at', '')}; body A {r['share']:.1%}, {r['deepest_mm']} mm)")
+                       f"(max {PEN_SHARE:.0%}, {PEN_MM} mm; {p.get('deepest_at', '')}; body A {r['share']:.1%}, "
+                       f"{r['deepest_mm']} mm)")
     return bad
 
 
