@@ -2046,6 +2046,17 @@ lowest with three touches to -0.23 with one. Measured once in Godot 4.7.2 (a scr
 lowest vertex per frame; the command and output are in art #422's handoff) the planted soles sit at 0-0.47 cm and the
 swing clears at least 1.9 cm. The arms are left as the P4 carry pose has them (a taste call, in the card's handoff).
 
+Version 7 -> 8 (art #416, `<raw>/grips-416/grips.md`, then `alien-feet` as above, its report the same): the six runs
+(`Jog_Fwd` and its diagonals, `Sprint_Fwd`, the strafes) listed with `h1_grips` off. Each holds one constant fist (the
+same rotations on every key); `part-check` found the left index 12.5 mm in the thumb (9.9% of tips); H1's `runfist`
+left 13.75 mm. A grid of 52 variants, each fist set on every key of a host clip so that one `part-check` judges 18 at
+once: the thumb's curl 0.5 and turn 15 (body B's 0.7 and 6 left it 13 mm in), the four fingers' curl 0.75 and the
+little finger's turn -12 (0.8 with -12: 2.4 mm, the middle in the ring; 0.75 with -8: 2.0; 0.85: 3.8), 0.99 mm and
+0.24% of tips. The moving crouches' fists (the left ring 13.2 mm in the middle finger, 13.6%) stay: those clips are
+version 1's byte for byte on the engineer's word; their looser fist takes the turns the other way (the tips ahead of
+the knuckles): the four fingers' curl 0.6 with the index 8, the ring 16 and the little 24 measured 0.0 (12 and 20:
+1.48 mm; curl 0.65: 4.2), for his yes. Every other clip is version 7's.
+
 ## The first-person hands (art #136)
 
 The hands a player sees in first person (xperiaroco2/prime-game#1587): concept A, "the hand as on the character",

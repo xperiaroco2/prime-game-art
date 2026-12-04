@@ -6,6 +6,26 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 8: the runs' fists (art #416)
+
+The M8 visual review found the runs' fists with the fingers inside each other and the thumb across and into the index
+(`part-check`: the deepest tip 12.5 mm in a neighbour, 9.9% of tips). Each run holds one constant fist; H1's `runfist`
+on them left 13.75 mm, so they keep their own and only its fingers move. Made by `tools/run.py alien-grips` on version
+4's GLB with the six runs (`Jog_Fwd` and its diagonals, `Sprint_Fwd`, the strafes) listed too (`h1_grips = false`,
+`finger_curl`, `finger_spread_deg`: art#415's tools for body B's fists; `<raw>/grips-416/`), then `alien-feet` as for
+version 7 (`<raw>/feet-416/`): the thumb at half its curl and turned 15 degrees out, the four fingers at 0.75 of their
+curl, the little finger turned -12 (in this fist the tips lie behind their knuckles, so a knuckle turned out moves its
+tip in): 0.99 mm, 0.24% of tips, the thumb beside the index. Picked from 52 variants (`alien_grips.toml`).
+
+The moving crouches' fists (`Crouch_Fwd`, `Crouch_Run`: 13.2 mm, 13.6% of tips) are not touched: those clips stay
+version 1's byte for byte on the engineer's word (`test_alien_posture` holds the package's crouches,
+`test_alien_grips` keeps them out of `alien_grips.toml`). Measured for his yes: the four fingers at 0.6 of their
+curl, the index turned 8 degrees, the ring 16, the little 24 take them to 0.0.
+
+**What the game takes:** only `export/alien_chameleon.glb` changed, and in it only the six runs' finger rotations;
+clip names, lengths, loops and speeds unchanged. **Body B** has her own fists' fix (art#415,
+`alien_posture_axolotl.toml`).
+
 ## Version 7: the backpedal's feet (art #422)
 
 The M8 visual review saw `Jog_Bwd` shuffle: the swinging sole stayed 0.6-3.7 cm over the floor, so the left foot read

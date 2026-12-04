@@ -235,6 +235,22 @@ class OnTheChameleon(unittest.TestCase):
                 if bone.endswith(("IndexProximal", "LittleProximal", "ThumbMetacarpal")):
                     self.assertGreater(A.q_angle(air[0][bone][1], self._pose(bone, q)), 5.0, bone)
 
+    def test_the_package_runs_fists_are_apart(self):
+        # art #416, before (version 7): one fist a run with the neighbouring fingers' bones 1.88 cm apart and the
+        # thumb's 0.03 cm from the index's (part-check: tips up to 13.56 mm inside a neighbour); version 8: 2.67 and
+        # 3.8. The fist stays one pose a clip, so it moves with the hand only
+        for name in RUNS:
+            frames = self.clips[name]
+            for side in G.SIDES:
+                fingers = min(G.finger_gap(self.rig.fk(f), side) for f in frames)
+                thumb = min(G._poly_gap(G.chain(w, side, "Thumb")[1:], G.chain(w, side, "Index")[1:])
+                            for w in map(self.rig.fk, frames))
+                self.assertGreater(fingers, 0.025, f"{name} {side}: fingers {fingers * 100:.2f} cm apart")
+                self.assertGreater(thumb, 0.03, f"{name} {side}: the thumb {thumb * 100:.2f} cm from the index")
+            held = max(A.q_angle(f[n][1], frames[0][n][1]) for f in frames for n in self.rig.index
+                       if any(d in n for d in G.FINGERS + ("Thumb",)))
+            self.assertLess(held, 0.01, name)
+
     def test_kept_fingers_take_only_the_curl_and_the_spread(self):
         # art #416: a clip with h1_grips off keeps its own finger keys; finger_curl and finger_spread_deg (art#415's
         # body B tools) then act on them, and no other bone moves
