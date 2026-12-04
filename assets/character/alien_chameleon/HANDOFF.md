@@ -12,7 +12,9 @@ The engineer's yes (2026-12-03, through the director):
 https://github.com/xperiaroco2/prime-game/issues/1729#issuecomment-7372917969 (review page
 https://claude.ai/artifact/NkzRFnHKBwzMyZQT2GkYUS v3): the round-3 strafes, the new Idle, Walk, Jog and Sprint, and
 the **old** crouch clips. Made by `tools/run.py alien-posture` (`tools/blender/anim_sets/alien_posture.toml`) on
-version 1's GLB; a rerun at this commit gives this GLB byte for byte.
+version 1's GLB; a rerun at this commit gives this GLB byte for byte. Since art #423 the edited channels are LINEAR
+(the first version 2 wrote them STEP: in the game the chest, neck and head held each 24 fps key and jumped to the
+next); the keys and every other byte are the same.
 
 **What the game takes:** only `export/alien_chameleon.glb` changed. The look files and the ragdoll JSON are version
 1's byte for byte; in the GLB the meshes, skin, materials, images and nodes are too. **The clip names, lengths, loops

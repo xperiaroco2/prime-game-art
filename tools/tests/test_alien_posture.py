@@ -19,6 +19,8 @@ from runner.commands import _alien_posture as A, alien_posture as C  # noqa: E40
 
 GLB = common.ROOT / "assets" / "character" / "alien_chameleon" / "export" / "alien_chameleon.glb"
 HAVE_GLB = GLB.is_file() and GLB.stat().st_size > 100_000  # not a Git LFS pointer
+GLB_B = common.ROOT / "assets" / "character" / "alien_axolotl" / "export" / "alien_axolotl.glb"
+HAVE_GLB_B = GLB_B.is_file() and GLB_B.stat().st_size > 100_000
 SRC = common.raw_dir() / C.SOURCE  # the package's GLB before the edit (version 1, sha256 e8a5c3bd...)
 HAVE_SRC = SRC.is_file()
 CROUCH = ("Crouch_Fwd_Loop", "Crouch_Idle_Loop", "Crouch_Run_Loop")
@@ -27,6 +29,21 @@ SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_posture.toml
 
 def close(a, b, tol=1e-6):
     return all(abs(x - y) <= tol for x, y in zip(a, b))
+
+
+def moving_steps(g, b):
+    """Every channel that is STEP and still changes value (by over 1e-4: the exporter's constant channels carry float
+    noise): in Godot it holds each key and then jumps (art #423)."""
+    found = []
+    for anim in g.get("animations", []):
+        for ch in anim["channels"]:
+            s = anim["samplers"][ch["sampler"]]
+            if s.get("interpolation", "LINEAR") != "STEP":
+                continue
+            vals = A.R.accessor(g, b, s["output"])
+            if max(abs(x - y) for v in vals for x, y in zip(v, vals[0])) > 1e-4:  # the exporter's float noise aside
+                found.append((anim["name"], g["nodes"][ch["target"]["node"]].get("name"), ch["target"]["path"]))
+    return found
 
 
 class Maths(unittest.TestCase):
@@ -195,6 +212,68 @@ class Guards(unittest.TestCase):
             with self.assertRaises(common.Failure):
                 C.check_paths(src, self.d / "out" / "alien_chameleon.glb")
 
+    @unittest.skipUnless(HAVE_GLB, "the package GLB (Git LFS) is missing")
+    def test_the_package_keys_are_refused_under_other_interpolation(self):
+        # version 2's first GLB had the package's keys written STEP (art #423): turned again, it would be edited twice
+        g, b = A.R.read_glb(GLB)
+        for anim in g["animations"]:
+            for s in anim["samplers"]:
+                s["interpolation"] = "STEP"
+        stepped = self.d / "alien_chameleon_r3.glb"
+        stepped.write_bytes(A.P.glb_bytes(g, b))
+        with self.assertRaises(common.Failure):
+            C.check_paths(stepped, self.d / "out" / "alien_chameleon.glb")
+
+    @unittest.skipUnless(HAVE_GLB, "the package GLB (Git LFS) is missing")
+    def test_the_package_has_no_moving_step_channel(self):
+        # art #423: the edit wrote its channels STEP, so the chest, neck and head jumped at every 24 fps key in play
+        self.assertEqual(moving_steps(*A.R.read_glb(GLB)), [])
+
+    @unittest.skipUnless(HAVE_GLB_B, "body B's package GLB (Git LFS) is missing")
+    def test_body_b_package_has_no_moving_step_channel(self):
+        # art #423 carried: her leg fit took the chameleon's STEP trunk channels into her clips (Spine, Chest and
+        # UpperChest in every motion clip, the Idle's arms), and her own edit wrote its channels STEP
+        self.assertEqual(moving_steps(*A.R.read_glb(GLB_B)), [])
+
+    @unittest.skipUnless(HAVE_GLB, "the package GLB (Git LFS) is missing")
+    def test_relinear_turns_only_moving_step_channels_on_the_full_times(self):
+        g, b = A.R.read_glb(GLB)
+        rig = A.Rig(g)
+        anim = next(a for a in g["animations"] if a["name"] == "Talk_Upper_Loop")  # a still Spine on the full times
+        times, _ = A.decode(g, b, anim, rig)
+        moving = static = None
+        for ch in anim["channels"]:
+            s = anim["samplers"][ch["sampler"]]
+            vals = A.R.accessor(g, b, s["output"])
+            n = len(A.R.accessor(g, b, s["input"]))
+            name = g["nodes"][ch["target"]["node"]]["name"]
+            if name not in rig.index or sum(1 for c in anim["channels"] if c["sampler"] == ch["sampler"]) > 1:
+                continue
+            still = max(abs(x - y) for v in vals for x, y in zip(v, vals[0])) <= 1e-4
+            if moving is None and not still and n == len(times):
+                moving = ch
+            if static is None and still and n == len(times):  # still, not merely keyed on other times
+                static = ch
+        self.assertIsNotNone(moving)
+        self.assertIsNotNone(static)
+        for ch in (moving, static):
+            anim["samplers"][ch["sampler"]]["interpolation"] = "STEP"
+        done = A.relinear(g, b, anim, rig, times)
+        name = g["nodes"][moving["target"]["node"]]["name"]
+        self.assertEqual(done, [f"{name}.{moving['target']['path']}"])
+        self.assertEqual(anim["samplers"][moving["sampler"]]["interpolation"], "LINEAR")
+        self.assertEqual(anim["samplers"][static["sampler"]]["interpolation"], "STEP")
+        anim["samplers"][moving["sampler"]]["interpolation"] = "STEP"
+        self.assertEqual(A.relinear(g, b, anim, rig, times[:-1]), [])  # keyed on other times: left alone
+        # its sampler shared with a channel on a node outside the rig: the bone's channel takes a LINEAR copy
+        outside = next(i for i, n in enumerate(g["nodes"]) if n.get("name") not in rig.index)
+        own = moving["sampler"]
+        anim["channels"].append({"sampler": own, "target": {"node": outside, "path": "rotation"}})
+        self.assertEqual(A.relinear(g, b, anim, rig, times), [f"{name}.{moving['target']['path']}"])
+        self.assertNotEqual(moving["sampler"], own)
+        self.assertEqual(anim["samplers"][moving["sampler"]]["interpolation"], "LINEAR")
+        self.assertEqual(anim["samplers"][own]["interpolation"], "STEP")
+
     @unittest.skipUnless(HAVE_GLB and HAVE_SRC, "the package GLB (Git LFS) or the pre-edit raw GLB is missing")
     def test_the_package_crouch_clips_are_the_pre_edit_ones(self):
         (g1, b1), (g2, b2) = A.R.read_glb(SRC), A.R.read_glb(GLB)
@@ -282,6 +361,11 @@ class OnTheChameleon(unittest.TestCase):
         self.assertAlmostEqual(r["after"]["face_pitch_deg"], -6.0, delta=0.3)
         self.assertLess(r["after"]["torso_pitch_deg"], r["before"]["torso_pitch_deg"] - 8.0)
         self.assertEqual(r["legs_moved_mm"], 0.0)
+
+    def test_edited_channels_interpolate_linearly(self):
+        # art #423: the pre-edit clips move LINEAR (STEP only on constant channels); the edit keeps it so
+        self.assertEqual(moving_steps(*self.before), [])
+        self.assertEqual(moving_steps(*self.after), [])
 
     def test_unlisted_clip_and_the_model_untouched(self):
         g0, b0 = self.before

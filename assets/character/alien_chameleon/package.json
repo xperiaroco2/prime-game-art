@@ -4,7 +4,7 @@
  "version": 2,
  "version_notes": {
   "1": "art PR #398 (art #393): the recovered chameleon's clips",
-  "2": "prime-game#1729, the posture edit (alien-posture, round 3b), approved https://github.com/xperiaroco2/prime-game/issues/1729#issuecomment-7372917969: the head over the chest and the face looking ahead in motion, a symmetric Idle; the crouch clips are version 1's byte for byte; clip names, lengths, loops and speeds unchanged (no rename in the game); every file but the GLB unchanged; meshes, skin, materials and images unchanged"
+  "2": "prime-game#1729, the posture edit (alien-posture, round 3b), approved https://github.com/xperiaroco2/prime-game/issues/1729#issuecomment-7372917969: the head over the chest and the face looking ahead in motion, a symmetric Idle; the crouch clips are version 1's byte for byte; clip names, lengths, loops and speeds unchanged (no rename in the game); every file but the GLB unchanged; meshes, skin, materials and images unchanged. art #423: the edited channels interpolate LINEAR (they were STEP, so the chest, neck and head jumped at every 24 fps key); the keys are the same"
  },
  "clip_notes": {
   "Idle": "v2: made symmetric (each frame averaged with its mirror), feet under the hips 26 cm apart and turned 7 degrees out, no foot slide, a 2.5 cm weight sway; trunk 5.7 -> 4.6 deg, face -12.7 -> -11.2 deg",
@@ -29,8 +29,8 @@
  "files": [
   {
    "name": "alien_chameleon.glb",
-   "bytes": 9523980,
-   "sha256": "772b9bc1c8429239776ef40bd99b033d8a080093e1ac7ef47c40bf61c7f86053"
+   "bytes": 9524264,
+   "sha256": "ffc0bc346563a29ef46cc0f1a98560105bb1f9f7381c83f246644f2719e1d537"
   },
   {
    "name": "look/alien_chameleon_look.json",

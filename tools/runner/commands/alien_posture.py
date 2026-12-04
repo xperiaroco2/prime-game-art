@@ -8,7 +8,6 @@ the input."""
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -74,22 +73,19 @@ def run(args: argparse.Namespace) -> int:
 
 def out_name(src: Path) -> str:
     """The edited GLB's file name: the input's without a trailing `_old` (alien_chameleon_old.glb ->
-    alien_chameleon.glb, the manifest's [[raw]] entry)."""
+    alien_chameleon.glb)."""
     stem = src.stem[:-len("_old")] if src.stem.endswith("_old") else src.stem
     return stem + src.suffix
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def check_paths(src: Path, dst: Path, package: Path = GLB) -> None:
-    """Refuses an input with the package GLB's bytes (wherever it lies: it already carries the edit and would be
-    turned twice) and an output that would overwrite the input."""
+    """Refuses an input with the package GLB's keys (wherever it lies: it already carries the edit and would be
+    turned twice) and an output that would overwrite the input. The keys are the binary chunk, so an earlier output
+    with the same keys under other interpolation (version 2's first, STEP, art #423) is refused too."""
     if dst.resolve() == src.resolve():
         raise common.Failure(f"the output {dst.as_posix()} is the input: it would overwrite the GLB before the edit "
                              "(pass --out another folder)")
-    if package.is_file() and package.stat().st_size == src.stat().st_size and _sha256(src) == _sha256(package):
-        raise common.Failure(f"{src.as_posix()} has the bytes of the package's {package.name}, which already "
+    if package.is_file() and A.R.read_glb(src)[1] == A.R.read_glb(package)[1]:
+        raise common.Failure(f"{src.as_posix()} has the keys of the package's {package.name}, which already "
                              "carries the posture edit (prime-game#1729); re-pose the GLB before it, "
                              f"<raw>/{SOURCE.as_posix()} (--measure reads either)")

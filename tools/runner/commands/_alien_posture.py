@@ -2,7 +2,7 @@
 skeleton, every other byte of the model kept.
 
 The chameleon's clip sources and build inputs were lost with D: (docs/research/2026-11-18-d-loss.md), so the edit
-works on the package GLB's own keys (STEP, one key a frame, on the contract skeleton) rather than on a rebuild:
+works on the package GLB's own keys (one key a frame, on the contract skeleton) rather than on a rebuild:
 
 - `symmetric` (the Idle): each frame averaged with its own mirror image (left and right bones swapped, every local
   transform reflected across the body's middle plane), so the hips sit centred, the arms hang level with the same
@@ -233,7 +233,8 @@ def _append(gltf: dict[str, Any], blob: bytearray, values: list[tuple[float, ...
 def encode(gltf: dict[str, Any], blob: bytearray, anim: dict[str, Any], rig: Rig, times: list[float],
            before: list[dict], after: list[dict], tol: float = 1e-6) -> list[str]:
     """Writes the changed channels (any key moved over `tol`) back into the clip: each as a new output on the clip's
-    full key times (STEP, as the clip had them). Returns the changed channels as `bone.path`."""
+    full key times, LINEAR (written STEP, an edited bone held each 24 fps key and jumped to the next in the game,
+    art #423). Returns the changed channels as `bone.path`."""
     changed = []
     full_input = None
     for ch in anim["channels"]:
@@ -259,9 +260,36 @@ def encode(gltf: dict[str, Any], blob: bytearray, anim: dict[str, Any], rig: Rig
             s = anim["samplers"][-1]
         s["input"] = full_input
         s["output"] = _append(gltf, blob, values, "VEC3" if k == 0 else "VEC4")
-        s["interpolation"] = "STEP"
+        s["interpolation"] = "LINEAR"
         changed.append(f"{name}.{path}")
     return changed
+
+
+def relinear(gltf: dict[str, Any], blob: bytes, anim: dict[str, Any], rig: Rig, times: list[float]) -> list[str]:
+    """Writes LINEAR every moving STEP channel keyed on the clip's full key times (art #423): this tool wrote its edited
+    channels STEP before, and body B's leg fit carried the chameleon's so into her clips (her Spine, Chest and
+    UpperChest in every motion clip, the Idle's arms), so in the game they held each 24 fps key and jumped. A STEP
+    channel that holds still, or is keyed on fewer times (a held pose), stays. The keys are untouched. Returns the
+    channels as `bone.path`."""
+    out = []
+    for ch in anim["channels"]:
+        name = gltf["nodes"][ch["target"]["node"]]["name"]
+        s = anim["samplers"][ch["sampler"]]
+        if name not in rig.index or s.get("interpolation", "LINEAR") != "STEP":
+            continue
+        ts = [v[0] for v in R.accessor(gltf, blob, s["input"])]
+        vals = R.accessor(gltf, blob, s["output"])
+        if len(ts) != len(times) or any(abs(a - b) > 1e-6 for a, b in zip(ts, times)):
+            continue
+        if all(max(abs(x - y) for x, y in zip(v, vals[0])) <= 1e-4 for v in vals):  # the exporter's float noise
+            continue
+        if sum(1 for c in anim["channels"] if c["sampler"] == ch["sampler"]) > 1:  # this channel's own copy, as encode
+            anim["samplers"].append(dict(s))
+            ch["sampler"] = len(anim["samplers"]) - 1
+            s = anim["samplers"][-1]
+        s["interpolation"] = "LINEAR"
+        out.append(f"{name}.{ch['target']['path']}")
+    return out
 
 
 # ---- the body's axes ------------------------------------------------------------------------------------------------
@@ -714,6 +742,7 @@ def run(src: Path, dst: Path, settings_path: Path) -> dict[str, Any]:
             row["after"] = measure(rig, body, new)
             row["legs_moved_mm"] = lower_body_change_mm(rig, frames, new)
             row["changed"] = len(encode(gltf, out, anim, rig, times, frames, new))
+        row["relinear"] = len(relinear(gltf, bytes(out), anim, rig, times))
         report["clips"][name] = row
     g, b, _ = P.clean(gltf, bytes(out))
     dst.parent.mkdir(parents=True, exist_ok=True)

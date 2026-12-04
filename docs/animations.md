@@ -1733,9 +1733,13 @@ head leading the body. The engineer's yes (2026-11-30): both fixed in M8, the lo
 
 **The route.** The package's body is the chameleon recovered on 2026-10-28; its clip sources and build inputs were
 lost with D: (`docs/research/2026-11-18-d-loss.md`), so the edit cannot rerun `alien_loco.py` and
-`alien_clip_edit.py`. It works on the package GLB's own baked keys instead (STEP, one key a frame, on the contract
+`alien_clip_edit.py`. It works on the package GLB's own baked keys instead (one key a frame, on the contract
 skeleton), in plain Python with no Blender round trip, so every other byte (meshes, skin, images, materials, nodes)
-stays as the package had it and the clips the toml does not list keep their keys:
+stays as the package had it and the clips the toml does not list keep their keys. An edited channel is written LINEAR:
+written STEP, as the first version 2 did, a bone holds each 24 fps key in the game and jumps to the next (art #423). Every other moving STEP
+channel keyed on the clip's full key times is written LINEAR too, its keys kept (`relinear`): body B's leg fit carried
+the chameleon's STEP trunk into her clips (Spine, Chest and UpperChest in every motion clip, the Idle's arms; 47
+channels besides her own edit's 205); a STEP channel that holds still or holds a pose on fewer keys stays:
 
     tools/run.py alien-posture [<glb>] [--settings tools/blender/anim_sets/alien_posture.toml] [--out DIR] [--measure]
     tools/run.py alien-posture <glb> --contact [--beside GLB...] [--out DIR]
@@ -1749,9 +1753,10 @@ lowest toe joint in cm and the planted toes' worst slip in mm: a toe within 12 m
 speed's miss against the clip's ground speed, the median of every run's line; coarse on short fast runs) and writes
 `contact.json` into `--out`. The input defaults to
 `<raw>/posture-m8/alien_chameleon_old.glb`, the package's GLB before the edit (sha256 e8a5c3bd..., art PR #398): since
-the package carries the edited clips (prime-game#1729), the tool refuses any input with the package GLB's bytes (by
-SHA-256, wherever the copy lies), which it would turn a second time. The output is named as the input without a
-trailing `_old` (`<raw>/posture-m8/alien_chameleon.glb`, the manifest's `[[raw]]` entry), and an output that would be
+the package carries the edited clips (prime-game#1729), the tool refuses any input with the package GLB's keys (its
+binary chunk, wherever the copy lies, whatever its interpolation), which it would turn a second time. The output is
+named as the input without a trailing `_old` (`<raw>/posture-m8/alien_chameleon.glb`; the manifest's `[[raw]]` entry
+is the rerun of art #423, `<raw>/posture-m8/r4-linear-423/alien_chameleon.glb`), and an output that would be
 the input is refused, so a plain run never overwrites the GLB before the edit. A `head_over_chest_cm` or
 `face_pitch_deg` target the secant cannot reach within 0.1 (cm or degrees) after 8 steps stops the run, as does a
 clip with no lean axis (a trunk that barely leans on Hips whose mean forward cancels out). Per clip
