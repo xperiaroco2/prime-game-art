@@ -1738,9 +1738,8 @@ head leading the body. The engineer's yes (2026-11-30): both fixed in M8, the lo
 lost with D: (`docs/research/2026-11-18-d-loss.md`), so the edit cannot rerun `alien_loco.py` and
 `alien_clip_edit.py`. It works on the package GLB's own baked keys instead (one key a frame, on the contract
 skeleton), in plain Python with no Blender round trip, so every other byte (meshes, skin, images, materials, nodes)
-stays as the package had it and the clips the toml does not list keep their keys. An edited channel is written LINEAR,
-as the input's moving channels are (its STEP samplers hold constant channels only): written STEP, as the first
-version 2 did, a bone holds each 24 fps key in the game and jumps to the next (art #423). Every other moving STEP
+stays as the package had it and the clips the toml does not list keep their keys. An edited channel is written LINEAR:
+written STEP, as the first version 2 did, a bone holds each 24 fps key in the game and jumps to the next (art #423). Every other moving STEP
 channel keyed on the clip's full key times is written LINEAR too, its keys kept (`relinear`): body B's leg fit carried
 the chameleon's STEP trunk into her clips (Spine, Chest and UpperChest in every motion clip, the Idle's arms; 47
 channels besides her own edit's 205); a STEP channel that holds still or holds a pose on fewer keys stays:
