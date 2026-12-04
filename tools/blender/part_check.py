@@ -15,7 +15,15 @@ Measures, written to --out (the command judges them):
   99th percentile and largest) on the character and on the source (the fit's fins at the wrist: 12-16 mm);
 - `hands.pen` per clip, on the character and on body A: the fingers' tips (their intermediate and distal vertices)
   inside a neighbouring finger (their distance to that finger's bone segment under its rest radius), as the share
-  of tip vertices and the deepest in mm, over the sampled frames.
+  of tip vertices and the deepest in mm, over the sampled frames;
+- `hands.part_pen` per clip, on the character and on body A (prime-game#1782: a curled digit's tip sank into the palm,
+  which `pen` does not test): every digit's tip (its last two bones: the thumb's proximal and distal) against the rest
+  of its hand's mesh (the palm and the thumb's base, the other digits, its own base, the forearm), as the share of tip
+  vertices inside and the deepest in mm (the distance to that surface) over the sampled frames. A tip vertex is inside
+  where it lies behind the nearest triangle and its generalized winding number about those triangles is over a half (the
+  digit's own opening in the surface keeps a vertex near it from reading as inside); tip vertices within TIP_ROOT_MM of
+  the palm or the digit's own base at rest are its root and are not tested. The digits are read from the rig (every
+  child chain of the Hand bone, `part_digits.py`), so a hand with four digits is tested as it is.
 """
 from __future__ import annotations
 
@@ -28,10 +36,14 @@ import bpy
 import numpy as np
 from mathutils import kdtree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import part_digits  # noqa: E402  (plain Python, no bpy)
+
 PREFIX = "CharacterArmature|"
 FINGERS = ("Thumb", "Index", "Middle", "Ring", "Little")
 NEIGHBOURS = (("Thumb", "Index"), ("Index", "Middle"), ("Middle", "Ring"), ("Ring", "Little"))
 HAND_RADIUS_M = 0.05  # the wrist band in the roughness measure: within this of the Hand bone's head, forearm side
+TIP_ROOT_MM = 8.0  # part_pen: a tip vertex this close to the palm or its own base at rest is its root, not tested
 
 
 def load(path: str):
@@ -200,6 +212,108 @@ def penetration(arm, char, dom: np.ndarray, n_frames: int) -> dict:
     return out
 
 
+def triangles(char) -> np.ndarray:
+    """The mesh's triangles as vertex index triples (the evaluated mesh keeps them: an armature only)."""
+    me = char.data
+    me.calc_loop_triangles()
+    t = np.empty(len(me.loop_triangles) * 3, dtype=np.int64)
+    me.loop_triangles.foreach_get("vertices", t)
+    return t.reshape(-1, 3)
+
+
+def winding(p: np.ndarray, tri: np.ndarray) -> np.ndarray:
+    """Each point's generalized winding number about the triangles (m, 3, 3): about 1 inside a closed surface, 0
+    outside; a surface with a hole loses the hole's solid angle (Jacobson et al. 2013; Van Oosterom-Strackee)."""
+    out = np.empty(len(p))
+    for i in range(0, len(p), 32):
+        q = p[i:i + 32, None, :]
+        a, b, c = (tri[None, :, k, :] - q for k in range(3))
+        la, lb, lc = (np.linalg.norm(v, axis=2) for v in (a, b, c))
+        num = np.einsum("nmk,nmk->nm", a, np.cross(b, c))
+        den = (la * lb * lc + np.einsum("nmk,nmk->nm", a, b) * lc + np.einsum("nmk,nmk->nm", a, c) * lb
+               + np.einsum("nmk,nmk->nm", b, c) * la)
+        out[i:i + 32] = np.arctan2(num, den).sum(axis=1) / (2 * np.pi)
+    return out
+
+
+def nearest(co: np.ndarray, tris: np.ndarray, p: np.ndarray) -> tuple:
+    """Each point's distance to the triangles (vertex indices into co), the nearest triangle and whether the point
+    lies behind that triangle's face."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    used, inv = np.unique(tris, return_inverse=True)
+    bvh = BVHTree.FromPolygons([tuple(v) for v in co[used]], inv.reshape(-1, 3).tolist())
+    dist, idx, behind = np.empty(len(p)), np.zeros(len(p), dtype=np.int64), np.zeros(len(p), dtype=bool)
+    for i, q in enumerate(p):
+        loc, nor, k, d = bvh.find_nearest(Vector(q))
+        dist[i], idx[i] = d, k
+        behind[i] = (Vector(q) - loc).dot(nor) < 0
+    return dist, idx, behind
+
+
+def hand_parts(arm, char, dom: np.ndarray) -> dict:
+    """Per side and digit (read from the rig: part_digits.digits) what part_pen tests: the digit's tip vertices
+    (part_digits.tip_bones: its two outer phalanges'), and the triangles of the rest of its hand (the palm
+    and the thumb's base, the other digits, its own base, the forearm) with each one's bone."""
+    tris = triangles(char)
+    rest(arm)
+    co0 = coords(char)
+    parents = {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}
+    out = {}
+    for side in ("Left", "Right"):
+        chains = part_digits.digits(parents, side, weighted={str(b) for b in np.unique(dom)})
+        hand = {side + "Hand", side + "LowerArm"} | {b for c in chains.values() for b in c}
+        for name, chain in chains.items():
+            tip_bones = set(part_digits.tip_bones(chain))
+            t = tris[np.isin(dom, sorted(hand - tip_bones))[tris].all(axis=1)]
+            base = tris[np.isin(dom, sorted({side + "Hand", side + "LowerArm"} | (set(chain) - tip_bones)))[tris]
+                        .all(axis=1)]
+            tip = np.nonzero(np.isin(dom, sorted(tip_bones)))[0]
+            if not len(tip) or not len(t):
+                continue  # a digit the mesh does not weight, or a hand with nothing else
+            # a tip vertex within TIP_ROOT_MM of the palm or its digit's own base at rest is the tip's root (body A's
+            # little finger has no Proximal vertices): it lies on the hole the tip leaves in the rest of the hand,
+            # neither in nor out, and bends in its own crease
+            root = (nearest(co0, base, co0[tip])[0] * 1000 < TIP_ROOT_MM) if len(base) else np.zeros(len(tip), bool)
+            out[side + name] = {"tip": tip[~root], "tris": t, "bone": dom[t[:, 0]], "roots": int(root.sum())}
+    return out
+
+
+def digit_report(parts: dict) -> dict:
+    """Per digit part_pen tests, read from the rig, its tip vertices tested and the ones skipped as its root, for the
+    report: a digit missing here, or with most of its tip skipped, is a blind spot of the test."""
+    return {d: {"tested": len(pt["tip"]), "root": pt["roots"]} for d, pt in parts.items()}
+
+
+def part_pen(arm, char, parts: dict, n_frames: int) -> dict:
+    """Per clip every digit's tip (hand_parts) inside the rest of its hand's mesh (see the module's docstring)."""
+    out = {}
+    for act in clips():
+        worst_share, worst_mm, where = 0.0, 0.0, ""
+        for fr in frames_of(act, n_frames):
+            play(arm, act, fr)
+            co = coords(char)
+            inside, total = 0, 0
+            for digit, pt in parts.items():
+                p = co[pt["tip"]]
+                total += len(p)
+                if not len(p):
+                    continue
+                dist, idx, behind = nearest(co, pt["tris"], p)
+                depth = np.zeros(len(p))
+                cand = np.nonzero(behind)[0]
+                if len(cand):
+                    deep = cand[np.abs(winding(p[cand], co[pt["tris"]])) > 0.5]
+                    depth[deep] = dist[deep]
+                inside += int((depth > 0).sum())
+                if float(depth.max()) * 1000 > worst_mm:
+                    k = int(depth.argmax())
+                    worst_mm, where = float(depth[k]) * 1000, f"{digit} in {pt['bone'][idx[k]]}, frame {fr}"
+            worst_share = max(worst_share, inside / max(1, total))
+        out[clip_name(act)] = {"share": round(worst_share, 4), "deepest_mm": round(worst_mm, 2), "deepest_at": where}
+    return out
+
+
 def gills(arm, char, dom: np.ndarray, n_frames: int, source: str) -> dict:
     gill = np.array([d.startswith("Gill") for d in dom])
     if not gill.any():
@@ -252,11 +366,16 @@ def main() -> int:
     srough = roughness(schar, hand_zone(sarm, sdom, sco), sco)
     # body A's fingers in its own clips
     rarm, rchar = load(a.ref)
-    ref_pen = penetration(rarm, rchar, dominant(rchar), a.frames)
+    rdom = dominant(rchar)
+    ref_pen = penetration(rarm, rchar, rdom, a.frames)
+    rparts = hand_parts(rarm, rchar, rdom)
+    ref_part_pen = part_pen(rarm, rchar, rparts, a.frames)
     # the character
     arm, char = load(a.glb)
     dom = dominant(char)
     pen = penetration(arm, char, dom, a.frames)
+    parts = hand_parts(arm, char, dom)
+    ppen = part_pen(arm, char, parts, a.frames)
     rest(arm)
     co = coords(char)
     rough = roughness(char, hand_zone(arm, dom, co), co)
@@ -264,7 +383,8 @@ def main() -> int:
                     "rough_max_mm": round(float(rough.max()) * 1000, 2),
                     "source_rough_p99_mm": round(float(np.percentile(srough, 99)) * 1000, 2),
                     "source_rough_max_mm": round(float(srough.max()) * 1000, 2),
-                    "pen": pen, "ref_pen": ref_pen}
+                    "pen": pen, "ref_pen": ref_pen, "part_pen": ppen, "ref_part_pen": ref_part_pen,
+                    "digits": digit_report(parts), "ref_digits": digit_report(rparts)}
     rep["gills"] = gills(arm, char, dom, a.frames, a.source)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(rep, indent=1), encoding="utf-8", newline="\n")
