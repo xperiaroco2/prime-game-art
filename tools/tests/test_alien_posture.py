@@ -29,6 +29,21 @@ def close(a, b, tol=1e-6):
     return all(abs(x - y) <= tol for x, y in zip(a, b))
 
 
+def moving_steps(g, b):
+    """Every channel that is STEP and still changes value (by over 1e-4: the exporter's constant channels carry float
+    noise): in Godot it holds each key and then jumps (art #423)."""
+    found = []
+    for anim in g.get("animations", []):
+        for ch in anim["channels"]:
+            s = anim["samplers"][ch["sampler"]]
+            if s.get("interpolation", "LINEAR") != "STEP":
+                continue
+            vals = A.R.accessor(g, b, s["output"])
+            if max(abs(x - y) for v in vals for x, y in zip(v, vals[0])) > 1e-4:  # the exporter's float noise aside
+                found.append((anim["name"], g["nodes"][ch["target"]["node"]].get("name"), ch["target"]["path"]))
+    return found
+
+
 class Maths(unittest.TestCase):
     def test_between_turns_u_onto_v(self):
         for u, v in [((1, 0, 0), (0, 1, 0)), ((0, 0, 1), (0.3, -0.2, 0.9)), ((1, 0, 0), (-1, 0, 0))]:
@@ -115,6 +130,18 @@ class Guards(unittest.TestCase):
         for src in (GLB, copy):
             with self.assertRaises(common.Failure):
                 C.check_paths(src, self.d / "out" / "alien_chameleon.glb")
+
+    @unittest.skipUnless(HAVE_GLB, "the package GLB (Git LFS) is missing")
+    def test_the_package_keys_are_refused_under_other_interpolation(self):
+        # version 2's first GLB had the package's keys written STEP (art #423): turned again, it would be edited twice
+        g, b = A.R.read_glb(GLB)
+        for anim in g["animations"]:
+            for s in anim["samplers"]:
+                s["interpolation"] = "STEP"
+        stepped = self.d / "alien_chameleon_r3.glb"
+        stepped.write_bytes(A.P.glb_bytes(g, b))
+        with self.assertRaises(common.Failure):
+            C.check_paths(stepped, self.d / "out" / "alien_chameleon.glb")
 
     @unittest.skipUnless(HAVE_GLB and HAVE_SRC, "the package GLB (Git LFS) or the pre-edit raw GLB is missing")
     def test_the_package_crouch_clips_are_the_pre_edit_ones(self):
@@ -203,6 +230,11 @@ class OnTheChameleon(unittest.TestCase):
         self.assertAlmostEqual(r["after"]["face_pitch_deg"], -6.0, delta=0.3)
         self.assertLess(r["after"]["torso_pitch_deg"], r["before"]["torso_pitch_deg"] - 8.0)
         self.assertEqual(r["legs_moved_mm"], 0.0)
+
+    def test_edited_channels_interpolate_linearly(self):
+        # art #423: the pre-edit clips move LINEAR (STEP only on constant channels); the edit keeps it so
+        self.assertEqual(moving_steps(*self.before), [])
+        self.assertEqual(moving_steps(*self.after), [])
 
     def test_unlisted_clip_and_the_model_untouched(self):
         g0, b0 = self.before

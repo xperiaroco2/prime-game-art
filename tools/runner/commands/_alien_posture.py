@@ -2,7 +2,7 @@
 skeleton, every other byte of the model kept.
 
 The chameleon's clip sources and build inputs were lost with D: (docs/research/2026-11-18-d-loss.md), so the edit
-works on the package GLB's own keys (STEP, one key a frame, on the contract skeleton) rather than on a rebuild:
+works on the package GLB's own keys (one key a frame, on the contract skeleton) rather than on a rebuild:
 
 - `symmetric` (the Idle): each frame averaged with its own mirror image (left and right bones swapped, every local
   transform reflected across the body's middle plane), so the hips sit centred, the arms hang level with the same
@@ -215,7 +215,9 @@ def _append(gltf: dict[str, Any], blob: bytearray, values: list[tuple[float, ...
 def encode(gltf: dict[str, Any], blob: bytearray, anim: dict[str, Any], rig: Rig, times: list[float],
            before: list[dict], after: list[dict], tol: float = 1e-6) -> list[str]:
     """Writes the changed channels (any key moved over `tol`) back into the clip: each as a new output on the clip's
-    full key times (STEP, as the clip had them). Returns the changed channels as `bone.path`."""
+    full key times, LINEAR as the clip's moving channels are (its STEP samplers hold constant channels only; written
+    STEP, an edited bone held each 24 fps key and jumped to the next in the game, art #423). Returns the changed
+    channels as `bone.path`."""
     changed = []
     full_input = None
     for ch in anim["channels"]:
@@ -241,7 +243,7 @@ def encode(gltf: dict[str, Any], blob: bytearray, anim: dict[str, Any], rig: Rig
             s = anim["samplers"][-1]
         s["input"] = full_input
         s["output"] = _append(gltf, blob, values, "VEC3" if k == 0 else "VEC4")
-        s["interpolation"] = "STEP"
+        s["interpolation"] = "LINEAR"
         changed.append(f"{name}.{path}")
     return changed
 
