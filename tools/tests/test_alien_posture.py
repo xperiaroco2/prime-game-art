@@ -78,6 +78,52 @@ class Maths(unittest.TestCase):
         self.assertTrue(close(A.thumb_curl(Rig, frame, 1.0)["LeftThumbProximal"][1], q, 1e-12))
         self.assertTrue("thumb_curl" in A.KEYS)
 
+    def test_finger_curl_takes_the_most_specific_key(self):
+        """art#415: per finger bone share k of its keyed turn from the rest; `Little` both hands, `RightLittleDistal`
+        one bone, the longer key wins; a key that names no finger bone is refused."""
+
+        class Rig:
+            order = ["LeftLittleProximal", "RightLittleProximal", "RightLittleDistal", "RightHand"]
+            rest = {n: [(0.0, 0.03, 0.0), (0.0, 0.0, 0.0, 1.0)] for n in order}
+
+        q = A.q_axis((1.0, 0.0, 0.0), 60.0)
+        frame = {n: [(0.0, 0.03, 0.0), q] for n in Rig.order}
+        out = A.finger_curl(Rig, frame, {"Little": 0.5, "RightLittleDistal": 1.0})
+        self.assertAlmostEqual(A.q_angle(out["LeftLittleProximal"][1], (0.0, 0.0, 0.0, 1.0)), 30.0, delta=0.5)
+        self.assertAlmostEqual(A.q_angle(out["RightLittleProximal"][1], (0.0, 0.0, 0.0, 1.0)), 30.0, delta=0.5)
+        self.assertTrue(close(out["RightLittleDistal"][1], q, 1e-12))
+        self.assertEqual(out["RightHand"], [(0.0, 0.03, 0.0), q])
+        with self.assertRaises(ValueError):
+            A.finger_curl(Rig, frame, {"Pinky": 0.5})
+        self.assertTrue({"finger_curl", "finger_spread_deg"} <= A.KEYS)
+
+    @unittest.skipUnless(HAVE_GLB, "the chameleon package GLB (Git LFS) is missing")
+    def test_finger_spread_turns_the_knuckle_away_from_the_middle_finger(self):
+        """art#415: a positive angle moves the little finger's next joint away from the middle finger, by that angle
+        about the palm's normal; the thumb's metacarpal likewise; the other bones keep their keys."""
+        g, _ = A.R.read_glb(GLB)
+        rig = A.Rig(g)
+        frame = {n: [tuple(t), tuple(q)] for n, (t, q) in rig.rest.items()}
+        before = rig.fk(frame)
+        out = A.finger_spread(rig, frame, {"Little": 8.0, "Thumb": 6.0})
+        after = rig.fk(out)
+        for side in ("Left", "Right"):
+            mid, hand = before[side + "MiddleProximal"][0], before[side + "Hand"][0]
+            n = A.unit(A.cross(A.sub(before[side + "IndexProximal"][0], hand),
+                               A.sub(before[side + "LittleProximal"][0], hand)))
+            for knuckle, nxt, deg in (("LittleProximal", "LittleIntermediate", 8.0),
+                                      ("ThumbMetacarpal", "ThumbProximal", 6.0)):
+                k = before[side + knuckle][0]
+                d0, d1 = A.sub(before[side + nxt][0], k), A.sub(after[side + nxt][0], k)
+                self.assertGreater(A.length(A.sub(after[side + nxt][0], mid)),
+                                   A.length(A.sub(before[side + nxt][0], mid)))
+                # the turn about the palm's normal: the angle between the two directions' parts square to it
+                p0, p1 = (A.unit(A.sub(d, A.scale(n, A.dot(d, n)))) for d in (d0, d1))
+                ang = math.degrees(math.acos(max(-1.0, min(1.0, A.dot(p0, p1)))))
+                self.assertAlmostEqual(ang, deg, delta=0.5)
+                self.assertAlmostEqual(A.dot(d0, n), A.dot(d1, n), places=9)
+            self.assertTrue(close(out[side + "IndexProximal"][1], frame[side + "IndexProximal"][1], 1e-12))
+
     def test_two_bone_reaches_and_keeps_the_plane(self):
         hip, knee = (0.0, 1.0, 0.0), (0.0, 0.55, 0.05)
         target = (0.05, 0.15, 0.1)

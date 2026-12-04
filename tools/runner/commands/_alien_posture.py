@@ -21,6 +21,9 @@ works on the package GLB's own keys (STEP, one key a frame, on the contract skel
   by up to `sway_cm` once to each side over the loop (a sine: the seam stays closed); both legs solved again on every
   frame (two bones, each knee bending over its own foot's forward: the mirrored pose's knees, out where the old
   right leg splayed, bowed the legs);
+- `thumb_curl`, `finger_curl`, `finger_spread_deg` (first, art#415): a finger's bones brought to a share of their
+  keyed turn from the rest, and its knuckle turned away from the middle finger about the palm's normal: body B's
+  thicker fingers, on his fists' keys, sank into each other (`part-check`);
 - `toes_floor_cm` (last, art body-b-m8 step 3): the whole body moved up or down by one constant for the clip (the
   Hips' key, vertical in the skeleton's space) until the clip's lowest toe joint lies this high: a body whose leg fit
   left her floating in her runs is set down onto the floor her Idle stands on, every stride and planted foot's speed
@@ -46,7 +49,8 @@ from . import _alien_package as P, _ragdoll as R
 
 TRUNK_SHARE = {"Spine": 0.4, "Chest": 0.3, "UpperChest": 0.3}
 KEYS = {"symmetric", "trunk_back_deg", "neck_back_deg", "head_keep", "head_over_chest_cm", "face_pitch_deg",
-        "stance_half_cm", "toe_out_deg", "sway_cm", "toes_floor_cm", "thumb_curl"}
+        "stance_half_cm", "toe_out_deg", "sway_cm", "toes_floor_cm", "thumb_curl", "finger_curl", "finger_spread_deg"}
+FINGERS = ("Thumb", "Index", "Middle", "Ring", "Little")
 LEAN_MIN_M = 0.03  # a trunk leaning less than this (Hips to Neck, horizontal) turns about the Hips' side axis
 REACH = 0.9995  # a leg is stretched to at most this share of its length
 
@@ -571,10 +575,86 @@ def thumb_curl(rig: Rig, frame: dict[str, list], k: float) -> dict[str, list]:
     return out
 
 
+def finger_match(name: str, key: str) -> bool:
+    """A finger table's key names bones by their name without Left/Right (`Little`, `ThumbDistal`: both hands) or
+    with it (`RightLittle`: one hand), always as a prefix."""
+    return name.startswith(key) or (name.startswith(("Left", "Right")) and
+                                    name.removeprefix("Left").removeprefix("Right").startswith(key))
+
+
+def finger_bones(rig: Rig, key: str) -> list[str]:
+    bones = [n for n in rig.order if any(f in n for f in FINGERS) and finger_match(n, key)]
+    if not bones:
+        raise ValueError(f"finger table: no finger bone matches {key!r}")
+    return bones
+
+
+def finger_curl(rig: Rig, frame: dict[str, list], table: dict[str, float]) -> dict[str, list]:
+    """The frame with each matched finger bone's local turn brought to share k of its turn from the rest (1: as
+    keyed, 0: the rest, above 1 further): the fists her clips carry from body A close her thicker fingers into each
+    other (part-check, art#415). A bone matched by several keys takes the most specific (longest) one."""
+    out = {n: list(v) for n, v in frame.items()}
+    best: dict[str, tuple[int, float]] = {}
+    for key, k in table.items():
+        for n in finger_bones(rig, key):
+            if n not in best or len(key) > best[n][0]:
+                best[n] = (len(key), float(k))
+    for n, (_, k) in best.items():
+        t, q = frame[n]
+        r = rig.rest[n][1]
+        sign = 1.0 if dot(q, r) >= 0.0 else -1.0
+        out[n] = [tuple(t), q_norm(tuple(a * (1.0 - k) + sign * b * k for a, b in zip(r, q)))]
+    return out
+
+
+def spread_axes(rig: Rig) -> dict[str, Vec]:
+    """Per proximal finger bone (and thumb metacarpal) the axis, in its parent's rest space, that turns it away from
+    the middle finger for a positive angle: the palm's normal at rest (index and little knuckles from the wrist),
+    signed per finger by which way the turn moves its knuckle-to-tip line from the middle finger's."""
+    rest = rig.fk({n: list(v) for n, v in rig.rest.items()})
+    axes: dict[str, Vec] = {}
+    for side in ("Left", "Right"):
+        hand = rest[side + "Hand"][0]
+        n_w = unit(cross(sub(rest[side + "IndexProximal"][0], hand), sub(rest[side + "LittleProximal"][0], hand)))
+        mid = rest[side + "MiddleProximal"][0]
+        for f in FINGERS:
+            if f == "Middle":
+                continue
+            b = side + ("ThumbMetacarpal" if f == "Thumb" else f + "Proximal")
+            kid = next(c for c in rig.order if rig.parents.get(c) == b)
+            pos, tip = rest[b][0], rest[kid][0]
+            lateral = sub(pos, mid)
+            moved = q_rot(q_axis(n_w, 5.0), sub(tip, pos))
+            s_ = 1.0 if dot(sub(moved, sub(tip, pos)), lateral) > 0.0 else -1.0
+            pq = rest[rig.parents[b]][1]
+            axes[b] = scale(q_rot(q_inv(pq), n_w), s_)
+    return axes
+
+
+def finger_spread(rig: Rig, frame: dict[str, list], table: dict[str, float]) -> dict[str, list]:
+    """The frame with each matched finger turned away from the middle finger by its angle (degrees) at its knuckle,
+    about the palm's normal in the hand's frame, before its keyed bend (the knuckle's side-to-side turn): a curled
+    little finger kept off the ring finger's side (part-check, art#415)."""
+    out = {n: list(v) for n, v in frame.items()}
+    axes = spread_axes(rig)
+    for key, deg in table.items():
+        hit = [n for n in finger_bones(rig, key) if n in axes]
+        if not hit:
+            raise ValueError(f"finger_spread_deg: {key!r} names no knuckle bone")
+        for n in hit:
+            t, q = out[n]
+            out[n] = [tuple(t), q_norm(q_mul(q_axis(axes[n], float(deg)), tuple(q)))]
+    return out
+
+
 def edit_clip(rig: Rig, body: Body, frames: list[dict], s: dict[str, Any]) -> list[dict]:
     out = [{n: list(v) for n, v in f.items()} for f in frames]
     if "thumb_curl" in s:
         out = [thumb_curl(rig, f, s["thumb_curl"]) for f in out]
+    if "finger_curl" in s:
+        out = [finger_curl(rig, f, s["finger_curl"]) for f in out]
+    if "finger_spread_deg" in s:
+        out = [finger_spread(rig, f, s["finger_spread_deg"]) for f in out]
     if s.get("symmetric"):
         ankle_y = sum(min(w["LeftFoot"][0][1], w["RightFoot"][0][1]) for w in map(rig.fk, frames)) / len(frames)
         out = [symmetric(f, rig.rest) for f in out]
