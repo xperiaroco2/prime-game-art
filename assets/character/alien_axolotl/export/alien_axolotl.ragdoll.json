@@ -1,0 +1,652 @@
+{
+ "format": "prime-ragdoll",
+ "version": 1,
+ "asset": "alien_axolotl",
+ "glb": "alien_axolotl.glb",
+ "units": "metres, kilograms, degrees; shapes and anchors in the bone's rest frame (Y along the bone)",
+ "rotation": "a quaternion [x, y, z, w] in the bone's rest frame",
+ "hinge": "flexion about `axis` (in the bone's frame), positive is the anatomical bend; limits from the start pose",
+ "cone": "swing_deg: the half-angle around the bone's Y; twist_deg: either way about Y; from the start pose",
+ "total_mass_kg": 70.0,
+ "collision": {
+  "layer": 3,
+  "layer_name": "downed",
+  "mask": [
+   1
+  ],
+  "mask_names": [
+   "world"
+  ]
+ },
+ "material": {
+  "friction": 0.8,
+  "bounce": 0.0,
+  "linear_damp": 0.1,
+  "angular_damp": 6.0
+ },
+ "bounds": {
+  "min": [
+   -0.8031,
+   -0.0,
+   -0.1858
+  ],
+  "max": [
+   0.802,
+   1.7301,
+   0.1629
+  ]
+ },
+ "bones": [
+  {
+   "bone": "Hips",
+   "profile": "Hips",
+   "parent": null,
+   "shape": "box",
+   "mass_share": 0.142,
+   "joint": null,
+   "vertices": 1303,
+   "size": [
+    0.3059,
+    0.12,
+    0.2167
+   ],
+   "offset": [
+    -0.0011,
+    0.0588,
+    -0.0102
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 9.94,
+   "skeleton_parent": "Root"
+  },
+  {
+   "bone": "Spine",
+   "profile": "Spine",
+   "parent": "Hips",
+   "shape": "box",
+   "mass_share": 0.1166,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 30.0,
+    "twist_deg": 15.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 379,
+   "size": [
+    0.2797,
+    0.0973,
+    0.2085
+   ],
+   "offset": [
+    -0.0009,
+    0.0458,
+    -0.0127
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 8.162,
+   "skeleton_parent": "Hips"
+  },
+  {
+   "bone": "Chest",
+   "profile": "Chest",
+   "parent": "Spine",
+   "shape": "box",
+   "mass_share": 0.1936,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 30.0,
+    "twist_deg": 15.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 1627,
+   "size": [
+    0.235,
+    0.3267,
+    0.2442
+   ],
+   "offset": [
+    -0.0016,
+    0.1895,
+    0.002
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 13.552,
+   "skeleton_parent": "Spine"
+  },
+  {
+   "bone": "Neck",
+   "profile": "Neck",
+   "parent": "Chest",
+   "shape": "capsule",
+   "mass_share": 0.081,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 40.0,
+    "twist_deg": 45.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "fit": "Head",
+   "vertices": 37714,
+   "radius": 0.2436,
+   "height": 0.4972,
+   "offset": [
+    -0.0029,
+    0.2688,
+    -0.0176
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 5.67,
+   "skeleton_parent": "UpperChest"
+  },
+  {
+   "bone": "LeftUpperArm",
+   "profile": "LeftUpperArm",
+   "parent": "Chest",
+   "shape": "capsule",
+   "mass_share": 0.028,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 80.0,
+    "twist_deg": 45.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 550,
+   "radius": 0.0586,
+   "height": 0.2538,
+   "offset": [
+    -0.0301,
+    0.1257,
+    0.0037
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 1.96,
+   "skeleton_parent": "LeftShoulder"
+  },
+  {
+   "bone": "LeftLowerArm",
+   "profile": "LeftLowerArm",
+   "parent": "LeftUpperArm",
+   "shape": "capsule",
+   "mass_share": 0.016,
+   "joint": {
+    "type": "hinge",
+    "min_deg": -5.0,
+    "max_deg": 140.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 327,
+   "radius": 0.0361,
+   "height": 0.1852,
+   "offset": [
+    -0.0012,
+    0.1042,
+    -0.0001
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 1.12,
+   "skeleton_parent": "LeftUpperArm"
+  },
+  {
+   "bone": "LeftHand",
+   "profile": "LeftHand",
+   "parent": "LeftLowerArm",
+   "shape": "box",
+   "mass_share": 0.0143,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 50.0,
+    "twist_deg": 20.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 1471,
+   "size": [
+    0.0481,
+    0.1629,
+    0.1026
+   ],
+   "offset": [
+    0.0152,
+    0.0896,
+    0.012
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 1.001,
+   "skeleton_parent": "LeftLowerArm"
+  },
+  {
+   "bone": "LeftUpperLeg",
+   "profile": "LeftUpperLeg",
+   "parent": "Hips",
+   "shape": "capsule",
+   "mass_share": 0.1,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 60.0,
+    "twist_deg": 20.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 456,
+   "radius": 0.0847,
+   "height": 0.2221,
+   "offset": [
+    -0.0091,
+    0.119,
+    -0.0176
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 7.0,
+   "skeleton_parent": "Hips"
+  },
+  {
+   "bone": "LeftLowerLeg",
+   "profile": "LeftLowerLeg",
+   "parent": "LeftUpperLeg",
+   "shape": "capsule",
+   "mass_share": 0.0465,
+   "joint": {
+    "type": "hinge",
+    "min_deg": -5.0,
+    "max_deg": 140.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 924,
+   "radius": 0.0582,
+   "height": 0.3534,
+   "offset": [
+    -0.0004,
+    0.198,
+    0.0084
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 3.255,
+   "skeleton_parent": "LeftUpperLeg"
+  },
+  {
+   "bone": "LeftFoot",
+   "profile": "LeftFoot",
+   "parent": "LeftLowerLeg",
+   "shape": "box",
+   "mass_share": 0.0286,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 40.0,
+    "twist_deg": 10.0,
+    "anchor": [
+     -0.0004,
+     -0.0297,
+     -0.0819
+    ]
+   },
+   "vertices": 1866,
+   "size": [
+    0.1347,
+    0.2038,
+    0.1028
+   ],
+   "offset": [
+    0.0469,
+    0.1047,
+    0.0188
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 2.002,
+   "skeleton_parent": "LeftLowerLeg"
+  },
+  {
+   "bone": "RightUpperArm",
+   "profile": "RightUpperArm",
+   "parent": "Chest",
+   "shape": "capsule",
+   "mass_share": 0.028,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 80.0,
+    "twist_deg": 45.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 604,
+   "radius": 0.0613,
+   "height": 0.2473,
+   "offset": [
+    0.0312,
+    0.1262,
+    0.0036
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 1.96,
+   "skeleton_parent": "RightShoulder"
+  },
+  {
+   "bone": "RightLowerArm",
+   "profile": "RightLowerArm",
+   "parent": "RightUpperArm",
+   "shape": "capsule",
+   "mass_share": 0.016,
+   "joint": {
+    "type": "hinge",
+    "min_deg": -5.0,
+    "max_deg": 140.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     -0.0
+    ]
+   },
+   "vertices": 377,
+   "radius": 0.0355,
+   "height": 0.1831,
+   "offset": [
+    0.0006,
+    0.1029,
+    -0.0002
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 1.12,
+   "skeleton_parent": "RightUpperArm"
+  },
+  {
+   "bone": "RightHand",
+   "profile": "RightHand",
+   "parent": "RightLowerArm",
+   "shape": "box",
+   "mass_share": 0.0143,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 50.0,
+    "twist_deg": 20.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 1437,
+   "size": [
+    0.0474,
+    0.1629,
+    0.1021
+   ],
+   "offset": [
+    -0.014,
+    0.0914,
+    0.0118
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 1.001,
+   "skeleton_parent": "RightLowerArm"
+  },
+  {
+   "bone": "RightUpperLeg",
+   "profile": "RightUpperLeg",
+   "parent": "Hips",
+   "shape": "capsule",
+   "mass_share": 0.1,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 60.0,
+    "twist_deg": 20.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 514,
+   "radius": 0.092,
+   "height": 0.2382,
+   "offset": [
+    0.0085,
+    0.1124,
+    -0.028
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 7.0,
+   "skeleton_parent": "Hips"
+  },
+  {
+   "bone": "RightLowerLeg",
+   "profile": "RightLowerLeg",
+   "parent": "RightUpperLeg",
+   "shape": "capsule",
+   "mass_share": 0.0465,
+   "joint": {
+    "type": "hinge",
+    "min_deg": -5.0,
+    "max_deg": 140.0,
+    "anchor": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ]
+   },
+   "vertices": 987,
+   "radius": 0.0577,
+   "height": 0.3449,
+   "offset": [
+    -0.0004,
+    0.1993,
+    0.0071
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 3.255,
+   "skeleton_parent": "RightUpperLeg"
+  },
+  {
+   "bone": "RightFoot",
+   "profile": "RightFoot",
+   "parent": "RightLowerLeg",
+   "shape": "box",
+   "mass_share": 0.0286,
+   "joint": {
+    "type": "cone",
+    "swing_deg": 40.0,
+    "twist_deg": 10.0,
+    "anchor": [
+     -0.0004,
+     -0.0293,
+     -0.0847
+    ]
+   },
+   "vertices": 2012,
+   "size": [
+    0.1337,
+    0.2016,
+    0.1017
+   ],
+   "offset": [
+    -0.0406,
+    0.1027,
+    0.0225
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "mass_kg": 2.002,
+   "skeleton_parent": "RightLowerLeg"
+  }
+ ],
+ "followers": {
+  "GillL1": "Neck",
+  "GillL2": "Neck",
+  "GillL3": "Neck",
+  "GillR1": "Neck",
+  "GillR2": "Neck",
+  "GillR3": "Neck",
+  "Head": "Neck",
+  "Jaw": "Neck",
+  "LeftEye": "Neck",
+  "LeftIndexDistal": "LeftHand",
+  "LeftIndexIntermediate": "LeftHand",
+  "LeftIndexProximal": "LeftHand",
+  "LeftLittleDistal": "LeftHand",
+  "LeftLittleIntermediate": "LeftHand",
+  "LeftLittleProximal": "LeftHand",
+  "LeftMiddleDistal": "LeftHand",
+  "LeftMiddleIntermediate": "LeftHand",
+  "LeftMiddleProximal": "LeftHand",
+  "LeftRingDistal": "LeftHand",
+  "LeftRingIntermediate": "LeftHand",
+  "LeftRingProximal": "LeftHand",
+  "LeftShoulder": "Chest",
+  "LeftThumbDistal": "LeftHand",
+  "LeftThumbMetacarpal": "LeftHand",
+  "LeftThumbProximal": "LeftHand",
+  "LeftToes": "LeftFoot",
+  "RightEye": "Neck",
+  "RightIndexDistal": "RightHand",
+  "RightIndexIntermediate": "RightHand",
+  "RightIndexProximal": "RightHand",
+  "RightLittleDistal": "RightHand",
+  "RightLittleIntermediate": "RightHand",
+  "RightLittleProximal": "RightHand",
+  "RightMiddleDistal": "RightHand",
+  "RightMiddleIntermediate": "RightHand",
+  "RightMiddleProximal": "RightHand",
+  "RightRingDistal": "RightHand",
+  "RightRingIntermediate": "RightHand",
+  "RightRingProximal": "RightHand",
+  "RightShoulder": "Chest",
+  "RightThumbDistal": "RightHand",
+  "RightThumbMetacarpal": "RightHand",
+  "RightThumbProximal": "RightHand",
+  "RightToes": "RightFoot",
+  "Root": null,
+  "UpperChest": "Chest"
+ },
+ "unweighted_or_above_hips": {},
+ "rig": "contract"
+}

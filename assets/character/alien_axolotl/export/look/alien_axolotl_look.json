@@ -1,0 +1,73 @@
+{
+ "mask": "alien_axolotl_mask.png",
+ "base_skin": [
+  0.4,
+  0.796078,
+  0.792157
+ ],
+ "detail": [
+  1.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "body_mask": [
+  1.0,
+  0.501961,
+  1.0,
+  1.0
+ ],
+ "body_detail": [
+  1.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "params": {
+  "alive_mix": 1.0,
+  "specular_level": 0.18,
+  "sss": 0.85,
+  "transmission": 1.5,
+  "fuzz": 0.3,
+  "fuzz_power": 2.5,
+  "sheen": 0.3,
+  "eye_coat": 1.0,
+  "eye_coat_rough": 0.02,
+  "eye_under_rough": 0.3,
+  "limbal": 0.8
+ },
+ "bases": {
+  "skin": [
+   0.3959,
+   0.7946,
+   0.7919
+  ],
+  "lips": [
+   0.377,
+   0.7965,
+   0.7965
+  ],
+  "detail": [
+   0.3905,
+   0.8041,
+   0.8048
+  ],
+  "front": [
+   0.7393,
+   0.8762,
+   0.8284
+  ],
+  "gill_tips": [
+   0.3199,
+   0.7263,
+   0.7334
+  ],
+  "gill_whole": [
+   0.3359,
+   0.7554,
+   0.7612
+  ]
+ },
+ "accent": "alien_axolotl_accent.png",
+ "gill": "alien_axolotl_gill.png"
+}

@@ -69,7 +69,7 @@ def b_target(s: dict, bones: dict, ring_a_m: float, scale: float) -> tuple[dict,
 
 
 def b_rest(bones: dict, table_a: dict, table_b: dict, s: dict, verts: list | None = None,
-           weights: list | None = None) -> tuple[dict, dict, list]:
+           weights: list | None = None, ankle_blend_m: float = 0.0) -> tuple[dict, dict, list]:
     """B's rest skeleton (metres) from A's bones, data-driven: the height scale is B's ring over A's, the joints'
     x from fit.toml, the Neck's head `neck_bone_below` under B's ring and the Head's `head_bone_above` over it (the
     bones that ended at the old Neck head end at the new one), the hands and feet by `limb_scales` about the wrists
@@ -94,7 +94,7 @@ def b_rest(bones: dict, table_a: dict, table_b: dict, s: dict, verts: list | Non
     ls = limb_scales(table_a, table_b)
     if vb:
         vb = hands(vb, weights, rest, ls["hand_length"], ls["hand_width"])
-        vb = feet(vb, weights, rest, ls["foot_width"] / scale, ls["foot_length"] / scale)
+        vb = feet(vb, weights, rest, ls["foot_width"] / scale, ls["foot_length"] / scale, ankle_blend_m)
     else:
         hands([], [], rest, ls["hand_length"], ls["hand_width"])
         feet([], [], rest, ls["foot_width"] / scale, ls["foot_length"] / scale)
@@ -156,13 +156,27 @@ def hands(verts: list, weights: list, rest: dict, sl: float, sw: float) -> list:
     return out
 
 
-def feet(verts: list, weights: list, rest: dict, sx: float, sy: float) -> list:
+def ankle_ramp(z: float, ankle_z: float, blend_m: float) -> float:
+    """The foot scale's share at height z over a lower shin blend_m long: 1 at and under the ankle joint, 0 from
+    ankle_z + blend_m up, linear between; blend_m 0: 0 everywhere (the weights alone)."""
+    if blend_m <= 0:
+        return 0.0
+    return max(0.0, min(1.0, (ankle_z + blend_m - z) / blend_m))
+
+
+def feet(verts: list, weights: list, rest: dict, sx: float, sy: float, blend_m: float = 0.0) -> list:
     """The feet scaled about their ankles (x by sx, y by sy; metres), by the vertices' foot weights; the feet's
     bones with them, each along its own direction (`keep_directions`: the toe joint lands on the Foot bone's line,
-    a few mm off the mesh's own)."""
+    a few mm off the mesh's own). blend_m (body B on the axolotl, art body-b-m8 step 2): the scale also reaches up
+    the lower shin, by `ankle_ramp` times the vertex's weight on that leg's shin and foot, so the narrower foot
+    meets the shin without a step (with the weights alone: a dark ring round each ankle)."""
     out = []
     for p, w in zip(verts, weights):
         f = F.foot_share(w)
+        if blend_m > 0:
+            side = "Left" if p[0] >= 0 else "Right"
+            leg = min(1.0, sum(v for b, v in w.items() if b in (f"{side}LowerLeg", f"{side}Foot", f"{side}Toes")))
+            f = max(f, leg * ankle_ramp(p[2], rest[f"{side}Foot"]["head"][2], blend_m))
         if f <= 0:
             out.append(tuple(p))
             continue
@@ -239,11 +253,12 @@ def chest_of(table: dict, s: dict) -> dict:
 
 
 def run_fit(name: str, verts_mm: list, weights: list, edges: list, bones: dict, ring: list, s: dict,
-            chest: dict | None, base: list | None = None) -> tuple[list, dict]:
+            chest: dict | None, base: list | None = None, faces: list | None = None) -> tuple[list, dict]:
     table = F.load_table(DIMS / f"{name}.toml")
     wa = [F.arm_share(w) for w in weights]
     table["fit"] = {"keep_front": s.get("keep_front", []), "neck_base": s.get("neck_base"),
                     "arm_follow": s.get("arm_follow", False), "girdle": s.get("girdle"),
+                    "ankle_keep": s.get("ankle_keep"), "wrist_keep": s.get("wrist_keep"),
                     "arm_low": min(p[2] for p, a in zip(verts_mm, wa) if a >= 0.5)}
     fr = F.frame_of(table, bones, 0.0)
     au = F.armpit_u(verts_mm, edges, weights, fr["armpit"] - 5.0)
@@ -260,7 +275,10 @@ def run_fit(name: str, verts_mm: list, weights: list, edges: list, bones: dict, 
     if rl and base is not None:  # D3f: the moves diffused over the mesh (the regions' hard edges); the ring, hands
         # and feet keep theirs. The diffusion also blurs the fit's sizes, so `refits` rounds of one station pass (its
         # small corrections) and a shorter diffusion (`rounds_after`) follow.
-        fixed = set(ring) | {i for i, w in enumerate(weights) if F.hand_share(w) > 0 or F.foot_share(w) > 0.5}
+        # art#415: `hand_min` (0 before): the wrist band under it relaxes with the forearm (wrist_keep's ease drew a
+        # step in the outline there while every vertex with any hand weight kept its move)
+        hm = rl.get("hand_min", 0.0)
+        fixed = set(ring) | {i for i, w in enumerate(weights) if F.hand_share(w) > hm or F.foot_share(w) > 0.5}
         v = F.relax_moves(base, v, edges, fixed, rl["rounds"], rl.get("lam", 0.5))
         for _ in range(rl.get("refits", 0)):
             v, rep = F.fit(v, weights, edges, table, bones, au, ring, chest)
@@ -278,6 +296,12 @@ def run_fit(name: str, verts_mm: list, weights: list, edges: list, bones: dict, 
                  and (w := F.shoulder_share(p, rz, sr)) > 0}
         v = F.taubin(v, edges, share, sr["rounds"], mu=sr.get("mu", -0.53))  # mu 0: plain rounds, a corner shrinks
         reps.append({"shoulder_round": {**sr, "vertices": len(share)}})
+    lc = s.get("leg_crease")
+    if lc and faces:  # body-b-m8 step 4: the folds the leg passes sharpened at the knees, relaxed along the normal
+        def inside(p, lc=lc):
+            return lc["z0"] < p[2] < lc["z1"] and abs(p[0]) < lc["x"]
+        v, crep = F.crease_relax(v, edges, faces, inside, lc["deg"], lc["rounds"], lc.get("ring", 2))
+        reps.append({"leg_crease": {**lc, **crep}})
     if chest is not None and s.get("chest_trim"):  # D3e: the rounds' apex to the table
         mid = F.errors(v, weights, edges, table, bones, au, chest)
         v = F.chest_trim(v, weights, mid["rows"]["trunk"], chest)
@@ -306,6 +330,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dump", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--ankle-blend-mm", type=float, default=0.0,
+                    help="the foot scale blended up the lower shin over this many mm (feet's blend_m; default 0)")
+    ap.add_argument("--faces", default="",
+                    help="the body's triangles (split's body_faces.json): B's `leg_crease` relax needs them")
     a = ap.parse_args()
     d = json.loads(Path(a.dump).read_text(encoding="utf-8"))
     settings = tomllib.loads((DIMS / "fit.toml").read_text(encoding="utf-8"))
@@ -323,11 +351,14 @@ def main() -> int:
     sb = settings["B"]
     tb = F.load_table(DIMS / "B.toml")
     va_m = [tuple(c / 1000 for c in p) for p in va]
-    rest, rep, vb = b_rest(bones_m, F.load_table(DIMS / "A.toml"), tb, sb, va_m, weights)
+    rest, rep, vb = b_rest(bones_m, F.load_table(DIMS / "A.toml"), tb, sb, va_m, weights,
+                          a.ankle_blend_mm / 1000)
+    rep["ankle_blend_mm"] = a.ankle_blend_mm
     rest_out = {n: {"head": list(r["head"]), "tail": list(r["tail"]), "parent": r["parent"]} for n, r in rest.items()}
     vb_mm = mm(vb)
+    faces = json.loads(Path(a.faces).read_text(encoding="utf-8")) if a.faces else None
     vbf, eb = run_fit("B", vb_mm, weights, edges, bones_mm(rest_out), ring, sb, chest_of(tb, sb),
-                     mm(d["verts"]))
+                     mm(d["verts"]), faces)
     rep["arm_dy_fit_mm"] = round(sum(eb["arm_dy_fit_mm"]), 3)
     rep["arm_dy_mm"] = round(arm_shift_mm(vb_mm, vbf, weights), 3)
     rest_out = arms_moved(rest_out, rep["arm_dy_mm"])
