@@ -95,6 +95,8 @@ class Maths(unittest.TestCase):
         self.assertEqual(out["RightHand"], [(0.0, 0.03, 0.0), q])
         with self.assertRaises(ValueError):
             A.finger_curl(Rig, frame, {"Pinky": 0.5})
+        with self.assertRaises(ValueError):
+            A.finger_curl(Rig, frame, {"Little": 2.0})
         self.assertTrue({"finger_curl", "finger_spread_deg"} <= A.KEYS)
 
     @unittest.skipUnless(HAVE_GLB, "the chameleon package GLB (Git LFS) is missing")

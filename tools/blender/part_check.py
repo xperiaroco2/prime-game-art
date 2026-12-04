@@ -3,7 +3,7 @@ together over her head in Idle, fins at her wrists and her fingers crossing in h
 Run by the `part-check` command (tools/runner/commands/part_check.py, docs/godot.md "Part check").
 
     blender -b --factory-startup --python-exit-code 1 --python tools/blender/part_check.py -- \
-        --glb <character.glb> --source <the head's source glb> --ref <body A's glb> --out <measure.json> [--frames 6]
+        --glb <character.glb> --source <the head's source glb> --ref <body A's glb> --out <measure.json> [--frames 24]
 
 Measures, written to --out (the command judges them):
 - `gills.drift_mm` per clip: the largest move of a gill vertex in its Head bone's frame between the rest and any

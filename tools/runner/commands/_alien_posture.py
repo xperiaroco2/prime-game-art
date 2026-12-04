@@ -592,10 +592,15 @@ def finger_bones(rig: Rig, key: str) -> list[str]:
 def finger_curl(rig: Rig, frame: dict[str, list], table: dict[str, float]) -> dict[str, list]:
     """The frame with each matched finger bone's local turn brought to share k of its turn from the rest (1: as
     keyed, 0: the rest, above 1 further): the fists her clips carry from body A close her thicker fingers into each
-    other (part-check, art#415). A bone matched by several keys takes the most specific (longest) one."""
+    other (part-check, art#415). A bone matched by several keys takes the most specific (longest) one. Runs after
+    `thumb_curl`, on its result. The blend is a normalised linear one (as `thumb_curl`'s): exact at 0 and 1, close
+    between, and above 1 only for small turns (k 1.2 of a 90 degree turn gives 52.6 rather than 54; near 160 degrees
+    it breaks down), so k is kept within 0 to 1.5."""
     out = {n: list(v) for n, v in frame.items()}
     best: dict[str, tuple[int, float]] = {}
     for key, k in table.items():
+        if not 0.0 <= float(k) <= 1.5:
+            raise ValueError(f"finger_curl: {key} = {k}: a share within 0 to 1.5")
         for n in finger_bones(rig, key):
             if n not in best or len(key) > best[n][0]:
                 best[n] = (len(key), float(k))

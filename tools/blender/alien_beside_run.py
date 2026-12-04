@@ -12,7 +12,8 @@ closeups (art#415): the gills and both hands close, hers above his, in eight cli
 `close_hands.png`) and the neck and throat in Idle as lit and as albedo (`close_neck.png`); --which beside
 (art#415): all 18 game clips with both, 3/4 front (MP4) and side; --which fists (art#415, 2026-12-04): per game clip
 `fists_<clip>.png`, both hands close (from outside, the front and the back), hers above his, at the clip's moment from
-`--moments` (a JSON of clip to seconds, or to {"t", "bone"}: where her fingers sank deepest and into which bone; those
+`--moments` (a JSON of clip to seconds, or to {"t", "bone"}: where her fingers sank deepest and into which bone, a
+full rig bone name such as RightThumbDistal; those
 also give `fist_contacts.png`, her hand 9 cm around that bone from outside, the front and the back), else 0.25 s; --which chest (art#415 r3) with `--variant LABEL=DIR`
 per chest variant (one package each) and `--ref` the body-B blueprint page: per variant the chest from the front, 3/4
 and side in Idle at the game distance (4 m, 75 degrees, 720p pixels unscaled) and close up (0.55 m under the Neck

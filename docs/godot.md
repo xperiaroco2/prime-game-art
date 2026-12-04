@@ -1518,7 +1518,7 @@ player colours on skin, lips and detail.
 The engineer rejected body B's first package (art#415, 2026-12-03): her gills folded together over her head in
 Idle, fins at her wrists, her fingers crossed and squeezed. `godot-check` passed it: it checks bones, clips and
 sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 24]` (headless Blender,
-`tools/blender/part_check.py`, about 2 minutes; tests `test_part_check.py`) measures and judges, exit 1 on a failure,
+`tools/blender/part_check.py`, under a minute at 24 frames a clip (body B, 2026-12-04); tests `test_part_check.py`) measures and judges, exit 1 on a failure,
 `parts.json` and `parts.md` in DIR:
 - the gills ride the head rigidly: no gill vertex moves over 1 mm in the Head bone's frame in any sampled frame of
   any clip (the package keys no spring);
