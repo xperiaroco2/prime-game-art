@@ -14,11 +14,16 @@ GLB with the three jump clips listed (`thighs_clear`): their finger bones take t
 cap (`Jump_Start` relaxed, opening flat from 60% of the clip; `Jump_Air` flat; `Jump_Land` flat, closing to relaxed
 by its middle), and `Jump_Start`'s left upper arm turns up to 3.5 degrees at keys 0-11 (1.4 at the first key) so no
 finger comes within 4.5 mm of its thigh in any jump (the tool's nearest-vertex measure; 2.2 mm by the
-thigh's radius; Godot's capsules find none in a leg). `Talk_Upper` is version 5's.
+thigh's radius; Godot's capsules find none in a leg). The chameleon's fingers sit closer than H1's: its `flat`
+(18 degrees of spread, the thumb swung -30) laid the right ring finger 12.4 mm into the little one and the left thumb
+into the index's root (`part-check`, every jump), so the jumps' grips are capped at 8 degrees of spread and 20 of thumb
+swing (`spread_max_deg`, `thumb_swing_max_deg`; the deepest tip in a neighbour now 0.12 mm, 0.02% of tips; made in
+`<raw>/grips-422r2/`, the uncapped first run in `<raw>/grips-422/`). `Talk_Upper` is version 5's.
 
 **What the game takes:** only `export/alien_chameleon.glb` changed, and in it only the three jump clips (the game does
 not play them yet: prime-game#1772); clip names, lengths and loops unchanged. **Body B** takes the same run on its own
-GLB (`alien-grips` with its jumps listed) once its branch carries this tool.
+GLB (`alien-grips` with its jumps listed) once its branch carries this tool; the jumps' caps sit in the shared
+`alien_grips.toml`, so her run inherits them, and `part-check` on her result decides whether she keeps them.
 
 ## Version 5: the talking hands (art #419)
 

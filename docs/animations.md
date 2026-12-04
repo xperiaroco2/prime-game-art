@@ -1979,7 +1979,7 @@ arms up to 7.5 degrees (every key eased, 5 cm of axis gap is about 2 cm of skin)
 33-40) the hands still pass one in front of the other seen from the front, 5 cm apart in depth. Body B had the same
 defect; its Talk takes this through its own route (`assets/character/alien_chameleon/HANDOFF.md`, version 5).
 
-Version 5 -> 6 (art #422, `<raw>/grips-422/grips.md`): the three jump clips take their H1 plans (Jump_Start relaxed,
+Version 5 -> 6 (art #422, `<raw>/grips-422r2/grips.md`): the three jump clips take their H1 plans (Jump_Start relaxed,
 opening flat from 60% of the clip; Jump_Air flat; Jump_Land flat, closing to relaxed by its middle) in place of the
 A3 cap, with `thighs_clear`. Jump_Start's crouch had the left index and middle fingers 2.85 cm into the left thigh at
 keys 4-5 (2.3 cm with the H1 grip alone); the left upper arm now turns up to 3.5 degrees there, eased over keys 0-11
@@ -1987,7 +1987,12 @@ keys 4-5 (2.3 cm with the H1 grip alone); the left upper arm now turns up to 3.5
 (`grips.json`'s `thigh_least_gap_cm`; a check of each finger vertex against the thigh's radius in its direction gives
 2.2 mm; Godot's capsules in the review's render find no finger in a leg). The measure reads low past about 2 cm deep (a
 lower bound, never "outside" for a finger inside) and checks each hand against its own thigh only, the vertices more
-than half `UpperLeg`'s. Talk_Upper and every other clip are version 5's (0.0 degrees).
+than half `UpperLeg`'s. The first run (`<raw>/grips-422/`) took H1's `flat` as it is, and `part-check` found the
+chameleon's right ring finger 12.4 mm into the little one in every jump (his ring and little finger sit closer than
+H1's: 3 mm already in Walk) and the left thumb, swung -30 degrees, in the index's root; the jumps now cap the spread
+at 8 degrees and the thumb's swing at 20. On version 4, the deepest tip in a neighbour in any jump: spread 12, 5.0 mm
+(ring in little); 8 or 4, 4.4 mm (the thumb); 8 with the thumb's swing 20 or 10, 0.12 mm (0.02% of tips; version 5's
+A3 cap: 3.2-3.3 mm). Talk_Upper and every other clip are version 5's (0.0 degrees).
 
 ## The first-person hands (art #136)
 
