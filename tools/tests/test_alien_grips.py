@@ -33,15 +33,46 @@ class Settings(unittest.TestCase):
         for name in JUMPS:
             self.assertTrue(per[name]["thighs_clear"], name)
             self.assertFalse(per[name]["face_forward"], name)
+            self.assertEqual(per[name]["spread_max_deg"], 8.0, name)  # art #422: the chameleon's ring in his little
+            self.assertEqual(per[name]["thumb_swing_max_deg"], 20.0, name)
+        self.assertIsNone(per[TALK]["spread_max_deg"])
+        self.assertIsNone(per[TALK]["thumb_swing_max_deg"])
 
     def test_bad_settings_refused(self):
         with tempfile.TemporaryDirectory() as d:
             for text in ("[clips.Talk_Upper_Loop]\nhands_gap = 5\n",  # an unknown key
-                         "[clips.Jump_Start]\nhands_gap_cm = 5.0\n"):  # the hands' gap on a one-shot
+                         "[clips.Jump_Start]\nhands_gap_cm = 5.0\n",  # the hands' gap on a one-shot
+                         "[clips.Jump_Air_Loop]\nspread_max_deg = -1.0\n",
+                         "[clips.Jump_Air_Loop]\nspread_max_deg = 91.0\n",
+                         "[clips.Jump_Air_Loop]\nspread_max_deg = true\n",
+                         "[clips.Jump_Air_Loop]\nspread_max_deg = nan\n",
+                         "[clips.Jump_Air_Loop]\nspread_max_deg = \"6\"\n",
+                         "[clips.Jump_Air_Loop]\nthumb_swing_max_deg = -1.0\n",
+                         "[clips.Jump_Air_Loop]\nthumb_swing_max_deg = 91.0\n"):
                 p = Path(d) / "s.toml"
                 p.write_text(text, encoding="utf-8")
                 with self.assertRaises(ValueError):
                     G.settings(p)
+
+    def test_spread_cap_lowers_only_the_wider_grips(self):
+        cfg = HM.load()
+        capped = G.spread_capped(cfg, 8.0)
+        self.assertEqual(cfg["grips"]["flat"]["spread"], 18)  # the input untouched
+        self.assertEqual(capped["grips"]["flat"]["spread"], 8.0)
+        self.assertEqual(capped["grips"]["relaxed"]["spread"], 6)  # under the cap: kept
+        for name, g in cfg["grips"].items():
+            if not g.get("spread"):
+                self.assertIs(capped["grips"][name], g, name)
+        self.assertNotEqual(HM.grip_pose(capped, "flat", "Left"), HM.grip_pose(cfg, "flat", "Left"))
+        self.assertEqual(HM.grip_pose(capped, "relaxed", "Left"), HM.grip_pose(cfg, "relaxed", "Left"))
+        # the thumb's swing toward the palm, either way; the roll kept
+        thumbs = G.spread_capped(cfg, None, 10.0)
+        self.assertEqual(cfg["grips"]["flat"]["ThumbTurn"], [0, -30])
+        self.assertEqual(thumbs["grips"]["flat"]["ThumbTurn"], [0, -10.0])
+        self.assertEqual(thumbs["grips"]["flat"]["spread"], 18)
+        self.assertEqual(thumbs["grips"]["relaxed"]["ThumbTurn"], [4, -6])
+        self.assertEqual(thumbs["grips"]["runfist"]["ThumbTurn"], [90, 10.0])
+        self.assertIs(G.spread_capped(cfg, None, None)["grips"]["flat"], cfg["grips"]["flat"])
 
     def test_talk_takes_the_relaxed_grip(self):
         cfg = HM.load()
@@ -157,11 +188,33 @@ class OnTheChameleon(unittest.TestCase):
                 self.assertLessEqual(worst, 0.0, f"{name} {side}: {worst * 100:.2f} cm into the thigh")
         pattern, plan = HM.clip_plan(self.cfg, "Jump_Air_Loop")
         self.assertEqual(plan["Left"], [(0.0, "flat")])
+        # version 6 with art #422's caps: `flat` at 8 degrees of spread and the thumb's swing at 20, not H1's 18 and -30
+        # (they laid the right ring finger 12.4 mm into the little one)
+        s = self.per["Jump_Air_Loop"]
+        capped = G.spread_capped(self.cfg, s["spread_max_deg"], s["thumb_swing_max_deg"])
+        air = self.clips["Jump_Air_Loop"]
         for side in G.SIDES:
-            for bone, q in HM.grip_pose(self.cfg, "flat", side).items():
-                want = A.q_mul(self.rig.rest[bone][1], (q[1], q[2], q[3], q[0]))
-                worst = max(A.q_angle(f[bone][1], want) for f in self.clips["Jump_Air_Loop"])
-                self.assertLess(worst, 0.05, bone)
+            for bone, q in HM.grip_pose(capped, "flat", side).items():
+                self.assertLess(max(A.q_angle(f[bone][1], self._pose(bone, q)) for f in air), 0.05, bone)
+            for bone, q in HM.grip_pose(self.cfg, "flat", side).items():  # not H1's own flat
+                if bone.endswith(("IndexProximal", "LittleProximal", "ThumbMetacarpal")):
+                    self.assertGreater(A.q_angle(air[0][bone][1], self._pose(bone, q)), 5.0, bone)
+
+    def _pose(self, bone, q):
+        return A.q_mul(self.rig.rest[bone][1], (q[1], q[2], q[3], q[0]))
+
+    def test_edit_caps_the_spread_and_the_thumb(self):
+        # the caps reach edit(): Jump_Air held flat and Jump_Start's last key (relaxed opened to flat), capped as
+        # set; with both unset the same keys take H1's own flat
+        for name, at in (("Jump_Air_Loop", 0), ("Jump_Start", -1)):
+            s = self.per[name]
+            for spread, swing in ((s["spread_max_deg"], s["thumb_swing_max_deg"]), (None, None)):
+                new, log = G.edit(self.rig, self.clips[name], self.cfg, name,
+                                  {**s, "spread_max_deg": spread, "thumb_swing_max_deg": swing}, self.skin)
+                want = G.spread_capped(self.cfg, spread, swing)
+                for side in G.SIDES:
+                    for bone, q in HM.grip_pose(want, "flat", side).items():
+                        self.assertLess(A.q_angle(new[at][bone][1], self._pose(bone, q)), 0.05, f"{name} {bone}")
 
     def test_fingers_in_a_thigh_are_taken_out_with_the_arm(self):
         # the package's Jump_Start with the left arm turned 6 degrees back into the thigh at keys 2-7

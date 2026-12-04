@@ -20,7 +20,7 @@ HELP = ("a packaged alien's clips with the Hands H1 grips on their baked keys, t
 
 # The edit's input: the chameleon package's GLB version 4 (art #418's swing keys, sha256 1d33a8ac...).
 SOURCE = Path("swing-418") / "alien_chameleon.glb"
-OUT = Path("grips-422")  # art #422's run (#419's was grips-419: Talk alone)
+OUT = Path("grips-422r2")  # art #422's run with the jumps' spread capped (grips-422: uncapped; grips-419: Talk alone)
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_grips.toml"
 
 

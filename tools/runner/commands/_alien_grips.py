@@ -22,6 +22,13 @@ Per listed clip, in this order:
   Spine by what is left of the shoulders' yaw, both once for the whole clip (its own sway stays); the legs solved
   again so each ankle and foot stays where and as it was and each knee bends the way it did
   (`_alien_posture.solve_leg`).
+- `spread_max_deg` (on request; art #422's review): every grip the clip takes has its `spread` value (the fingers'
+  side turn, alien_pose_math.grip_quats; not a finger's own 4th value) at most this angle, the grips' own definitions
+  untouched: H1's `flat` (18) laid the chameleon's right ring finger 12.4 mm into its little finger in the jumps
+  (`part-check`; his right hand's ring and little finger are closer than the left's: 3 mm already in the package's
+  Walk); `thumb_swing_max_deg` likewise
+  caps the thumb's swing toward the palm (`ThumbTurn`'s second value, either way): `flat`'s -30 laid the left thumb
+  into the index's base.
 - `grips`: every finger bone of both hands (the five chains, the thumb's too) from the clip's H1 plan
   (`alien_hands_math.clip_plan`: the first `[clips]` pattern of `alien_hands.toml` matching the clip, else its
   default grip), keyed grips turned between their keys (slerp by key; H1 in Blender eased them on BEZIER curves).
@@ -61,9 +68,11 @@ import alien_hands_math as HM  # noqa: E402  (pure Python, no bpy)
 SIDES = ("Left", "Right")
 FINGERS = ("Index", "Middle", "Ring", "Little")
 SEGMENTS = ("Proximal", "Intermediate", "Distal")
-KEYS = {"face_forward", "hands_gap_cm", "thighs_clear", "abduct_max_deg", "abduct_reach"}
+KEYS = {"face_forward", "hands_gap_cm", "thighs_clear", "abduct_max_deg", "abduct_reach", "spread_max_deg",
+        "thumb_swing_max_deg"}
 DEFAULTS: dict[str, Any] = {"face_forward": False, "hands_gap_cm": 0.0, "thighs_clear": False, "abduct_max_deg": 15.0,
-                            "abduct_reach": 3}
+                            "abduct_reach": 3, "spread_max_deg": None,
+                            "thumb_swing_max_deg": None}
 ABDUCT_STEP = 0.5  # degrees per step of the upper arms' search
 THIGH_GAP_M = 0.003  # `thighs_clear`: every finger vertex at least this far outside its thigh's skin
 _CELL = 0.02  # the skin's vertex grid (m) for the nearest-vertex search
@@ -254,6 +263,20 @@ def grips(rig: A.Rig, keys: list[dict], cfg: dict, name: str) -> str:
             for k, fr in enumerate(keys):
                 fr[bone][1] = A.q_norm(A.q_mul(rig.rest[bone][1], _at(rows, k)))
     return pattern
+
+
+def spread_capped(cfg: dict, spread: float | None, swing: float | None = None) -> dict:
+    """`cfg` with every grip's `spread` (its fingers drawn together, degrees) at most `spread` and its thumb's swing
+    toward the palm (`ThumbTurn`'s second value) at most `swing` either way (None: as it is); the input untouched."""
+    def cap(g: dict) -> dict:
+        out = dict(g)
+        if spread is not None and g.get("spread"):
+            out["spread"] = min(g["spread"], spread)
+        if swing is not None and g.get("ThumbTurn"):
+            roll, sw = g["ThumbTurn"]
+            out["ThumbTurn"] = [roll, max(-swing, min(swing, sw))]
+        return g if out == g else out
+    return {**cfg, "grips": {n: cap(g) for n, g in cfg["grips"].items()}}
 
 
 def _loop_mean(values: list[float], reach: int) -> list[float]:
@@ -448,6 +471,9 @@ def edit(rig: A.Rig, frames: list[dict], cfg: dict, name: str, s: dict[str, Any]
     if s["face_forward"]:
         hips, spine = face_forward(rig, keys)
         log["hips_turn_deg"], log["spine_turn_deg"] = round(hips, 1), round(spine, 1)
+    if s["spread_max_deg"] is not None or s["thumb_swing_max_deg"] is not None:
+        cfg = spread_capped(cfg, s["spread_max_deg"], s["thumb_swing_max_deg"])
+        log["spread_max_deg"], log["thumb_swing_max_deg"] = s["spread_max_deg"], s["thumb_swing_max_deg"]
     log["grip"] = grips(rig, keys, cfg, name)
     body = keys[:-1] if loop else keys
     if loop and s["hands_gap_cm"] > 0.0:
@@ -477,6 +503,11 @@ def settings(path: Path) -> dict[str, dict[str, Any]]:
         bad = set(merged) - KEYS
         if bad:
             raise ValueError(f"{path.name} [clips.{name}]: unknown keys {sorted(bad)}")
+        for key in ("spread_max_deg", "thumb_swing_max_deg"):
+            cap = merged[key]
+            if cap is not None and (isinstance(cap, bool) or not isinstance(cap, (int, float))
+                                    or not math.isfinite(cap) or not 0.0 <= cap <= 90.0):
+                raise ValueError(f"{path.name} [clips.{name}]: {key} {cap!r} is not degrees within 0 to 90")
         if merged["hands_gap_cm"] > 0.0 and not name.endswith("_Loop"):
             raise ValueError(f"{path.name} [clips.{name}]: hands_gap_cm only on looping clips (named *_Loop)")
         out[name] = merged

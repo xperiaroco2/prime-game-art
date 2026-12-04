@@ -1938,8 +1938,9 @@ own baked keys:
     tools/run.py alien-grips [<glb>] [--settings tools/blender/anim_sets/alien_grips.toml] [--out DIR] [--measure]
 
 (`tools/runner/commands/_alien_grips.py`, `alien_grips.py`; tests `tools/tests/test_alien_grips.py`). The input
-defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-422/` (the GLB, `grips.json`,
-`grips.md`; never onto the input; art #419's Talk-only run is in `<raw>/grips-419/`). Per listed clip
+defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-422r2/` (the GLB,
+`grips.json`, `grips.md`; never onto the input; art #419's Talk-only run is in `<raw>/grips-419/`, art #422's first,
+uncapped one in `<raw>/grips-422/`). Per listed clip
 (`alien_grips.toml`, `[defaults]` under every `[clips.<name>]`):
 - **the grips:** every finger bone of both hands (the five chains, the thumb's too) from the clip's H1 plan,
   `alien_hands_math.clip_plan` on `alien_hands.toml` (Talk: the default `relaxed`), keyed grips turned between their
@@ -1960,6 +1961,9 @@ defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<r
   they come within 3 mm, that upper arm turns by the least angle (0.5 degree grid) that takes them out, about one
   axis for the clip (square to the arm and the thigh's normal at the deepest key: the hand moves straight off the
   thigh), eased the same way (a one-shot held at its ends); more than `abduct_max_deg` stops the run.
+- **`spread_max_deg`, `thumb_swing_max_deg`** (art #422): the clip's grips with their `spread` value capped at the
+  first (not a finger's own side turn) and the thumb's swing (`ThumbTurn`'s second value) capped either way at the second, before they are posed;
+  `alien_hands.toml` stays as it is. For a body whose fingers sit closer than H1's (the chameleon's, below).
 A loop's last key is its first again within 1 degree and 1 mm (Talk closes within 0.42 degrees); the edited loop closes
 exactly. Every other clip and channel stays (within float rounding).
 
