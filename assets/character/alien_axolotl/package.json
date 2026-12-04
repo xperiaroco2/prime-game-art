@@ -5,7 +5,7 @@
   {
    "name": "alien_axolotl.glb",
    "bytes": 13172828,
-   "sha256": "4feb60fbf21d372158ba4ece3352f925814004b1c3a9f124bc1e1fee431e7bf2"
+   "sha256": "48780520790295e58cd09c2174a20515ea8267ab13ef101ff771adb85c7b103d"
   },
   {
    "name": "look/alien_axolotl_accent.png",
@@ -64,8 +64,8 @@
   },
   {
    "name": "alien_axolotl.ragdoll.json",
-   "bytes": 10604,
-   "sha256": "ef8c3dc20f7dd6d79837d82553cdb184f0cf9f375f4be88aa56d3c7839195f57"
+   "bytes": 10603,
+   "sha256": "34b1cd76c9bf14597b274d506b8a73b4d76fcd11fde03407d3406d705d616ff4"
   }
  ],
  "game": {
