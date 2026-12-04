@@ -1522,6 +1522,9 @@ every other channel (the arms and wrists) stays the clip's.
 
       blender -b --factory-startup --python-exit-code 1 --python tools/blender/alien_hands.py -- --blend <char>.blend           --apply <dir> --name <char> [--glb] --check <dir>/check --sheet <png> --rows clip:Idle@0.5,grip:relaxed
 
+The recovered chameleon package predates H1; `alien-grips` puts the same grips on its baked keys (below, "The H1 grips
+on the package").
+
 H1 step 1 (`<raw>/research/2026-10-22-roster/design/pilot3d/hands/h1/`, on loco1's builds, the old hands): 37
 actions keyed per character; past the rest floor relaxed 1.61 cm (the thumb's tip into the palm), loose 1.83 (the
 thumb into the index), flat 1.65, fist 5.08 (the long finger tubes curl into rings). The grips are to be retuned on
@@ -1921,6 +1924,50 @@ push-off steps 41.4 degrees at the hip and 37.5 at the knee from key 10 to 11, a
 to 2 (both legs alike, the clip's own), and its landing key 7 turns 118 degrees, a contact the ease never moves (the
 run warns of it). Only `Sprint_Fwd`'s left leg rotations changed from version 3. Body B's sprint takes this only when her
 route reruns on version 4.
+
+### The H1 grips on the package (M8, art #419)
+
+The M8 visual review found `Talk_Upper`'s fingers crooked, hooked and partly fused, the hands touching each other and
+the upper body turned 13-18 degrees to the right. The chameleon package's GLB was recovered from a review page made
+before Hands H1 (above, "The loco clips' hand shapes"): its clips carry the A3 finger cap, each joint at most 22-50
+degrees from straight, so in Talk (34) a source fist became three equal bends, the tip as bent as the root, the left
+index stayed straight all clip long while the other fingers curled 100 degrees, and the proximal joints kept 10-12
+degrees of side turn. The Blender side of H1 needs the lost build's `.blend`, so the same grips go onto the package's
+own baked keys:
+
+    tools/run.py alien-grips [<glb>] [--settings tools/blender/anim_sets/alien_grips.toml] [--out DIR] [--measure]
+
+(`tools/runner/commands/_alien_grips.py`, `alien_grips.py`; tests `tools/tests/test_alien_grips.py`). The input
+defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-419/` (the GLB, `grips.json`,
+`grips.md`; never onto the input). Per listed clip (`alien_grips.toml`, `[defaults]` under every `[clips.<name>]`):
+- **the grips:** every finger bone of both hands (the five chains, the thumb's too) from the clip's H1 plan,
+  `alien_hands_math.clip_plan` on `alien_hands.toml` (Talk: the default `relaxed`), keyed grips turned between their
+  keys (slerp by key; H1 in Blender eased them on BEZIER curves). The rig's finger bones are Blender's (Y along the
+  bone, the curl about X; the test checks the package's fists bend about X), so a bone's local rotation is its rest
+  times the grip's basis rotation (`grip_pose`).
+- **`face_forward`:** the Hips turned about the vertical by the clip's mean yaw from rest, the Spine by what is left
+  of the shoulders' yaw (one turn each for the whole clip, its sway kept), the legs solved again to their ankles and
+  feet as they were, each knee bending the way it did (within 2 degrees, 29 without; the knee moves up to 2.4 cm
+  with the hips).
+- **`hands_gap_cm`** (loops): where the two hands' finger chains (the joints' axes and a tip one last bone past the
+  last joint) come closer than this, both upper arms turn outward about the vertical by the least angle (a grid of
+  0.5 degrees) that opens it, eased over `abduct_reach` keys (a running maximum, then a mean); a key that needs more
+  than `abduct_max_deg` stops the run. About the body's forward (up and out) took 20 degrees where the forearms point
+  forward.
+A loop's last key is its first again within 1 degree and 1 mm (Talk closes within 0.42 degrees); the edited loop closes
+exactly. Every other clip and channel stays (within float rounding).
+
+On the chameleon package (version 4 -> 5; `<raw>/grips-419/grips.md`), Talk_Upper:
+
+| | hips / shoulders yaw (deg) | hands' least gap (cm) | finger gap L / R (cm) | hook (deg) | bend step (deg) | off-axis (deg) |
+|---|---|---|---|---|---|---|
+| before | -13.3 / -18.1 | 0.2 (key 36) | 2.1 / 2.1 | 0.1 / 17.3 | 12.2 / 8.6 | 10.7 / 11.7 |
+| after | 0.0 / 0.0 | 5.1 (key 55) | 3.1 / 3.1 | 0 / 0 | 0 / 0 | 6.0 / 6.0 (the grip's spread) |
+
+The Hips turned back 13.3 degrees and the Spine 4.8, the feet within 0.02 mm, the knees within 2 degrees; the upper arms up to 7.5 degrees (every
+key eased, 5 cm of axis gap is about 2 cm of skin). In the gesture's middle (keys 33-40) the hands still pass one in
+front of the other seen from the front, 5 cm apart in depth. Body B had the same defect; its Talk takes this through
+its own route (`assets/character/alien_chameleon/HANDOFF.md`, version 5).
 
 ## The first-person hands (art #136)
 

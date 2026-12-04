@@ -1,0 +1,19 @@
+# The H1 grips on the package's baked keys (art #419, M8): `tools/run.py alien-grips` on the package GLB. The listed
+# clips' finger bones take their Hands H1 plan from alien_hands.toml (art #196; the clip's first [clips] pattern, else
+# its default grip `relaxed`); these settings add the trunk's and the arms' edits per clip
+# (tools/runner/commands/_alien_grips.py; docs/animations.md, "The H1 grips on the package (M8)"). Only the clips
+# listed are edited. Measured on the chameleon package version 4 before the edit (Talk_Upper_Loop): the hips turned
+# 13.3 degrees and the shoulders 18.1 from rest; the hands' finger chains 0.2 cm apart at key 36 (under 2 cm on 8
+# keys); every finger joint at most 34 degrees (the A3 cap) with the tips as bent as the roots, the left index
+# straight all clip long while the other fingers curl 100 degrees, the proximal joints up to 11.7 degrees off their
+# bend; a bend changing up to 12 degrees in one key.
+
+[defaults]
+face_forward = false  # the hips and the shoulders turned back to the rest's forward (one turn for the clip)
+hands_gap_cm = 0.0  # the two hands' finger chains (joint axes) at least this far apart (0: not checked; loops only)
+abduct_max_deg = 15.0  # the upper arms turn outward (about the vertical) at most this far (more needed: the run stops)
+abduct_reach = 3  # that turn eased over this many keys each side
+
+[clips.Talk_Upper_Loop]  # art #419: played over the Idle, it should not twist a talking player
+face_forward = true
+hands_gap_cm = 5.0  # about 2 cm of skin between the hands' fingers

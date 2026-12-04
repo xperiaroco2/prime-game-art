@@ -6,6 +6,24 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 5: the talking hands (art #419)
+
+The M8 visual review found `Talk_Upper`'s fingers crooked, hooked and partly fused, the hands touching (their finger
+chains 0.2 cm apart at key 36) and the upper body turned 13-18 degrees right. The recovered GLB predates Hands H1
+(art #196): its clips carry the A3 finger cap, so in Talk every finger joint sat at 34 degrees (the tip as bent as the
+root), the left index stayed straight all clip long and the proximal joints kept 10-12 degrees of side turn. Made by
+`tools/run.py alien-grips` (`tools/blender/anim_sets/alien_grips.toml`) on version 4's GLB: Talk's finger bones take
+H1's `relaxed` grip from `tools/blender/anim_sets/alien_hands.toml` (the curl growing from the index to the outer
+finger, the tips nearly straight); its Hips turned back 13.3 degrees and its Spine 4.8 so the shoulders face forward,
+the legs solved again (the feet within 0.02 mm, the knees bending as before within 2 degrees); its upper arms turned
+outward about the vertical, up to 7.5 degrees, so the hands' finger chains stay at least 5 cm apart (about 2 cm of
+skin).
+
+**What the game takes:** only `export/alien_chameleon.glb` changed, and in it only `Talk_Upper` (the game does not play
+it yet: prime-game#1772); clip names, lengths and loops unchanged. **Body B** (alien_axolotl) had the same defect:
+it takes this version's `Talk_Upper` where its clips come from this package, or the same `alien-grips` run on its own
+GLB (its finger bones must bend about their X, as `test_alien_grips` checks here).
+
 ## Version 4: the sprint's locked knee (art #418)
 
 The M8 visual review found a hitch once a cycle in `Sprint_Fwd`: the left knee locked straight (176 degrees) off the
@@ -77,7 +95,7 @@ Crouch_Fwd moves the head forward at up to 3.8 m/s against 3.2 today (the new wa
 old crouch 29 cm ahead of it). If it reads as a dive in the game, the smallest fix is game-side: a 0.2 s fade into
 and out of the crouch slots (about 2.8 m/s); the clips stay.
 
-`package.json` carries `version` 4, `version_notes` and `clip_notes`; a rebuild with `alien-package` rewrites this file
+`package.json` carries `version` 5, `version_notes` and `clip_notes`; a rebuild with `alien-package` rewrites this file
 and `package.json` without them (the section and the keys are written by hand).
 
 Rest height 1.938 m to the crest, feet at 0.000 m, eyes at 1.702 m, the `Head`
