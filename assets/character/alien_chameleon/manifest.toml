@@ -28,12 +28,12 @@ file = "feet-422r2/alien_chameleon.glb"
 sha256 = "9dce14aecd783976e4cea24e2188f42fe5e990a668adcd0b01e31c95a3ddccf6"
 
 [[raw]]
-file = "feet-422/alien_chameleon.glb"
-sha256 = "6c9e4dec484c3551cdf3ecd7cfdaa5d128a1cfe4997b7c5d3135e31a1c74312a"
-
-[[raw]]
 file = "grips-422r2/alien_chameleon.glb"
 sha256 = "7b99b4152f4ec1f46644ae344866f64bcb9f0788977ddbf228a719934be759dc"
+
+[[raw]]
+file = "feet-422/alien_chameleon.glb"
+sha256 = "6c9e4dec484c3551cdf3ecd7cfdaa5d128a1cfe4997b7c5d3135e31a1c74312a"
 
 [[raw]]
 file = "grips-422/alien_chameleon.glb"

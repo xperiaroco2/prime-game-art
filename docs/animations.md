@@ -2005,8 +2005,9 @@ from the lost build, so the fix works on the package's own baked keys:
     tools/run.py alien-feet [<glb>] [--settings tools/blender/anim_sets/alien_feet.toml] [--out DIR] [--measure]
 
 (`tools/runner/commands/_alien_feet.py`, `alien_feet.py`; tests `tools/tests/test_alien_feet.py`). The input defaults
-to `<raw>/grips-422r2/alien_chameleon.glb` (version 6), the output to `<raw>/feet-422r2/` (the GLB, `feet.json`, `feet.md`;
-never onto the input). Per listed loop (`[defaults]` under every `[clips.<name>]`) and foot:
+to `<raw>/grips-422r2/alien_chameleon.glb` (version 6), the output to `<raw>/feet-422r2/` (the GLB, `feet.json`,
+`feet.md`; never onto the input; the first run, on version 6's uncapped first build, is in `<raw>/feet-422/`). Per
+listed loop (`[defaults]` under every `[clips.<name>]`) and foot:
 - **the sole:** per key the lowest of the foot's skinned vertices (those weighted at least half to its `Foot` and
   `Toes`), posed by linear blend skinning as the game draws them, in the skeleton's space (floor 0; the game imports it
   at `root_scale` 0.94, prime-game's `assets/characters/alien_chameleon/alien_chameleon.glb.import`);
@@ -2029,10 +2030,10 @@ On the chameleon package (version 6 -> 7; `<raw>/feet-422r2/feet.md`):
 | Jog_Bwd_Right before -> after | 2 / 3 -> 1 / 1 | down to -1.23 -> 0..0 | from 0.6 -> from 2.0 |
 
 Between the keys (each pair slerped at four steps, as the game blends them) Jog_Bwd's soles went from -1.32 at the
-lowest with three touches to -0.23 with one. Measured once in Godot 4.7.2 (a scratch render of the GLB at the game's import scale, the skinned soles'
-lowest vertex per frame; the command and output are in art #422's handoff) the planted soles sit at 0-0.47 cm and
-the swing clears at least 1.9 cm. The arms are left as the P4 carry pose has them (a taste call, in the
-card's handoff).
+lowest with three touches to -0.23 with one. Measured once in Godot 4.7.2 (a scratch render of the first run's GLB,
+`<raw>/feet-422/`, whose backpedal keys this one keeps byte for byte, at the game's import scale, the skinned soles'
+lowest vertex per frame; the command and output are in art #422's handoff) the planted soles sit at 0-0.47 cm and the
+swing clears at least 1.9 cm. The arms are left as the P4 carry pose has them (a taste call, in the card's handoff).
 
 ## The first-person hands (art #136)
 
