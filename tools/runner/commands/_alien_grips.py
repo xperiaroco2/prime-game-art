@@ -26,12 +26,18 @@ Per listed clip, in this order:
   side turn, alien_pose_math.grip_quats; not a finger's own 4th value) at most this angle, the grips' own definitions
   untouched: H1's `flat` (18) laid the chameleon's right ring finger 12.4 mm into its little finger in the jumps
   (`part-check`; his right hand's ring and little finger are closer than the left's: 3 mm already in the package's
-  Walk); `thumb_swing_max_deg` likewise
-  caps the thumb's swing toward the palm (`ThumbTurn`'s second value, either way): `flat`'s -30 laid the left thumb
-  into the index's base.
-- `grips`: every finger bone of both hands (the five chains, the thumb's too) from the clip's H1 plan
-  (`alien_hands_math.clip_plan`: the first `[clips]` pattern of `alien_hands.toml` matching the clip, else its
-  default grip), keyed grips turned between their keys (slerp by key; H1 in Blender eased them on BEZIER curves).
+  Walk); `thumb_swing_max_deg` likewise caps the thumb's swing toward the palm (`ThumbTurn`'s second value, either
+  way): `flat`'s -30 laid the left thumb into the index's base.
+- `grips` (`h1_grips`, on by default): every finger bone of both hands (the five chains, the thumb's too) from the
+  clip's H1 plan (`alien_hands_math.clip_plan`: the first `[clips]` pattern of `alien_hands.toml` matching the clip,
+  else its default grip), keyed grips turned between their keys (slerp by key; H1 in Blender eased them on BEZIER
+  curves). Off, the clip keeps its own finger keys.
+- `finger_curl`, `finger_spread_deg` (on request; art #416: the runs' fists laid the chameleon's fingers 12-14 mm
+  into each other and the thumb into the index, and H1's `runfist` did not take them out): a finger's bones brought
+  to a share of their keyed turn from the rest, and its knuckle turned away from the middle finger about the palm's
+  normal (`_alien_posture.finger_curl`, `finger_spread`, art#415's tools for body B's fists), on every key, after the
+  grips, curl first. Keys name a finger (`Little`, `RightLittle`; curl also one joint, `ThumbDistal`); a bone matched
+  by several curl keys takes the longest, while matching spread keys add up.
 - `hands_apart` (on request, loops only): where the two hands' finger chains (the joints' axes, `hand_gap`) come
   closer than `hands_gap_cm`, both upper arms turn outward about the vertical (the elbows and hands swing apart in
   front of the body) by the least angle (a grid of 0.5 degrees) that opens the gap, eased over `abduct_reach` keys
@@ -53,6 +59,7 @@ listed. Tested in `tools/tests/test_alien_grips.py`; docs/animations.md, "The H1
 from __future__ import annotations
 
 import math
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -69,10 +76,14 @@ SIDES = ("Left", "Right")
 FINGERS = ("Index", "Middle", "Ring", "Little")
 SEGMENTS = ("Proximal", "Intermediate", "Distal")
 KEYS = {"face_forward", "hands_gap_cm", "thighs_clear", "abduct_max_deg", "abduct_reach", "spread_max_deg",
-        "thumb_swing_max_deg"}
+        "thumb_swing_max_deg", "h1_grips", "finger_curl", "finger_spread_deg"}
 DEFAULTS: dict[str, Any] = {"face_forward": False, "hands_gap_cm": 0.0, "thighs_clear": False, "abduct_max_deg": 15.0,
-                            "abduct_reach": 3, "spread_max_deg": None,
-                            "thumb_swing_max_deg": None}
+                            "abduct_reach": 3, "spread_max_deg": None, "thumb_swing_max_deg": None,
+                            "h1_grips": True, "finger_curl": None, "finger_spread_deg": None}
+# The finger tables' keys (_alien_posture.finger_match): a finger, either hand or one (`Little`, `RightLittle`); curl
+# also takes one joint (`ThumbDistal`); spread turns the knuckles only, and the middle finger is what it turns from
+CURL_KEY = re.compile(r"(Left|Right)?(Thumb|Index|Middle|Ring|Little)(Metacarpal|Proximal|Intermediate|Distal)?")
+SPREAD_KEY = re.compile(r"(Left|Right)?(Thumb|Index|Ring|Little)")
 ABDUCT_STEP = 0.5  # degrees per step of the upper arms' search
 THIGH_GAP_M = 0.003  # `thighs_clear`: every finger vertex at least this far outside its thigh's skin
 _CELL = 0.02  # the skin's vertex grid (m) for the nearest-vertex search
@@ -474,7 +485,13 @@ def edit(rig: A.Rig, frames: list[dict], cfg: dict, name: str, s: dict[str, Any]
     if s["spread_max_deg"] is not None or s["thumb_swing_max_deg"] is not None:
         cfg = spread_capped(cfg, s["spread_max_deg"], s["thumb_swing_max_deg"])
         log["spread_max_deg"], log["thumb_swing_max_deg"] = s["spread_max_deg"], s["thumb_swing_max_deg"]
-    log["grip"] = grips(rig, keys, cfg, name)
+    log["grip"] = grips(rig, keys, cfg, name) if s["h1_grips"] else "kept"
+    if s["finger_curl"]:
+        keys = [A.finger_curl(rig, f, s["finger_curl"]) for f in keys]
+        log["finger_curl"] = dict(s["finger_curl"])
+    if s["finger_spread_deg"]:
+        keys = [A.finger_spread(rig, f, s["finger_spread_deg"]) for f in keys]
+        log["finger_spread_deg"] = dict(s["finger_spread_deg"])
     body = keys[:-1] if loop else keys
     if loop and s["hands_gap_cm"] > 0.0:
         turn = hands_apart(rig, body, s)
@@ -508,6 +525,25 @@ def settings(path: Path) -> dict[str, dict[str, Any]]:
             if cap is not None and (isinstance(cap, bool) or not isinstance(cap, (int, float))
                                     or not math.isfinite(cap) or not 0.0 <= cap <= 90.0):
                 raise ValueError(f"{path.name} [clips.{name}]: {key} {cap!r} is not degrees within 0 to 90")
+        if not isinstance(merged["h1_grips"], bool):
+            raise ValueError(f"{path.name} [clips.{name}]: h1_grips {merged['h1_grips']!r} is not true or false")
+        if not merged["h1_grips"] and (merged["spread_max_deg"] is not None
+                                       or merged["thumb_swing_max_deg"] is not None):
+            raise ValueError(f"{path.name} [clips.{name}]: spread_max_deg and thumb_swing_max_deg cap H1's grips, "
+                             "and h1_grips is off")
+        for key, low, high, names in (("finger_curl", 0.0, 1.5, CURL_KEY),
+                                      ("finger_spread_deg", -45.0, 45.0, SPREAD_KEY)):
+            table = merged[key]
+            if table is None:
+                continue
+            if not isinstance(table, dict) or not table or any(
+                    isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+                    or not low <= v <= high for v in table.values()):
+                raise ValueError(f"{path.name} [clips.{name}]: {key} {table!r} is not a table of fingers to numbers "
+                                 f"within {low:g} to {high:g}")
+            wrong = sorted(k for k in table if not names.fullmatch(k))
+            if wrong:
+                raise ValueError(f"{path.name} [clips.{name}]: {key} names no finger it can turn: {wrong}")
         if merged["hands_gap_cm"] > 0.0 and not name.endswith("_Loop"):
             raise ValueError(f"{path.name} [clips.{name}]: hands_gap_cm only on looping clips (named *_Loop)")
         out[name] = merged

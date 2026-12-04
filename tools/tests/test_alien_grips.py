@@ -21,12 +21,14 @@ HAVE_GLB = GLB.is_file() and GLB.stat().st_size > 100_000  # not a Git LFS point
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_grips.toml"
 TALK = "Talk_Upper_Loop"
 JUMPS = ("Jump_Start", "Jump_Air_Loop", "Jump_Land")
+RUNS = ("Jog_Fwd_Loop", "Jog_Fwd_Left_Loop", "Jog_Fwd_Right_Loop", "Sprint_Fwd_Loop", "Strafe_Left_Loop",
+        "Strafe_Right_Loop")
 
 
 class Settings(unittest.TestCase):
     def test_committed_settings_read(self):
         per = G.settings(SETTINGS)
-        self.assertEqual(list(per), [TALK, *JUMPS])
+        self.assertEqual(list(per), [TALK, *JUMPS, *RUNS])
         self.assertTrue(per[TALK]["face_forward"])
         self.assertEqual(per[TALK]["hands_gap_cm"], 5.0)
         self.assertFalse(per[TALK]["thighs_clear"])
@@ -37,6 +39,16 @@ class Settings(unittest.TestCase):
             self.assertEqual(per[name]["thumb_swing_max_deg"], 20.0, name)
         self.assertIsNone(per[TALK]["spread_max_deg"])
         self.assertIsNone(per[TALK]["thumb_swing_max_deg"])
+        for name in (TALK, *JUMPS):
+            self.assertTrue(per[name]["h1_grips"], name)
+            self.assertIsNone(per[name]["finger_curl"], name)
+        for name in RUNS:  # art #416: the fists keep their keys, curled and spread
+            self.assertFalse(per[name]["h1_grips"], name)
+            self.assertFalse(per[name]["thighs_clear"], name)
+            self.assertTrue(per[name]["finger_curl"] and per[name]["finger_spread_deg"], name)
+        self.assertEqual(per["Jog_Fwd_Loop"]["finger_spread_deg"], {"Thumb": 15.0, "Little": -12.0})
+        # the crouches stay version 1's, on the engineer's word (test_alien_posture holds the posture's settings)
+        self.assertFalse({"Crouch_Fwd_Loop", "Crouch_Run_Loop", "Crouch_Idle_Loop"} & set(per))
 
     def test_bad_settings_refused(self):
         with tempfile.TemporaryDirectory() as d:
@@ -48,11 +60,29 @@ class Settings(unittest.TestCase):
                          "[clips.Jump_Air_Loop]\nspread_max_deg = nan\n",
                          "[clips.Jump_Air_Loop]\nspread_max_deg = \"6\"\n",
                          "[clips.Jump_Air_Loop]\nthumb_swing_max_deg = -1.0\n",
-                         "[clips.Jump_Air_Loop]\nthumb_swing_max_deg = 91.0\n"):
+                         "[clips.Jump_Air_Loop]\nthumb_swing_max_deg = 91.0\n",
+                         "[clips.Jog_Fwd_Loop]\nh1_grips = 0\n",
+                         "[clips.Jog_Fwd_Loop]\nfinger_curl = 0.7\n",  # not a table
+                         "[clips.Jog_Fwd_Loop]\nfinger_curl = { Index = 1.6 }\n",
+                         "[clips.Jog_Fwd_Loop]\nfinger_curl = { Index = true }\n",
+                         "[clips.Jog_Fwd_Loop]\nfinger_curl = {}\n",
+                         "[clips.Jog_Fwd_Loop]\nfinger_spread_deg = { Little = -46.0 }\n",
+                         "[clips.Jog_Fwd_Loop]\nfinger_spread_deg = { Little = nan }\n",
+                         "[clips.Jog_Fwd_Loop]\nfinger_curl = { Pinky = 0.5 }\n",  # no such finger
+                         "[clips.Jog_Fwd_Loop]\nfinger_curl = { LeftPinky = 0.5 }\n",
+                         "[clips.Jog_Fwd_Loop]\nfinger_spread_deg = { Middle = 5.0 }\n",  # what the others turn from
+                         "[clips.Jog_Fwd_Loop]\nfinger_spread_deg = { LittleDistal = 5.0 }\n",  # not a knuckle
+                         "[clips.Jog_Fwd_Loop]\nh1_grips = false\nspread_max_deg = 8.0\n",  # a cap on no grip
+                         "[clips.Jog_Fwd_Loop]\nh1_grips = false\nthumb_swing_max_deg = 20.0\n"):
                 p = Path(d) / "s.toml"
                 p.write_text(text, encoding="utf-8")
-                with self.assertRaises(ValueError):
+                with self.assertRaises(ValueError, msg=text):
                     G.settings(p)
+            p = Path(d) / "s.toml"
+            p.write_text("[clips.Jog_Fwd_Loop]\nh1_grips = false\n"
+                         "finger_curl = { RightLittle = 0.5, ThumbDistal = 0.3 }\n"
+                         "finger_spread_deg = { LeftThumb = 4.0, Ring = 2.0 }\n", encoding="utf-8")
+            self.assertEqual(G.settings(p)["Jog_Fwd_Loop"]["finger_spread_deg"], {"LeftThumb": 4.0, "Ring": 2.0})
 
     def test_spread_cap_lowers_only_the_wider_grips(self):
         cfg = HM.load()
@@ -114,13 +144,18 @@ class OnTheChameleon(unittest.TestCase):
 
     def test_the_finger_bones_bend_about_their_x(self):
         # H1's grips curl each finger bone about its own X (alien_pose_math.grip_quats): true of this rig, whose
-        # fists (Jog_Fwd's) turn every finger joint about X (the little finger's base with a 6.3 degree side turn)
-        axes = G.bend_axes(self.rig, [self.clips["Jog_Fwd_Loop"]])
+        # fists turn every finger joint about X. Measured on the Walk's fist (art #416 turned the runs' knuckles on
+        # purpose; the crouches' fist is not one H1 curls): every joint bent at least 30 degrees, the little finger's
+        # base 6.3 degrees off X, the rest within 2.3
+        walk = self.clips["Walk_Loop"]
+        axes = G.bend_axes(self.rig, [walk])
         for side in G.SIDES:
             for f in G.FINGERS:
                 for seg in G.SEGMENTS:
                     n = side + f + seg
                     self.assertGreater(axes[n][0], math.cos(math.radians(8.0)), f"{n}: {axes[n]}")
+                    bent = max(abs(G.bend_deg(self.rig, fr, n, axes[n])) for fr in walk)
+                    self.assertGreater(bent, 20.0, f"{n}: a witness bent only {bent:.1f} degrees")
 
     def test_the_package_talk_is_fixed(self):
         # art #419, before: the hips 13.3 and the shoulders 18.1 degrees turned; the hands' fingers 0.2 cm apart at
@@ -200,6 +235,37 @@ class OnTheChameleon(unittest.TestCase):
                 if bone.endswith(("IndexProximal", "LittleProximal", "ThumbMetacarpal")):
                     self.assertGreater(A.q_angle(air[0][bone][1], self._pose(bone, q)), 5.0, bone)
 
+    def test_kept_fingers_take_only_the_curl_and_the_spread(self):
+        # art #416: a clip with h1_grips off keeps its own finger keys; finger_curl and finger_spread_deg (art#415's
+        # body B tools) then act on them, and no other bone moves
+        frames = self.clips["Jog_Fwd_Loop"]
+        s = {**G.DEFAULTS, "h1_grips": False}
+        new, log = G.edit(self.rig, frames, self.cfg, "Jog_Fwd_Loop", s)
+        self.assertEqual(log["grip"], "kept")
+        for f, f0 in zip(new[:-1], frames[:-1]):  # the last key is the first again
+            for n in self.rig.index:
+                self.assertLess(A.q_angle(f[n][1], f0[n][1]), 1e-3, n)  # acos noise: 2e-6 on equal keys
+        # the little finger both curled and spread: the order matters (the curl blends the knuckle toward its rest,
+        # spread then turns it), as it does for the committed runs' thumb and little finger
+        curl, spread = {"Thumb": 0.5, "Little": 0.8}, {"Little": -8.0}
+        new, log = G.edit(self.rig, frames, self.cfg, "Jog_Fwd_Loop",
+                          {**s, "finger_curl": curl, "finger_spread_deg": spread})
+        self.assertEqual((log["finger_curl"], log["finger_spread_deg"]), (curl, spread))
+        moved = set()
+        for k, (f, f0) in enumerate(zip(new[:-1], frames[:-1])):
+            want = A.finger_spread(self.rig, A.finger_curl(self.rig, f0, curl), spread)
+            for n in self.rig.index:
+                self.assertLess(A.q_angle(f[n][1], want[n][1]), 1e-3, f"key {k} {n}")
+                if A.q_angle(f[n][1], f0[n][1]) > 0.01:
+                    moved.add(n)
+        swapped = A.finger_curl(self.rig, A.finger_spread(self.rig, frames[0], spread), curl)
+        self.assertGreater(A.q_angle(swapped["LeftLittleProximal"][1], new[0]["LeftLittleProximal"][1]), 0.5)
+        self.assertTrue(moved)
+        self.assertTrue(all(any(x in n for x in ("Thumb", "Little")) for n in moved), sorted(moved))
+        self.assertEqual(new[-1], new[0])  # the loop closes exactly
+        with self.assertRaisesRegex(ValueError, "no finger bone matches"):
+            G.edit(self.rig, frames, self.cfg, "Jog_Fwd_Loop", {**s, "finger_curl": {"Pinky": 0.5}})
+
     def _pose(self, bone, q):
         return A.q_mul(self.rig.rest[bone][1], (q[1], q[2], q[3], q[0]))
 
@@ -247,12 +313,13 @@ class OnTheChameleon(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             dst = Path(d) / GLB.name
             report = G.run(GLB, dst, SETTINGS)
-            self.assertEqual(sorted(report["clips"]), sorted([TALK, *JUMPS]))
+            listed = [TALK, *JUMPS, *RUNS]
+            self.assertEqual(sorted(report["clips"]), sorted(listed))
             g, b = A.R.read_glb(dst)
             rig = A.Rig(g)
             for a in g["animations"]:
                 name = A.P.set_name(a["name"])
-                if name == TALK or name in JUMPS:
+                if name in listed:
                     continue
                 new = A.decode(g, b, a, rig)[1]
                 old = self.clips[name]
