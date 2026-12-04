@@ -1938,9 +1938,9 @@ own baked keys:
     tools/run.py alien-grips [<glb>] [--settings tools/blender/anim_sets/alien_grips.toml] [--out DIR] [--measure]
 
 (`tools/runner/commands/_alien_grips.py`, `alien_grips.py`; tests `tools/tests/test_alien_grips.py`). The input
-defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-422r2/` (the GLB,
-`grips.json`, `grips.md`; never onto the input; art #419's Talk-only run is in `<raw>/grips-419/`, art #422's first,
-uncapped one in `<raw>/grips-422/`). Per listed clip
+defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-416/` (the GLB,
+`grips.json`, `grips.md`; never onto the input; art #419's Talk-only run is in `<raw>/grips-419/`, art #422's in
+`<raw>/grips-422/` (uncapped) and `<raw>/grips-422r2/`). Per listed clip
 (`alien_grips.toml`, `[defaults]` under every `[clips.<name>]`):
 - **the grips:** every finger bone of both hands (the five chains, the thumb's too) from the clip's H1 plan,
   `alien_hands_math.clip_plan` on `alien_hands.toml` (Talk: the default `relaxed`), keyed grips turned between their
@@ -1962,8 +1962,18 @@ uncapped one in `<raw>/grips-422/`). Per listed clip
   axis for the clip (square to the arm and the thigh's normal at the deepest key: the hand moves straight off the
   thigh), eased the same way (a one-shot held at its ends); more than `abduct_max_deg` stops the run.
 - **`spread_max_deg`, `thumb_swing_max_deg`** (art #422): the clip's grips with their `spread` value capped at the
-  first (not a finger's own side turn) and the thumb's swing (`ThumbTurn`'s second value) capped either way at the second, before they are posed;
-  `alien_hands.toml` stays as it is. For a body whose fingers sit closer than H1's (the chameleon's, below).
+  first (not a finger's own side turn) and the thumb's swing (`ThumbTurn`'s second value) capped either way at the
+  second, before they are posed; `alien_hands.toml` stays as it is. For a body whose fingers sit closer than H1's
+  (the chameleon's, below).
+- **`h1_grips`** (on by default; art #416): off, the clip keeps its own finger keys instead of an H1 plan.
+- **`finger_curl`, `finger_spread_deg`** (art #416): per finger (a bone-name prefix, `Thumb` or `RightLittle`; curl
+  also one joint, `ThumbDistal`) its bones brought to a share of their keyed turn from the rest, and its knuckle
+  turned away from the middle finger about the palm's normal, on every key after the grips, curl first
+  (`_alien_posture.finger_curl`, `finger_spread`: art#415's tools for body B's fists). A bone matched by several curl
+  keys takes the longest; matching spread keys add up (`Little` and `LeftLittle` turn the left one twice). A key that
+  names no finger (or `Middle` for spread: the others turn from it) is refused when the settings are read, and so is
+  a spread or thumb cap on a clip with `h1_grips` off. In a tight fist the tips lie behind their knuckles, so a positive turn moves the tip toward the
+  middle finger; in a loose one, away.
 A loop's last key is its first again within 1 degree and 1 mm (Talk closes within 0.42 degrees); the edited loop closes
 exactly. Every other clip and channel stays (within float rounding).
 
@@ -2005,8 +2015,9 @@ from the lost build, so the fix works on the package's own baked keys:
     tools/run.py alien-feet [<glb>] [--settings tools/blender/anim_sets/alien_feet.toml] [--out DIR] [--measure]
 
 (`tools/runner/commands/_alien_feet.py`, `alien_feet.py`; tests `tools/tests/test_alien_feet.py`). The input defaults
-to `<raw>/grips-422r2/alien_chameleon.glb` (version 6), the output to `<raw>/feet-422r2/` (the GLB, `feet.json`,
-`feet.md`; never onto the input; the first run, on version 6's uncapped first build, is in `<raw>/feet-422/`). Per
+to `<raw>/grips-416/alien_chameleon.glb` (the grips' run), the output to `<raw>/feet-416/` (the GLB, `feet.json`,
+`feet.md`; never onto the input; version 7's run is in `<raw>/feet-422r2/`, its first, on version 6's uncapped first
+build, in `<raw>/feet-422/`). Per
 listed loop (`[defaults]` under every `[clips.<name>]`) and foot:
 - **the sole:** per key the lowest of the foot's skinned vertices (those weighted at least half to its `Foot` and
   `Toes`), posed by linear blend skinning as the game draws them, in the skeleton's space (floor 0; the game imports it
