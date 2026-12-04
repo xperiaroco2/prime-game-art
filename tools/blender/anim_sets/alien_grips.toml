@@ -14,6 +14,8 @@ hands_gap_cm = 0.0  # the two hands' finger chains (joint axes) at least this fa
 thighs_clear = false  # each hand's fingers kept 3 mm out of its thigh's skin by turning that upper arm (any clip)
 abduct_max_deg = 15.0  # the upper arms turn at most this far for either (more needed: the run stops)
 abduct_reach = 3  # that turn eased over this many keys each side
+# h1_grips (true): the clip takes its H1 plan (false: it keeps its own finger keys); finger_curl and finger_spread_deg:
+# per finger (a name prefix: Thumb, RightLittle) a share of its keyed turn and a knuckle turn from the middle finger
 # spread_max_deg: the grips' finger spread capped at this many degrees; thumb_swing_max_deg: the thumb's swing
 # (ThumbTurn's second value) capped either way (both unset by default; the grips' definitions untouched)
 
@@ -42,3 +44,46 @@ thumb_swing_max_deg = 20.0
 thighs_clear = true
 spread_max_deg = 8.0
 thumb_swing_max_deg = 20.0
+
+# art #416: the runs' (and the crouches') fists (one constant pose a clip, the package's own keys, kept: H1's `runfist`
+# on the runs left 13.75 mm) laid the chameleon's fingers into each other: part-check's deepest tip in a neighbour, the
+# runs 12.5 mm (the left index in the thumb; 9.9% of tips), the crouches 13.2 (the left ring in the middle; 13.6%).
+# The thumb's curl and knuckle turn (finger_curl, finger_spread_deg, art#415's body B tools) took the thumb out (0.5 and
+# 15; 0.7 and 6, body B's, left it 13 mm in), then the ring lay in the little finger. A grid of 52 variants, each
+# fist on every key of a host clip, one part-check a grid: in the runs' fist the curled tips lie behind their knuckles,
+# so a knuckle turned away from the middle finger moves its tip toward it (the little finger -8: 2.4 mm, +10: 12.4);
+# the four fingers' curl 0.8 with the little -12 2.4 mm (the middle in the ring), 0.75 with the little -12 0.99 mm
+# (taken; 0.75 with -8 2.0, 0.85 3.8). The crouches' looser fist, its tips ahead of the knuckles, takes the turns the
+# other way: the four fingers' curl 0.6 with the index 8, the ring 12 and the little 20 1.48 mm, with the ring 16 and
+# the little 24 0.0 (0.65 4.2, 0.7 9.0). Not applied: the crouch clips stay version 1's byte for byte on the engineer's
+# word (test_alien_posture holds the package's crouches, test_alien_grips keeps them out of this file), so Crouch_Fwd
+# and Crouch_Run wait for his yes.
+[clips.Jog_Fwd_Loop]
+h1_grips = false
+finger_curl = { Thumb = 0.5, Index = 0.75, Middle = 0.75, Ring = 0.75, Little = 0.75 }
+finger_spread_deg = { Thumb = 15.0, Little = -12.0 }
+
+[clips.Jog_Fwd_Left_Loop]
+h1_grips = false
+finger_curl = { Thumb = 0.5, Index = 0.75, Middle = 0.75, Ring = 0.75, Little = 0.75 }
+finger_spread_deg = { Thumb = 15.0, Little = -12.0 }
+
+[clips.Jog_Fwd_Right_Loop]
+h1_grips = false
+finger_curl = { Thumb = 0.5, Index = 0.75, Middle = 0.75, Ring = 0.75, Little = 0.75 }
+finger_spread_deg = { Thumb = 15.0, Little = -12.0 }
+
+[clips.Sprint_Fwd_Loop]
+h1_grips = false
+finger_curl = { Thumb = 0.5, Index = 0.75, Middle = 0.75, Ring = 0.75, Little = 0.75 }
+finger_spread_deg = { Thumb = 15.0, Little = -12.0 }
+
+[clips.Strafe_Left_Loop]
+h1_grips = false
+finger_curl = { Thumb = 0.5, Index = 0.75, Middle = 0.75, Ring = 0.75, Little = 0.75 }
+finger_spread_deg = { Thumb = 15.0, Little = -12.0 }
+
+[clips.Strafe_Right_Loop]
+h1_grips = false
+finger_curl = { Thumb = 0.5, Index = 0.75, Middle = 0.75, Ring = 0.75, Little = 0.75 }
+finger_spread_deg = { Thumb = 15.0, Little = -12.0 }
