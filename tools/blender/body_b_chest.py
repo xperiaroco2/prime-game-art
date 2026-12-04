@@ -1,4 +1,5 @@
-"""Body B on the axolotl, round 3 (art#415): her chest shaped toward the approved concept C3S, in Blender.
+"""Body B on the axolotl, round 3 and its profile fix (art#415): her chest shaped toward the approved concept C3S, in
+Blender.
 
     blender -b --python body_b_chest.py -- --blend <build>/axolotl_b.blend --settings body_dims/chest_b.toml
         --variant b --out DIR
@@ -18,13 +19,18 @@ rest mesh (world = rest, the front at -y, metres; the settings in mm), body vert
    pecs, the ribs' lower edge; taking the old mass away folded its flanks); then `taubin` Taubin rounds over the mesh by the zone's weight;
    `[collar]`: the knob at the collarbone's end (the shoulder's front top in the side view) smoothed by Taubin
    rounds of a Gaussian position average inside its box;
-2. **rounds** (the variant): two rounds added along the smoothed surface's normal laid level (no downward share:
-   it made them droop), centred at (+-`cx`, `cz`), `depth`
-   mm at their centres, `rx` mm wide to each side, `rz_up` up and `rz_dn` down; the profile below and to the sides a
-   spheroid's cap sqrt(1 - r^2)^p_dn (a round underside), above a ramp ((1 - r)^2 (1 + 2r))^p_up that meets the upper
-   chest with no step, blended by the direction; the move field is then smoothed over `soften` mm so the underside's fold is soft;
-3. **weights** (`weight_core`): inside the rounds the skin weights lean toward UpperChest by up to `weight_core` x
-   the profile's square root, so a shoulder's swing does not drag a round sideways;
+2. **rounds** (the variant), by its `profile`:
+   - `bell` (round 3; variants a and c): two rounds added along the smoothed surface's normal laid level (no
+     downward share: it made them droop), centred at (+-`cx`, `cz`), `depth` mm at their centres, `rx` mm wide to
+     each side, `rz_up` up and `rz_dn` down; the profile below and to the sides a spheroid's cap sqrt(1 - r^2)^p_dn,
+     above a ramp ((1 - r)^2 (1 + 2r))^p_up, blended by the direction; the move field smoothed over `soften` mm.
+     Close up it read as a pointed cone with a hard dark undercut (the bell is most curved at its centre and sat on
+     round 2's pec mass, a cone of its own);
+   - `hull` (the profile fix, variant b, the engineer 2026-12-04): each round an ellipsoid the body is brought
+     forward to by a smooth maximum, tipped up for Idle's forward lean (`hull_rounds`, `hull_fill`);
+3. **weights** (`weight_core`): inside the rounds the skin weights lean toward UpperChest (bell: by up to
+   `weight_core` x the profile's square root; hull: over a wider ellipse, w_in to w_out), so a shoulder's swing does
+   not drag a round sideways;
 4. normals: the build's custom normals plus the change of the mesh's own smooth normals (zero where nothing moved).
 
 Vertices are moved per position (the GLB splits a vertex at UV and normal seams: every copy moves alike); the head,
@@ -108,6 +114,103 @@ def silhouette(pts: np.ndarray, zs: list, band: float = 0.006) -> list:
         sel = (np.abs(pts[:, 2] - z / 1000.0) < band) & (np.abs(pts[:, 0]) < 0.17)
         row.append([z, round(float(pts[sel, 1].min()) * 1000.0, 1) if sel.any() else None])
     return row
+
+
+def swept_volume(P: np.ndarray, D: np.ndarray, tris: np.ndarray) -> float:
+    """The volume (cm^3) a move D (m, per position) of the surface P sweeps: per triangle its area vector times the
+    mean move (signed: a fill and a cut cancel; with the body's winding a fill counts positive)."""
+    area = 0.5 * np.cross(P[tris[:, 1]] - P[tris[:, 0]], P[tris[:, 2]] - P[tris[:, 0]])
+    return float((area * D[tris].mean(1)).sum()) * 1e6
+
+
+def hull_fill(v: dict, h0: np.ndarray, av: np.ndarray, bz: np.ndarray) -> np.ndarray:
+    """How far (mm, along the round's direction) a vertex comes forward to an ellipsoid set on the body rather than
+    added to it: h0 is the vertex's own height over the round's centre point (0 there, behind it negative), (av, bz)
+    its place across (lateral, up). The ellipsoid's front is `depth` mm ahead of the centre point, its semi-axes rx
+    across, rz_up up, rz_dn down and `ay` deep: an even curvature over its cap, so a round apex, and a full lower half
+    that fills the old pec mass's underside instead of sitting on it. The surface is the smooth maximum (`fillet` mm)
+    of the body and the ellipsoid: it only comes forward, and where the ellipsoid meets the body it meets it in a
+    fillet. Past its rim the ellipsoid falls on steeply (the smooth maximum always has a partner). The fill is eased
+    out from hull_in to hull_out of the footprint's elliptic radius: under the round her ribs turn away toward the
+    flank, where the ellipsoid would stand far in front of them (up to 80 mm of fill without it); for b this easing,
+    not the fillet, makes the soft lower fold (the ellipsoid stands in front of her body over nearly all of it)."""
+    depth, ay, k = float(v["depth"]), float(v["ay"]), float(v["fillet"])
+    q = np.hypot(av / v["rx"], bz / np.where(bz > 0.0, v["rz_up"], v["rz_dn"]))
+    he = depth - ay + np.where(q < 1.0, ay * np.sqrt(np.clip(1.0 - q * q, 0.0, None)), -4.0 * ay * (q - 1.0))
+    h = np.clip(0.5 + 0.5 * (he - h0) / k, 0.0, 1.0)
+    top = he * h + h0 * (1.0 - h) + k * h * (1.0 - h)
+    return np.maximum(top - h0, 0.0) * (1.0 - smoothstep(v["hull_in"], v["hull_out"], q))
+
+
+def hull_rounds(v: dict, pts: np.ndarray, n1: np.ndarray, keep_arm: np.ndarray):
+    """`profile = "hull"` (B's profile fix, the engineer 2026-12-04, "B + the fix"). Round 3's bell was added to the
+    body: (1 - r^2)^1.5 is most curved at its centre, and the body under it (round 2's pec mass, which `[smooth]`
+    keeps: at the rounds' column it rises 34 mm from 1055 to a peak at 1140 and falls 23 mm by 1175) is a cone of its
+    own, so the sum read as a pointed cone with a tucked underside. Here each round is an ellipsoid the body is brought
+    forward to (`hull_fill`), along one direction per side: the mean of the two sides' level normals at their centre
+    points (mirrored, so both rounds alike), eased `aim` of the way toward straight ahead, then tipped up by `tilt`
+    degrees with the ellipsoid's axes (in Idle her UpperChest leans 13.4 degrees further forward than at rest; Walk
+    7.4, Sprint 28.6). Within `mid_ease` mm of the middle the direction's lateral share fades, so the two rounds' moves
+    meet there without a ridge. A vertex's fill is damped where its surface turns away from the direction (face_min to
+    face_full) and on the arms; the field is smoothed over `soften` mm and scaled so the centre point moves `depth`
+    mm. The lean toward UpperChest is wider than the shape (round 3's followed the profile and ended at the fold):
+    weight_core inside s_w < w_in, eased out by w_out, s_w the elliptic radius over rx and rz_dn. Returns the move
+    (mm, per position), the lean and the report's extra keys."""
+    mm = 1000.0
+    n = len(pts)
+    prof, lean, near_any = np.zeros(n), np.zeros(n), np.zeros(n, dtype=bool)
+    dirs = np.zeros((n, 3))
+    up = np.array([0.0, 0.0, 1.0])
+    found = []
+    for sgn in (1.0, -1.0):
+        side = (pts[:, 0] * sgn > 0.0) & (pts[:, 1] < 0.0)
+        box = np.nonzero(side & (np.abs(pts[:, 0] * mm - sgn * v["cx"]) < 8.0)
+                         & (np.abs(pts[:, 2] * mm - v["cz"]) < 8.0))[0]
+        c = pts[box[np.argmin(pts[box, 1])]]
+        near = side & (np.linalg.norm(pts - c, axis=1) < v.get("aim_radius", 30.0) / mm)
+        found.append((c, n1[near].mean(0)))
+    yc = 0.5 * (found[0][0][1] + found[1][0][1])
+    nl = np.array([0.5 * (found[0][1][0] - found[1][1][0]), 0.5 * (found[0][1][1] + found[1][1][1]), 0.0])
+    nl /= np.linalg.norm(nl)
+    tau = np.radians(float(v.get("tilt", 0.0)))
+    sides, centres = [], []
+    for sgn in (1.0, -1.0):
+        side = (pts[:, 0] * sgn > 0.0) & (pts[:, 1] < 0.0)
+        c0 = np.array([sgn * v["cx"] / mm, yc, v["cz"] / mm])
+        d = v["aim"] * np.array([sgn * nl[0], nl[1], 0.0]) + (1.0 - v["aim"]) * np.array([0.0, -1.0, 0.0])
+        d /= np.linalg.norm(d)
+        ea = np.cross(up, d)
+        dt = np.cos(tau) * d + np.sin(tau) * up
+        ut = np.cos(tau) * up - np.sin(tau) * d
+        rel = (pts - c0) * mm
+        av, bt = rel @ ea, rel @ ut
+        hh = hull_fill(v, rel @ dt, av, bt)
+        hh *= smoothstep(v.get("face_min", 0.05), v.get("face_full", 0.4), n1 @ dt) * keep_arm
+        prof[side] = hh[side]
+        lat = smoothstep(0.0, v.get("mid_ease", 40.0), np.abs(pts[:, 0]) * mm)[:, None]
+        dd = dt * lat + (dt - (dt @ ea) * ea) * (1.0 - lat)
+        dirs[side] = (dd / np.linalg.norm(dd, axis=1, keepdims=True))[side]
+        near_any |= side & (np.hypot(av / v["rx"], bt / max(v["rz_up"], v["rz_dn"])) < 2.0)
+        sw = np.hypot(av / v["rx"], bt / v["rz_dn"])
+        lw = float(v.get("weight_core", 0.0)) * (1.0 - smoothstep(v["w_in"], v["w_out"], sw)) * keep_arm
+        lean[side] = lw[side]
+        centres.append(np.argmin(np.linalg.norm(pts - c0, axis=1) + 10.0 * (~side)))
+        sides.append({"centre_mm": [round(float(x) * mm, 1) for x in c0], "dir": [round(float(x), 3) for x in dt]})
+    if v.get("soften", 0.0) > 0.0:  # smoothed over positions (every copy of a position alike), as round 3 did
+        sig = v["soften"] / mm
+        idx = np.nonzero(near_any)[0]
+        q = pts[idx]
+        sm_prof = np.empty(len(idx))
+        for s0 in range(0, len(idx), 500):
+            d2 = ((q[s0:s0 + 500, None, :] - q[None, :, :]) ** 2).sum(-1)
+            w = np.exp(-d2 / (2 * sig * sig))
+            sm_prof[s0:s0 + 500] = (w * prof[idx][None, :]).sum(1) / w.sum(1)
+        prof[idx] = sm_prof * keep_arm[idx]
+    at_centre = float(np.mean(prof[centres]))
+    prof *= float(v["depth"]) / max(at_centre, 1e-9)
+    return dirs * prof[:, None], lean, {"hull_sides": sides, "hull_centre_before_scale_mm": round(at_centre, 2),
+                                        "hull_max_mm": round(float(prof.max()), 2),
+                                        "hull_max_at_mm": [round(float(x) * mm, 1) for x in pts[int(np.argmax(prof))]]}
 
 
 def main() -> int:
@@ -225,8 +328,13 @@ def main() -> int:
                 w = np.exp(-d2 / (2 * sig * sig))
                 avg = (w[..., None] * q[None]).sum(1) / w.sum(1)[:, None]
                 pts[ci] += (lam * cz[ci])[:, None] * (avg - pts[ci])
-    # 2. the rounds along the smoothed surface's normal
+    # 2. the rounds
     n1 = point_normals(pts, tris)
+    if v.get("profile", "bell") == "hull":
+        disp, core, extra = hull_rounds(v, pts, n1, keep_arm)
+        return finish(a, cfg, v, char, me, mw, body, pidx, pts, tris, before, n0, disp, core, move_s, bridge_move,
+                      out, extra)
+    # the bell (round 3): along the smoothed surface's normal
     x, z = pts[:, 0] * mm, pts[:, 2] * mm
     dxl = np.abs(x) - v["cx"]
     dzl = z - v["cz"]
@@ -257,7 +365,19 @@ def main() -> int:
     lev = n1.copy()
     lev[:, 2] = 0.0
     lev /= np.maximum(np.linalg.norm(lev, axis=1, keepdims=True), 1e-9)
-    pts += lev * (move_r / mm)[:, None]
+    core = np.sqrt(np.clip(prof, 0.0, 1.0)) * float(v.get("weight_core", 0.0))
+    return finish(a, cfg, v, char, me, mw, body, pidx, pts, tris, before, n0, lev * move_r[:, None], core, move_s,
+                  bridge_move, out, {})
+
+
+def finish(a, cfg, v, char, me, mw, body, pidx, pts, tris, before, n0, disp, core, move_s, bridge_move, out,
+           extra: dict) -> int:
+    """The rounds' move `disp` (mm, per position) added; then the positions, normals, the UpperChest lean (`core`,
+    per position, 0..1), the folds check and chest.json."""
+    mm = 1000.0
+    sm, co, br = cfg["smooth"], cfg.get("collar"), cfg.get("bridge")
+    pts += disp / mm
+    move_r = np.linalg.norm(disp, axis=1)
     # write the positions back
     for k, vi in enumerate(body):
         me.vertices[vi].co = mw.inverted() @ __import__("mathutils").Vector(pts[pidx[k]])
@@ -286,11 +406,9 @@ def main() -> int:
     me.normals_split_custom_set_from_vertices([tuple(n) for n in vnorm])
     me.update()
     # 3. weights toward UpperChest inside the rounds
-    wc = float(v.get("weight_core", 0.0))
     reweighted = 0
-    if wc > 0.0:
+    if float(core.max(initial=0.0)) > 0.0:
         uc = char.vertex_groups["UpperChest"]
-        core = np.sqrt(np.clip(prof, 0.0, 1.0)) * wc
         for k, vi in enumerate(body):
             kk = float(core[pidx[k]])
             if kk < 1e-3:
@@ -312,10 +430,15 @@ def main() -> int:
            "profile_at_cx_before": side_profile(before, v["cx"] / mm, zs),
            "profile_at_cx_after": side_profile(pts, v["cx"] / mm, zs),
            "profile_mid_after": side_profile(pts, 0.0, zs),
-           "side_silhouette_before": silhouette(before, zs), "side_silhouette_after": silhouette(pts, zs)}
+           "side_silhouette_before": silhouette(before, zs), "side_silhouette_after": silhouette(pts, zs),
+           "rounds_volume_cm3": round(swept_volume(pts - disp / mm, disp / mm, tris), 1),
+           "profile_at_cx_base_fine": side_profile(pts - disp / mm, v["cx"] / mm, list(range(1040, 1260, 5)), 0.004),
+           "profile_at_cx_after_fine": side_profile(pts, v["cx"] / mm, list(range(1040, 1260, 5)), 0.004),
+           "silhouette_after_fine": silhouette(pts, list(range(1040, 1300, 5)), 0.003),
+           **extra}
     (out / "chest.json").write_text(json.dumps(rep, indent=1), encoding="utf-8", newline="\n")
     print("CHEST", json.dumps({k: rep[k] for k in ("variant", "positions", "moved_over_0_5mm", "max_move_mm",
-                                                    "smooth_max_mm", "rounds_max_mm", "reweighted_vertices",
+                                                    "smooth_max_mm", "rounds_max_mm", "rounds_volume_cm3", "reweighted_vertices",
                                                     "folded_triangles", "folds_at_mm")}),
           flush=True)
     return 0

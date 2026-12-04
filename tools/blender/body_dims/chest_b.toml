@@ -72,16 +72,34 @@ soften = 16.0
 weight_core = 0.5
 
 [variants.b]
+# The engineer kept b (26 mm) and asked for its profile fixed (2026-12-04): round 3's bell read close up as a pointed
+# cone with a hard dark undercut (C3S: a soft, round shape with a gentle lower fold). Now an ellipsoid (rx across,
+# rz_up up, rz_dn down, ay deep) the body is brought forward to by a smooth maximum (`fillet` mm), its front `depth`
+# mm ahead of the centre point, the fill eased out from hull_in to hull_out of its footprint (her ribs turn away to
+# the flank under it; this easing makes the soft lower fold: the ellipsoid stands in front of the body over nearly
+# all its footprint, so the fillet hardly acts: 14 and 18 build the same mesh); the direction the level normal eased `aim` toward straight ahead and tipped up `tilt` degrees
+# (her UpperChest leans 13.4 degrees further forward in Idle than at rest), its lateral share faded over `mid_ease`
+# mm at the middle; the skin's lean toward UpperChest weight_core inside w_in of the rx-by-rz_dn ellipse, eased out
+# by w_out. The tried alternatives (a relative dome, the body flattened under it, a fill to a smoothed front, the
+# region turned up, a rounded cone) are in the PR's notes: none read rounder in Godot.
+profile = "hull"
 cx = 80.0
 cz = 1150.0
-rx = 62.0
-rz_up = 88.0
-rz_dn = 70.0
-p_up = 0.6
-p_dn = 3.0
 depth = 26.0
-soften = 16.0
-weight_core = 0.5
+rx = 54.0
+rz_up = 90.0
+rz_dn = 62.0
+ay = 40.0
+fillet = 18.0
+hull_in = 0.45
+hull_out = 0.95
+aim = 0.5
+tilt = 13.4
+mid_ease = 40.0
+soften = 10.0
+weight_core = 0.85
+w_in = 0.7
+w_out = 1.6
 
 [variants.c]
 cx = 80.0

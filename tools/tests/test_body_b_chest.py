@@ -1,5 +1,6 @@
-"""Body B's chest, round 3 (art#415): the settings body_b_chest.py reads (`body_dims/chest_b.toml`: every key it
-needs, the variants growing from a to c, nothing moved within the neck ring's normal blend) and the chest grid's
+"""Body B's chest, round 3 and its profile fix (art#415): the settings body_b_chest.py reads
+(`body_dims/chest_b.toml`: every key it needs, the variants growing from a to c, b the tipped hull, nothing moved
+within the neck ring's normal blend) and the chest grid's
 shots in alien_beside_run.py (one row per variant at the game distance and close up, the shape rows, the concept's
 crops inside its panels). Plain Python: no Blender, no Godot, no raw files."""
 
@@ -34,8 +35,28 @@ class ChestSettings(unittest.TestCase):
             self.assertIn(key, self.cfg["collar"])
         self.assertEqual(sorted(self.cfg["variants"]), ["a", "b", "c"])
         for v in self.cfg["variants"].values():
-            for key in ("cx", "cz", "rx", "rz_up", "rz_dn", "p_up", "p_dn", "depth", "soften", "weight_core"):
+            for key in ("cx", "cz", "rx", "rz_up", "rz_dn", "depth", "soften", "weight_core"):
                 self.assertIn(key, v)
+            if v.get("profile", "bell") == "bell":
+                for key in ("p_up", "p_dn"):
+                    self.assertIn(key, v)
+            else:
+                self.assertEqual(v["profile"], "hull")
+                for key in ("ay", "fillet", "hull_in", "hull_out", "aim", "tilt", "w_in", "w_out"):
+                    self.assertIn(key, v)
+
+    def test_b_is_the_hull(self):
+        """The engineer kept B (2026-12-04) with its profile fixed: an ellipsoid the body is brought forward to,
+        tipped up for Idle, the same 26 mm."""
+        b = self.cfg["variants"]["b"]
+        self.assertEqual(b.get("profile"), "hull")
+        self.assertEqual(b["depth"], 26.0)
+        self.assertGreater(b["ay"], b["depth"], "the ellipsoid's rim must sit behind the centre point")
+        self.assertGreater(b["fillet"], 0.0)
+        self.assertLess(b["hull_in"], b["hull_out"])
+        self.assertTrue(0.0 <= b["aim"] <= 1.0)
+        self.assertTrue(0.0 < b["tilt"] < 30.0)
+        self.assertLess(b["w_in"], b["w_out"])
 
     def test_variants_grow(self):
         v = self.cfg["variants"]
@@ -53,6 +74,9 @@ class ChestSettings(unittest.TestCase):
         self.assertTrue(self.cfg["bridge"]["fill_only"], "taking the old mass away folded its flanks")
         for x in self.cfg["variants"].values():
             self.assertLess(x["cz"] + x["rz_up"], top)
+            # the lean toward UpperChest reaches up to w_out x rz_dn
+            if x.get("profile") == "hull":
+                self.assertLess(x["cz"] + x["w_out"] * x["rz_dn"], top)
 
 
 class ChestShots(unittest.TestCase):
