@@ -233,9 +233,8 @@ def _append(gltf: dict[str, Any], blob: bytearray, values: list[tuple[float, ...
 def encode(gltf: dict[str, Any], blob: bytearray, anim: dict[str, Any], rig: Rig, times: list[float],
            before: list[dict], after: list[dict], tol: float = 1e-6) -> list[str]:
     """Writes the changed channels (any key moved over `tol`) back into the clip: each as a new output on the clip's
-    full key times, LINEAR as the clip's moving channels are (its STEP samplers hold constant channels only; written
-    STEP, an edited bone held each 24 fps key and jumped to the next in the game, art #423). Returns the changed
-    channels as `bone.path`."""
+    full key times, LINEAR (written STEP, an edited bone held each 24 fps key and jumped to the next in the game,
+    art #423). Returns the changed channels as `bone.path`."""
     changed = []
     full_input = None
     for ch in anim["channels"]:
@@ -284,6 +283,10 @@ def relinear(gltf: dict[str, Any], blob: bytes, anim: dict[str, Any], rig: Rig, 
             continue
         if all(max(abs(x - y) for x, y in zip(v, vals[0])) <= 1e-4 for v in vals):  # the exporter's float noise
             continue
+        if sum(1 for c in anim["channels"] if c["sampler"] == ch["sampler"]) > 1:  # this channel's own copy, as encode
+            anim["samplers"].append(dict(s))
+            ch["sampler"] = len(anim["samplers"]) - 1
+            s = anim["samplers"][-1]
         s["interpolation"] = "LINEAR"
         out.append(f"{name}.{ch['target']['path']}")
     return out

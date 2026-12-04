@@ -18,7 +18,8 @@ ragdoll are in the bones' frames and scale with it).
 Her first package had 115 moving channels written STEP: the posture edit wrote its channels STEP, and her leg fit
 carried body A's STEP trunk into her clips, so in the game her spine, chest, neck and head held each 24 fps key and
 jumped to the next. `alien-posture` reran on the same input (`<raw>/body-b-r5/final/n_b/axolotl_b.glb`) with the same
-settings: the same keys byte for byte, 252 moving channels now LINEAR, none left STEP. **What the game takes:** only
+settings: the same keys byte for byte, 252 channels now LINEAR (her edit's 205 and the 47 carried), the 115 that move among them; no moving
+channel left STEP. **What the game takes:** only
 `export/alien_axolotl.glb` changed; clip names, lengths, loops and speeds unchanged.
 
 ## Known deviations
