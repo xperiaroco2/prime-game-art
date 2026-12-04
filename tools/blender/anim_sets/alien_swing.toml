@@ -1,0 +1,19 @@
+# The swing keys' ease (art #417, M8): `tools/run.py alien-swing` on the package GLB after the posture edit
+# (tools/runner/commands/_alien_swing.py; docs/animations.md, "The swing keys (M8)"). Only the clips listed are eased.
+# Measured on the chameleon package (art #423's GLB) before the ease, the worst swing turn per side (degrees, the key):
+#   Jog_Fwd 139 (k5) / 130 (k16), Jog_Fwd_Left 142 / 138, Jog_Fwd_Right 138 / 142, Strafe_Left 137 / 132,
+#   Strafe_Right 132 / 137 (the flick after toe-off); next the foot's reach before it lands, keys 9 and 20, 91-107
+#   (over the limit, eased too); every other key 68 or less.
+# Sprint_Fwd is art #418 (its knee pop at keys 3-4 and its landing key) and not listed here.
+
+[defaults]
+turn_max_deg = 90.0  # a knee, ankle or toe turning more than this within one key, at speed on both sides, is eased
+target_deg = 85.0  # an eased key and one free neighbour move until the turns near it (at speed before) are this or less
+speed_min_m_s = 1.0  # a turn counts only where the joint moves faster than this into the key and out of it
+down_cm = 3.0  # a key where the foot's ankle or Toes joint is within this of its lowest is a contact, never moved
+
+[clips.Jog_Fwd_Loop]
+[clips.Jog_Fwd_Left_Loop]
+[clips.Jog_Fwd_Right_Loop]
+[clips.Strafe_Left_Loop]
+[clips.Strafe_Right_Loop]
