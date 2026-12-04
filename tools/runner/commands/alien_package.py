@@ -53,6 +53,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--id", help="the asset id (e.g. alien_chameleon)")
     parser.add_argument("--asset", type=Path, required=True, help="the asset folder (assets/character/<id>)")
     parser.add_argument("--slice", type=Path, default=SLICE, help="the GLB the game's sockets were measured on")
+    parser.add_argument("--accent", type=Path, help="the head's colour slots' accent mask PNG (R lips, G details, "
+                        "B the pale front; with --gill and --bases): <id>_accent.png and the look's slots")
+    parser.add_argument("--gill", type=Path, help="the head's whole-gills mask PNG (grey): <id>_gill.png")
+    parser.add_argument("--bases", type=Path, help="the regions' sRGB medians: a JSON object {skin, lips, detail, "
+                        "front, gill_tips, gill_whole}, or one keyed by --name (heads.json)")
     parser.add_argument("--check", type=Path, help="prove the asset folder's package in Godot; shots and report here")
     parser.add_argument("--compare", type=Path, help="--check: the review page's turnaround PNG to diff against")
 
@@ -77,7 +82,30 @@ def look_inputs(glb: Path, name: str) -> tuple[dict, bytes]:
     return look, mask
 
 
-def write_look(look_dir: Path, asset_id: str, look: dict, mask: bytes) -> None:
+def slot_files(accent: Path | None, gill: Path | None, bases: Path | None, name: str) -> tuple[dict, dict]:
+    """The colour slots' look keys and files (art body-b-m8 step 2): accent, gill and bases go together or not at all;
+    returns ({"bases": ...}, {"accent": bytes, "gill": bytes}) or ({}, {})."""
+    given = [x is not None for x in (accent, gill, bases)]
+    if not any(given):
+        return {}, {}
+    if not all(given):
+        raise common.Failure("--accent, --gill and --bases go together")
+    data = json.loads(bases.read_text(encoding="utf-8"))
+    data = data.get(name, data)
+    keys = ("skin", "lips", "detail", "front", "gill_tips", "gill_whole")
+    lacking = [k for k in keys if k not in data]
+    if lacking:
+        raise common.Failure(f"{bases.as_posix()}: no base {', '.join(lacking)}")
+    files = {}
+    for k, p in (("accent", accent), ("gill", gill)):
+        b = p.read_bytes()
+        if b[:8] != bytes.fromhex("89504e470d0a1a0a"):
+            raise common.Failure(f"{p.as_posix()}: not a PNG")
+        files[k] = b
+    return {"bases": {k: [round(float(x), 6) for x in data[k]] for k in keys}}, files
+
+
+def write_look(look_dir: Path, asset_id: str, look: dict, mask: bytes, slots: dict | None = None) -> None:
     look_dir.mkdir(parents=True, exist_ok=True)
     for f in LOOK_FILES:
         text = (ALIEN / f).read_text(encoding="utf-8").replace('preload("res://alien/', 'preload("')
@@ -85,6 +113,10 @@ def write_look(look_dir: Path, asset_id: str, look: dict, mask: bytes) -> None:
     (look_dir / f"{asset_id}_mask.png").write_bytes(mask)
     (look_dir / f"{asset_id}_mask.png.import").write_text(MASK_IMPORT, encoding="utf-8", newline="\n")
     look = {**look, "mask": f"{asset_id}_mask.png"}
+    for k, b in (slots or {}).items():  # the colour slots' masks: data, imported lossless as the mask
+        (look_dir / f"{asset_id}_{k}.png").write_bytes(b)
+        (look_dir / f"{asset_id}_{k}.png.import").write_text(MASK_IMPORT, encoding="utf-8", newline="\n")
+        look[k] = f"{asset_id}_{k}.png"
     (look_dir / f"{asset_id}_look.json").write_text(json.dumps(look, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -258,7 +290,8 @@ def build(args: argparse.Namespace) -> int:
     if lacking:
         raise common.Failure(f"the game's base clips {', '.join(lacking)} are missing")
     look, mask = look_inputs(glb, args.name)
-    write_look(export / "look", args.id, look, mask)
+    keys, slots = slot_files(args.accent, args.gill, args.bases, args.name)
+    write_look(export / "look", args.id, {**look, **keys}, mask, slots)
     common.ok(f"look/: {', '.join(LOOK_FILES)}, {args.id}_look.json, {args.id}_mask.png (+ .import)")
     data = _ragdoll.measure(target, args.id)
     skel = _ragdoll.skeleton(g2)

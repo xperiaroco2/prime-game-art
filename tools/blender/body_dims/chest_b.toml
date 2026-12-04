@@ -1,0 +1,114 @@
+# Body B's chest, round 3 (art#415), applied by body_b_chest.py to the build's rest mesh before the throat (mm; the
+# body file's frame: x lateral, z up from the sole, the front at -y). Round 2's chest followed B.toml's chest rounds
+# (+17 mm at 1130) through the station fit and kept her body's pec and rib relief: a flat, muscular chest at game
+# distance. The approved concept C3S is the target: two clearly rounded forms, no relief, no nipples.
+
+# 1. The relief: the front's depth from a local quadratic of its neighbours (sigma), then `taubin` Taubin rounds, inside
+# the zone, eased over `ease`,
+# weighted by how far round the front a vertex lies (the cosine of its direction from the trunk's axis at x 0,
+# y axis_y, to straight ahead, from face_min to face_full: by place, as the old pecs' undersides face down) and how
+# far its surface faces ahead in the level plane (level_min to level_full: a depth field folds where it turns sideways); arm-bound vertices (their
+# Arm/Hand weights from arm_free to arm_fixed) never move.
+[smooth]
+z0 = 960.0
+z1 = 1290.0
+x1 = 175.0
+ease = 45.0
+sigma = 22.0
+taubin = 20
+axis_y = 0.0
+face_min = 0.35
+face_full = 0.7
+level_min = 0.45
+level_full = 0.75
+arm_free = 0.15
+arm_fixed = 0.45
+
+# 1c. Round 2's pec mass (1060-1190 at the rounds' x, its top a 25 mm step at 1180-1190) and the ribs' lower edge
+# under it (a 15 mm step at 1040-1060) filled: per x a cubic
+# Hermite from the depth and slope at z_lo to those at z_hi (local quadratics of `sigma`, slopes over `delta`), eased
+# in over `ease` from both ends; fill_only: the surface only comes forward to it (taking the old mass away folded its
+# flanks by the armpits).
+[bridge]
+z_lo = 1000.0
+z_hi = 1225.0
+delta = 12.0
+sigma = 14.0
+ease = 18.0
+fill_only = true
+
+# 1b. The knob at the collarbone's end (round 2's neck_b14 side view): Taubin rounds (lam, mu) of a Gaussian position
+# average (sigma) in the box |x| x0..x1 (from the middle: the sternum's top kept a diagonal mark), z0..z1, ahead of y_back, eased over `ease`.
+[collar]
+x0 = -30.0
+x1 = 200.0
+z0 = 1180.0
+z1 = 1290.0
+y_back = 40.0
+ease = 30.0
+sigma = 12.0
+rounds = 4
+lam = 0.6
+mu = -0.62
+
+# 2. The rounds (one variant per build; the engineer picks): centred at (+-cx, cz), `depth` at the centre along the
+# smoothed normal, rx to the side, rz_up and rz_dn up and down, profile below and to the sides a spheroid's cap
+# sqrt(1 - r^2)^p_dn, above a ramp ((1 - r)^2 (1 + 2r))^p_up, the move smoothed over `soften`; weight_core leans their skin weights toward UpperChest.
+# a: the closest to C3S's side (its chest depth 221 mm); b: a touch fuller, so she reads at game distance as clearly as
+# the concept does (the recommendation); c: fuller still. Below and to the sides (1 - r^2)^(p_dn / 2): 3.0 meets the
+# body with no slope (1.0, a spheroid, tucked under in a fold; 2.0 left a crease and a dark crescent under each round,
+# the critic's "belt line"); above p_up 0.6 a fuller upper slope (1.0 drew a cone). cz 1150: C3S's bust sits a touch
+# lower than 1155 drew it.
+[variants.a]
+cx = 80.0
+cz = 1150.0
+rx = 58.0
+rz_up = 84.0
+rz_dn = 66.0
+p_up = 0.6
+p_dn = 3.0
+depth = 16.0
+soften = 16.0
+weight_core = 0.5
+
+[variants.b]
+# The engineer kept b (26 mm) and asked for its profile fixed (2026-12-04): round 3's bell read close up as a pointed
+# cone with a hard dark undercut (C3S: a soft, round shape with a gentle lower fold). Now an ellipsoid (rx across,
+# rz_up up, rz_dn down, ay deep) the body is brought forward to by a smooth maximum (`fillet` mm), its front `depth`
+# mm ahead of the centre point, the fill eased out from hull_in to hull_out of its footprint (her ribs turn away to
+# the flank under it; this easing makes the soft lower fold: the ellipsoid stands in front of the body over nearly
+# all its footprint, so the fillet hardly acts: 14 and 18 build the same mesh); the direction the level normal eased `aim` toward straight ahead and tipped up `tilt` degrees
+# (her UpperChest leans 13.4 degrees further forward in Idle than at rest), its lateral share faded over `mid_ease`
+# mm at the middle; the skin's lean toward UpperChest weight_core inside w_in of the rx-by-rz_dn ellipse, eased out
+# by w_out. The tried alternatives (a relative dome, the body flattened under it, a fill to a smoothed front, the
+# region turned up, a rounded cone) are in the PR's notes: none read rounder in Godot.
+profile = "hull"
+cx = 80.0
+cz = 1150.0
+depth = 26.0
+rx = 54.0
+rz_up = 90.0
+rz_dn = 62.0
+ay = 40.0
+fillet = 18.0
+hull_in = 0.45
+hull_out = 0.95
+aim = 0.5
+tilt = 13.4
+mid_ease = 40.0
+soften = 10.0
+weight_core = 0.85
+w_in = 0.7
+w_out = 1.6
+
+[variants.c]
+cx = 80.0
+cz = 1150.0
+rx = 66.0
+rz_up = 92.0
+rz_dn = 74.0
+p_up = 0.6
+p_dn = 3.0
+depth = 36.0
+soften = 16.0
+weight_core = 0.5
