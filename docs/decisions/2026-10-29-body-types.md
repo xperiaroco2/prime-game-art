@@ -99,6 +99,31 @@ dark crescent under each round; a ramp into the upper chest), their skin weights
 UpperChest. Three variants for the engineer's pick (a 16, b 26, c 36 mm at the rounds' centres); the art manager
 recommends b. A garment for body B is fitted on the picked chest.
 
+### Round 3's profile fix (2026-12-04): b's rounds as ellipsoids
+The engineer kept b (26 mm) and asked for its profile fixed before the r12 dungarees: close up b read as a pointed
+cone with a hard dark undercut, where C3S shows a soft, round shape with a gentle lower fold. Changing b's numbers
+(round 3's v3: wider radii, more smoothing) changed nearly nothing, because the cause was not in them:
+- the bell (1 - r^2)^1.5 is most curved at its centre, and it was **added** to a body that under it is a cone of its
+  own (round 2's pec mass, which `[smooth]` keeps: at the rounds' column it rises 34 mm from 1055 to 1140 and falls
+  23 mm by 1175);
+- in Idle her UpperChest leans 13.4 degrees further forward than at rest (Walk 7.4, Sprint 28.6), so the undersides
+  turn to the floor: in Godot's geometry-only close-ups they are soft at rest and dark wedges in Idle, and in Blender
+  the wedges go when the spine's keys are zeroed and stay when the arms' are.
+
+b is now `profile = "hull"`: each round an ellipsoid the body is **brought forward to** by a smooth maximum (a round
+cap, a full lower half that fills the old mass's underside), its fill eased out over the outer half of its footprint
+(under the round her ribs turn away to the flank, where an ellipsoid would stand up to 80 mm in front of them). That
+easing, not the smooth maximum's fillet, makes the soft lower fold: the ellipsoid stands in front of the body over
+nearly all its footprint (b's fillet 14 or 18 mm builds the same mesh), along one mirrored direction per side tipped up by Idle's 13.4 degrees, its lateral share faded at the
+middle (two diverging moves left a ridge down the cleavage), the skin's lean toward UpperChest over a wider ellipse.
+Its swept volume is within about 10 % of round 3's b, its centre still 26 mm out. Tried and dropped, each judged in
+Godot: an added dome with an even cap (no visible change), the body flattened under it by a straight fit or by
+diffusion (a seam, then a 46-58 mm cut), an ellipsoid with no window (60-80 mm of flank fill, twice the volume), a
+rounded cone with a long lower pole (+50-85 % volume: a softer underside at b's projection needs a taller, fuller
+lower pole), a fill to a smoothed front, and the region turned up by 13 degrees (no gain in front). The side view is
+the clear gain (a round apex where the cone was); from the front the undersides stay shaded in Idle under the review
+key light, about as much as round 3's (a 26 mm round lit from 42 degrees above), but without the cone's crease.
+
 The throat: `body_b_neck.py`, after `body_b_throat.py`, softens the cream-to-teal edge down the side of the neck and
 onto the chest (the paleness averaged over 18 mm of surface, the painted detail kept) and fixes the dark speck under
 the chin, which was no paint: two triangles of the neck ring's weld had their UVs collapsed onto one teal texel; they

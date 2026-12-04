@@ -673,8 +673,9 @@ fit run on her own body, her head kept on it:
   tracks carry them to the GLB (an action only in `bpy.data`, its slot named for another armature, is not exported);
 - after the build (art#415 round 3), each a Blender script on the previous step's `axolotl_b.blend`:
   `body_b_chest.py --settings body_dims/chest_b.toml --variant <a|b|c>` (her chest to the concept C3S: the relief
-  smoothed, the hollows round the old pec mass filled, the collarbone's knob smoothed, two rounds added; reports the
-  side profile and any folded triangle), `body_b_throat.py --ring-z 1.3247` (the pale throat faded under the ring),
+  smoothed, the hollows round the old pec mass filled, the collarbone's knob smoothed, two rounds added: a and c
+  round 3's bells, b since the profile fix (2026-12-04) two ellipsoids the body is brought forward to, tipped up for
+  Idle; reports the side profile, the rounds' swept volume and any folded triangle), `body_b_throat.py --ring-z 1.3247` (the pale throat faded under the ring),
   `body_b_neck.py` (the throat's side edge softened, the weld's collapsed-UV speck fixed), then `alien-posture` and
   `alien-package`. A garment for body B is fitted on the chest variant the engineer picks
   (`docs/decisions/2026-10-29-body-types.md`, round 3).
