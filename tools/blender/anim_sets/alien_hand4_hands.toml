@@ -1,0 +1,60 @@
+# The four-digit hand's grips (art#431): the packages' clips' finger keys were made for five slim digits (their fists
+# sank digits into each other and the palm: art#416, #430), so every clip's fingers take one of these grips through
+# alien-grips' edit (tools/runner/commands/_alien_grips.py `run`, run by `alien-hand4` after the splice; the clips
+# from alien_hand4_grips.toml). The format is alien_hands.toml's (tools/blender/alien_hands_math.py): per finger the
+# degrees at its three joints about the bone's bend axis, the thumb's curl and its [roll, swing] turn; `flat` comes
+# from alien_poses.toml. The Little chain is kept straight: its bones are unweighted (the contract's
+# fingers_unweighted).
+[set]
+poses = "alien_poses.toml"
+default = "four_relaxed"
+skip = ["PoseArms_*", "PoseLegs_*"]
+
+[grips.four_relaxed]  # Idle, Walk, Talk: H1's relaxed hand (the curl growing from the index to the outer finger)
+Index = [12, 10, 2]
+Middle = [20, 16, 4]
+Ring = [28, 22, 6]
+Little = [0, 0, 0]
+mirror = true
+spread = 4
+Thumb = [2, 8, 6]
+ThumbTurn = [4, -6]
+
+[grips.four_loose]  # the crouches: a half-closed hand
+Index = [40, 45, 25]
+Middle = [44, 48, 25]
+Ring = [48, 50, 25]
+Little = [0, 0, 0]
+mirror = true
+Thumb = [10, 15, 15]
+ThumbTurn = [0, 20]
+
+[grips.four_fist]  # the runs: the first-person hand's approved fist (specs/fp_hand_dims.toml [fist])
+Index = [60, 65, 60]
+Middle = [62, 65, 60]
+Ring = [65, 65, 60]
+Little = [0, 0, 0]
+mirror = true
+Thumb = [25, 30, 40]
+ThumbTurn = [-20, 50]
+
+[clips."Jog_*"]
+grip = "four_fist"
+
+[clips."Sprint_*"]
+grip = "four_fist"
+
+[clips."Strafe_*"]
+grip = "four_fist"
+
+[clips."Crouch_*"]
+grip = "four_loose"
+
+[clips."Jump_Start"]  # the crouch relaxed, the hands opening flat into the air
+keys = [[0.0, "four_relaxed"], [0.6, "four_relaxed"], [1.0, "flat"]]
+
+[clips."Jump_Air"]
+grip = "flat"
+
+[clips."Jump_Land"]
+keys = [[0.0, "flat"], [0.5, "four_relaxed"]]

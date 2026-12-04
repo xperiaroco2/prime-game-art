@@ -1,0 +1,56 @@
+# The alien's four-digit hand on the packaged bodies (art#431): tools/blender/alien_hand4.py's settings. The shape is
+# the approved first-person hand's design (specs/fp_hand_dims.toml: concept A refined, the engineer's pick of
+# 2026-11-11; four digits, a thumb and three fingers, 2026-11-20), built in its own mm and scaled per body.
+[hand]
+id = "alien_hand4"
+shape = "specs/fp_hand_dims.toml"
+u_cut_mm = -70.0      # the cut across the forearm, the design's mm from the wrist joint (its waist is at -62)
+blend_mm = 50.0       # the new forearm's end fitted to the body's cut ring, eased out over this length
+gap_mm = 2.0          # the bridge's height between the two rings
+band_mm = 14.0        # the band smoothed either side of the bridge
+band_rounds = 12
+grid_mm = 2.5         # surface nets' step in the design's mm
+uv_rect = [0.004, 0.004, 0.064, 0.064]   # the new hand's UVs in the body atlas: a plain-skin corner (no island there)
+mesher = "quadriflow"  # the design's surface retopologised into even quads (or "decimate")
+hand_quads = 2300      # the target quad count for the hand past the cut, per side (the old A hand: about 3,700 triangles)
+hand_verts = 3200      # mesher = "decimate" only
+
+# Per body: `scale` overrides k (the body's old hand length over the design's hand_len_mm)
+[body.A]
+[body.B]
+
+# Concept variants (Gate 0, on the frozen body): the design scaled in its fingers and thumb
+[variants.c1]          # the first-person hand's design as approved
+[variants.c2]          # slimmer, longer tube fingers, tips a little apart: a lighter, more cartoon hand
+finger_width = 0.86
+finger_len = 1.08
+spread_v = 4.0
+[variants.c3]          # chunky toy fingers, shorter, the thumb fuller
+finger_width = 1.14
+finger_len = 0.9
+thumb_width = 1.1
+
+# The blueprint (Gate 1; the hero-piece path's step 3). Taken: c1, the fresh critic's pick (its scores of
+# 2026-12-05: c1 7/7/7/7/7, c2 6/6/6/6/7 (thin rake fingers), c3 6/6/7/5/4 (faceting, a clipped thumb tip)).
+# Sizes in the design's mm (specs/fp_hand_dims.toml) and per body at its scale k: the package's old hand length, wrist
+# to the middle finger's tip, over the design's hand_len_mm (208.4); the build reports k per side (`hand4.json`).
+[blueprint]
+digits = ["Thumb", "Index", "Middle", "Ring"]   # the contract's fingers_unweighted = ["Little"]: its bones kept, unweighted
+joints = { Thumb = ["Metacarpal", "Proximal", "Distal"], Index = ["Proximal", "Intermediate", "Distal"], Middle = ["Proximal", "Intermediate", "Distal"], Ring = ["Proximal", "Intermediate", "Distal"] }
+finger_width_mm = { Index = 37.0, Middle = 38.0, Ring = 35.0, Thumb = 36.0 }   # thickness 0.88 of the width
+knuckle_to_tip_mm = { Index = 97.0, Middle = 110.0, Ring = 97.0 }              # the middle the longest
+knuckle_row_mm = 131.0
+phalanges = [0.42, 0.32, 0.26]   # each bone's share of knuckle to tip
+hand_len_mm = 208.4               # the wrist to the middle finger's tip
+
+[blueprint.body.A]   # the chameleon: forearm (LowerArm to Hand) 250 mm
+k = 1.269
+hand_len_mm = 264.4  # 1.06 of the forearm, the package's own proportion kept
+middle_finger_mm = 139.6
+finger_width_mm = 48.2
+
+[blueprint.body.B]   # the axolotl: forearm 224 mm
+k = 0.875
+hand_len_mm = 182.3  # 0.81 of the forearm
+middle_finger_mm = 96.2
+finger_width_mm = 33.3

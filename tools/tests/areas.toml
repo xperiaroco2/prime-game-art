@@ -131,6 +131,10 @@ tests = ["test_alien_swing*", "test_alien_posture*"]  # it builds on the posture
 sources = ["tools/runner/commands/_alien_grips.py", "tools/runner/commands/alien_grips.py", "tools/blender/anim_sets/alien_grips.toml"]  # the H1 grips on the package's keys (art #419, M8); before light's alien_*
 tests = ["test_alien_grips*", "test_alien_posture*"]  # it builds on the posture edit's Rig, decode and encode and on H1's alien_hands_math
 
+[area.alien_hand4]
+sources = ["tools/runner/commands/_alien_hand4.py", "tools/runner/commands/alien_hand4.py", "tools/blender/alien_hand4.py", "specs/alien_hand_dims.toml", "tools/blender/anim_sets/alien_hand4_*.toml"]  # the four-digit hand on the packages (art#431); before light's alien_*
+tests = ["test_alien_hand4*", "test_alien_grips*"]  # it runs the grips' edit after the splice
+
 [area.alien_feet]
 sources = ["tools/runner/commands/_alien_feet.py", "tools/runner/commands/alien_feet.py", "tools/blender/anim_sets/alien_feet.toml"]  # the backpedal's feet on the package's keys (art #422 item 3, M8); before light's alien_*
 tests = ["test_alien_feet*", "test_alien_posture*"]  # it builds on the posture edit's Rig, decode, encode and solve_leg
