@@ -27,7 +27,7 @@ ragdoll are in the bones' frames and scale with it).
 
 | From (this folder) | To (prime-game) | Bytes |
 |---|---|---|
-| `export/alien_axolotl.glb` | `assets/characters/alien_axolotl/alien_axolotl.glb` | 13,172,828 |
+| `export/alien_axolotl.glb` | `assets/characters/alien_axolotl/alien_axolotl.glb` | 13,210,656 |
 | `export/alien_axolotl.ragdoll.json` | `assets/characters/alien_axolotl/alien_axolotl.ragdoll.json` | 10,603 |
 | `export/look/alien_axolotl_accent.png` | `assets/characters/alien_axolotl/look/alien_axolotl_accent.png` | 1,467,652 |
 | `export/look/alien_axolotl_accent.png.import` | `assets/characters/alien_axolotl/look/alien_axolotl_accent.png.import` | 254 |
@@ -69,7 +69,7 @@ review page's shots). Without a pick the skin is the build's own teal.
 
 ## Sizes
 
-- GLB 13.17 MB: one mesh of 2 surfaces on one skeleton of 59 bones, 6 embedded images (2048 px at most);
+- GLB 13.21 MB: one mesh of 2 surfaces on one skeleton of 59 bones, 6 embedded images (2048 px at most);
 - in place: no root motion; the game moves the body (play a move clip at speed / its `speed_m_s`).
 
 ## The game's bones on this skeleton
