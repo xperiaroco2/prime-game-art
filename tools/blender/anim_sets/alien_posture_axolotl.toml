@@ -26,6 +26,18 @@
 # the thumbs' turn from their rest (thumb_curl): 0.7 on every clip 6.37 mm, 0.85 7.87; on the Walk alone 1.1 3.3 mm,
 # 1.2 0.62 mm (taken): her thumb then tucks under the index as his does.
 
+# The fists (art#415, 2026-12-04: the engineer saw fingers inside fingers in the runs' fists). part-check judged her
+# fingers against his, and his own fists sink 12-14 mm, so hers passed at 6-8 mm; part-check is absolute now (2 mm).
+# Measured at 12 frames a clip (raw body-b-r4/fing): the runs' (Jog_Fwd and its diagonals, Sprint, the strafes) index
+# lay 6.6-7.9 mm in her thumb's tip: a variant grid of the thumb's curl and its knuckle's turn from the middle finger
+# (finger_curl, finger_spread_deg): curl 0.7 alone 5.1-5.6 mm, a 8 degree turn alone 5.4-6.1, curl 1.3 7.7-8.2, both
+# (0.7 and 6 degrees) 1.3-1.4 mm (taken); her thumb then rests on the index's side instead of in it. The crouches'
+# (Crouch_Fwd, Crouch_Run) little finger lay 5.9 mm in her ring finger; freeing it alone moved the crush on (ring in
+# middle 3.8 mm, middle in ring 5.0): the four fingers' curl 0.85 with the little turned out 6 degrees 2.1 mm, 0.8
+# and 6 degrees 0.82 (taken; 0.75 0.0, a looser fist), 0.8 with the little 9 and the ring 3 degrees 0.53.
+# At 24 frames a clip her Talk_Upper's gesture laid the index 3.0 mm in her thumb's tip (6 frames had missed it):
+# the thumb's knuckle turned out 6 degrees alone 1.4 mm (taken; with its curl 0.8 or 0.7, or the index's 0.85, the same).
+
 [defaults]
 head_keep = 0.7
 
@@ -38,6 +50,7 @@ neck_back_deg = 5.9
 face_pitch_deg = -11.2
 
 [clips.Talk_Upper_Loop]
+finger_spread_deg = { Thumb = 6.0 }
 neck_back_deg = 5.8
 face_pitch_deg = -11.1
 
@@ -48,16 +61,22 @@ face_pitch_deg = -6.0
 toes_floor_cm = 2.97
 
 [clips.Jog_Fwd_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
 neck_back_deg = 5.8
 face_pitch_deg = -6.0
 toes_floor_cm = 2.13
 
 [clips.Jog_Fwd_Left_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
 neck_back_deg = 5.4
 face_pitch_deg = -6.0
 toes_floor_cm = 2.13
 
 [clips.Jog_Fwd_Right_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
 neck_back_deg = 5.3
 face_pitch_deg = -6.0
 toes_floor_cm = 2.13
@@ -78,16 +97,22 @@ face_pitch_deg = -6.0
 toes_floor_cm = 1.88
 
 [clips.Strafe_Left_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
 neck_back_deg = 4.5
 face_pitch_deg = -6.0
 toes_floor_cm = 2.13
 
 [clips.Strafe_Right_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
 neck_back_deg = 4.4
 face_pitch_deg = -6.0
 toes_floor_cm = 2.13
 
 [clips.Sprint_Fwd_Loop]
+finger_curl = { Thumb = 0.7 }
+finger_spread_deg = { Thumb = 6.0 }
 neck_back_deg = 5.7
 face_pitch_deg = -6.0
 toes_floor_cm = 2.45
@@ -106,10 +131,16 @@ face_pitch_deg = -15.0
 toes_floor_cm = 2.35
 
 [clips.Crouch_Fwd_Loop]
+finger_curl = { Index = 0.8, Middle = 0.8, Ring = 0.8, Little = 0.8 }
+finger_spread_deg = { Little = 6.0 }
 toes_floor_cm = 2.78
 
 [clips.Crouch_Run_Loop]
+finger_curl = { Index = 0.8, Middle = 0.8, Ring = 0.8, Little = 0.8 }
+finger_spread_deg = { Little = 6.0 }
 toes_floor_cm = 2.77
 
 [clips.Crouch_Idle_Loop]
+finger_curl = { Index = 0.8, Middle = 0.8, Ring = 0.8, Little = 0.8 }
+finger_spread_deg = { Little = 6.0 }
 toes_floor_cm = 2.54
