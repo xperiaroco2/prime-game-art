@@ -367,3 +367,80 @@ def back_fill_dy(x: float, y: float, z: float, knots: list[tuple[float, float]],
     if d <= 0 or r < 1e-9 or y <= yc:
         return 0.0
     return d * ((y - yc) / r) ** power
+
+
+def _quad_fit(xs: list[float], ys: list[float]) -> tuple[float, float, float]:
+    """Least squares y = a + b x + c x^2 (a line when the points cannot hold a parabola)."""
+    n = len(xs)
+    if n < 3:
+        return (sum(ys) / n if n else 0.0), 0.0, 0.0
+    s = [sum(x ** k for x in xs) for k in range(5)]
+    t = [sum(y * x ** k for x, y in zip(xs, ys)) for k in range(3)]
+    m = [[s[0], s[1], s[2], t[0]], [s[1], s[2], s[3], t[1]], [s[2], s[3], s[4], t[2]]]
+    for i in range(3):
+        p = max(range(i, 3), key=lambda r: abs(m[r][i]))
+        m[i], m[p] = m[p], m[i]
+        if abs(m[i][i]) < 1e-15:
+            return sum(ys) / n, 0.0, 0.0
+        for r in range(3):
+            if r != i:
+                f = m[r][i] / m[i][i]
+                m[r] = [a - f * b for a, b in zip(m[r], m[i])]
+    return tuple(m[i][3] / m[i][i] for i in range(3))
+
+
+def _along(pts: list[tuple[float, float]], x: float) -> float:
+    """pts (x, value) sorted by x: the value at x, linear between them, held past the ends."""
+    if x <= pts[0][0]:
+        return pts[0][1]
+    for (x0, v0), (x1, v1) in zip(pts, pts[1:]):
+        if x <= x1:
+            return v0 + (v1 - v0) * (x - x0) / max(1e-12, x1 - x0)
+    return pts[-1][1]
+
+
+def band_level_moves(pts: dict[int, tuple[float, float, float]], lower: set[int], upper: set[int], xin: float,
+                     xout: float) -> dict[int, tuple[float, float]]:
+    """art #199 r12 AC (the director on ab11i: the band's lower stitch kinked into a V at the centre back, a crease down
+    the band): the band's centre back re-laid on a smooth curve. pts: the band's back vertices (index: x, y, z) within
+    xout of x = 0; lower, upper: those on its lower and its top edge. Per edge, y and z are fitted as parabolas in x on
+    its vertices with xin + 0.015 <= |x| < xout (both flanks, so the curve passes the centre smoothly) and its vertices
+    move onto them, fully within xin, fading out (smoothstep) by xin + 0.015; an inner vertex takes the two edges'
+    moves at its x, mixed by its height between them. Returns per moved vertex (dy, dz) in the pts' units."""
+    fade = 0.015
+
+    def weight(x: float) -> float:
+        return 1.0 - smoothstep(min(1.0, max(0.0, (abs(x) - xin) / fade)))
+
+    edges = {}
+    for name, ids in (("lower", lower), ("upper", upper)):
+        ids = [i for i in ids if i in pts]
+        out = [i for i in ids if xin + fade <= abs(pts[i][0]) < xout]
+        if len(out) < 3 or not any(pts[i][0] > 0 for i in out) or not any(pts[i][0] < 0 for i in out):
+            return {}
+        fy = _quad_fit([pts[i][0] for i in out], [pts[i][1] for i in out])
+        fz = _quad_fit([pts[i][0] for i in out], [pts[i][2] for i in out])
+        mv = {}
+        for i in ids:
+            x, y, z = pts[i]
+            w = weight(x)
+            mv[i] = (w * (fy[0] + fy[1] * x + fy[2] * x * x - y), w * (fz[0] + fz[1] * x + fz[2] * x * x - z))
+        srt = sorted(ids, key=lambda i: pts[i][0])
+        edges[name] = ([(pts[i][0], pts[i][2]) for i in srt], [(pts[i][0], mv[i][0]) for i in srt],
+                       [(pts[i][0], mv[i][1]) for i in srt], mv)
+    moves = {}
+    for i, (x, _y, z) in pts.items():
+        if weight(x) <= 0.0:
+            continue
+        if i in edges["lower"][3]:
+            moves[i] = edges["lower"][3][i]
+            continue
+        if i in edges["upper"][3]:
+            moves[i] = edges["upper"][3][i]
+            continue
+        zl, zu = _along(edges["lower"][0], x), _along(edges["upper"][0], x)
+        t = min(1.0, max(0.0, (z - zl) / (zu - zl))) if zu - zl > 1e-9 else 0.0
+        dy = (1 - t) * _along(edges["lower"][1], x) + t * _along(edges["upper"][1], x)
+        dz = (1 - t) * _along(edges["lower"][2], x) + t * _along(edges["upper"][2], x)
+        moves[i] = (dy, dz)
+    return moves
