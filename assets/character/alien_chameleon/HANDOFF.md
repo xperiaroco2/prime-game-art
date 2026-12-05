@@ -6,6 +6,25 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 8: the four-digit hand (art #431)
+
+The engineer on 2026-12-04: the hand looked odd; he wants it very high quality, ideally with four digits. Made by
+`tools/run.py alien-hand4` on version 7's GLB (`docs/animations.md`, "The four-digit hand on the packages"): both hands
+rebuilt past a cut 70 mm up the forearm as the approved first-person hand's design, a thumb and three fingers, at the
+body's scale (1.269: 264 mm from the wrist to the middle finger's tip), grafted onto the body with a clean seam; the
+Index, Middle, Ring and Thumb joints moved onto the new fingers, the three fingers' rest frames turned along their
+bones with every key carried over (each bone moves in the world as it did); the Little chain stays in the skeleton,
+unweighted (the contract's `fingers_unweighted`). Every clip's fingers take a four-digit grip
+(`tools/blender/anim_sets/alien_hand4_hands.toml`): the runs, sprint and strafes a fist with the thumb curled in front
+of the index, the crouches a half fist, Idle, Walk and Talk a relaxed hand, the jumps relaxed opening flat. Part-check
+(every fingertip against its neighbours and against the rest of its hand): 0 mm in every clip (version 7: up to 13.6 mm in the runs and 13.2 in the crouches).
+
+**What the game takes:** `export/alien_chameleon.glb` (the body mesh's hands, the finger joints' rest, the finger keys),
+`export/alien_chameleon.ragdoll.json` (the hands' and forearms' bodies re-measured) and the `Hand` socket, moved with the
+middle finger's curl centre to `Vector3(-0.0177, 0.1659, -0.0173)` (the table below). The head, materials, images, every other bone's keys, the
+clip names, lengths, loops and speeds are unchanged. The crouch clips' finger bones change too; the rest of the
+crouch is byte for byte.
+
 ## Version 7: the backpedal's feet (art #422)
 
 The M8 visual review saw `Jog_Bwd` shuffle: the swinging sole stayed 0.6-3.7 cm over the floor, so the left foot read
@@ -219,7 +238,7 @@ stands in the curled fingers, not in a closed fist):
 
 | Socket | Bone | Point | Fitted carrying | How |
 |---|---|---|---|---|
-| `Hand` | `RightHand` | `Vector3(-0.0259, 0.1645, 0.0124)` | false | the middle finger's curl centre at the Idle's first frame (the alien has no grip pose) |
+| `Hand` | `RightHand` | `Vector3(-0.0177, 0.1659, -0.0173)` | false | the middle finger's curl centre at the Idle's first frame (the alien has no grip pose) |
 | `Belt` | `Hips` | `Vector3(0.1810, 0.0455, -0.0533)` | false | +5.3 cm off the trunk's left side, -5.8 cm against its middle in depth |
 | `Carry` | `UpperChest` | `Vector3(0.0147, -0.3519, 0.4038)` | true | +40.8 cm in front of the trunk's front |
 

@@ -2088,10 +2088,15 @@ palm (art#416, #430). Their build inputs are lost, so the hand is rebuilt on eac
    grip (`tools/blender/anim_sets/alien_hand4_hands.toml`) through alien-grips' edit (`_alien_grips.run`, per clip from
    `alien_hand4_grips.toml`): the runs the first-person hand's approved fist, the crouches a half-closed hand, Idle,
    Walk and Talk H1's relaxed hand, the jumps relaxed into `flat`; Talk keeps the hands apart and the jumps keep the
-   fingers out of the thighs.
+   fingers out of the thighs. The thumb keeps the package's frames, and they curl it into the index's side: at the
+   fists' first turn (-45 degrees about its length) any curl sank 9-23 mm into the index, and a straight thumb along
+   it read as a thumbs-up. Turned -105 to -150 degrees its curl goes in front of the index, so the fist and the half
+   fist take the thumb [0, 40, 55] turned [-120, 0] (0 mm on both tests). The grips were tuned on variant grids: one
+   GLB whose clips are copies of a host clip, each with one grip, measured by one `part-check --frames 3`.
 
 `--shots` shoots the result in headless Blender (Workbench clay): per pose the hand from six sides (back, palm,
-thumb, outer, tips, wrist; the wrist view's open ring is the camera's near plane cutting the arm, not a hole), the
+thumb, outer, tips, wrist; the tips and wrist views' open ring is the camera's near plane cutting the arm, not a
+hole), the
 palm close up at 0.45 m and the body at game distance (4.5 m).
 
 ## The first-person hands (art #136)
