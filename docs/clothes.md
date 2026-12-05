@@ -1668,8 +1668,8 @@ cd tools/blender && $PYTHON_BIN garment_drawing.py --spec ../../specs/dungarees_
   at 13.5. Four taste points are marked `TASTE POINT` in the file. Besides `[dims]` (the dungarees, which Gate 2
   measures) a spec may hold `[dims_<part>]` tables for the outfit's other garments (`[dims_top]`, `[dims_shoes]`):
   the same format and checks (`garment_spec.all_dims`), not measured by `measure_build`. Its dims that
-  `measure_build` does not measure yet (the cross-back's patch and sides, `band_d`, `seat_w`, `seat_d`) count as
-  unmeasured, so Gate 2 cannot pass before it learns them.
+  `measure_build` does not measure count as unmeasured, so Gate 2 cannot pass before it learns them (since r12 AB
+  it measures every M8 dim).
 - **Placing the spec on the concept** (`garment_spec.concept_pairs`, `garment_drawing.concept_map`): heights go
   piecewise through the concept's landmark rows, except those in `[concept] unmapped`. The armpit is unmapped: her
   T-pose armpit (118.05) against the concept's A-pose one (367 px) made the band 113-125 cm 1 px/cm under it and
@@ -1704,9 +1704,11 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   sits where the rest has it: the concept is placed on her rest's landmarks, and the M8's stand is 3.7 cm further
   back and 2.9 cm lower at the hips (unaligned, the side view read 0.12). The M8's `bib_lean_deg` and side
   silhouette are measured so: at rest her T-pose chest recedes 1.7 cm toward the collarbone and the concept
-  stands, so neither could pass on her rest (-7.2 deg, IoU 0.43). A stand row's `how` names the pose and keeps the rest value as `rest_cm`; a stand view's sheet and overlay
-  are drawn from the stand dump. `check_gate2` refuses a stand that names no spec size or view, or has no
-  `reference_clip`; `gate2` refuses a stand dump of another clip or a rest dump.
+  stands, so neither could pass on her rest (-7.2 deg, IoU 0.43). A stand row's `how` names the pose and keeps
+  the rest value as `rest_cm`; a stand view's sheet and overlay are drawn from the stand dump. `check_gate2`
+  refuses a stand with a key other than `dims`, `views` and `align`, a dim the spec does not size, a view Gate 2
+  does not draw, or a spec with no `reference_clip` (an empty stand is no stand); `gate2` refuses a stand dump of
+  another clip or a rest dump before its Blender motion run.
 
 - **Spec numbers** (`garment_drawing.measure_build`): every spec size on the build against its `tol_cm`. The
   hardware and the pocket are measured on the mesh (`garment_drawing.mesh_hardware`): a button is a connected piece of
@@ -1726,8 +1728,9 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   the centre; the back panel, the largest piece wholly behind from under the band + 5 cm to under her collarbone, its
   side tops the outline's points furthest up-and-out (the most |x| + z a side) and its width the section 0.5 cm under
   them; the diamond patch the V seam piece behind (`--back-patch`) whose lowest point is at the centre, its bottom the
-  strip's middle there and its width the piece's x span; the seat's width and depth the garment section 6.5 cm over
-  her crotch, its outer span and its back - front); the
+  strip's middle there and its width the piece's x span; the seat's width the garment section 6.5 cm over her
+  crotch, its outer span, and its depth the back - front of the trousers' own piece there, the largest across her
+  centre, so the lifted seat pockets stay out); the
   turn-up's width its section's outer width at its mid-height; the bare ankle the hem less the `shoes` mesh's highest
   point on her left (d79: 12.5, the collar's top, not dress.json's 11.1 rim). A garment with no front or no band
   points gives every size absent, never an error.
