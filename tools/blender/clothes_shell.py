@@ -1221,6 +1221,31 @@ def band_v(side: float, width: float, v_lo: float, v_hi: float) -> float:
     return v_lo + (v_hi - v_lo) * t
 
 
+
+def band_face(ids: list[int], ds: list[float], widths: dict[int, float], inner: float = 0.8
+              ) -> tuple[int, list[float]] | None:
+    """art #199 r12 AB: which band patch a top face takes, from its vertices' band ids (0: none) and distances from
+    the rim (m), the bands' widths by id: (band, distances) or None (it keeps the stripes). A face inside one band
+    takes it (r12 X). A face of one band and none, with a vertex deeper in the band than `inner` of its width,
+    straddles the band's edge, which the cut left unsplit (a pentagon with three vertices on the line;
+    `connect_verts` joins only two): its outer vertices take the edge's distance, so the patch reaches a few mm past
+    the edge instead of a stripe's white showing inside the band. A face outside the band touches its edge only with
+    vertices on the line (at the width) and keeps the stripes."""
+    named = {i for i in ids if i}
+    if len(named) != 1:
+        return None
+    k = next(iter(named))
+    inside = [d for i, d in zip(ids, ds) if i]
+    if any(d < 0 for d in inside):
+        return None
+    if len(inside) == len(ids):
+        return k, list(ds)
+    w = widths[k]
+    if min(inside) >= inner * w:
+        return None
+    return k, [d if i else w for i, d in zip(ids, ds)]
+
+
 def navy_start(d: float, period: float, duty: float) -> float:
     """art #199 r12 X: the first navy row's start at or after d (m from the stripes' edge; stripe_cover's phase: each
     period white for period * (1 - duty), then navy)."""

@@ -1390,7 +1390,7 @@ def top_bands(bm, c: dict, dirs: list, hem: float, seam_x: float) -> dict:
 
 def band_uvs(top, c: dict, mat0: dict, seam: tuple[float, float] = (0.0, 0.0)) -> dict:
     """art #199 r12 X: after the stripes' v (idle_stripes), every face whose vertices all lie in a band (top_bands'
-    layers) takes its band's patch: v by its distance from the rim (clothes_shell.band_v), u kept; the patches painted
+    layers; r12 AB: or straddles its edge, clothes_shell.band_face) takes its band's patch: v by its distance from the rim (clothes_shell.band_v), u kept; the patches painted
     into the top's stripe image: the collar the shirt's white, the cuffs its navy, each with a knit rib across u
     (clothes_shell.rib_shade). The layers go afterwards (no stray attributes in the GLB)."""
     import clothes_shell as H
@@ -1405,14 +1405,18 @@ def band_uvs(top, c: dict, mat0: dict, seam: tuple[float, float] = (0.0, 0.0)) -
     uv = me.uv_layers.active.data
     n = {1: 0, 2: 0}
     vmax_other = 0.0
+    n_edge, in_band = 0, set()
     for p in me.polygons:
-        ids = {bid[i] for i in p.vertices}
-        if len(ids) == 1 and 0 not in ids and all(0 <= bd[i] for i in p.vertices):
-            k = ids.pop()
+        ids = [bid[i] for i in p.vertices]
+        hit = H.band_face(ids, [bd[i] for i in p.vertices], {k: w for k, (w, _v) in patch.items()})
+        if hit is not None:
+            k, ds = hit
             w, (v0, v1) = patch[k]
-            for li, vi in zip(p.loop_indices, p.vertices):
-                uv[li].uv = (uv[li].uv[0], H.band_v(-bd[vi], w, v0, v1))
+            for li, d in zip(p.loop_indices, ds):
+                uv[li].uv = (uv[li].uv[0], H.band_v(-min(d, w), w, v0, v1))
             n[k] += 1
+            n_edge += 0 in ids
+            in_band.add(p.index)
         else:
             vmax_other = max(vmax_other, max(uv[li].uv[1] for li in p.loop_indices))
     phase = {}
@@ -1426,8 +1430,7 @@ def band_uvs(top, c: dict, mat0: dict, seam: tuple[float, float] = (0.0, 0.0)) -
         tor, edge = [], []
         for p in me.polygons:
             m = tw @ p.center
-            ids = {bid[i] for i in p.vertices}
-            if (len(ids) == 1 and 0 not in ids) or H.region(m.x, m.z, *seam) != H.TORSO:
+            if p.index in in_band or H.region(m.x, m.z, *seam) != H.TORSO:
                 continue
             tor.extend(p.loop_indices)
             for li, vi in zip(p.loop_indices, p.vertices):
@@ -1451,7 +1454,7 @@ def band_uvs(top, c: dict, mat0: dict, seam: tuple[float, float] = (0.0, 0.0)) -
                 lk.to_socket.name == "Base Color" for lk in node.outputs["Color"].links):
             img = node.image
     if img is None:
-        return {"collar_faces": n[1], "cuff_faces": n[2], "image": None}
+        return {"collar_faces": n[1], "cuff_faces": n[2], "edge_faces": n_edge, "image": None}
     w_px, h_px = img.size
     px = np.array(img.pixels[:], dtype=np.float32).reshape(h_px, w_px, img.channels)
     white = np.array(mat0["white_srgb"], dtype=np.float32) / 255.0
@@ -1467,8 +1470,8 @@ def band_uvs(top, c: dict, mat0: dict, seam: tuple[float, float] = (0.0, 0.0)) -
     img.pixels[:] = px.ravel()
     img.update()
     img.pack()
-    return {"collar_faces": n[1], "cuff_faces": n[2], "image": img.name, "v_max_outside_bands": round(vmax_other, 3),
-            "collar_phase": phase}
+    return {"collar_faces": n[1], "cuff_faces": n[2], "edge_faces": n_edge, "image": img.name,
+            "v_max_outside_bands": round(vmax_other, 3), "collar_phase": phase}
 
 
 def body_top(args, rep: dict, body, gar, arm):
