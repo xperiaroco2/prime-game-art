@@ -10,7 +10,7 @@
   "5": "art #419, the talking hands (alien-grips on version 4's GLB, tools/blender/anim_sets/alien_grips.toml): Talk_Upper's finger bones hold Hands H1's relaxed grip (art #196, tools/blender/anim_sets/alien_hands.toml; the recovered GLB predates H1 and carried the A3 cap: every joint at 34 degrees, the tips as bent as the roots, the left index straight all clip long); its hips turned back 13.3 degrees and its spine 4.8 so the shoulders face forward (they were 18.1 degrees right of rest; the legs solved again, the feet within 0.02 mm, the knees bending as before within 2 degrees); the upper arms turned outward about the vertical up to 7.5 degrees so the hands' finger chains stay 5 cm apart (0.2 cm at key 36 before); only Talk_Upper changed: every other clip, clip names, lengths and loops unchanged; every file but the GLB unchanged",
   "6": "art #422, the jumps' hands (alien-grips on version 4's GLB, Talk_Upper as in version 5 and the three jump clips listed with thighs_clear): Jump_Start, Jump_Air and Jump_Land take their Hands H1 grips (art #196: the crouch relaxed, flat in the air, closing to relaxed on landing; was the A3 cap), their finger spread capped at 8 degrees and the thumb's swing at 20 (flat's 18 and -30 laid the right ring finger 12.4 mm into the little one; part-check now 0.12 mm); Jump_Start's left upper arm turned up to 3.5 degrees at keys 0-11 so the left index and middle fingers no longer sink 2.85 cm into the left thigh (keys 4-5): no finger within 4.5 mm of its thigh in any jump; every other clip, clip names, lengths and loops unchanged; every file but the GLB unchanged",
   "7": "art #422 item 3, the backpedal's feet (alien-feet on version 6's GLB, tools/blender/anim_sets/alien_feet.toml): in Jog_Bwd, Jog_Bwd_Left and Jog_Bwd_Right each foot's planted keys lifted onto the floor (were up to 1.2 cm under it) and its swing keys lifted by 5 cm * sin(pi * s) (the ankle straight up, two-bone IK, the foot's world rotation kept), so each foot touches down once a cycle (the left three times before) and clears the floor by 2.0-8.2 cm in the swing (was 0.6-3.7); only those clips' thigh, shin and foot rotations changed: no Hips, trunk, arm, toe or other clip; clip names, lengths, loops and speeds unchanged; every file but the GLB unchanged",
-  "8": "art #431, the four-digit hand (alien-hand4 on version 7's GLB): both hands rebuilt with a thumb and three fingers (the first-person hand's design in the centred layout the engineer drew, sketch_1r: the middle finger on the forearm's axis, the others fanned either side, at k 1.269), the finger joints moved and the three fingers' rest frames turned along their bones (keys carried over), every clip's finger keys four-digit grips (runs a fist with the thumb hooked toward the fingers, crouches a half fist, Idle/Walk/Talk relaxed, jumps relaxed into flat); part-check 0 mm in every clip; the Hand socket re-measured (2.3 cm in RightHand's frame), the hands' and forearms' ragdoll bodies re-measured; Talk_Upper's upper arms turned up to 3.0 degrees further out so the larger hands stay 5 cm apart; no other bone's key, clip name, length, loop or speed changed"
+  "8": "art #431, the four-digit hand (alien-hand4 on version 7's GLB): both hands rebuilt with a thumb and three fingers (the first-person hand's design in the centred layout the engineer drew, thumb_br: the middle finger on the forearm's axis, the others fanned either side, the thumb straight, at k 1.269), the finger joints moved and the three fingers' rest frames turned along their bones (keys carried over), every clip's finger keys four-digit grips (runs a fist with the thumb curled onto the index's side, crouches a half fist, Idle/Walk/Talk relaxed, jumps relaxed into flat); part-check 0 mm in every clip; the Hand socket re-measured (2.3 cm in RightHand's frame), the hands' and forearms' ragdoll bodies re-measured; Talk_Upper's upper arms turned up to 3.0 degrees further out so the larger hands stay 5 cm apart; no other bone's key, clip name, length, loop or speed changed"
  },
  "clip_notes": {
   "Idle": "v2: made symmetric (each frame averaged with its mirror), feet under the hips 26 cm apart and turned 7 degrees out, no foot slide, a 2.5 cm weight sway; trunk 5.7 -> 4.6 deg, face -12.7 -> -11.2 deg",
@@ -35,8 +35,8 @@
  "files": [
   {
    "name": "alien_chameleon.glb",
-   "bytes": 9930248,
-   "sha256": "318bee148b8a35fd0d0f1feecad66034a335801f581ade66c36dd60c840d3314"
+   "bytes": 9922568,
+   "sha256": "a793eb4f9baf8baee9fc7546831f39c74536b701c8ef1322350f44c67f013239"
   },
   {
    "name": "look/alien_chameleon_look.json",
@@ -75,8 +75,8 @@
   },
   {
    "name": "alien_chameleon.ragdoll.json",
-   "bytes": 10544,
-   "sha256": "7d7524b36f718a20815bddb1f52faedafee66cabc02d34a259df372f78579074"
+   "bytes": 10541,
+   "sha256": "714cea3ece2b15495ce278187df14d9fe2b2b5626aa617a5d990b72677f7e737"
   }
  ],
  "game": {
