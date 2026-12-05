@@ -198,10 +198,13 @@ def smooth_panels(gar, comps, under, clear, rounds, xr, ztop) -> dict:
     return rep
 
 
-def tuck_legs(gar, legs, bands, depth, below, reach=0.008) -> dict:
+def tuck_legs(gar, legs, bands, depth, below, reach=0.008, local=False) -> dict:
     """The legs' vertices from `below` m under the band's lowest point up and within `reach` m of the band, pushed to
     `depth` m inside the band (along its nearest face's normal turned away from the trunk's axis; under the band's
-    edge the push fades in over `below`)."""
+    edge the push fades in over `below`). `local` (art #199 r12 AB, the retuck's 15 mm reach): the fade counts from
+    the nearest band point's height, not the band's lowest point anywhere: the band's sides dip to 1.006 m, its centre
+    back ends at 1.019 m, and the legs 1-2 cm under it there were pressed 8 mm in (the critic's shards under the
+    band)."""
     me = gar.data
     mw, mi = gar.matrix_world, gar.matrix_world.inverted()
     bm = bmesh.new()
@@ -228,7 +231,12 @@ def tuck_legs(gar, legs, bands, depth, below, reach=0.008) -> dict:
             nor = -nor
         s = (p - loc).dot(nor)
         if s > -depth:
-            ramp = min(1.0, (p.z - (zb - below)) / below)
+            if local:
+                ramp = max(0.0, min(1.0, 1.0 - (loc.z - p.z) / below))
+            else:
+                ramp = min(1.0, (p.z - (zb - below)) / below)
+            if ramp <= 0.0:
+                continue
             q = p + nor * (-depth - s) * ramp
             most = max(most, (q - p).length)
             v.co = mi @ q
@@ -1421,11 +1429,19 @@ def top_bands(bm, c: dict, dirs: list, hem: float, seam_x: float) -> dict:
 def smooth_band(bm, lid, band: int, rounds: int, k: float = 0.5) -> int:
     """art #199 r12 AB (`collar_smooth` rounds): the critic's grey fold on the collar's rib was a facet and a
     diagonal step across the raised band (the iso-line cut's snapped vertices and the raise's ramp on the coarse
-    rows): the band's vertices and their one ring (the ramp), not the rim, which the lip extrudes from, moved k of the way to their
+    rows): the band's vertices and their one ring (the ramp); the rim, which the lip extrudes from, along
+    itself (Taubin); moved k of the way to their
     neighbours' mean, `rounds` times; about 1 mm of shrink over the neck's curve, inside the top's 6 mm clearance."""
     core = {v for v in bm.verts if v[lid] == band}
     ring = core | {e.other_vert(v) for v in core for e in v.link_edges}  # and the raise's ramp just under it
     vs = [v for v in ring if not any(e.is_boundary for e in v.link_edges)]
+    # the rim itself (the critic's crumpled top edge on ab10d: kinks of the rim's polyline): relaxed along the rim
+    # by Taubin's two steps, so the neck's opening keeps its size
+    rim = {}
+    for v in core:
+        b = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+        if len(b) == 2:
+            rim[v] = b
     for _r in range(rounds):
         new = {}
         for v in vs:
@@ -1435,14 +1451,18 @@ def smooth_band(bm, lid, band: int, rounds: int, k: float = 0.5) -> int:
                 new[v] = v.co.lerp(m, k)
         for v, co in new.items():
             v.co = co
-    return len(vs)
+        for kk in (k, -1.06 * k):  # Taubin along the rim: the kinks go, the opening keeps its size
+            new = {v: v.co + ((a.co + b.co) / 2 - v.co) * kk for v, (a, b) in rim.items()}
+            for v, co in new.items():
+                v.co = co
+    return len(vs) + len(rim)
 
 
 def band_uvs(top, c: dict, mat0: dict, seam: tuple[float, float] = (0.0, 0.0)) -> dict:
     """art #199 r12 X: after the stripes' v (idle_stripes), every face whose vertices all lie in a band (top_bands'
-    layers; r12 AB: or straddles its edge, clothes_shell.band_face) takes its band's patch: v by its distance from the rim (clothes_shell.band_v), u kept; the patches painted
-    into the top's stripe image: the collar the shirt's white, the cuffs its navy, each with a knit rib across u
-    (clothes_shell.rib_shade). The layers go afterwards (no stray attributes in the GLB)."""
+    layers; r12 AB: or straddles its edge, clothes_shell.band_face) takes its band's patch: v by its distance from
+    the rim (clothes_shell.band_v), u kept; the patches painted into the top's stripe image: the collar the shirt's
+    white, the cuffs its navy, each with a knit rib across u (clothes_shell.rib_shade). The layers go afterwards (no stray attributes in the GLB)."""
     import clothes_shell as H
     import clothes_top as TOP
     me = top.data
@@ -2280,12 +2300,67 @@ def zip_back(gar, ti: int, xmax: float, zr: tuple[float, float], fill: bool = Fa
             "top_z": [round(a[-1][2], 4), round(b[-1][2], 4)], "welded": welded, "filled": filled}
 
 
+def close_band_slit(gar, ti: int, only, xmax: float = 0.012, dist: float = 0.005) -> dict:
+    """art #199 r12 AB (with --band-smooth): the band's halves, welded on x = 0, still kept a sliver slit at the centre
+    back from the band's lower edge 1.5 cm up (ab11b: boundary edges 1-3 mm apart, unwelded), its dark inside the
+    critic's seam through the band and its notch at the lower edge. The band's (`only`) boundary edges on the back
+    within xmax of x = 0 that rise more than they run across are the slit's sides; their vertices are welded within
+    dist, and the small holes left there (up to 4 sides) are filled. Returns the slit's vertex count, the welded
+    and filled counts and the rising boundary edges left."""
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    mw = gar.matrix_world
+    band = {v for v in bm.verts if v.index in only}
+
+    def rising(e) -> bool:
+        a, b = e.verts
+        if not (a in band and b in band and e.is_boundary):
+            return False
+        pa, pb = mw @ a.co, mw @ b.co
+        if not (pa.y > 0 and pb.y > 0 and abs(pa.x) < xmax and abs(pb.x) < xmax):
+            return False
+        d = pb - pa
+        return abs(d.z) > abs(d.x)
+
+    slit = {v for e in bm.edges if rising(e) for v in e.verts}
+    before = len(bm.verts)
+    if slit:
+        bmesh.ops.remove_doubles(bm, verts=list(slit), dist=dist)
+    welded = before - len(bm.verts)
+    band = {v for v in band if v.is_valid}
+    # ab11c: a sliver triangle stayed open (its third vertex 0.4 mm off the line of the other two, 14 mm apart): the
+    # band's small holes there (up to 4 sides) are filled, their loops taking the UVs of the vertex's other loops
+    near = [e for e in bm.edges if e.is_boundary and all(v in band for v in e.verts)
+            and all((mw @ v.co).y > 0 and abs((mw @ v.co).x) < xmax for v in e.verts)]
+    new = bmesh.ops.holes_fill(bm, edges=near, sides=4)["faces"] if near else []
+    layers = list(bm.loops.layers.uv.values())
+    for f in new:
+        f.material_index = ti
+        f.smooth = True
+        for lp in f.loops:
+            other = next((o for o in lp.vert.link_loops if o.face is not f and o.face not in new), None)
+            if other is not None:
+                for lay in layers:
+                    lp[lay].uv = other[lay].uv
+    left = sum(1 for e in bm.edges if rising(e))
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return {"slit_verts": len(slit), "welded": welded, "filled": len(new), "rising_edges_left": left}
+
+
 def smooth_box(gar, ti: int, xmax: float, zr: tuple[float, float], rounds: int, k: float = 0.5,
-               only=None) -> dict:
+               only=None, edges: bool = False, keep_z: bool = False, xmin: float = 0.0, fade: bool = False,
+               back: bool = True) -> dict:
     """art #199 r12 AB (with --retuck): the zipped back slit's fold (its sides were not mirrored, the fill strip's
     triangles stood out as a dark V under the band's centre): the trousers' inner (non-boundary) vertices on the back
     (y > 0) within xmax of x = 0 and in zr moved k of the way to their neighbours' mean, `rounds` times; `only`: the
-    vertex indices allowed (the legs island's; the band's lower part lies in the same box)."""
+    vertex indices allowed (the legs island's; the band's lower part lies in the same box). `edges` (the band's centre
+    back pleat, --band-smooth): the boundary's vertices too, each moved toward its two boundary neighbours only, so
+    the band's top and lower edges straighten along themselves and do not shrink in. `keep_z`: x and y only (the
+    rows keep their heights and the stitch lines with them); `xmin`: |x| at least this (the flanks); `fade`: k falls
+    to 0 at the box's x ends, so the relaxed part meets the rest without a step; `back`: y > 0 only."""
     me = gar.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -2293,15 +2368,35 @@ def smooth_box(gar, ti: int, xmax: float, zr: tuple[float, float], rounds: int, 
 
     def inside(v) -> bool:
         p = mw @ v.co
-        return p.y > 0 and abs(p.x) < xmax and zr[0] < p.z < zr[1]
+        return (p.y > 0 or not back) and xmin <= abs(p.x) < xmax and zr[0] < p.z < zr[1]
+
+    def weight(v) -> float:
+        if not fade:
+            return k
+        ax = abs((mw @ v.co).x)
+        if xmin > 0:
+            mid, half = (xmin + xmax) / 2, (xmax - xmin) / 2
+            return k * max(0.0, 1.0 - abs(ax - mid) / half)
+        return k * max(0.0, 1.0 - ax / xmax)
+
+    def nbrs(v):
+        b = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+        if not b:
+            return [e.other_vert(v) for e in v.link_edges]
+        return b if edges and len(b) == 2 else []
 
     vs = [v for v in bm.verts if (only is None or v.index in only) and inside(v) and v.link_faces
-          and all(f.material_index == ti for f in v.link_faces) and not any(e.is_boundary for e in v.link_edges)]
+          and all(f.material_index == ti for f in v.link_faces) and nbrs(v)]
     most = 0.0
     start = {v: v.co.copy() for v in vs}
     for _r in range(rounds):
-        new = {v: v.co.lerp(sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges), k)
-               for v in vs if v.link_edges}
+        new = {}
+        for v in vs:
+            nb = nbrs(v)
+            m = sum((u.co for u in nb), Vector()) / len(nb)
+            if keep_z:
+                m = Vector((m.x, m.y, v.co.z))
+            new[v] = v.co.lerp(m, weight(v))
         for v, co in new.items():
             v.co = co
     for v in vs:
@@ -2660,6 +2755,12 @@ def main() -> int:
     ap.add_argument("--retuck", type=float, default=0.0,
                     help="art #199 r12 AB: reach (m): after --zip-back the legs' top tucked under the band again "
                          "(tuck_legs with --tuck's depth and fade); 0: off")
+    ap.add_argument("--edge-relax", default="",
+                    help="art #199 r12 AB: xmin,xmax,rounds: after --back-fill, the back panel's flanks (xmin <= |x| < "
+                         "xmax) relaxed with their edges, heights kept (smooth_box); '': off")
+    ap.add_argument("--band-smooth", default="",
+                    help="art #199 r12 AB: xmax,rounds: with --retuck, the band's back centre within xmax of x = 0 "
+                         "relaxed (smooth_box with its edges); '': off")
     ap.add_argument("--zip-back", default="",
                     help="art #199 r12 O: xmax,zlo,zhi[,fill] (m): the centre back's V slit under the band (its sides not "
                          "mirrored) zipped shut onto its middle line and welded (zip_back); fill 1 (r12 AA): the two "
@@ -2852,6 +2953,20 @@ def main() -> int:
     if args.back_fill:
         rep["back_fill"] = back_fill(gar, args.back_fill)
         say("back fill", rep["back_fill"])
+        if args.edge_relax:
+            # art #199 r12 AB (the critic on ab10d: the back panel's edge stair-stepped beside the side panel): the
+            # fill fades by the angle round her axis, fastest on the flanks, so neighbouring vertices of the panel's
+            # side edge moved back by different amounts; its flanks relaxed along themselves, heights kept
+            xmin, xmax, rounds = floats(args.edge_relax)
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            isl_f = islands(bm, ti)
+            back_v = {v.index for c, kd in zip(isl_f, classify(isl_f, gar.matrix_world)) if kd == "bib_back"
+                      for f in c for v in f.verts}
+            bm.free()
+            rep["edge_relax"] = smooth_box(gar, ti, xmax, (0.98, 1.30), int(rounds), only=back_v, edges=True,
+                                           keep_z=True, xmin=xmin, fade=True, back=False)
+            say("edge relax", rep["edge_relax"])
     before = {}
     if args.pose_rest:
         before = {o.name: weights_of(o) for o in (gar, bpy.data.objects.get("top")) if o is not None}
@@ -3218,10 +3333,28 @@ def main() -> int:
             xm, zlo, zhi, *_fl = floats(args.zip_back)
             bm = bmesh.new()
             bm.from_mesh(me)
-            legs_v = {v.index for f in islands(bm, ti)[0] for v in f.verts}
+            isl_f = islands(bm, ti)
+            legs_v = {v.index for f in isl_f[0] for v in f.verts}
+            band_v = {v.index for c, kd in zip(isl_f, classify(isl_f, gar.matrix_world)) if kd == "band"
+                      for f in c for v in f.verts}
             bm.free()
-            rep["slit_smooth"] = smooth_box(gar, ti, 2 * xm, (zlo - 0.01, zhi), 4, only=legs_v)
+            rep["slit_smooth"] = smooth_box(gar, ti, 2 * xm, (zlo - 0.01, zhi), 10, only=legs_v)
             say("slit smooth", rep["slit_smooth"])
+            if args.band_smooth:
+                # art #199 r12 AB: --band-bridge and --close-centre weld the band's halves on x = 0, but their last
+                # columns end within 1 mm of it, walls facing +-x either side: a pleat down the band's centre back
+                bx, brounds = floats(args.band_smooth)
+                rep["band_slit"] = close_band_slit(gar, ti, band_v)
+                say("band slit", rep["band_slit"])
+                bm = bmesh.new()
+                bm.from_mesh(me)
+                isl_f = islands(bm, ti)
+                band_v = {v.index for c, kd in zip(isl_f, classify(isl_f, gar.matrix_world)) if kd == "band"
+                          for f in c for v in f.verts}
+                bm.free()
+                rep["band_smooth"] = smooth_box(gar, ti, bx, (zlo - 0.02, zhi + 0.08), int(brounds),
+                                                only=band_v, edges=True, keep_z=True, fade=True)
+                say("band smooth", rep["band_smooth"])
         bm = bmesh.new()
         bm.from_mesh(me)
         bm.faces.ensure_lookup_table()
@@ -3229,7 +3362,7 @@ def main() -> int:
         kinds = classify([[bm.faces[i] for i in c] for c in isl], gar.matrix_world)
         bm.free()
         bands = [fi for c, k in zip(isl, kinds) if k == "band" for fi in c]
-        rep["retuck"] = tuck_legs(gar, isl[0], bands, dep, bel, reach=args.retuck)
+        rep["retuck"] = tuck_legs(gar, isl[0], bands, dep, bel, reach=args.retuck, local=True)
         say("retuck", rep["retuck"])
     if args.top_under:
         zmax, gap, skin, reach, *more = floats(args.top_under)
