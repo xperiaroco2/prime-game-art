@@ -3326,9 +3326,9 @@ def main() -> int:
                     help="art #199 r12 AB: reach (m): after --zip-back the legs' top tucked under the band again "
                          "(tuck_legs with --tuck's depth and fade); 0: off")
     ap.add_argument("--undertuck", type=float, default=0.0,
-                    help="art #199 r12 AF: reach (m): after --retuck (and --centre-relax), the legs' vertices at or over "
-                         "their nearest band point's height pushed under the band from up to this distance "
-                         "(tuck_legs above_only); 0: off")
+                    help="art #199 r12 AF: reach (m): after --retuck (and --centre-relax), the legs' vertices at "
+                         "or over their nearest band point's height pushed under the band from up to this distance "
+                         "(tuck_legs above_only); needs --retuck and --tuck (skipped without them); 0: off")
     ap.add_argument("--edge-relax", default="",
                     help="art #199 r12 AB: xmin,xmax,rounds: after --back-fill, the back panel's flanks (xmin <= |x| < "
                          "xmax, 0.98-1.30 m) relaxed with their edges, heights kept (smooth_box); needs --back-fill; '': off")
@@ -4030,6 +4030,9 @@ def main() -> int:
             rep["undertuck"] = tuck_legs(gar, isl[0], bands, dep, bel, reach=args.undertuck, local=True,
                                          above_only=True)
             say("undertuck", rep["undertuck"])
+    elif args.undertuck:
+        say("undertuck skipped: it runs after --retuck and needs --retuck and --tuck")
+        rep["undertuck"] = {"skipped": "needs --retuck and --tuck"}
     if args.top_under:
         zmax, gap, skin, reach, *more = floats(args.top_under)
         rep["top_under"] = top_under(bpy.data.objects.get("top"), gar, body, arm, ti, zmax, gap, skin, reach,
