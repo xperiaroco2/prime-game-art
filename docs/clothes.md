@@ -1783,16 +1783,16 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   does not draw, or a spec with no `reference_clip` (an empty stand is no stand); `gate2` refuses a stand dump of
   another clip or a rest dump before its Blender motion run.
 - **Views in the concept's stride** (art #199 r12 AB, the director's decision of 2026-12-05: "Measure D2 against a
-  pose that matches the concept"; the threshold unchanged, no named deviation): the views the spec's `[gate2] stride
-  = { views = [...], aim = { Bone = deg, ... }, align = "Hips" }` names are drawn from a third dump, a
-  measurement-only pose never shipped: `reference_clip`'s first frame with each named bone turned in the side plane
-  to `deg` from straight down (+ to her front; `garment_spec_probe.py --clip <clip> --aim Bone=deg,...`, the dump's
-  `"pose"` ends in `aim <the same text>`; `gate2` makes it as `OUT/probe_stride.json`, or takes `--probe-stride`, and
-  refuses one whose clip or aim text differs from the spec's). It is aligned on the rest's `Hips` like the stand.
-  The M8's side view: the near leg steps back, the far one forward and the near arm swings forward, fitted to the
-  concept side mask's leg centre lines within 1-3 px. `check_gate2` refuses a stride with a key other than `views`,
-  `aim` and `align`, a view the stand also names, an empty aim, an angle outside -90..90, or no `reference_clip`; a
-  stand dump with an aim is no stand dump.
+  pose that matches the concept"; the threshold unchanged; what stays off is under named deviations, below): the views
+  the spec's `[gate2] stride = { views = [...], aim = { Bone = deg, ... }, align = "Hips" }` names are drawn from a
+  third dump, a measurement-only pose never shipped: `reference_clip`'s first frame with each named bone turned in the
+  side plane to `deg` from straight down (+ to her front; `garment_spec_probe.py --clip <clip> --aim Bone=deg,...`,
+  the dump's `"pose"` ends in `aim <the same text>`; `gate2` makes it as `OUT/probe_stride.json`, or takes
+  `--probe-stride`, and refuses one whose clip or aim text differs from the spec's). It is aligned on the rest's
+  `Hips` like the stand. The M8's side view: the near leg steps back, the far one forward and the near arm swings
+  forward, fitted to the concept side mask's leg centre lines within 1-3 px. `check_gate2` refuses a stride with a key
+  other than `views`, `aim` and `align`, a view the stand also names, an empty aim, an angle outside -90..90, or no
+  `reference_clip`; a stand dump with an aim is no stand dump.
 
 - **Spec numbers** (`garment_drawing.measure_build`): every spec size on the build against its `tol_cm`. The
   hardware and the pocket are measured on the mesh (`garment_drawing.mesh_hardware`): a button is a connected piece of
@@ -1852,4 +1852,19 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
 - **The page** (`index.html` in OUT, with `gate2.json`, `numbers.png`): per view concept | the spec drawn over the
   concept | the build with the spec's lines at 5 px/cm (`garment_drawing.view_sheet` on the build's probe), the
   overlays, the tables, and the front close-up Walk and Jog videos (`frames --video-camera`, copied in as
-  `closeup_<clip>.mp4`). The verdict is PASS only with every number measured and within tolerance and both videos.
+  `closeup_<clip>.mp4`). The verdict is PASS only with every number measured and within tolerance (or under a
+  named deviation, below) and both videos.
+- **Named deviations** (art #199 r12 AB, the engineer's decision of 2026-12-05, relayed by the director: "Так,
+  приймаємо"; `docs/decisions/2026-12-05-gate2-body-deviations.md`): `[[gate2.deviations]]` entries in the spec, each
+  an approved exception to one check for one body. `check` is `overlap:<view>` with `min_iou` (the worst IoU it
+  covers) or `station:<view>:<station name>` with `max_mm`; `body_mesh`, `body_above` (a landmark) and `body_print`
+  (garment_gate2.body_print: 16 hex of SHA-256 over that mesh's vertices at or over the landmark, to 0.1 mm, in that
+  view's own dump before alignment: the stride or the stand) bind it to the body and its clip's pose; `approved`
+  quotes the decision and `reason` gives the numbers. A deviation covers its check only when the check fails its own
+  threshold, the print matches and the value is no worse than its bound; the page, `numbers.png` and `gate2.json`
+  mark the check `deviation <id>`, and the summary counts them apart. The thresholds stay in the spec, so another
+  body, another Idle (the print changes) or another garment's spec is gated in full. The print skips the feet: the
+  dressing moves them under the shoes in each build; over the crotch it was the same for ab10d, ab11e and ab11i.
+  The M8 dungarees carry two: `D2-m8-idle-side` (the side IoU in the stride, floor 0.54; 0.547 when he decided) and
+  `D2-m8-idle-bib-front` (the bib front at the bust, ceiling 18 mm; 17.2 when he decided), both the body's and its
+  Idle's (the section above, "D2 in the concept's stride").
