@@ -387,8 +387,15 @@ def mesh_pieces(mesh: dict) -> list[dict]:
         lo = tuple(min(p[k] for p in pts) for k in range(3))
         hi = tuple(max(p[k] for p in pts) for k in range(3))
         out.append({"verts": len(ids), "pts": pts, "materials": sorted(mats.get(root, ())), "lo": lo, "hi": hi,
-                    "centre": tuple((a + b) / 2 for a, b in zip(lo, hi))})
+                    "centre": tuple((a + b) / 2 for a, b in zip(lo, hi)), "ids": ids})
     return sorted(out, key=lambda p: -p["verts"])
+
+
+def piece_sections(mesh: dict, piece: dict) -> Sections:
+    """Sections of one of mesh_pieces(mesh)'s pieces alone (its triangles)."""
+    ids = set(piece["ids"])
+    return Sections({"meshes": [{"name": "piece", "vertices": mesh["vertices"],
+                                 "tris": [t for t in mesh["tris"] if t[0] in ids]}]})
 
 
 def _width(pts, d) -> float:
