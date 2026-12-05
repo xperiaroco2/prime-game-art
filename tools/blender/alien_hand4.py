@@ -73,10 +73,14 @@ def load_spec(path: Path, variant: str | None) -> tuple[dict, dict]:
     cfg = tomllib.loads(path.read_text(encoding="utf-8"))
     design = tomllib.loads((ROOT / cfg["hand"]["shape"]).read_text(encoding="utf-8"))
     variant = variant or cfg.get("blueprint", {}).get("variant")
-    if variant:
-        if variant not in cfg.get("variants", {}):
-            raise SystemExit(f"no variant {variant!r} in {path}")
-        apply_variant(design, cfg["variants"][variant])
+    chain = []
+    while variant:   # a variant's `like` names the variant applied before it (the thumb variants on sketch_1r's)
+        if variant not in cfg.get("variants", {}) or variant in chain:
+            raise SystemExit(f"no variant {variant!r} in {path}, or a loop of `like`")
+        chain.append(variant)
+        variant = cfg["variants"][variant].get("like")
+    for name in reversed(chain):
+        apply_variant(design, cfg["variants"][name])
     return design, cfg
 
 
@@ -224,8 +228,9 @@ def hand_mesh(hand, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
     def fn(p):
         return np.maximum(hand.sdf(p), (u_cut - 6.0) - p[:, 0])
 
-    # (v wide enough for a thumb angled far out, the centred layout's sketch_2: 130 cut its tip open, art#431)
-    lo, hi = [u_cut - 12.0, -150.0, -95.0], [245.0, 160.0, 80.0]
+    # (v wide enough for a thumb angled far out: the centred layout's sketch_2 at 130 cut its tip open, and the
+    # straight thumb thumb_br reaches 158; art#431)
+    lo, hi = [u_cut - 12.0, -150.0, -95.0], [245.0, 190.0, 80.0]
     F = FH.grid_eval(fn, lo, hi, h)
     v, f = FH.surface_nets(F, lo, h)
     v = FH.relax(v, f, fn, 6)

@@ -206,17 +206,27 @@ class Hand:
         r = 0.5 * float(t["width"])
         a = np.array([float(t["base_u"]), t["centre_v"][0], float(t["palmar_w"])])
         b = np.array([float(t["tip_u"]) - r, t["centre_v"][1] + 1.0, float(t["palmar_w"]) + 2.0])
+        # `axis = "line"` (art#431's centred hand): the joints on the root-to-tip line, bowed `bow_mm` away from the
+        # fingers by a sine along it (one smooth curve, no turn at the metacarpal's head); the default puts every
+        # joint but the tip out at the tip's v, so the metacarpal leaves the mound steeper than the phalanges
+        line = t.get("axis", "") == "line"
+        ab = b - a
+        away = np.array([-ab[1], ab[0], 0.0]) / max(1e-9, float(np.hypot(ab[0], ab[1])))   # in the palm's plane
+        if away[1] < 0.0:
+            away = -away                                                                    # away from the fingers
         pts = [a]
         acc = 0.0
         for share in t["phalanx"]:
             acc += share
             p = a + (b - a) * acc
-            if acc < 0.999:
+            if line:
+                p = p + away * float(t.get("bow_mm", 0.0)) * np.sin(np.pi * min(acc, 1.0))
+            elif acc < 0.999:
                 p[1] = t["centre_v"][1] - 5.0 * (1.0 - acc) / 0.6   # the thumb out at the side by its middle
             if len(pts) >= 2:   # the phalanges (past the metacarpal) further from the index's side (m33, m40)
                 p[1] += float(t.get("apart_out_mm", 0.0))
             pts.append(p)
-        radii = [r * 1.12, r * 1.02, r * 1.0, r * 0.98]
+        radii = [r * float(x) for x in t.get("radii", [1.12, 1.02, 1.0, 0.98])]
         self.parts["thumb"] = []
         for i, ph in enumerate(PHAL["thumb"]):
             self.parts["thumb"].append(Part("cone", "Thumb" + ph, 2.6, a=pts[i], b=pts[i + 1], r1=radii[i],
