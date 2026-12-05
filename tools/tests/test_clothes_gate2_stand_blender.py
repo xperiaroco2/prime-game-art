@@ -23,7 +23,8 @@ class ProbeClipTest(unittest.TestCase):
         blend = t / "char.blend"
         blender.run_script("garment_spec_probe_check.py", ["--out", str(blend)], timeout=300)
         cls.dumps = {}
-        for name, extra in (("rest", []), ("idle", ["--clip", "Idle_Loop"]), ("walk", ["--clip", "Walk"])):
+        for name, extra in (("rest", []), ("idle", ["--clip", "Idle_Loop"]), ("walk", ["--clip", "Walk"]),
+                            ("aim", ["--clip", "Idle_Loop", "--aim", "Hips=150"])):
             out = t / f"{name}.json"
             blender.run_script("garment_spec_probe.py", ["--blend", str(blend), "--out", str(out), *extra],
                                timeout=300)
@@ -34,6 +35,12 @@ class ProbeClipTest(unittest.TestCase):
             cls.missing = None
         except common.Failure as e:
             cls.missing = str(e)
+        try:
+            blender.run_script("garment_spec_probe.py", ["--blend", str(blend), "--out", str(t / "y.json"),
+                                                         "--aim", "Hips=10"], timeout=300)
+            cls.aim_alone = None
+        except common.Failure as e:
+            cls.aim_alone = str(e)
 
     @classmethod
     def tearDownClass(cls):
@@ -56,6 +63,21 @@ class ProbeClipTest(unittest.TestCase):
     def test_posed_bones(self):
         self.assertAlmostEqual(self.dumps["idle"]["bones"]["Hips"]["head"][2], 1.0, places=3)
         self.assertAlmostEqual(self.dumps["rest"]["bones"]["Hips"]["head"][2], 0.9, places=3)
+
+    def test_aim_turns_the_bone_in_the_side_plane(self):
+        # art #199 r12 AB: the Hips bone (pointing up) turned to 150 deg from straight down, towards her front (-y),
+        # about its head (Idle's first frame: z 1.0); the cube 10 cm up the bone follows
+        d = self.dumps["aim"]
+        self.assertEqual(d["pose"], "Idle_Loop frame 5 aim Hips=150")
+        h, t = d["bones"]["Hips"]["head"], d["bones"]["Hips"]["tail"]
+        self.assertAlmostEqual(h[2], 1.0, places=3)
+        self.assertAlmostEqual(t[1] - h[1], -0.1, places=3)
+        self.assertAlmostEqual(t[2] - h[2], 0.1732, places=3)
+        m = next(m for m in d["meshes"] if m["name"] == "Body")
+        self.assertAlmostEqual(sum(v[1] for v in m["vertices"]) / 8, -0.05, places=3)
+        self.assertAlmostEqual(sum(v[2] for v in m["vertices"]) / 8, 1.0866, places=3)
+        self.assertIsNotNone(self.aim_alone)
+        self.assertIn("--aim needs --clip", self.aim_alone)
 
     def test_unknown_clip_refused(self):
         self.assertIsNotNone(self.missing)

@@ -247,7 +247,11 @@ class StandTest(unittest.TestCase):
     def test_m8_spec_measures_d1_d2_in_the_stand(self):
         spec = S.load_spec(M8_SPEC)
         self.assertEqual(GG.check_gate2(spec), [])
-        self.assertEqual(GG.stand_cfg(spec), {"dims": ["bib_lean_deg"], "views": ["side"], "align": "Hips"})
+        self.assertEqual(GG.stand_cfg(spec), {"dims": ["bib_lean_deg"], "views": [], "align": "Hips"})
+        # r12 AB, the director's D2 decision: the side view in the concept's stride, the threshold unchanged
+        sd = GG.stride_cfg(spec)
+        self.assertEqual(sd["views"], ["side"])
+        self.assertEqual(list(sd["aim"])[:4], ["LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg"])
         self.assertEqual((spec["dims"]["bib_lean_deg"]["cm"], spec["dims"]["bib_lean_deg"]["tol_cm"]), (0.0, 2.0))
         self.assertEqual(spec["gate2"]["overlap_min"]["side"], 0.7)
 
@@ -305,6 +309,46 @@ class StandTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             GG.spec_numbers(spec, {"meshes": []}, None)
 
+
+
+class StrideTest(unittest.TestCase):
+    """art #199 r12 AB, the director's D2 decision: the side silhouette is drawn in a measurement pose matching the
+    concept's stride (reference_clip's first frame with named bones turned), D1 stays in the stand."""
+
+    def spec(self):
+        spec = S.load_spec(M8_SPEC)
+        spec["gate2"]["stand"] = {"dims": ["bib_lean_deg"], "views": [], "align": "Hips"}
+        spec["gate2"]["stride"] = {"views": ["side"], "aim": {"LeftUpperLeg": -14, "LeftLowerLeg": -17.5}}
+        return spec
+
+    def test_cfg_and_aim_text_keep_the_order(self):
+        cfg = GG.stride_cfg(self.spec())
+        self.assertEqual(cfg["views"], ["side"])
+        self.assertEqual(cfg["align"], "Hips")
+        self.assertEqual(GG.aim_arg(cfg), "LeftUpperLeg=-14,LeftLowerLeg=-17.5")
+        self.assertEqual(GG.stride_cfg(S.load_spec(SPEC)), {"views": [], "aim": {}, "align": "Hips"})
+
+    def test_stride_dump_must_match_the_aim(self):
+        spec = self.spec()
+        good = {"pose": "CharacterArmature|Idle_Loop frame 0 aim LeftUpperLeg=-14,LeftLowerLeg=-17.5"}
+        GG.check_stride_probe(spec, good)
+        for pose in (None, "Idle_Loop frame 0", "Walk_Loop frame 0 aim LeftUpperLeg=-14,LeftLowerLeg=-17.5",
+                     "Idle_Loop frame 0 aim LeftUpperLeg=-14"):
+            with self.assertRaises(SystemExit):
+                GG.check_stride_probe(spec, {"pose": pose} if pose else {})
+        with self.assertRaises(SystemExit):       # a turned dump is no stand
+            GG.check_stand_probe(spec, good)
+
+    def test_bad_stride_reported(self):
+        spec = self.spec()
+        self.assertEqual(GG.check_gate2(spec), [])
+        spec["gate2"]["stride"] = {"views": ["side", "top"], "aim": {"LeftUpperLeg": 120}, "clip": "Walk"}
+        spec["gate2"]["stand"]["views"] = ["side"]
+        bad = " ".join(GG.check_gate2(spec))
+        for word in ("'top'", "'clip'", "LeftUpperLeg", "stand.views too"):
+            self.assertIn(word, bad)
+        spec["gate2"]["stride"] = {"views": ["side"]}
+        self.assertIn("no aim", " ".join(GG.check_gate2(spec)))
 
 def piece(pts):
     lo = tuple(min(q[k] for q in pts) for k in range(3))

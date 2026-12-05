@@ -29,6 +29,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--probe", type=Path, help="the build's dump if made already (else made into OUT/probe.json)")
     parser.add_argument("--probe-stand", type=Path, help="its dump in the stand if made already (else, when the spec's "
                         "[gate2] stand names any, made into OUT/probe_stand.json)")
+    parser.add_argument("--probe-stride", type=Path, help="its dump in the concept's stride if made already (else, "
+                        "when the spec's [gate2] stride names views, made into OUT/probe_stride.json)")
     parser.add_argument("--motion", type=Path, help="garment_motion.py's result if made already (else OUT/motion.json)")
     parser.add_argument("--tag", default="build")
 
@@ -56,6 +58,17 @@ def run(args: argparse.Namespace) -> int:
         common.say(f"gate2: the build's dump in the stand ({rc}'s first frame) -> {stand.as_posix()}")
         blender.run_script("garment_spec_probe.py", ["--blend", str(blend), "--out", str(stand), "--clip", rc],
                            timeout=TIMEOUT)
+    stride = args.probe_stride
+    sd = GG.stride_cfg(spec0)
+    if stride is None and sd["views"]:
+        stride = out / "probe_stride.json"
+        rc = spec0["gate2"]["reference_clip"]
+        common.say(f"gate2: the build's dump in the concept's stride ({rc}'s first frame, {GG.aim_arg(sd)}) -> "
+                   f"{stride.as_posix()}")
+        blender.run_script("garment_spec_probe.py", ["--blend", str(blend), "--out", str(stride), "--clip", rc,
+                                                     "--aim", GG.aim_arg(sd)], timeout=TIMEOUT)
+    if stride is not None:
+        GG.check_stride_probe(spec0, S.load_probe(stride))  # a wrong dump stops here, before the motion run
     motion = args.motion or out / "motion.json"
     if not args.motion:
         spec = S.load_spec(args.spec)
@@ -75,6 +88,8 @@ def run(args: argparse.Namespace) -> int:
     argv = ["--spec", str(args.spec), "--body", str(args.body), "--probe", str(probe), "--blend", str(blend), "--out", str(out), "--motion", str(motion), "--tag", args.tag]
     if stand is not None:
         argv += ["--probe-stand", str(stand)]
+    if stride is not None:
+        argv += ["--probe-stride", str(stride)]
     if args.poke:
         argv += ["--poke", str(args.poke)]
     if args.dress:
