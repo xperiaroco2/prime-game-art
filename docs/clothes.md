@@ -1909,6 +1909,8 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   mark the check `deviation <id>`, and the summary counts them apart. The thresholds stay in the spec, so another
   body, another Idle (the print changes) or another garment's spec is gated in full. The print skips the feet: the
   dressing moves them under the shoes in each build; over the crotch it was the same for ab10d, ab11e and ab11i.
-  The M8 dungarees carry two: `D2-m8-idle-side` (the side IoU in the stride, floor 0.547, what he saw) and
-  `D2-m8-idle-bib-front` (the bib front at the bust, ceiling 17.2 mm, what he saw), both the body's and its
-  Idle's (the section above, "D2 in the concept's stride").
+  The M8 dungarees carry two: `D2-m8-idle-side` (the side IoU in the stride, floor 0.547295) and
+  `D2-m8-idle-bib-front` (the bib front at the bust, ceiling 17.241379 mm), both the body's and its Idle's (the
+  section above, "D2 in the concept's stride"). The bounds are the unrounded values of the build he approved (ab10d,
+  shown as 0.547 and 17.2 mm), and Gate 2 compares each build's unrounded values (`iou_exact`, `err_mm_exact`, to 6
+  places), so a rerun of that build cannot fail on the displayed rounding.

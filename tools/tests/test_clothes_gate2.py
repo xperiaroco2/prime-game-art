@@ -633,9 +633,9 @@ class DeviationTest(unittest.TestCase):
         self.spec = S.load_spec(M8_SPEC)
         self.dev = {d["id"]: d for d in self.spec["gate2"]["deviations"]}
 
-    def sil(self, iou=0.547, err=17.2):
-        st = {"name": "bib front at the bust", "err_mm": err, "pass": abs(err) <= 15.0}
-        side = {"overlap": {"iou": iou}, "min": 0.7, "pass": iou >= 0.7, "stations": [st]}
+    def sil(self, iou=0.547295, err=17.241379):
+        st = {"name": "bib front at the bust", "err_mm": round(err, 1), "err_mm_exact": round(err, 6), "pass": abs(err) <= 15.0}
+        side = {"overlap": {"iou": round(iou, 4), "iou_exact": round(iou, 6)}, "min": 0.7, "pass": iou >= 0.7, "stations": [st]}
         return {"front": {"overlap": {"iou": 0.81}, "pass": True, "stations": []}, "side": side,
                 "back": {"overlap": {"iou": 0.82}, "pass": True, "stations": []}}
 
@@ -672,12 +672,22 @@ class DeviationTest(unittest.TestCase):
         self.assertFalse(sil["side"]["pass"])
         self.assertFalse(sil["side"]["stations"][0]["pass"])
 
-    def test_bounds_are_what_he_saw(self):
-        # the director, 2026-12-05: the floor and ceiling exactly the engineer's numbers; ab11i's 0.545 falls short
+    def test_bounds_are_the_approved_builds_unrounded_values(self):
+        # the director, 2026-12-05: the bounds are ab10d's own unrounded values (shown as 0.547 and 17.2), compared
+        # unrounded: ab10d's rerun passes; ab11i's 0.544929 (shown as 0.545) and one pixel worse fail
         d = {x["id"]: x for x in self.spec["gate2"]["deviations"]}
-        self.assertEqual(d["D2-m8-idle-side"]["min_iou"], 0.547)
-        self.assertEqual(d["D2-m8-idle-bib-front"]["max_mm"], 17.2)
-        sil = self.sil(iou=0.545)
+        self.assertEqual(d["D2-m8-idle-side"]["min_iou"], round(9165 / 16746, 6))
+        self.assertEqual(d["D2-m8-idle-bib-front"]["max_mm"], round(8 / 4.64 * 10, 6))
+        for v in d.values():
+            self.assertIn("064c8c2d14fa578b5e3aa8eb1e82b4a3b1c748f97d68ef4312ecb7929a0149a6", v["approved"])
+        a = G.overlap(bytearray([1] * 9165 + [1] * 3659 + [0] * 3922), bytearray([1] * 9165 + [0] * 3659 + [1] * 3922))
+        self.assertEqual((a["iou"], a["iou_exact"]), (0.5473, 0.547295))
+        sil = self.sil(iou=a["iou_exact"], err=8 / 4.64 * 10)
+        self.assertTrue(all(r["applied"] for r in GG.apply_deviations(self.spec, sil, self.prints())))
+        sil = self.sil(iou=round(9164 / 16747, 6), err=9 / 4.64 * 10)
+        rec = GG.apply_deviations(self.spec, sil, self.prints())
+        self.assertEqual([r["applied"] for r in rec], [False, False])
+        sil = self.sil(iou=0.544929)
         rec = GG.apply_deviations(self.spec, sil, self.prints())
         self.assertFalse(sil["side"]["pass"])
         self.assertTrue(sil["side"]["stations"][0]["pass"])

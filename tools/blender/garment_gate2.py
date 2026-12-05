@@ -395,17 +395,22 @@ def check_deviations(spec) -> list[str]:
 def apply_deviations(spec, sil: dict, prints: dict) -> list[dict]:
     """Each [[gate2.deviations]] entry on its check in sil (in place): it covers the check only when the check fails
     its own threshold, the body's print in that view's dump (prints[(view, mesh, above)]) equals the recorded one,
-    and the value is no worse than the recorded bound (min_iou, max_mm). A covered check gets pass True and
-    'deviation': its id; one not covered keeps its fail. Returns per entry what happened and why."""
+    and the value is no worse than the recorded bound (min_iou, max_mm). The value compared is the unrounded one (to 6
+    places: iou_exact, err_mm_exact), the bounds being the approved build's own unrounded values (the director,
+    2026-12-05): a rerun of that build passes, and a build worse than it by a pixel fails, whatever the displayed
+    rounding. A covered check gets pass True and 'deviation': its id; one not covered keeps its fail. Returns per entry
+    what happened and why."""
     out = []
     for d in spec["gate2"].get("deviations", []):
         kind, view, *rest = d["check"].split(":", 2)
         if kind == "overlap":
-            tgt, val, ok = sil[view], sil[view]["overlap"]["iou"], sil[view]["overlap"]["iou"] >= d["min_iou"]
-            bound = f"IoU {val:.3f} against the deviation's floor {d['min_iou']}"
+            o = sil[view]["overlap"]
+            tgt, val = sil[view], o.get("iou_exact", o["iou"])
+            ok = val >= d["min_iou"]
+            bound = f"IoU {val} against the deviation's floor {d['min_iou']}"
         else:
             tgt = next(s for s in sil[view]["stations"] if s["name"] == rest[0])
-            val = tgt["err_mm"]
+            val = tgt.get("err_mm_exact", tgt["err_mm"])
             ok = val is not None and abs(val) <= d["max_mm"]
             bound = f"{val} mm against the deviation's ceiling {d['max_mm']} mm"
         have = prints.get((view, d["body_mesh"], d["body_above"]))
@@ -498,6 +503,7 @@ def stations(spec, view, cm, bm, w, h, meas) -> list[dict]:
                     "build_cm": None if vals[1] is None else round(vals[1], 2),
                     "against": "spec" if spec_cm is not None else "concept",
                     "err_mm": None if err is None else round(err, 1),
+                    "err_mm_exact": None if err is None else round(err, 6),
                     "build_vs_concept_mm": None if None in vals else round((vals[1] - vals[0]) * 10, 1),
                     "tol_mm": round(tol * 10, 1), "pass": None if err is None else abs(err) <= tol * 10})
     return res

@@ -210,7 +210,10 @@ def overlap(a: bytearray, b: bytearray, rows: tuple[int, int] | None = None, w: 
     both = sum(1 for p, q in zip(a, b) if p and q)
     na, nb = sum(a), sum(b)
     union = na + nb - both
-    return {"iou": round(both / union, 4) if union else 0.0, "a_px": na, "b_px": nb, "both_px": both,
+    # iou_exact: to 6 places for the named deviations' bounds (pixel counts move it by 1e-5 or more, so the 6th place
+    # hides no pixel; the 4-place iou is for the pages)
+    return {"iou": round(both / union, 4) if union else 0.0, "iou_exact": round(both / union, 6) if union else 0.0,
+            "a_px": na, "b_px": nb, "both_px": both,
             "a_only": round((na - both) / na, 4) if na else 0.0, "b_only": round((nb - both) / nb, 4) if nb else 0.0}
 
 

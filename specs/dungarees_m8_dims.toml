@@ -740,18 +740,20 @@ dim = "hem_z"
 # for one body. The check's threshold stays above (overlap_min.side 0.7, the station's 1.5 cm), so another body, another
 # Idle or another garment is gated in full. body_print is garment_gate2.body_print of the body mesh over the crotch in
 # that view's dump (the stride from Idle_Loop's first frame), the same for every build on this body; a new body or Idle
-# changes it, and the deviation then no longer applies. The floor and ceiling are exactly the numbers the engineer saw
-# (IoU 0.547, 17.2 mm; the director, 2026-12-05); a build any worse fails.
+# changes it, and the deviation then no longer applies. The floor and ceiling are the unrounded values of the build the
+# engineer approved (ab10d, displayed as IoU 0.547 and 17.2 mm): its IoU 9165/16746 px = 0.547295 and its station
+# 8 px at the concept's 4.64 px/cm = 17.241379 mm, compared with each build's unrounded values (the director,
+# 2026-12-05): a rerun of ab10d passes, a build worse by a pixel fails.
 [[gate2.deviations]]
 id = "D2-m8-idle-side"
 check = "overlap:side"
-min_iou = 0.547
+min_iou = 0.547295
 body_mesh = "chameleon_char"
 body_above = "crotch"
 body_print = "8be31ad2c93ab833"
-approved = 'the engineer, relayed by the director, 2026-12-05: "Так, приймаємо" (art #199, PR #435)'
-reason = """the side silhouette in the concept's stride is limited by the M8 body and its Idle, not the garment: IoU 0.547
-at approval (ab10d; 0.545 on ab11i), 0.62 with the arms masked out of both pictures, 0.65 under the shoulder line. The
+approved = '"Так, приймаємо": the engineer, 2026-12-05, in the director chat (relayed by the director), on the build ab10d (blend_sha256 064c8c2d14fa578b5e3aa8eb1e82b4a3b1c748f97d68ef4312ecb7929a0149a6; art #199, PR #435)'
+reason = """the side silhouette in the concept's stride is limited by the M8 body and its Idle, not the garment: IoU 0.547295
+at approval (ab10d; 0.544929 on ab11i), 0.62 with the arms masked out of both pictures, 0.65 under the shoulder line. The
 straps over the shoulder stand 4-7 cm higher (the Idle raises her shoulders 2 cm over the rest, the shirt there is 3.6
 cm over shoulder_top); her arm is thicker and her forearm longer (the best rigid arm fit overlaps 0.62); the bib's
 front is 1-3.7 cm behind the concept at 100-116 cm (the Idle's stoop). The overlay he saw:
@@ -759,12 +761,12 @@ front is 1-3.7 cm behind the concept at 100-116 cm (the Idle's stoop). The overl
 [[gate2.deviations]]
 id = "D2-m8-idle-bib-front"
 check = "station:side:bib front at the bust"
-max_mm = 17.2
+max_mm = 17.241379
 body_mesh = "chameleon_char"
 body_above = "crotch"
 body_print = "8be31ad2c93ab833"
-approved = 'the engineer, relayed by the director, 2026-12-05: "Так, приймаємо" (art #199, PR #435)'
-reason = """the same stoop as D2-m8-idle-side: in the stride the bib's front at the bust is 17.2 mm behind the concept
-(-6.85 against -8.58 cm). At rest it is on the concept's line (-8.4 against -8.4 cm at 116 cm, within 0.1 cm at 98-103
+approved = '"Так, приймаємо": the engineer, 2026-12-05, in the director chat (relayed by the director), on the build ab10d (blend_sha256 064c8c2d14fa578b5e3aa8eb1e82b4a3b1c748f97d68ef4312ecb7929a0149a6; art #199, PR #435)'
+reason = """the same stoop as D2-m8-idle-side: in the stride the bib's front at the bust is 17.24 mm (8 px) behind the
+concept (-6.85 against -8.58 cm). At rest it is on the concept's line (-8.4 against -8.4 cm at 116 cm, within 0.1 cm at 98-103
 cm); in the stand her shirt at the bust moves back 1.6 cm and the bib 1.1 cm (the bib 2 mm off the shirt at rest, 7 mm
 in the stand): the body moves, not the garment. Moving the bib forward would break D1 and the bib's standoffs."""
