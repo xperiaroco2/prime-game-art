@@ -347,6 +347,9 @@ class BackAndSeatRowsTest(unittest.TestCase):
         pieces = [front, panel, strap, v, pockets]
         self.assertIs(GD.back_panel_piece(pieces, 105.0, 136.0), panel)
         self.assertIsNone(GD.back_panel_piece([front, strap], 105.0, 136.0))
+        # a wide piece wholly on one side of her centre is no panel (side_tops would find no corner on the other)
+        half = piece([q for q in self.outline(1.136, 0.1125, 1.24) if q[0] > 0.0])
+        self.assertIsNone(GD.back_panel_piece([half], 105.0, 136.0))
         self.assertIs(GD.patch_piece(pieces, panel, 105.0, 124.0), v)
         self.assertAlmostEqual(GD.patch_bottom(v["pts"]), 1.155)
         self.assertIsNone(GD.patch_piece([front, panel, strap, pockets], panel, 105.0, 124.0))

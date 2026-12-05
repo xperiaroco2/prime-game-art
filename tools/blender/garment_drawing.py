@@ -540,9 +540,13 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
     r = S.trunk_x(g, zs6 / 100, outer=True)
     put("seat_w", None if r is None else (r[1] - r[0]) * 100,
         f"garment section 6.5 cm over her crotch ({zs6:.1f}): its outer span in front view")
-    sp = [q for q in g.at(zs6 / 100) if abs(q[0]) < 0.2]
+    # the trousers' own piece (the largest across her centre at that height): the seat pockets, lifted strips of
+    # their own, stay out of the depth (the review of r12 AB)
+    tp = next((p for p in pieces if p["lo"][2] < zs6 / 100 < p["hi"][2] and p["lo"][0] < 0.0 < p["hi"][0]), None)
+    sp = [] if tp is None else [q for q in S.piece_sections(gm, tp).at(zs6 / 100) if abs(q[0]) < 0.2]
     put("seat_d", (max(q[1] for q in sp) - min(q[1] for q in sp)) * 100 if sp else None,
-        "the same section: its depth, back - front (side view)")
+        "the same height, the trousers' own piece (the largest across her centre; no seat pockets): its depth, "
+        "back - front (side view)")
 
     def leg_w(z):
         r = S.leg_x(g, z / 100, split=True)
@@ -577,10 +581,11 @@ def centre_depth(pts, half: float = 0.05) -> float | None:
 
 def back_panel_piece(pieces: list[dict], band_cm: float, collar_cm: float) -> dict | None:
     """The back panel: the largest piece wholly behind her centre (its least y over 0), rising from under the band's
-    top + 5 cm to over it, its top under her collarbone (the straps go over the shoulder), at least 10 cm across."""
+    top + 5 cm to over it, its top under her collarbone (the straps go over the shoulder), at least 10 cm across and
+    across her centre line (side_tops needs points on both sides)."""
     for p in pieces:  # largest first
         if (p["lo"][1] > 0.0 and p["lo"][2] * 100 < band_cm + 5 < p["hi"][2] * 100 < collar_cm
-                and p["hi"][0] - p["lo"][0] > 0.10):
+                and p["hi"][0] - p["lo"][0] > 0.10 and p["lo"][0] < 0.0 < p["hi"][0]):
             return p
     return None
 

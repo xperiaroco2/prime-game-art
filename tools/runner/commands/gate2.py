@@ -62,7 +62,11 @@ def run(args: argparse.Namespace) -> int:
         build = S.load_probe(probe)
         body = S.load_probe(args.body)
         sec = S.Sections(body, [spec["body"]["mesh"]])
-        sp = GG.align_stand(S.load_probe(stand), build, GG.stand_cfg(spec)["align"])[0] if stand is not None else None
+        sp = None
+        if stand is not None:
+            sp = S.load_probe(stand)
+            GG.check_stand_probe(spec, sp)  # a wrong dump stops here, before the Blender motion run
+            sp = GG.align_stand(sp, build, GG.stand_cfg(spec)["align"])[0]
         meas, _ = GG.spec_numbers(spec, build, sec, sp)
         cfg = out / "motion_config.json"
         cfg.write_text(json.dumps(GG.motion_config(spec, meas, blend.as_posix()), indent=1), encoding="utf-8")
