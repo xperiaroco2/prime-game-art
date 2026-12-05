@@ -21,31 +21,34 @@ Thumb = [2, 8, 6]
 ThumbTurn = [4, -6]
 
 [grips.four_loose]  # the crouches: a half-closed hand on the centred layout (specs/alien_hand_dims.toml sketch_1r), the
-# fingers drawn 8 degrees together, the thumb near straight and swung 25 degrees off the palm (art#431 grid 11: 0 mm on
-# both tests; c1's thumb, curled [0, 40, 55] in front of the index and turned [-120, 0], sank 16-23 mm into the
-# centred index at every turn tried, grids 9-10)
+# fingers drawn 8 degrees together, the thumb as four_fist's (art#431 grid 11: 0 mm on both tests; c1's thumb, curled
+# [0, 40, 55] in front of the index and turned [-120, 0], sank 16-23 mm into the centred index at every turn tried,
+# grids 9-10)
 Index = [40, 45, 25]
 Middle = [42, 45, 25]
 Ring = [45, 45, 25]
 Little = [0, 0, 0]
 mirror = true
 spread = 8
-Thumb = [0, 30, 15]
-ThumbTurn = [0, -15]
+Thumb = [0, 45, 45]
+ThumbTurn = [0, -30]
 
 [grips.four_fist]  # the runs: the centred layout's fist. Its fingers are longer (133 mm knuckle to tip against c1's 110)
 # on a shorter palm, so c1's fist [60, 65, 60] put their tips into the thumb's mound and the curled fingers into each
 # other: the knuckles and middle joints a little less and the last joint much less ([50, 55, 35]), the fingers drawn 5
-# degrees together, the thumb as four_loose's (art#431 grids 9-15: 0 mm on both tests; drawn 8 or more, the middle
-# finger pressed into the ring's last phalanx)
+# degrees together (art#431 grids 9-15: 0 mm on both tests; drawn 8 or more, the middle finger pressed into the
+# ring's last phalanx). The thumb (the straight thumb thumb_br, grid 16): its two phalanges curled 45 degrees each
+# and swung 30 off the palm, so it wraps onto the index's side of the fist (0 mm on both tests, the half fist too);
+# sketch_1r's [0, 30, 15] swung 15 left the straight thumb standing up beside the fist, and a thumb rolled across the
+# index ([-60, -10], [-120, 0], [-30, -20]) sank 6-26 mm into it
 Index = [50, 55, 35]
 Middle = [52, 55, 35]
 Ring = [55, 55, 35]
 Little = [0, 0, 0]
 mirror = true
 spread = 5
-Thumb = [0, 30, 15]
-ThumbTurn = [0, -15]
+Thumb = [0, 45, 45]
+ThumbTurn = [0, -30]
 
 [clips."Jog_*"]
 grip = "four_fist"

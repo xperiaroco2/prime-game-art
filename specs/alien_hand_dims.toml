@@ -100,24 +100,99 @@ middle = { knuckle_u = 75.0, crotch_u = 92.0, tip_u = 208.0, knuckle_v = 0.0, ce
 ring = { knuckle_u = 72.0, crotch_u = 89.0, tip_u = 186.0, knuckle_v = -40.0, centre_v = [-45.9, -79.3], width = 45.0, thickness = 39.6, radii = [0.76, 1.0, 0.96, 0.88] }
 thumb = { base_u = 12.0, apart_u = 55.0, tip_u = 116.0, centre_v = [40.0, 98.0], width = 38.0, web_mm = [14.0, 6.0] }
 
-# The blueprint (Gate 1; the hero-piece path's step 3). Taken: sketch_1r, the centred layout (the engineer's sketch and
-# words of 2026-12-05; the fresh critic's pick, sketch_1, with its notes). Was: c1, the first round's pick (its critic
-# of 2026-12-05: c1 7/7/7/7/7, c2 6/6/6/6/7, c3 6/6/7/5/4), which kept the five-digit palm and read as a hand with its
-# little finger removed.
-# Sizes in the design's mm (specs/fp_hand_dims.toml with sketch_1r over it) and per body at its scale k: the package's
-# old hand length, wrist to the middle finger's tip, over the design's hand_len_mm (208.4); the build reports k per
-# side (`hand4.json`).
+# The thumb variants on sketch_1r (art#431's third round; the engineer on #434: the three fingers are right, the thumb
+# is crooked). sketch_1r's thumb kept the design's joints: the metacarpal left the mound 52 deg out and the phalanges
+# ran 18 and 9 deg out, a turn of 34 deg at its base, and the waist slimmed the proximal phalanx between two knuckle
+# bulges. Each variant below is one line from the root to the tip (`axis = "line"`, fp_hand_model.Hand), no waist,
+# as full as the fingers and tapered evenly; the angle is the root-to-tip chord's from the forearm's axis.
+[variants.thumb_a]   # straight, 40 deg out, 125 mm root to tip, 44 wide
+like = "sketch_1r"
+[variants.thumb_a.design.fingers.thumb]
+axis = "line"
+base_u = 12.0
+apart_u = 55.0
+tip_u = 129.8
+centre_v = [40.0, 119.3]
+width = 44.0
+radii = [1.1, 1.04, 0.96, 0.86]
+waist_mm = 0.0
+apart_out_mm = 0.0
+web_mm = [14.0, 6.0]
+
+[variants.thumb_b]   # the sketch's leaf: straight, 50 deg out and low, 120 mm, 46 wide
+like = "sketch_1r"
+[variants.thumb_b.design.fingers.thumb]
+axis = "line"
+base_u = 12.0
+apart_u = 50.0
+tip_u = 112.1
+centre_v = [40.0, 130.9]
+width = 46.0
+radii = [1.1, 1.06, 0.97, 0.84]
+waist_mm = 0.0
+apart_out_mm = 0.0
+web_mm = [14.0, 6.0]
+
+[variants.thumb_br]   # thumb_b refined by the fresh critic's notes (its scores of 2026-12-05, straight and natural /
+                      # sketch / full and even / palm flow / fingers unchanged: thumb_b 8/8/8/7/9, the pick; thumb_c
+                      # 7/7/7/8/9, its tip curls back toward the fingers; thumb_a 6/5/6/5/9, high, short and near the
+                      # index's root, a seam there; sketch_1r's 2/3/4/2 on the first four): 52 deg at the root to 48
+                      # at the tip (the chord 50, bowed 1.5 mm), 8% longer (130 mm), tapered to 0.8 of its width at
+                      # the tip, the root no fuller than the shaft (clear of the index's root) and the mound about
+                      # 10% lower (its bulge)
+like = "sketch_1r"
+[variants.thumb_br.design.palm]
+thumb_mound = { c = [30.0, 43.0, -8.0], r = [30.0, 22.5, 17.0] }
+[variants.thumb_br.design.fingers.thumb]
+axis = "line"
+bow_mm = 1.5
+base_u = 12.0
+apart_u = 50.0
+tip_u = 118.6
+centre_v = [40.0, 138.6]
+width = 46.0
+radii = [1.0, 1.04, 0.94, 0.8]
+waist_mm = 0.0
+apart_out_mm = 0.0
+web_mm = [14.0, 6.0]
+
+[variants.thumb_c]   # one smooth arc: the chord 42 deg out, bowed 6 mm away from the fingers (51 deg at the root,
+                     # 33 at the tip; the critic was told 53 and 31), 125 mm, 44 wide
+like = "sketch_1r"
+[variants.thumb_c.design.fingers.thumb]
+axis = "line"
+bow_mm = 6.0
+base_u = 12.0
+apart_u = 55.0
+tip_u = 126.9
+centre_v = [40.0, 122.6]
+width = 44.0
+radii = [1.1, 1.04, 0.96, 0.86]
+waist_mm = 0.0
+apart_out_mm = 0.0
+web_mm = [14.0, 6.0]
+
+# The blueprint (Gate 1; the hero-piece path's step 3). Taken: thumb_br, sketch_1r's centred layout (the engineer's
+# sketch and words of 2026-12-05; the fresh critic's pick, sketch_1, with its notes) with the straight thumb (his
+# "the thumb is crooked, the other 3 are fine" on #434; the fresh critic's pick, thumb_b, with its notes). Was: c1,
+# the first round's pick (its critic of 2026-12-05: c1 7/7/7/7/7, c2 6/6/6/6/7, c3 6/6/7/5/4), which kept the
+# five-digit palm and read as a hand with its little finger removed.
+# Sizes in the design's mm (specs/fp_hand_dims.toml with sketch_1r and thumb_br over it) and per body at its scale
+# k: the package's old hand length, wrist to the middle finger's tip, over the design's hand_len_mm (208.4); the
+# build reports k per side (`hand4.json`). Only `variant` is read; the rest records the variant's sizes for review.
 [blueprint]
-variant = "sketch_1r"
+variant = "thumb_br"
 digits = ["Thumb", "Index", "Middle", "Ring"]   # the contract's fingers_unweighted = ["Little"]: its bones kept, unweighted
 joints = { Thumb = ["Metacarpal", "Proximal", "Distal"], Index = ["Proximal", "Intermediate", "Distal"], Middle = ["Proximal", "Intermediate", "Distal"], Ring = ["Proximal", "Intermediate", "Distal"] }
-finger_width_mm = { Index = 45.0, Middle = 48.0, Ring = 45.0, Thumb = 38.0 }   # thickness 0.88 of the width; roots 0.76
-finger_out_deg = { Index = 12.0, Middle = 0.0, Ring = 19.0, Thumb = 34.0 }     # from the forearm's axis, in the palm's plane
+finger_width_mm = { Index = 45.0, Middle = 48.0, Ring = 45.0, Thumb = 46.0 }   # thickness 0.88 of the width; roots 0.76
+finger_out_deg = { Index = 12.0, Middle = 0.0, Ring = 19.0, Thumb = 50.0 }  # from the forearm's axis, in the palm
 knuckle_v_mm = { Index = 40.0, Middle = 0.0, Ring = -40.0 }                    # the middle on the forearm's axis
 knuckle_to_tip_mm = { Index = 123.0, Middle = 133.0, Ring = 121.0 }            # the middle the longest
 knuckle_row_mm = 122.0            # the palm's profile at the knuckles (u 72), -62 to 60
 phalanges = [0.42, 0.32, 0.26]   # each bone's share of knuckle to tip
 hand_len_mm = 208.4               # the wrist to the middle finger's tip
+thumb_mm = 130.0                  # the thumb's root to its tip's centre, straight (52 deg at the root, 48 at the tip)
+thumb_taper = 0.8                 # its width at the tip over its width
 
 [blueprint.body.A]   # the chameleon: forearm (LowerArm to Hand) 250 mm
 k = 1.269
