@@ -73,7 +73,11 @@ def run(args: argparse.Namespace) -> int:
     if args.no_grips:
         dst.write_bytes(spliced.read_bytes())
     else:
-        grips = G.run(spliced, dst, args.grips, args.hands)
+        graded = out / "graded" / glb.name
+        grips = G.run(spliced, graded, args.grips, args.hands)
+        per = G.settings(args.grips)
+        arm_clips = tuple(n for n, v in per.items() if v["hands_gap_cm"] > 0.0 or v["thighs_clear"])
+        grips["kept_body"] = H.keep_body(spliced, graded, dst, arm_clips)
         (out / "grips.json").write_text(json.dumps(grips, indent=1) + "\n", encoding="utf-8", newline="\n")
         (out / "grips.md").write_text(G.table(grips), encoding="utf-8", newline="\n")
     if args.shots:

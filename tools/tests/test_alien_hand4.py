@@ -144,6 +144,47 @@ class Splice(unittest.TestCase):
             seen += name in H.MOVED
         self.assertGreater(seen, 0)
 
+    def test_keep_body_puts_back_all_but_the_fingers(self):
+        # a graded GLB whose Hips, an upper arm and a finger key moved: the Hips come back, the finger stays, and the
+        # upper arm stays only in a clip listed as turning the arms
+        g, b = R.read_glb(self.dst)
+        blob = bytearray(b)
+        names = [a["name"] for a in g["animations"]]
+
+        def nudge(anim, bone):
+            ch = next(c for c in anim["channels"] if c["target"]["path"] == "rotation"
+                      and g["nodes"][c["target"]["node"]]["name"] == bone)
+            vals = [list(v) for v in R.accessor(g, bytes(blob), anim["samplers"][ch["sampler"]]["output"])]
+            vals[0][0] += 0.01
+            anim["samplers"].append({**anim["samplers"][ch["sampler"]],
+                                     "output": H._append(g, blob, [tuple(v) for v in vals], "VEC4", 5126)})
+            ch["sampler"] = len(anim["samplers"]) - 1
+
+        for anim in g["animations"][:2]:
+            for bone in ("Hips", "LeftUpperArm", "LeftIndexProximal"):
+                nudge(anim, bone)
+        graded = self.dir / "graded.glb"
+        g2, b2, _ = H.P.clean(g, bytes(blob))
+        graded.write_bytes(H.P.glb_bytes(g2, b2))
+        kept = self.dir / "kept.glb"
+        report = H.keep_body(self.dst, graded, kept, arm_clips=(names[1],))
+        self.assertEqual(report[names[0]]["channels_put_back"], 2)
+        self.assertEqual(report[names[1]]["channels_put_back"], 1)
+        g0, b0 = R.read_glb(self.dst)
+        gk, bk = R.read_glb(kept)
+
+        def key(gg, bb, clip, bone):
+            a = next(x for x in gg["animations"] if x["name"] == clip)
+            c = next(c for c in a["channels"] if c["target"]["path"] == "rotation"
+                     and gg["nodes"][c["target"]["node"]]["name"] == bone)
+            return R.accessor(gg, bb, a["samplers"][c["sampler"]]["output"])[0]
+
+        for clip in names[:2]:
+            self.assertEqual(key(gk, bk, clip, "Hips"), key(g0, b0, clip, "Hips"))
+            self.assertNotEqual(key(gk, bk, clip, "LeftIndexProximal"), key(g0, b0, clip, "LeftIndexProximal"))
+        self.assertEqual(key(gk, bk, names[0], "LeftUpperArm"), key(g0, b0, names[0], "LeftUpperArm"))
+        self.assertNotEqual(key(gk, bk, names[1], "LeftUpperArm"), key(g0, b0, names[1], "LeftUpperArm"))
+
     def test_check_catches_tampering(self):
         g, b = R.read_glb(self.dst)
         blob = bytearray(b)
