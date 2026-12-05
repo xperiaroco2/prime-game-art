@@ -253,51 +253,94 @@ def crop(v: np.ndarray, f: np.ndarray, u_cut: float) -> tuple[np.ndarray, np.nda
     return v, f, loops[0] if loops else []
 
 
-def zipper(bm, fr: Frame, ring_a: list, ring_b: list, body) -> list:
-    """Triangles between two rings round the forearm (the body's cut and the new hand's end), any vertex counts:
-    both ordered by their angle about the forearm's axis in the hand's frame and walked together, each step
-    advancing the ring whose next vertex comes first; each triangle faces away from the axis."""
-    mw = body.matrix_world
+def loop_order(ring: list) -> list:
+    """A ring's vertices in their order round its open boundary (each one's two boundary edges to ring vertices)."""
+    rs = set(ring)
+    nbr = {x: [e.other_vert(x) for e in x.link_edges if e.is_boundary and e.other_vert(x) in rs] for x in ring}
+    bad = [x for x in ring if len(nbr[x]) != 2]
+    if bad:
+        raise SystemExit(f"zipper: {len(bad)} ring vertices without exactly two boundary neighbours")
+    out, prev, cur = [ring[0]], None, ring[0]
+    while True:
+        nxt = nbr[cur][0] if nbr[cur][0] is not prev else nbr[cur][1]
+        if nxt is ring[0]:
+            break
+        out.append(nxt)
+        prev, cur = cur, nxt
+        if len(out) > len(ring):
+            raise SystemExit("zipper: the ring's boundary does not close")
+    if len(out) != len(ring):
+        raise SystemExit(f"zipper: the boundary loop has {len(out)} of the ring's {len(ring)} vertices")
+    return out
 
-    def angles(ring):
+
+def seam_state(faces: list) -> tuple[int, int]:
+    """The strip's edges (and the rings') that are open or carry other than two faces, and those whose two faces run
+    them the same way (a flipped neighbour): both 0 on a clean seam."""
+    edges = {e for f in faces for e in f.edges}
+    bad = sum(1 for e in edges if len(e.link_faces) != 2)
+    same = 0
+    for e in edges:
+        if len(e.link_faces) == 2:
+            a, b = (next(lp for lp in f.loops if lp.edge is e) for f in e.link_faces)
+            same += a.vert is b.vert
+    return bad, same
+
+
+def zipper(bm, fr: Frame, ring_a: list, ring_b: list, body) -> list:
+    """Triangles between two open rings round the forearm (the body's cut and the new hand's end), any vertex
+    counts: each ring taken in its boundary's order, both turned the same way about the forearm's axis, started
+    at matching angles and walked together by arc length (each step advances the ring whose next vertex comes
+    first). Every triangle is wound one way, the way that runs each body ring edge against its body face, so the
+    strip's winding agrees with both sides (no flipped neighbour, no edge with three faces)."""
+    mw = body.matrix_world
+    A, B = loop_order(list(ring_a)), loop_order(list(ring_b))
+
+    def turned(ring):
         P = fr.to_hand(np.array([tuple(mw @ x.co) for x in ring]))
         c = P[:, 1:].mean(0)
-        return np.arctan2(P[:, 2] - c[1], P[:, 1] - c[0])
+        t = np.unwrap(np.arctan2(P[:, 2] - c[1], P[:, 1] - c[0]))
+        return ring if t[-1] - t[0] > 0 else ring[::-1]
 
-    ta, tb = angles(ring_a), angles(ring_b)
-    oa, ob = np.argsort(ta), np.argsort(tb)
-    A, B = [ring_a[i] for i in oa], [ring_b[i] for i in ob]
-    ta, tb = ta[oa], tb[ob]
-    j0 = int(np.argmin(np.abs(np.angle(np.exp(1j * (tb - ta[0]))))))
+    def params(ring):
+        P = np.array([tuple(mw @ x.co) for x in ring])
+        d = np.linalg.norm(np.roll(P, -1, axis=0) - P, axis=1)
+        return np.concatenate([[0.0], np.cumsum(d)[:-1]]) / d.sum()
+
+    A, B = turned(A), turned(B)
+
+    PA = fr.to_hand(np.array([tuple(mw @ x.co) for x in A]))
+    PB = fr.to_hand(np.array([tuple(mw @ x.co) for x in B]))
+    ca, cb = PA[:, 1:].mean(0), PB[:, 1:].mean(0)
+    a0 = math.atan2(PA[0, 2] - ca[1], PA[0, 1] - ca[0])
+    tb = np.arctan2(PB[:, 2] - cb[1], PB[:, 1] - cb[0])
+    j0 = int(np.argmin(np.abs(np.angle(np.exp(1j * (tb - a0))))))
     B = B[j0:] + B[:j0]
-    tb = np.concatenate([tb[j0:], tb[:j0]])
-    tb = np.unwrap(tb)
-    tb = tb + 2 * math.pi * np.round((ta[0] - tb[0]) / (2 * math.pi))
+    sa, sb = params(A), params(B)
     n, m = len(A), len(B)
-    ta_e = np.concatenate([ta, [ta[0] + 2 * math.pi]])
-    tb_e = np.concatenate([tb, [tb[0] + 2 * math.pi]])
+    sa_e, sb_e = np.concatenate([sa, [1.0]]), np.concatenate([sb, [1.0]])
+    tris = []
     i = j = 0
-    faces = []
-    axis_o, axis_u = mw.inverted() @ fr.wrist, (mw.inverted().to_3x3() @ fr.u).normalized()
     while i < n or j < m:
-        if j >= m or (i < n and ta_e[i + 1] <= tb_e[j + 1]):
-            tri = (A[i], A[(i + 1) % n], B[j % m])
+        if j >= m or (i < n and sa_e[i + 1] <= sb_e[j + 1]):
+            tris.append((A[i], A[(i + 1) % n], B[j % m]))
             i += 1
         else:
-            tri = (A[i % n], B[(j + 1) % m], B[j])
+            tris.append((A[i % n], B[(j + 1) % m], B[j % m]))
             j += 1
-        if len(set(tri)) < 3:
+    # the winding: a body face runs its boundary edge A[0] -> A[1] one way; the strip runs it the other
+    # (the triangles above run it A[0] -> A[1])
+    e = bm.edges.get((A[0], A[1]))
+    if e is None or len(e.link_faces) != 1:
+        raise SystemExit("zipper: the body ring's first edge is not an open boundary edge")
+    flip = next(lp for lp in e.link_faces[0].loops if lp.edge is e).vert is A[0]
+    faces = []
+    for t in tris:
+        if len(set(t)) < 3:
             continue
-        try:
-            f = bm.faces.new(tri)
-        except ValueError:
-            continue
+        t = t[::-1] if flip else t
+        f = bm.faces.new(t)
         f.normal_update()
-        cen = f.calc_center_median()
-        rad = cen - axis_o
-        rad -= axis_u * rad.dot(axis_u)
-        if f.normal.dot(rad) < 0.0:
-            f.normal_flip()
         faces.append(f)
     return faces
 
@@ -542,6 +585,7 @@ def build(args, design: dict, cfg: dict) -> dict:
             f.material_index = body_slot
         bridged = len(bridge_faces)
         res = {"faces": bridge_faces}
+        seam = seam_state(bridge_faces)
         # the band smoothed: within band_mm of the bridge on both sides (design mm), eased, the rest held
         bm.verts.ensure_lookup_table()
         bm.verts.index_update()
@@ -579,7 +623,8 @@ def build(args, design: dict, cfg: dict) -> dict:
                                  "ring_radius_body_mm": [round(float(r_b.min()), 1), round(float(r_b.max()), 1)],
                                  "ring_radius_hand_mm": [round(float(r_h.min()), 1), round(float(r_h.max()), 1)],
                                  "centre_shift_mm": round(float(np.linalg.norm(c_b - c_h)), 2),
-                                 "ring_gap_mm": round(gap, 2), "bridge_faces": bridged,
+                                 "ring_gap_mm": round(gap, 2), "bridge_faces": bridged, "seam_open_edges": seam[0],
+                                 "seam_flipped_edges": seam[1],
                                  "new_verts": len(new), "removed_faces": len(dead)}
         log(f"{side}: k {k:.3f}, old hand {old_len:.0f} mm, ring {len(bverts)} / {len(hloop)}, bridged {bridged}")
     bm.to_mesh(me)
