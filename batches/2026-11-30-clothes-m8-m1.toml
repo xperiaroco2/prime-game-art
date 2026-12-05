@@ -1,0 +1,56 @@
+# art #199, the dungarees outfit on the M8 avatar (the packaged chameleon, art #393), builder step 1: the dungarees
+# outfit as one Meshy multi-image-to-3D model, of which only the trousers are kept (our own top comes later from the
+# body shell; the shoes from tools/blender/sneaker_build.py). The October model (batch 2026-10-28-alien-clothes-m1,
+# item dungarees) and every build from it were lost with the D: drive (docs/research/2026-11-18-d-loss.md), and Meshy
+# keeps results only 3 days, so the model is made again from the same views. The engineer's yes: "Так, комбінезон"
+# (art #199 comment 7276192800). Meshy generation within the plan's credits is a standing permission (2026-10-03);
+# this batch's cap is 40.
+#
+# Input: the front, left profile and back cut out of the dungarees turnaround on the chameleon base body by
+# tools/blender/clothes_views.py from the recovered copy of our own OpenAI generation
+# (<raw>/recovered/artifact-MyRfFJRqpX8XzNUYyZgFgt/img/ch_overall.png, sha256
+# 385c5b957c807dbe692a2656d822d48c2762b43c432532b64378aa3bb314a748, 1536x1024, the original resolution; batch
+# 2026-10-28-alien-clothes-s1b item ch_overall, gpt-image-2.5-sunburst). The three views hash exactly as the October
+# batch's. The same parameters as then: meshy-7.1 at 2k geometry, textured (4k, PBR, lighting removed), Meshy's remesh
+# to 30,000 triangles with the dense original kept; the head, hands and skin are cut off in Blender
+# (tools/blender/clothes_clean.py). Price: 20 mesh + 5 for 2k + 10 texture = 35. No game, film, studio, brand,
+# character or person names (the images are the prompt). Schema: docs/meshy.md.
+
+id = "2026-11-30-clothes-m8-m1"
+purpose = "art#199 step 1: the dungarees outfit (only the trousers kept) as a Meshy multi-image-to-3D model from its turnaround on the chameleon base body, made again after the D: loss, for the M8 avatar."
+plan = "Meshy paid plan (monthly; bought by the engineer on 2026-10-17)"
+terms_url = "https://www.meshy.ai/terms-of-use"
+licence = "owned by the customer on a paid plan (Meshy Terms of Use 3.2, updated 2026-09-19); no attribution required"
+credit_cap = 40
+approved_by = "xperiaroco2 (the engineer)"
+approved_at = "2026-11-30"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/199#issuecomment-7276192800"
+
+[defaults.multi_image_to_3d.params]
+ai_model = "meshy-7.1"
+geometry_resolution = "2k"
+should_texture = true
+enable_pbr = true
+texture_resolution = "4k"
+remove_lighting = true
+should_remesh = true
+topology = "triangle"
+target_polycount = 30000
+save_pre_remeshed_model = true
+target_formats = ["glb"]
+
+[[items]]
+id = "dungarees_m8"
+kind = "multi_image_to_3d"
+images = [
+  { file = "raw:2026-11-30-clothes-m8-m1/views/front.png", provenance = "front view cut from the recovered copy (<raw>/recovered/artifact-MyRfFJRqpX8XzNUYyZgFgt/img/ch_overall.png) of our own OpenAI generation, batch 2026-10-28-alien-clothes-s1b item ch_overall (gpt-image-2.5-sunburst), padded to a square, art#199", sha256 = "7b14a791732260e3af48595efd2c8a21b673a74a2f24448dc0aaec3115dba184" },
+  { file = "raw:2026-11-30-clothes-m8-m1/views/left.png", provenance = "left profile (facing left) cut from the recovered copy (<raw>/recovered/artifact-MyRfFJRqpX8XzNUYyZgFgt/img/ch_overall.png) of our own OpenAI generation, batch 2026-10-28-alien-clothes-s1b item ch_overall (gpt-image-2.5-sunburst), padded to a square, art#199", sha256 = "f5c923c017610d3eaecf5da1f6eb43074f218f11557724e0f8d5624ecac88868" },
+  { file = "raw:2026-11-30-clothes-m8-m1/views/back.png", provenance = "back view cut from the recovered copy (<raw>/recovered/artifact-MyRfFJRqpX8XzNUYyZgFgt/img/ch_overall.png) of our own OpenAI generation, batch 2026-10-28-alien-clothes-s1b item ch_overall (gpt-image-2.5-sunburst), padded to a square, art#199", sha256 = "8c959da5d4a7fa6ca11179f2ffe516d6adc4195aa3845a5b8f95651c461bb6d7" },
+]
+
+# Run 2026-11-30 (builder step 1, art #199): one run, balance 6710 before, 6675 after: 35 credits, as estimated; task
+# 01a22c19-f8a4-73d6-8188-36c61777ca3a, about 3 minutes. model.glb (remeshed, textured 4k PBR; sha256
+# d6a5ee65d240e1aed79adc5aa5fa10cf88ac7129ddea2ef2797cd2425568e375) and pre_remeshed_model.glb (the dense original;
+# sha256 f92de6a94eea9e3dfe80377c2ac10324d06b111a257eaa861c387863d52d11fd) in
+# <raw>/2026-11-30-clothes-m8-m1/dungarees_m8/. As in October, one fused figure (skin, shirt, dungarees and shoes one
+# surface); the cloth is cut out in Blender (docs/clothes.md).

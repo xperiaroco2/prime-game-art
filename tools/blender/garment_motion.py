@@ -3,7 +3,8 @@ and frame, measures the garment against its own rest pose. garment_gate2.py writ
 the spec's [gate2] section, resolved on the build's measures) and reads the result.
 
 - The pieces: the garment's connected pieces, each a 'strap' (it goes over the shoulder: over classify.over_z with
-  points in front and behind), 'hardware' (at most classify.hardware_max_verts vertices: buckles, buttons) or
+  points in front and behind), 'hardware' (buckles, buttons: every face in the classify.hardware_material slot, else at most
+  classify.hardware_max_verts vertices) or
   'panel'. A part is the vertices of the named classes inside its box (|x|, y and z ranges).
 - The reference: reference_clip's first frame (the spec's [gate2] reference_clip, the stand), else her rest; the
   parts are chosen at rest.
@@ -39,9 +40,14 @@ def say(*a) -> None:
     print("GARMENT_MOTION", *a, flush=True)
 
 
+def clip_stem(name: str) -> str:
+    """An action's or a spec's clip name without the `CharacterArmature|` prefix and the `_Loop` suffix (the M8's
+    actions carry no prefix; its spec names them `Walk_Loop`, r5)."""
+    return (name[len(PREFIX):] if name.startswith(PREFIX) else name).split("_Loop")[0]
+
+
 def action_for(clip: str):
-    names = [a for a in bpy.data.actions if a.name.startswith(PREFIX)
-             and a.name[len(PREFIX):].split("_Loop")[0] == clip]
+    names = [a for a in bpy.data.actions if clip_stem(a.name) == clip_stem(clip)]
     return names[0] if names else None
 
 
@@ -89,12 +95,16 @@ def main() -> int:
         p = co0[comp == k]
         spans.append((float(p[:, 2].max()), float(p[:, 1].min()), float(p[:, 1].max()), 0.0))
     cl = cfg["classify"]
-    classes = G.classify(sizes, spans, cl["over_z"], cl["hardware_max_verts"])
+    names = [m.name if m else "" for m in gar.data.materials]
+    mats = [set() for _ in range(ncomp)]
+    for p in gar.data.polygons:
+        mats[comp[p.vertices[0]]].add(names[p.material_index] if p.material_index < len(names) else "")
+    classes = G.classify(sizes, spans, cl["over_z"], cl["hardware_max_verts"], mats, cl.get("hardware_material"))
     cls_of_vert = np.array([classes[k] for k in comp])
     rep = {"blend": cfg["blend"], "blend_sha256": G.file_sha256(cfg["blend"]), "pieces": [
-        {"verts": n, "class": c, "z_max": round(s[0], 4), "y": [round(s[1], 4), round(s[2], 4)]}
-        for n, c, s in zip(sizes, classes, spans)], "parts": {}, "clips": {}}
-    parts = {name: select(co0, cls_of_vert, p) for name, p in cfg["parts"].items()}
+        {"verts": n, "class": c, "materials": sorted(m), "z_max": round(s[0], 4),
+         "y": [round(s[1], 4), round(s[2], 4)]}
+        for n, c, s, m in zip(sizes, classes, spans, mats)], "parts": {}, "clips": {}}
     # the reference the motion is measured from: her rest (the T-pose) or a clip's first frame (the stand the game
     # shows: from the T-pose to arms down every panel and strap moves, which is no fault of the garment)
     ref, sc = co0, bpy.context.scene
@@ -109,6 +119,11 @@ def main() -> int:
         rep["reference"] = f"{rc} frame {int(round(act.frame_range[0]))}"
     else:
         rep["reference"] = "rest"
+    # a part with select_in = "reference" is cut out of the stand, not the rest (art #199 r12: the stiff pass
+    # re-solves the plates' rest for the stand, which lifted the bib's hinge row 1-3 cm over the band at rest:
+    # the rest box took that join in, and the join's ramp read as a 12-33 mm fold of the bib)
+    parts = {name: select(ref if p.get("select_in") == "reference" else co0, cls_of_vert, p)
+             for name, p in cfg["parts"].items()}
     tri_all = [t for p in polys for t in ([p] if len(p) == 3 else [[p[0], p[i], p[i + 1]] for i in range(1, len(p) - 1)])]
     edges = {}
     for name, ids in parts.items():

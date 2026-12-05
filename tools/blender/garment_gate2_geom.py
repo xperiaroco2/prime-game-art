@@ -210,7 +210,10 @@ def overlap(a: bytearray, b: bytearray, rows: tuple[int, int] | None = None, w: 
     both = sum(1 for p, q in zip(a, b) if p and q)
     na, nb = sum(a), sum(b)
     union = na + nb - both
-    return {"iou": round(both / union, 4) if union else 0.0, "a_px": na, "b_px": nb, "both_px": both,
+    # iou_exact: to 6 places for the named deviations' bounds (pixel counts move it by 1e-5 or more, so the 6th place
+    # hides no pixel; the 4-place iou is for the pages)
+    return {"iou": round(both / union, 4) if union else 0.0, "iou_exact": round(both / union, 6) if union else 0.0,
+            "a_px": na, "b_px": nb, "both_px": both,
             "a_only": round((na - both) / na, 4) if na else 0.0, "b_only": round((nb - both) / nb, 4) if nb else 0.0}
 
 
@@ -254,15 +257,28 @@ def stretch(rest, now, edges_ij, min_len: float = 0.003) -> tuple[float | None, 
     return r[-1], p95
 
 
-def classify(sizes: list[int], spans: list[tuple[float, float, float, float]], over_z: float, hw_max: int) -> list[str]:
-    """Each garment piece's class from its vertex count and rest span (z max, y min, y max, unused): 'strap' if it
-    reaches over over_z with points both in front (y < -2 cm) and behind (y > 2 cm), it goes over the shoulder,
-    whatever its size; else 'hardware' if it has at most hw_max vertices; else 'panel'."""
+def is_hardware(n: int, materials, hw_max: int, hw_material: str | None = None) -> bool:
+    """Whether a garment piece of n vertices whose faces use the named materials is hardware (buckles, buttons):
+    with hw_material, by what it is: every face in that material slot (art #199 r12 P: the round buttons have 121
+    vertices and the buckles 128, the pockets 110, so no vertex limit tells them apart); a piece without faces, or
+    without hw_material, by its size: at most hw_max vertices."""
+    mats = set(materials or ())
+    if hw_material and mats:
+        return mats == {hw_material}
+    return n <= hw_max
+
+
+def classify(sizes: list[int], spans: list[tuple[float, float, float, float]], over_z: float, hw_max: int,
+             materials: list | None = None, hw_material: str | None = None) -> list[str]:
+    """Each garment piece's class from its vertex count, its faces' materials and rest span (z max, y min, y max,
+    unused): 'strap' if it reaches over over_z with points both in front (y < -2 cm) and behind (y > 2 cm), it goes
+    over the shoulder, whatever its size; else 'hardware' if is_hardware (materials: per piece its faces' material
+    names, None for none known); else 'panel'."""
     out = []
-    for n, (zmax, ymin, ymax, _) in zip(sizes, spans):
+    for k, (n, (zmax, ymin, ymax, _)) in enumerate(zip(sizes, spans)):
         if zmax > over_z and ymin < -0.02 and ymax > 0.02:
             out.append("strap")
-        elif n <= hw_max:
+        elif is_hardware(n, materials[k] if materials else None, hw_max, hw_material):
             out.append("hardware")
         else:
             out.append("panel")

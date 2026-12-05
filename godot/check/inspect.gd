@@ -126,6 +126,14 @@ func _mesh(scene: Node, mesh: MeshInstance3D) -> Dictionary:
 				if entry["normal_mapped"]:
 					entry["normal_px"] = [base.normal_texture.get_width(), base.normal_texture.get_height()]
 				entry["vertex_colour_albedo"] = base.vertex_color_use_as_albedo
+				# art #199 r12 AA: whether the import kept a glTF metallic-roughness map (Godot reads metal from B,
+				# roughness from G) and the texture channel each reads
+				entry["metallic_mapped"] = base.metallic_texture != null
+				entry["roughness_mapped"] = base.roughness_texture != null
+				if base.metallic_texture != null:
+					entry["metallic_channel"] = int(base.metallic_texture_channel)
+				if base.roughness_texture != null:
+					entry["roughness_channel"] = int(base.roughness_texture_channel)
 				if str(mesh.name).ends_with("_eyes"):
 					entry["tones"] = _tones(mesh.mesh.surface_get_arrays(s), base)
 			materials.append(entry)

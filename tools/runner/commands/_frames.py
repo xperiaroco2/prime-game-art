@@ -107,6 +107,31 @@ def parse_rects(text: str) -> list[list[int]]:
     return rects
 
 
+DIAG = ("noshadow", "nossao", "nonormal", "aniso", "nomip")
+DIAG_VALUES = ("shadow_opacity", "light_size")  # every shadowed light's shadow opacity; its angular size in degrees
+
+
+def parse_diag(text: str) -> list[str]:
+    """'noshadow,hide=Body' -> ['noshadow', 'hide=Body']: the diagnosis switches of `frames --diag` (each in DIAG,
+    or hide=NAME: the meshes whose node name holds NAME hidden)."""
+    out = []
+    for part in (p.strip() for p in text.split(",")):
+        if not part:
+            continue
+        key, _, val = part.partition("=")
+        ok = part in DIAG or (key == "hide" and val != "")
+        if key in DIAG_VALUES:
+            try:
+                ok = float(val) >= 0
+            except ValueError:
+                ok = False
+        if not ok:
+            raise ValueError(f"unknown --diag switch {part!r}; known: {', '.join(DIAG)}, hide=NAME, "
+                             f"{', '.join(k + '=X' for k in DIAG_VALUES)}")
+        out.append(part)
+    return out
+
+
 def face_spec(character: str, clip: str, beside: str = "", rects: list[list[int]] | None = None,
               t: float = 0.0) -> dict[str, Any]:
     """The spec's `face` entry: Godot's close-ups of the head (FACE_YAWS) at time t of one animation, after the

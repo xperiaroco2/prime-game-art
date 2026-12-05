@@ -200,6 +200,21 @@ def covered_faces(faces: list[list[int]], vert_covered: list[bool], face_nbrs: l
     return cov
 
 
+def fill_pinholes(covered: list[bool], zone: list[bool], vert_nbrs: list[list[int]], rounds: int = 2) -> list[bool]:
+    """r10: the cover mask's pinholes filled: a zone vertex left uncovered whose neighbours are all covered becomes
+    covered (rounds times). One outward ray slipping through a sub-mm hole in the top would otherwise keep that
+    vertex's faces and, by the erosion, a skin patch right under the hole: the cyan that showed through it."""
+    cov = list(covered)
+    for _ in range(rounds):
+        add = [i for i, c in enumerate(cov)
+               if not c and zone[i] and vert_nbrs[i] and all(cov[j] for j in vert_nbrs[i])]
+        if not add:
+            break
+        for i in add:
+            cov[i] = True
+    return cov
+
+
 def frame_max(per_frame: list[tuple[int, float]]) -> dict[str, float]:
     """A clip's poke-through numbers from its frames' (count of body vertices outside the cloth, the deepest in m):
     the frame maximum of each and the frame where the count peaks."""
@@ -277,6 +292,41 @@ def through_shoe(s: float, rim_dist: float, tol: float = 0.001, most: float = 0.
     return tol < s <= most and rim_dist > rim
 
 
+def beside_shoe(s: float, rim_dist: float, z: float, rim_z: float, tol: float = 0.002, rim: float = 0.01,
+                margin: float = 0.005) -> bool:
+    """A foot vertex left beside a shoe after every other cut (art #199 r12 O, --shoe-out): outside the shoe by more
+    than tol (s, the signed distance from the nearest shoe face, + out, with no upper limit), that nearest shoe point
+    farther than rim from the opening's rim (rim_dist), and more than margin below the rim where it stands (rim_z,
+    its nearest rim point across the floor). The M8's forefoot splays 4 to 5 cm past the slim last; through_shoe stops
+    at 30 mm and the collar's plane rule keeps every face with a vertex over its plane, so one vertex 45 mm outside
+    the shoe's side stayed (r12 m1, n2: a poke in all 18 clips). Its faces go."""
+    return s > tol and rim_dist > rim and z < rim_z - margin
+
+
+def zip_targets(a: list[tuple[float, float, float]], b: list[tuple[float, float, float]]
+                ) -> tuple[list[tuple[float, float, float]], list[tuple[float, float, float]]]:
+    """A V slit's two sides (each a chain of points from the apex up, z rising) zipped shut (art #199 r12 O,
+    --zip-back): each point goes to the middle of itself and the other side's polyline at its height (clamped to that
+    side's ends), so both sides end on one middle line and meet; the slit's sides need not mirror each other (r12 n2's
+    back slit under the band: one side at x 6-9 mm, the other at 0 to -3 mm, so --close-centre's mirrored pairs found
+    none)."""
+    def at(chain, z):
+        if z <= chain[0][2]:
+            return chain[0]
+        for p, q in zip(chain, chain[1:]):
+            if p[2] <= z <= q[2] and q[2] > p[2]:
+                t = (z - p[2]) / (q[2] - p[2])
+                return tuple(p[k] + (q[k] - p[k]) * t for k in range(3))
+        return chain[-1]
+
+    def mid(p, chain):
+        q = at(chain, p[2])
+        return (0.5 * (p[0] + q[0]), 0.5 * (p[1] + q[1]), p[2])
+    if not a or not b:
+        raise ValueError("a slit side is empty")
+    return [mid(p, b) for p in a], [mid(p, a) for p in b]
+
+
 UNCUT_BONES = ("Neck", "Head", "Hand", "Eye")
 
 
@@ -325,6 +375,19 @@ def rest_poke(signed_mm: list[float], at_opening: list[bool], tol_mm: float = 1.
     if len(signed_mm) != len(at_opening):
         raise ValueError("signed_mm and at_opening differ in length")
     return sum(1 for s, o in zip(signed_mm, at_opening) if s > tol_mm and not o)
+
+
+def beyond_edge(offset, normal, limit: float) -> bool:
+    """A body vertex beyond the cloth's edge, not under it (art #199, r4): its offset from its nearest cloth point
+    (x, y, z, m) leaves that point's face more than limit (m) along the face (across the normal), so the nearest
+    point is on the cloth's border and the vertex lies past it: the neck's skin 5 cm above the straps' and the top's
+    upper edge, whose signed side along a border face's normal flips as the neck turns (r1-r3's 18-61 mm "pokes")."""
+    n2 = sum(c * c for c in normal)
+    if n2 <= 0:
+        return False
+    along = sum(a * c for a, c in zip(offset, normal)) / n2
+    tang = [a - along * c for a, c in zip(offset, normal)]
+    return sum(t * t for t in tang) ** 0.5 > limit
 
 
 def exposed_skin(depth: float, cloth_z: float, cloth_nz: float, above_z: float, deep: float = 0.02,
@@ -539,3 +602,33 @@ def spike_out(d: tuple[float, float, float], n: tuple[float, float, float], limi
     """E1g: a vertex is a spike's tip when its offset d from its neighbours' mean reaches more than limit m along the
     body's outward normal n (a unit vector)."""
     return d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > limit
+
+
+def zip_strip(za: list[float], zb: list[float]) -> list[tuple[tuple[str, int], ...]]:
+    """art #199 r12 AA: the faces that close a zipped V slit whose sides did not weld (z1's centre back: one side
+    four points, the other two, a 2 mm wedge left open, the dark notch in `back_low`). Both sides run from the shared
+    apex (index 0) up, their heights za and zb rising; the strip walks up both, each step one triangle that advances
+    the side whose next point is lower. Triangles as (side, index) corners, side "a" or "b"; none when a side has
+    only its apex."""
+    if len(za) < 2 or len(zb) < 2:
+        return []
+    tris = [(("a", 0), ("a", 1), ("b", 1))]  # the apex is shared: the first triangle spans it
+    i, j = 1, 1
+    while i < len(za) - 1 or j < len(zb) - 1:
+        if j >= len(zb) - 1 or (i < len(za) - 1 and za[i + 1] <= zb[j + 1]):
+            tris.append((("a", i), ("a", i + 1), ("b", j)))
+            i += 1
+        else:
+            tris.append((("a", i), ("b", j + 1), ("b", j)))
+            j += 1
+    return tris
+
+
+def tuck_depth(depth: float, outer: float, gap: float, skin: float) -> float | None:
+    """art #199 r12 AA: a tucked-in top's vertex depth over the skin (m, along the skin's normal) when the garment's
+    inside lies `outer` m out along the same normal: None when the top already keeps `gap` under the garment; else
+    outer - gap, but never nearer the skin than `skin` (or than the vertex already was). z1's white slivers under the
+    bib: the top lay 0.2 mm under the trousers' front and showed through in Godot."""
+    if outer - depth >= gap:
+        return None
+    return max(outer - gap, min(skin, depth))

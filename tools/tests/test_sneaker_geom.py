@@ -84,7 +84,8 @@ class BuildTest(unittest.TestCase):
 
     def test_budget_and_parts(self):
         sh = self.shoe
-        self.assertTrue(1000 <= sh.tris <= 1910, sh.tris)  # E1j: at most S1's pair (2,920) plus 900 for the pair
+        # E1j: S1's pair (2,920) plus 900; r12 K: + 220 a shoe for round steel grommets (8 sides, a top, a hole)
+        self.assertTrue(1000 <= sh.tris <= 2130, sh.tris)
         parts = Counter(sh.part)
         for p in ("sole", "upper", "lining", "bottom", "tongue", "eyelet", "lace"):
             self.assertGreater(parts[p], 0, p)
@@ -246,6 +247,66 @@ class PolishTest(unittest.TestCase):
         self.assertGreater(G._ring_point(b, o, 0.04, 0.08, 0.3, p, 0.55)[0], G._ring_point(b, o, 0.04, 0.08, 0.3, p)[0])
 
 
+class ToeFadeRimTest(unittest.TestCase):
+    """art #199 r12 R: the laces' allowance fades out ahead of the throat; the heel rim's heights smoothed."""
+
+    def test_lace_allow_fades_ahead_of_the_throat(self):
+        p = G.Params(prof_lace=0.014)
+        self.assertAlmostEqual(G.lace_allow(p, 0.2, 0.25), 0.014)  # old: the whole toe box under the laces
+        p = G.Params(prof_lace=0.014, toe_fade=0.03)
+        self.assertAlmostEqual(G.lace_allow(p, 0.2, 0.2), 0.014)  # full at the throat
+        self.assertAlmostEqual(G.lace_allow(p, 0.2, 0.25), 0.0)  # gone 3 cm ahead of it
+        self.assertAlmostEqual(G.lace_allow(p, 0.2, 0.1), 0.0)  # and none 3 cm behind, as before
+
+    def test_rim_z_smooth_keeps_the_ends_and_calms_the_heel(self):
+        foot = synth_foot()
+        p0 = G.Params(around=40)
+        out = G.outline(foot, p0)
+        _, z0, info = G.rim_points(foot, p0, out)
+        _, z1, _ = G.rim_points(foot, G.Params(around=40, rim_z_smooth=8), out)
+        n, lat, med = len(out), info["lat"], info["med"]
+        rear = list(range(med + 1, n)) + list(range(0, lat))
+        for i in rear[:2] + rear[-2:] + list(range(lat, med + 1)):
+            self.assertEqual(z0[i], z1[i])
+
+        def rough(z):
+            return max(abs(z[rear[k - 1]] + z[rear[k + 1]] - 2 * z[rear[k]]) for k in range(3, len(rear) - 3))
+        self.assertLessEqual(rough(z1), rough(z0) + 1e-12)
+
+
+class CapRoundTest(unittest.TestCase):
+    """art #199 r12 S: the toe cap a rounded rubber shell: the rubber's wall ends lower under the cap, no step in at
+    the join there, the sole's stripes keep their UV rows; the cap's lip along the surface's normal."""
+
+    def test_cap_round_lowers_the_toe_wall_only_and_keeps_the_sole_uvs(self):
+        foot = synth_foot()
+        cap = (0.028, 0.055, 0.010)
+        a = G.build(foot, G.Params(around=40, toe_cap=cap))
+        b = G.build(foot, G.Params(around=40, toe_cap=cap, cap_round=0.8))
+        self.assertEqual(a.tris, b.tris)  # no new rows
+        rows = a.info["rows"]
+        tip = a.info["slot"]["tip"]
+        top_a, top_b = a.verts[tip * rows + 5], b.verts[tip * rows + 5]
+        self.assertLessEqual(top_b[2], top_a[2])  # the rubber's top no higher at the tip
+        self.assertEqual(G.cap_drop_weight(0.3, 0.0, 0.3, 0.05, cap), 1.0)
+        self.assertEqual(G.cap_drop_weight(0.2, 0.0, 0.3, 0.05, cap), 0.0)
+        self.assertGreaterEqual(top_b[2], G.Params().band[1] + 0.004 - 1e-9)  # never into the band
+        self.assertEqual(a.verts[0 * rows + 5], b.verts[0 * rows + 5])  # the heel's column unchanged
+        for va, vb in zip(a.uv_rows["sole_v"], b.uv_rows["sole_v"]):  # the sole rows' v from the join unchanged
+            self.assertAlmostEqual((va - a.uv_rows["join"]) / a.uv_rows["scale_v"],
+                                   (vb - b.uv_rows["join"]) / b.uv_rows["scale_v"])  # in metres
+
+    def test_cap_weight_and_lip_normal(self):
+        p = G.Params(toe_cap=(0.02, 0.05, 0.01))
+        self.assertEqual(G.cap_weight(0.02, p), 1.0)
+        self.assertEqual(G.cap_weight(0.0, p), 0.0)
+        self.assertAlmostEqual(G.cap_weight(0.01, p), 0.5)
+        n = G.lip_normal((0, 0, 0), (0, 0, 0.01), (1.0, 0.0))  # a vertical wall facing +u: the normal is +u
+        self.assertAlmostEqual(n[0], 1.0)
+        n = G.lip_normal((0.01, 0, 0.05), (0, 0, 0.05), (1.0, 0.0))  # a flat top running inward: the normal is up
+        self.assertAlmostEqual(n[2], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -335,3 +396,142 @@ class SlimTest(unittest.TestCase):
         self.assertTrue(all(x < y for x, y in zip(ks, ks[1:])))
         self.assertEqual(G.row_ks(b, o, 0.04, 0.08, p, 0.0005), even)  # under a tenth of a row: the even rows
         self.assertIsNotNone(a)
+
+
+class ToeLenTest(unittest.TestCase):
+    """art #199 r12 J: Params.toe_len shortens the forefoot ahead of the ball only; 1.0 is the old outline."""
+
+    def test_the_forefoot_shortens_behind_the_ball_stays(self):
+        foot = synth_foot()
+        full = G.outline(foot, G.Params())
+        short = G.outline(foot, G.Params(toe_len=0.7))
+        tip0, tip1 = max(p[0] for p in full), max(p[0] for p in short)
+        self.assertLess(tip1, tip0 - 0.3 * (tip0 - foot.ball_u) + 0.004)
+        self.assertGreater(tip1, foot.ball_u)
+        self.assertAlmostEqual(min(p[0] for p in full), min(p[0] for p in short), places=3)  # the heel stays
+        self.assertEqual(len(full), len(short))
+        self.assertEqual(len(G.build(foot, G.Params(toe_len=0.7)).verts), len(G.build(foot).verts))
+
+
+class RoundToeTest(unittest.TestCase):
+    """art #199 r12 K: the round toe in plan, the toe box's fullness, the grommets."""
+
+    def test_round_toe_keeps_the_ball_and_rounds_the_front(self):
+        box = [(0.0, -0.05), (0.30, -0.05), (0.30, 0.05), (0.0, 0.05)]
+        r = G.round_toe(box, 0.06, 2.0, ball_u=0.20)
+        self.assertAlmostEqual(max(q[0] for q in r), 0.30, places=6)  # the tip stays
+        self.assertAlmostEqual(max(q[1] for q in r) - min(q[1] for q in r), 0.10, places=6)  # the width stays
+        front = [q for q in r if q[0] > 0.299]
+        self.assertLess(max(abs(q[1]) for q in front), 0.012)  # a round nose, no square corners
+        near = [abs(q[1]) for q in r if abs(q[0] - 0.27) < 0.004]
+        self.assertTrue(near and max(near) < 0.05 and max(near) > 0.035)  # an ellipse at mid-length
+        r2 = G.round_toe(box, 0.20, 2.0, ball_u=0.20)  # never behind the ball
+        self.assertEqual(sum(1 for q in r2 if q[0] < 0.2 - 1e-9 and abs(abs(q[1]) - 0.05) < 1e-9), 2)
+        self.assertEqual(G.round_toe(box, 0.0, 2.0, ball_u=0.3), G.hull(box + [(0.3, 0.05), (0.3, -0.05)]))
+
+    def test_toe_full_only_ahead_of_the_ball(self):
+        f, p = synth_foot(), G.Params(toe_full=0.4)
+        self.assertEqual(G.column_full(f.ball_u - 0.05, f, p), p.fullness)
+        self.assertAlmostEqual(G.column_full(f.ball_u + 0.01, f, p), 0.4, places=9)
+        b, o = (0.2, 0.05), (0.15, 0.01)
+        self.assertGreater(G._ring_point(b, o, 0.04, 0.08, 0.3, p, None, 0.0, 0.4)[2],
+                           G._ring_point(b, o, 0.04, 0.08, 0.3, p)[2])  # fuller: higher low on the column
+
+    def test_grommets_have_a_hole_and_round_rings(self):
+        p = G.Params(eyelet_seg=8)
+        sh = G.build(synth_foot(), p)
+        eyes = [f for f, part in zip(sh.faces, sh.part) if part == "eyelet"]
+        self.assertEqual(len(eyes), 2 * p.eyelets * (3 * 8 + 1))
+        self.assertEqual(sum(1 for f in eyes if len(f) == 8), 2 * p.eyelets)  # one hole floor each
+
+
+class LastTest(unittest.TestCase):
+    """art #199 r12 M: the last from the plan's true slices, centred on the lacing's axis; the collar roll."""
+
+    def splayed(self):
+        # a plan 30 cm long whose forefoot splays out (+v): its slices' middles move from 0 at the heel to 6 cm
+        return [(0.0, -0.04), (0.0, 0.04), (0.30, 0.10), (0.30, 0.02)]
+
+    def test_slice_v_is_the_polygon_crossing(self):
+        lo, hi = G.slice_v(self.splayed(), 0.15)
+        self.assertAlmostEqual(lo, -0.01)
+        self.assertAlmostEqual(hi, 0.07)
+        self.assertIsNone(G.slice_v(self.splayed(), 0.5))
+
+    def test_last_narrows_about_each_slice(self):
+        out = G.last(self.splayed(), 0.5, 0.0, 0.0)
+        lo, hi = G.slice_v(out, 0.15)
+        self.assertAlmostEqual(hi - lo, 0.04, places=6)
+        self.assertAlmostEqual(0.5 * (lo + hi), 0.03, places=6)
+
+    def test_slim_is_a_no_op_on_sparse_hull_points(self):
+        # the bug last() fixes: on a hull whose points lie over 1 cm apart in u each point is its own middle
+        hexa = [(0.0, 0.0), (0.1, -0.03), (0.2, -0.02), (0.3, 0.05), (0.22, 0.09), (0.12, 0.06)]
+        self.assertEqual(G.slim(hexa, 0.5), hexa)
+        lo, hi = G.slice_v(G.last(hexa, 0.5, 0.0, 0.0), 0.15)
+        lo0, hi0 = G.slice_v(hexa, 0.15)
+        self.assertLess(hi - lo, 0.75 * (hi0 - lo0))
+
+    def test_straight_centres_the_forefoot_on_the_axis(self):
+        out = G.last(self.splayed(), 1.0, 0.0, 0.0, straight=1.0)
+        lo, hi = G.slice_v(out, 0.25)
+        self.assertAlmostEqual(0.5 * (lo + hi), 0.0, places=6)
+        self.assertAlmostEqual(hi - lo, 0.08, places=6)
+
+    def test_roll_radius_eases_out_at_the_slot(self):
+        self.assertAlmostEqual(G.roll_radius(0.0, 0.1, 0.006, 0.03), 0.006)
+        self.assertAlmostEqual(G.roll_radius(0.1, 0.1, 0.006, 0.03), 0.0)
+
+    def test_roll_and_quarter_step_on_a_foot(self):
+        foot = synth_foot()
+        base = G.build(foot, G.Params())
+        rolled = G.build(foot, G.Params(roll_r=0.006, roll_seg=6))
+        self.assertGreater(rolled.tris, base.tris)
+        self.assertLess(rolled.tris - base.tris, 400)
+        stepped = G.build(foot, G.Params(quarter_step=0.002))
+        self.assertEqual(stepped.tris, base.tris)
+        # the step pushes the quarters out: some upper vertex farther from the axis than in the base
+        self.assertGreater(max(abs(q[1]) for q in stepped.verts), max(abs(q[1]) for q in base.verts) - 1e-9)
+
+
+class StayLeanTest(unittest.TestCase):
+    """art #199 r12 T: the stays lean in straight toward the rim (stay_lean), the roll's line smoothed (roll_smooth)."""
+
+    def test_weight_on_the_stays_only(self):
+        p = G.Params(stay_lean=0.6, stay_ease=0.02)
+        rear, front = 0.10, 0.16
+        self.assertAlmostEqual(G.stay_weight(0.13, rear, front, p), 0.6)
+        self.assertEqual(G.stay_weight(0.07, rear, front, p), 0.0)  # the collar
+        self.assertEqual(G.stay_weight(0.19, rear, front, p), 0.0)  # the toe box
+        self.assertEqual(G.stay_weight(0.13, rear, front, G.Params()), 0.0)
+
+    def test_lean_tilts_the_rim_face(self):
+        p = G.Params()
+        b, o = (0.0, 0.0), (0.0, -0.06)
+        def slope(lean):  # the surface's rise over its run just under the rim
+            a = G._ring_point(b, o, 0.03, 0.11, 0.95, p, lean=lean)
+            c = G._ring_point(b, o, 0.03, 0.11, 1.0, p, lean=lean)
+            return (c[2] - a[2]) / abs(c[1] - a[1])
+        self.assertLess(slope(0.0), 0.25)  # the round shoulder: nearly flat at the rim, the eyelets face up
+        self.assertGreater(slope(0.6), 0.5)
+        self.assertGreater(slope(1.0), slope(0.6))
+        for lean in (0.0, 0.6, 1.0):  # the join and the rim stay put
+            self.assertAlmostEqual(G._ring_point(b, o, 0.03, 0.11, 0.0, p, lean=lean)[2], 0.03)
+            self.assertAlmostEqual(G._ring_point(b, o, 0.03, 0.11, 1.0, p, lean=lean)[2], 0.11)
+
+    def test_build_keeps_the_mesh(self):
+        foot = synth_foot()
+        a, b = G.build(foot, G.Params()), G.build(foot, G.Params(stay_lean=0.6, roll_r=0.007, roll_smooth=6))
+        c = G.build(foot, G.Params(roll_r=0.007))
+        self.assertEqual(len(b.faces), len(c.faces))
+        self.assertGreater(len(c.faces), len(a.faces))
+
+    def test_smooth_roll_calms_a_zigzag_and_keeps_the_ends(self):
+        fr = [((0.01 * i, 0.003 * (i % 2), 0.1 + 0.004 * (i % 2)), (0.0, 1.0, 0.0), 0.007) for i in range(12)]
+        sm = G.smooth_roll(fr, 6)
+        self.assertEqual(sm[0][0], fr[0][0])
+        self.assertEqual(sm[-1][0], fr[-1][0])
+        mid = [abs(sm[i][0][1] - sm[i + 1][0][1]) for i in range(3, 8)]
+        self.assertLess(max(mid), 0.001)  # the plan zigzag calmed
+        self.assertEqual([q[0][2] for q in sm], [q[0][2] for q in fr])  # the heights kept
+        self.assertEqual(G.smooth_roll(fr, 0), [(tuple(c), tuple(o), r) for c, o, r in fr])

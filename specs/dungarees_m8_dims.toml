@@ -1,0 +1,772 @@
+# The dungarees outfit on the M8 avatar: the spec (art #199, Gate 1; docs/clothes.md, "Specs"). Every size in cm on
+# the M8 chameleon body and as a ratio to its landmarks (tools/blender/garment_spec.py: a height is `between` two
+# landmarks at `ratio`, a size is `ratio` times the landmark `of`, a fixed size is `cm` alone). garment_spec.check_spec
+# refuses the file when a `cm` and its ratio disagree by more than 0.1 cm on [body.landmarks_cm]. [dims] is the
+# dungarees (the garment Gate 2 measures); [dims_top] the striped top and [dims_shoes] the sneakers, other garments
+# of the outfit with the same format and checks (garment_spec.all_dims). `tol_cm`: the most a build may differ.
+# The front view of the concept wins where its views disagree. The body's rest is a T-pose (the arms horizontal).
+#
+# The concept was drawn on the older, chunkier chameleon base body; the M8 is slender (waist 18.1 cm wide and 14.2
+# deep under hips of 31.3). The garment follows the M8 body, as a slim fit with the concept's look, not the concept
+# body's width: per part the ease chosen and why is in its note. The taste points for the engineer are marked
+# TASTE POINT, each with the options and the spec's choice.
+
+[garment]
+id = "dungarees_m8"
+concept = "C:/prime-art-raw/recovered/artifact-MyRfFJRqpX8XzNUYyZgFgt/img/ch_overall.png"
+concept_note = """front, side and back on one baseline, 1536 x 1024 px, on the old chameleon base body (the M8's lineage,
+chunkier); the front view wins. The cut views: C:/prime-art-raw/2026-11-30-clothes-m8-m1/views/{front,left,back}.png"""
+card = "art#199; the engineer's yes: https://github.com/xperiaroco2/prime-game-art/issues/199#issuecomment-7276192800"
+# four material slots, so that a player colour can tint each later: the striped top, the dungarees, the sneakers,
+# and the buckles' and buttons' cold steel (untinted; step 3: a tint of `trousers` must not tint the buttons)
+slots = ["top", "trousers", "shoes", "hardware"]
+
+[body]
+id = "M8"
+character = "C:/prime-art-raw/clothes-m8/body/chameleon_m8.blend"
+probe = "C:/prime-art-raw/clothes-m8/body/probe.json"
+mesh = "Body"
+note = """the packaged alien_chameleon.glb (sha256 e8a5c3bd...) in a .blend at its rest (step 1 of art#199); measured by
+garment_spec.body_landmarks on garment_spec_probe.py's rest dump; heights from the sole; the mesh top 193.8"""
+
+[body.landmarks_cm]
+sole = 0.0
+ankle = 13.53        # LeftFoot bone head
+knee = 53.16         # LeftLowerLeg bone head
+crotch = 81.4        # the highest section where the legs are apart
+waist = 105.7        # the narrowest trunk section between the hips and the bust
+bust = 115.58        # the trunk's most forward point (y -7.87); the M8's front is flat: y -7.5 to -7.9 from 98 to 124
+armpit = 125.43      # T-pose: where the arm's piece leaves the trunk's
+collarbone = 132.98  # LeftShoulder bone head
+shoulder_top = 136.98  # where the trunk's half width falls under the neck's + 3 cm (the strap's line over it)
+waist_w = 18.08
+hip_w = 31.34        # at 82.4, just over the crotch
+bust_w = 22.89
+chest_w = 28.88      # at armpit - 3 cm
+shoulder_w = 38.45   # between the upper arms' heads
+thigh_w = 14.73      # one leg, 3 cm under the crotch
+knee_w = 7.71
+ankle_w = 5.14       # 4 cm over the ankle bone
+bust_d = 20.14       # front to back at the bust
+torso_span = 31.28   # waist to shoulder_top
+hip_z_span = 24.3    # crotch to waist
+
+# The concept's landmarks in its own pixels (rows from the top; one baseline for the three views), read off the
+# picture by colour runs along rows and columns and on 10 px grid crops. `unmapped`: rows kept as a reading but left
+# out of the piecewise line that places the spec on the concept (garment_spec.concept_pairs): the concept's armpit is
+# an A-pose armpit, the M8's a T-pose one. px_per_cm: the concept's own height scale (the median px/cm of its mapped
+# segments, 4.29-5.40), used across as well: at it the concept's hips (150 px) are the M8's 31.3 cm + 1 cm and its
+# trunk at the bust (103 px deep) the M8's 20.1 cm + the shirt, so one scale both ways; the concept's waist (its band
+# 131 px = 28.2 cm) is where the bodies differ.
+[concept]
+rows = { sole = 947, ankle = 885, knee = 715, crotch = 584, waist = 470, bust = 420, armpit = 382, collarbone = 326, shoulder_top = 308 }
+unmapped = ["armpit"]
+front_cx = 341
+back_cx = 1190
+side_mid_x = 776     # <-> the M8's y = 2.2 cm: the mid-depth of the concept's trunk (724 and 828 px) and the M8's at the bust
+side_mid_y_cm = 2.2
+px_per_cm = 4.64
+# each leg's centre from the view's centre line, px, at the thigh (3 cm under the crotch), the knee and the hem: the
+# concept stands wider than the M8's rest, so the legs' lines follow its legs
+leg_cx_px = { front = [54, 79, 91], back = [58, 78, 86] }
+boxes = { front = [120, 60, 560, 965], side = [620, 60, 920, 965], back = [990, 60, 1420, 965] }
+notes = """Readings: sole 947 (the soles' dark edge, both shoes); ankle 885 at the sneaker's top, as the M8's ankle sits
+at the sneaker's rim; knee 715 (the front leg's forward point in side view, the slight bend in front); crotch 584
+(the trousers' inseam at the centre, 586, less 2 px); waist 470 at the waistband's top (472), as on the old spec;
+bust 420 where the side view's front edge reaches its forward line (724 px; the concept's front is nearly flat from
+380 to 480, like the M8's); collarbone 326, hidden under the shirt: 18 px under the shoulder line, the M8's 4 cm at
+the local scale; shoulder_top 308 where the straps go over the shoulders (the collar's sides). Garment rows: bib top
+374 (centre), buckle buttons 382, pocket 405-462, 80 px wide, band 472-495, side buttons 485, straps 20-22 px wide
+at +/-49 px; back: the straps cross at 373 into a diamond patch 373-420, 63 px wide, the panel's sides rise to 430
+at +/-59 px; turn-ups 843-871, 50 px wide; the bare ankle 871-885; the crew neck's front 336, its sides 308; the
+stripes' period 10-11 px, navy 4-5 px."""
+
+# --- the front ------------------------------------------------------------------------------------------------
+[dims.bib_top_z]
+what = "the bib's top edge (front, straight across)"
+between = ["bust", "collarbone"]
+ratio = 0.7713
+cm = 129.0
+tol_cm = 1.0
+note = """r12 (art #199, the engineer's r11 review: "the bib hangs far too low"): re-read on the concept against marks that hold on the hunched M8 in Idle (the crew collar's front, the stripes, the armpit, the trunk's width). The concept: the collar's front 336 px, the bib
+top 372-374: 37 px, 3.5 stripe periods (10-11 px) under the collar, the buckles' sliders just over it. The M8 in Idle's
+first frame (tools/out/s12/idleprobe.py): the collar front 132.4, the front-view armpit about 122.5; the bib rides
+UpperChest, which Idle tips forward, so its top drops 4.4-5.0 cm from rest. 3.5 periods (7.7 cm) under the collar in
+Idle is 124.7, 129.0 at rest (the old 124.1 came out at 119.4 in Idle: 5.9 periods, about 10 stripes in the frames).
+Its height over the armpit cannot hold too: the concept's top is 6.7 cm over its A-pose pit, 14.6 cm under its collar;
+the M8's collar is 9.9 cm over its Idle pit, so the stripe count (the engineer's reading) wins: 2.2 cm over it."""
+
+[dims.bib_top_w]
+what = "the bib's width at its top edge"
+of = "bust_w"
+ratio = 1.2014
+cm = 27.5
+tol_cm = 0.8
+note = """r12 (art #199, the engineer's r11 review: "the bib hangs far too low"): re-read on the concept against marks that hold on the hunched M8 in Idle (the crew collar's front, the stripes, the armpit, the trunk's width). The concept's bib top is 125 px (27 cm) wide,
+the straps on its outer edges, about 0.95 of its trunk at the armpits: a broad panel with only a sliver of shirt beside
+it. The M8's top is 27 cm wide at the Idle armpit row; the corners at +/-13.75 (rest) sit on the chest's front at the
+armpit's front fold. The old 24.0 (straps 1.2 cm inside the chest's sides) read as a narrow strip."""
+
+[dims.bib_bottom_w]
+what = "the bib's width where it meets the waistband"
+of = "waist_w"
+ratio = 1.3274
+cm = 24.0
+tol_cm = 0.8
+note = """r12: the concept's bib meets its band at about 0.97 of
+the band's width (128 of 131 px); on the M8's 24.0 band 24.0 (the old taste point 2's option B narrowed it to 21.5 under a
+24.0 top: the bib's sides now flare 1.75 cm a side from the band to the chest, as the M8's V trunk does)."""
+
+[dims.bib_lean_deg]
+what = "the bib's side-view chord (band to top edge), degrees from vertical; + = top forward"
+cm = 0.0
+tol_cm = 2.0
+choice = "B"
+note = """No taste point here (it was the old spec's). The M8's front is flat (y -7.5 to -7.9 from 98 to 124 cm), so
+the old option B, straight across and following the body's side profile, is a plain vertical board: no lean, no
+bend. It moves as one rigid piece with the straps.
+D1 (r12 D; decided): measured in the stand ([gate2] stand; the engineer's option (a), 2026-12-05,
+art#199#issuecomment-7436219020), the target and tolerance unchanged. On the rest dump (the T-pose) it read -9.47 on
+the old clips, -9.14 on the new, -7.22 at r12 Z. At
+rest the M8's chest front at the centre is flat only up to 124; from there to the bib top (129) the shirt's front
+recedes 1.7 cm toward the collarbone (shirt y -8.3 at 106, -7.4 at 124, -5.7 at 128), so a bib that keeps
+bib_standoff_top (0.6 +- 0.4, within) must lean back with it; a vertical board would stand 2.5 cm off at its top.
+The two rows cannot both hold on this body at rest. In the stand (Idle's first frame) the bib follows the shirt
+within 1 cm over its height (gaps 6-11 mm). The options were: target -9 +- 2 at rest (the body's line), or
+measure this row in the stand (chosen)."""
+
+[dims.bib_standoff_top]
+what = "the bib top edge's gap to the shirt"
+cm = 0.6
+tol_cm = 0.4
+
+[dims.bib_standoff_bust]
+what = "the bib's gap to the shirt at the bust row"
+cm = 0.4
+tol_cm = 0.3
+
+[dims.pocket_top_z]
+what = "the bib pocket's top (hem line)"
+between = ["bust", "collarbone"]
+ratio = 0.3632
+cm = 121.9
+tol_cm = 1.0
+note = """r12: the concept's pocket hem (402-405 px) lies 30 % of
+the bib's height (100 px, band to top) under its top; on the M8's 23.7 cm bib 7.1 cm under 129.0"""
+
+[dims.pocket_bottom_z]
+what = "the bib pocket's bottom (at its centre; the corners 1 cm higher, a shallow point)"
+between = ["waist", "bust"]
+ratio = 0.2024
+cm = 107.7
+tol_cm = 1.0
+note = """r12: the concept's pocket bottom (462 px) is 10 % of
+the bib's height over the band (472); on the M8 2.4 cm over the band's top (105.3)"""
+
+[dims.pocket_w]
+what = "the bib pocket's width, centred"
+of = "bust_w"
+ratio = 0.7208
+cm = 16.5
+tol_cm = 0.6
+note = """r12: the concept's 80 px of its 125-128 px bib (0.64); on the
+M8's 27.5-24.0 bib 16.5. Its hem and sides topstitched in the orange thread, as the bib's border"""
+
+[dims.strap_w]
+what = "a strap's width (front and back)"
+cm = 4.0
+tol_cm = 0.3
+note = "the concept's 20-22 px (4.5 cm) on its chunkier shoulders; 4.0 on the M8's"
+
+[dims.strap_x]
+what = "a strap's centre line from the body's centre, front and over the shoulder"
+of = "bust_w"
+ratio = 0.5133
+cm = 11.75
+tol_cm = 0.6
+note = """r12: the straps' outer edges on the bib's top corners (11.75 + 2.0
+= 13.75), as on the concept; vertical in front view; the inner edges (9.75) clear the crew collar
+(dims_top.neck_w / 2 = 8.0)"""
+
+[dims.buckle_z]
+what = "the strap buckle's button on the bib (centre), its ring and slider over the bib's top edge"
+between = ["bust", "collarbone"]
+ratio = 0.6736
+cm = 127.3
+tol_cm = 0.8
+note = """r12: the concept's buckle buttons (380-382 px) 8 px (1.7 cm) under
+the bib's top, the steel sliders just over it; on the M8 1.7 cm under 129.0"""
+
+[dims.buckle_d]
+what = "the buckle button's diameter"
+cm = 2.2
+tol_cm = 0.3
+note = """r12: the concept's buttons are about 10 px (2.2 cm) across, the hardware reads
+clearly at a distance; the old 1.8 read as a dot (the sliders made larger too: clothes_dress --buckle-size)"""
+
+[dims.waistband_top_z]
+what = "the waistband's top (front and back level)"
+between = ["crotch", "waist"]
+ratio = 0.9823
+cm = 105.27
+tol_cm = 1.5
+note = "the concept's band at its waist (472 px); on the M8 0.4 cm under its narrowest section"
+
+[dims.waistband_h]
+what = "the waistband's height"
+cm = 4.9
+tol_cm = 0.5
+note = "the concept's 472-495 px"
+
+[dims.waistband_w]
+what = "the waistband's width in front view at its top"
+of = "waist_w"
+ratio = 1.3274
+cm = 24.0
+tol_cm = 1.0
+note = """TASTE POINT 1 (the waist's ease; the step-1 fit's problem). The M8's waist is 18.1 wide (20.4 at the band's
+bottom) under hips of 31.3; the concept's band is 0.87 of its hips. (A) snug: 21.0, 1 cm a side over the shirt, the
+M8's narrow waist shows through the dungarees (an hourglass). (B, the spec's choice) 24.0: the band hangs nearly
+straight between the bib (21.5-24.0) and the seat (30.5), 2.5 cm off the shirt a side at the narrowest and 1.3 at
+the band's bottom; real dungarees hang from their straps, and this keeps the concept's straight sides without the
+Meshy cloth's 10 cm gap. (C) the concept's ratio, 27.3: baggy, the step-1 problem."""
+
+[dims.band_d]
+what = "the waistband's depth (front to back) at its top"
+of = "bust_d"
+ratio = 1.0179
+cm = 20.5
+tol_cm = 1.0
+note = """r12 AB, re-read on the concept's side view (the old 17.0, the M8's 14.2 + ease, was not read on the concept):
+the concept's back at the band's top is at 827-828 px (13.2-13.4 cm), straight down from the shoulder blades; the
+front stays on the bib's line (bib_standoff_bust, D1), 1.6 cm behind the concept's front there, the Idle's hunch
+(see D2 in [gate2]). Measured since r12 AB (garment_drawing.measure_build)"""
+
+[dims.side_button_z]
+what = "the side buttons' centres, on the band at its ends"
+between = ["crotch", "waist"]
+ratio = 0.8683
+cm = 102.5
+tol_cm = 0.8
+
+[dims.side_button_d]
+what = "a side button's diameter"
+cm = 1.8
+tol_cm = 0.3
+
+# --- the back -------------------------------------------------------------------------------------------------
+[dims.back_top_z]
+what = "the back's top at the centre: where the two straps cross over the patch's top point"
+between = ["bust", "collarbone"]
+ratio = 0.5
+cm = 124.28
+tol_cm = 1.0
+note = """TASTE POINT 3 (the back). This concept's back is a cross-back: the straps run from the shoulders down and
+inward, cross at 373 px (about level with the bib's top) over a diamond patch, and the panel's sides rise to 430 px.
+(A, the spec's choice) as on this concept. (B) the axolotl spec's shallow U back with vertical straps: the engineer
+chose that one on 2026-10-31 for the axolotl over a tall V; this V is short (its point level with the bib top) and is
+what this concept, the card's, shows. Gate 2 measures the back's top as the highest point within 1 cm of the centre
+back: the crossing.
+r12 F, a reading only (the target unchanged): read by the same definition as Gate 2 (the notch where the straps' inner
+edges meet, not the stitch lines' crossing at 373 px) the concept's notch is at 370.5 px, 124.74 on the spec's line
+from bust (420) to collarbone (326); see back_top_w."""
+
+[dims.back_top_w]
+what = "the straps' outer span 1.5 cm over their crossing (garment_drawing.measure_build's back top width)"
+cm = 18.5
+tol_cm = 1.5
+note = """r12 F (art #199, the manager's decision on r12 E's D3: the target read from the concept by the definition
+Gate 2 measures). Gate 2 measures the back garment section 1.5 cm over back_top_z, and back_top_z is the highest
+garment point on the centre back's line: the notch where the straps' inner edges meet. Read on the concept's back
+view (back_cx 1190) by colour runs along rows (shirt white against denim): the shirt's white wedge between the
+straps narrows from 46 px at 338 to 10 px at 365 and its last pixel is at 370 (1189-1190), none at 371 while the
+same white stripe still runs beside the straps to 372-373, so the notch is 370.5 px (the stitch lines cross lower,
+at about 373, the old reading). 1.5 cm over it at the spec's px_per_cm 4.64 is 7.0 px: row 363.5, in a navy stripe
+(357-364), so the straps' outer edges are read on the white stripes either side and interpolated: row 354 denim
+from 1143.5 to 1236.5, row 366 from 1147.5 to 1231.5; at 363.5 1146.7 to 1232.5, 85.8 px = 18.5 cm. The concept's
+back straps flare: about 28 px across in x at 342, 33 at 354, 37 at 367 (their inner edges slope 0.71 px/px, the
+outer 0.33-0.41), so at the notch they are far wider than their 20-22 px over the shoulders. The old 7.4 (the span
+1.5 cm over the straps' centre lines' crossing, from 4.0 cm straps at 0.79/cm) was not what Gate 2 measures; r12
+E's estimate 12.6 assumed straps of constant width."""
+
+[dims.patch_bottom_z]
+what = "the diamond patch's bottom point (centre back)"
+between = ["waist", "bust"]
+ratio = 1.0
+cm = 115.58
+tol_cm = 1.0
+note = "the concept's 420 px. Measured since r12 AB (garment_drawing.measure_build)"
+
+[dims.patch_w]
+what = "the diamond patch's width at its side corners (half-way between its top and bottom)"
+cm = 11.0
+tol_cm = 1.0
+note = "the concept's 63 px (13.6 cm) narrowed with the M8's back (20.4 wide at 112). Measured since r12 AB (garment_drawing.measure_build)"
+
+[dims.back_side_top_z]
+what = "the back panel's side tops (where its sides meet the straps' outer edges)"
+between = ["waist", "bust"]
+ratio = 1.401
+cm = 119.5
+tol_cm = 1.0
+note = """r12 AB (art #199), re-read when measure_build learned it (the old target, the concept's 430 px at +-59 px,
+113.6 and 22.5, was read on a navy stripe row, where the shirt's navy runs on into the denim). Read on the concept's
+back view (back_cx 1190) on white stripe rows only, the outer denim edge a side: +-48 px at 342, 46 at 354, 40 at
+366-369, 35 at 384-387, 32-34 at 399, 37 at 402-405, 40 at 417-420, 43-46 at 432-435, 52 at 447-450, 60 at 462-468.
+The straps' outer edges come in down to about 399 px and the panel's sides go out from there to the waist: that
+turn is the side top, 399 +- 5 px, on the spec's line from the waist (about 470 px) to the bust (420 px) ratio 1.40:
+119.5. Measured by Gate 2 as the panel piece's outline corners furthest up-and-out."""
+
+[dims.back_side_w]
+what = "the back panel's width at its side tops"
+cm = 14.4
+tol_cm = 1.0
+note = """r12 AB, re-read with back_side_top_z (the old 22.5 was the navy row's +-59 px): the concept's width at the
+turn, 64-70 px (+-32 to +-35), 14.4 cm at the spec's px_per_cm 4.64, read directly as back_top_w (r12 F) is. Measured
+by Gate 2 as the panel piece's section 0.5 cm under its side tops."""
+
+[dims.back_bottom_w]
+what = "the back panel's width at the waistband (2.5 cm over it)"
+of = "waist_w"
+ratio = 1.2721
+cm = 23.0
+tol_cm = 1.0
+
+[dims.back_standoff]
+what = "the back panel's largest gap to the shirt (flat across, straight down the back from the shoulder blades)"
+cm = 2.2
+tol_cm = 0.6
+note = """r12 AB, re-read: the concept's back runs straight at 826-828 px from the shoulder blades to the band and on to
+the seat (838 px), so the panel stands off her lumbar hollow; the old 0.5 laid the panel on the shirt, 2-4.5 cm in
+front of the concept's back. The panel follows the concept's line (the denim stage's --back-fill); this gap is
+what her back leaves under it at rest."""
+
+# --- the seat and the legs (front view, each leg) -----------------------------------------------------------
+[dims.seat_w]
+what = "the trousers' width 6.5 cm over the crotch (z 87.9; the M8 28.5 there)"
+of = "hip_w"
+ratio = 0.9732
+cm = 30.5
+tol_cm = 1.0
+note = "1 cm of ease a side; the step-1 cloth was 34.5 at 88.8. Measured since r12 AB (garment_drawing.measure_build)"
+
+[dims.seat_d]
+what = "the trousers' depth 6.5 cm over the crotch (z 87.9; the M8 19.4 there, y -7.0 to 12.4)"
+of = "bust_d"
+ratio = 1.1917
+cm = 24.0
+tol_cm = 1.0
+note = """r12 AB, re-read on the concept's side view (the old 21.4, the M8's seat + 1 cm, did not follow it): the back at
+838 px (15.6 cm), the front at the 90.4 row's 724 px (-9.0; the striding front leg hides z 87.9), 24.6 in the stand;
+the build is 0.4 cm shallower at rest than in the stand. Measured since r12 AB (garment_drawing.measure_build)"""
+
+[dims.leg_thigh_w]
+what = "a leg's width 3 cm under the crotch"
+of = "thigh_w"
+ratio = 1.1541
+cm = 17.0
+tol_cm = 1.0
+note = "the concept's 79-80 px (17.0 cm): 1.1 cm of ease a side on the M8's thigh"
+
+[dims.leg_knee_w]
+what = "a leg's width at the knee"
+of = "knee_w"
+ratio = 1.6213
+cm = 12.5
+tol_cm = 1.0
+note = """TASTE POINT 4 (the legs). The M8's knee is 7.7 cm wide, its shin 5-6. (A, the spec's choice) the concept's
+own slim-jeans widths at its scale (thigh 17.0, knee 12.7 -> 12.5, turn-up 10.8 -> 10.5): the legs hang as denim
+does, 2.4 cm off the knee a side, and read like the concept's. (B) close to the M8's legs (knee 10.0, turn-up 8.5):
+skinny, the thin shins show as sticks in denim."""
+
+[dims.leg_hem_w]
+what = "the turn-up's outer width"
+of = "ankle_w"
+ratio = 2.0428
+cm = 10.5
+tol_cm = 0.8
+
+[dims.hem_z]
+what = "the turn-up's bottom (the leg's end)"
+between = ["ankle", "knee"]
+ratio = 0.0823
+cm = 16.79
+tol_cm = 1.0
+note = "the concept's 871 px"
+
+[dims.turnup_h]
+what = "the turn-up's height"
+cm = 6.5
+tol_cm = 0.5
+note = "the concept's 843-871 px"
+
+[dims.ankle_strip_h]
+what = "the bare ankle between the hem and the sneaker's rim (dims_shoes.rim_z 13.53)"
+cm = 3.26
+tol_cm = 1.0
+note = "the concept's 871-885 px: a short strip, shorter than the axolotl's 6.7"
+
+# --- the striped top (its own garment: our build from the body shell, clothes_top.py) -----------------------
+[dims_top.neck_front_z]
+what = "the crew neck's lowest point, centre front (the collar's bottom edge)"
+between = ["bust", "collarbone"]
+ratio = 0.8937
+cm = 131.13
+tol_cm = 1.0
+note = "the concept's 336 px; 1.9 cm under the collarbone bone head"
+
+[dims_top.neck_back_z]
+what = "the crew neck's bottom edge at the centre back"
+between = ["collarbone", "shoulder_top"]
+ratio = 1.255
+cm = 138.0
+tol_cm = 1.0
+note = "the concept's back collar at 303-308 px, at its shoulder line; on the M8 1 cm over shoulder_top, where the neck starts"
+
+[dims_top.neck_w]
+what = "the collar's outer width in front view at its sides"
+of = "bust_w"
+ratio = 0.699
+cm = 16.0
+tol_cm = 1.0
+note = "the M8's neck base is about 15.5 wide at 142; the straps' inner edges at +/-8.0 touch it, as on the concept"
+
+[dims_top.collar_h]
+what = "the collar rib's height"
+cm = 1.2
+tol_cm = 0.3
+
+[dims_top.cuff_x]
+what = "the sleeve's end from the body's centre in the T-pose rest (long sleeves to the wrist; the Hand bone at 66.2)"
+cm = 65.5
+tol_cm = 1.0
+note = "the concept's sleeves end at the wrist with no turned cuff"
+
+[dims_top.cuff_w]
+what = "the sleeve's width at its end"
+cm = 6.0
+tol_cm = 1.0
+
+[dims_top.stripe_period]
+what = "the stripes' period (one navy and one white band), horizontal on the trunk, around the sleeves"
+cm = 2.2
+tol_cm = 0.3
+note = "the concept's 10-11 px at 4.6-5.4 px/cm"
+
+[dims_top.stripe_navy_h]
+what = "a navy band's height (the white ones the rest of the period)"
+cm = 1.0
+tol_cm = 0.2
+
+[dims_top.ease]
+what = "the top's gap to the skin on the trunk and the arms"
+cm = 0.5
+tol_cm = 0.3
+note = "a fitted knit, as the old spec's shirt (garment_drawing's 0.5 shirt allowance)"
+
+[dims_top.hem_z]
+what = "the top's hem, tucked under the dungarees"
+between = ["crotch", "waist"]
+ratio = 0.6008
+cm = 96.0
+tol_cm = 2.0
+note = "4.4 cm under the band's bottom: never seen, never pokes out of the band"
+
+# --- the sneakers (built from code, sneaker_build.py) ---------------------------------------------------------
+[dims_shoes.rim_z]
+what = "the sneaker's collar top at the ankle's side (the bare ankle's lower edge)"
+between = ["sole", "ankle"]
+ratio = 1.0
+cm = 13.53
+tol_cm = 0.8
+note = "the concept's sneaker top at 885 px, its ankle row; low white canvas sneakers with a dark sole stripe"
+concept = """Re-read r12 J (art #199) on 10 px grid crops: side view, the near (forward) shoe 617-763 px, the far one
+127 px: about 29-31 cm at 4.64 px/cm, against the build's 33.0 (the M8's mitten foot 31.9 plus room): the concept's
+shoe ends close to the toes, so the build's forefoot is shortened (recipe --sneaker toe_len 0.58: about 30.5 cm).
+Heights at the near shoe's middle (x 705): the outsole's dark bottom edge 946, a thin dark line (sRGB 23, 24, 28)
+at 940 (1.3 cm, the sole stripe), white rubber up to a second dark line (52, 44, 48) at 930 (3.5 cm, the rubber's
+top), canvas over it; the toe cap's top about 922 px (5.4 cm), the first eyelet about 5 cm behind the tip; the
+heel's collar 887 (12.9 cm). Canvas sRGB about 227, 219, 210 where lit (a warm off-white), the rubber 205-239; both
+dark lines near-black, not navy. Width in front view about 75-80 px (16-17 cm). r12 M (the manager's decision,
+art #199): the build follows the concept, 16.2 cm across in the foot's frame (was 20.3: the plan wrapped the M8's
+foot, whose forefoot splays 16 cm out from the Foot-Toes axis and 4 cm in, with the lacing on its medial edge);
+recipe --sneaker last_k 1.08, straight 1: each slice of the foot's plan about its own middle, the forefoot's
+middles onto the axis where the slot runs. The foot inside is never seen in this outfit: the dress cuts its skin
+under the shoe's top and through the walls."""
+
+[shoe_profile]
+# art #199 r12 L: the concept's near shoe's side silhouette, traced on a x6 crop with a 10 px grid
+# (01_dungarees_concept_chameleon.png, 590-790 x 840-970), points [x, y] in the concept's px (y down). The shoe runs
+# toe (x 615.8) to heel (763.7): 147.9 px, 31.9 cm at 4.64 px/cm. `top` is the upper's silhouette from the toe's
+# front point over the toe cap, the vamp and the lacing (laces and tongue included) to the collar's front corner, the
+# collar's dip under the ankle and its rise to the heel tab, down the heel's back; `bottom` the outsole's bottom from
+# the toe to the heel; `sole` the rubber's top line (the dark line round the foxing and over the toe cap's foot).
+# The camera looks down about `elev_deg` (the bottom line's bulge: 5.8 px at the middle over a 46 px half-width), so
+# sneaker_profile.overlap projects the build the same way. sneaker_geom builds the upper's heights from these curves
+# (top less the lacing's allowance, the collar's rim, the toe box's dome; the rubber's line) when the recipe's
+# --sneaker names this file (`profile=specs/dungarees_m8_dims.toml`).
+elev_deg = 7.0
+top = [[615.8, 930.8], [617.5, 924.2], [621.7, 920.0], [631.7, 917.0], [640.0, 915.3], [651.7, 912.0],
+       [660.0, 909.2], [673.3, 902.5], [690.0, 893.7], [698.3, 888.7], [706.7, 884.0], [713.3, 881.3],
+       [716.7, 882.5], [723.3, 893.7], [730.0, 900.8], [736.7, 903.7], [745.0, 902.0], [753.3, 897.5],
+       [758.3, 895.8], [761.7, 897.5], [763.3, 906.7], [763.7, 923.3], [763.3, 940.0], [761.7, 942.5]]
+bottom = [[615.8, 930.8], [616.3, 935.0], [619.2, 940.0], [623.3, 942.5], [630.0, 945.0], [640.0, 946.7],
+          [656.7, 947.7], [673.3, 948.3], [690.0, 948.3], [706.7, 948.3], [723.3, 947.7], [740.0, 946.7],
+          [756.7, 944.7], [761.7, 942.5]]
+sole = [[619.2, 921.7], [640.0, 925.8], [656.7, 928.3], [683.3, 930.8], [723.3, 929.2], [761.7, 926.7]]
+
+# --- behaviour ------------------------------------------------------------------------------------------------
+[behaviour]
+bib = "rigid: one flat piece, straight across; never folds or wrinkles; moves with the straps' front ends (the buckles ride on it, slip under 3 mm)"
+straps = "bend along their length only; 4.0 cm wide over the front and the shoulders, widening on the back to about 7.5 cm where they meet (r12 G, re-read on the concept's back view: the straps flare toward their meeting point, 28 px across in x at 342 px, 37 at 367, 20-22 over the shoulders); front ends ride the bib, middles the clavicles (Left/RightShoulder), back ends meet on the panel's peak, its stitched top border the X's lower legs"
+back_panel = "rigid like the bib with the patch, rides the UpperChest/Chest; its pointed top under the straps' meeting point, its sides flaring down to the waist (the concept's tall back panel)"
+back_pockets = "two stitched patch pockets on the seat, pointed at the bottom (the concept's back view: 47 px wide, 515-577 px), riding the seat with the trousers (r12 G)"
+waistband = "stiff ring: follows the Hips/Spine, no stretch over 2 %"
+buttons_buckles = "rigid hardware, each on the nearest panel's surface"
+legs = "soft denim: bend at the hips and knees, the turn-up stays a rigid ring over the ankle strip"
+top = "a fitted knit on the body shell: skinned with the body, the stripes straight on the trunk at rest"
+shoes = "rigid on the feet: the Foot and Toes bones"
+
+# --- Gate 2: the build's automatic checks (tools/blender/garment_gate2.py; docs/clothes.md, "Gate 2") -------------
+# Heights and boxes may name a measure: the build's measured value of a spec size (garment_drawing.measure_build),
+# else the spec's cm, else the landmark; 'spec:NAME' always the spec's cm. Boxes in cm on the rest (T-pose).
+# Every dim is measured since r12 AB (the cross-back's side tops and diamond patch, the band's and the seat's depths
+# were unmeasured until then); bib_lean_deg and the side view in the stand ([gate2] stand, D1/D2).
+[gate2]
+# the game's 18 clips as the M8's actions are named (package.json clip_rows' set_name, the GLB's animations)
+clips = ["Walk_Loop", "Jog_Fwd_Loop", "Jog_Bwd_Loop", "Jog_Fwd_Left_Loop", "Jog_Fwd_Right_Loop", "Jog_Bwd_Left_Loop",
+         "Jog_Bwd_Right_Loop", "Sprint_Fwd_Loop", "Strafe_Left_Loop", "Strafe_Right_Loop", "Crouch_Idle_Loop",
+         "Crouch_Fwd_Loop", "Crouch_Run_Loop", "Jump_Start", "Jump_Air_Loop", "Jump_Land", "Idle_Loop", "Talk_Upper_Loop"]
+# the motion is measured from Idle's first frame, the stand (from the T-pose rest every panel moves as the arms come
+# down)
+reference_clip = "Idle_Loop"
+# D2 (r12 D; decided): drawn from the rest dump the side silhouette read 0.43: inside the trunk rows the build stood
+# in front of the concept down the bib and short of it at the seat, the concept's standing pose against the build's
+# T-pose rest. The engineer chose option (a) on 2026-12-05 (art#199#issuecomment-7436219020): the side view and
+# bib_lean_deg (D1) are measured in the stand, reference_clip's first frame, with the same targets and tolerances.
+overlap_min = { front = 0.8, side = 0.7, back = 0.8 }
+# the side view's overlap over the trunk only: the concept's side legs stride, the M8's stand straight
+overlap_z = { side = ["crotch", "shoulder_top+8"] }
+# measured in the stand (reference_clip's first frame, garment_spec_probe.py --clip), not the rest: D1
+# the stand dump is moved first so her Hips head sits where it does at rest (the stand is 3.7 cm further back and 2.9 cm
+# lower: the concept is placed on her rest's landmarks)
+stand = { dims = ["bib_lean_deg"], views = [], align = "Hips" }
+# D2 (r12 AB, the director's decision, 2026-12-05): the side view is drawn in the concept's stride, a measurement-only
+# pose (garment_spec_probe.py --clip --aim; never shipped): the stand with these bones turned, degrees from straight
+# down in the side plane, + to her front. The near (left) leg steps back, the far one forward, the near arm swings
+# forward. Fitted to the concept side mask's legs (centre lines at rows 700-850 within 1-3 px): the front leg's
+# thigh 17 deg forward and its shin about plumb (centre 110 px at 700 to 113 at 850), the back leg's shin 16 deg
+# back (188 to 237 px). The near arm fitted to the concept's arm (sleeve and hand traced as one outline, 697-818 px,
+# rows 312-618): its side silhouette's overlap with the outline 0.62 at best (her arm is thicker and her forearm
+# longer at the concept's scale), the upper arm plumb, the forearm 18 deg forward, the hand 29 (r12 AB: the
+# dump's arm turned rigidly per bone, a coordinate search). The concept shows no far arm behind her back: the Idle's
+# far arm hangs 21 deg back, so it takes the near arm's angles and stays behind her trunk. The threshold stays 0.7.
+stride = { views = ["side"], align = "Hips", aim = { LeftUpperLeg = -12, LeftLowerLeg = -16, RightUpperLeg = 17, RightLowerLeg = -1, LeftUpperArm = 1, LeftLowerArm = 18, LeftHand = 29, RightUpperArm = 1, RightLowerArm = 18, RightHand = 29 } }
+# r12 AB: denim the concept shows in its side view that the colour rule and its 6-row opening drop, traced (concept
+# px, convex polygons): the straps over the shoulder (thin, edge-on, in shadow; the first six), and three dark areas
+# behind the arm: the back strap's and panel's edge down to the band (818-834 px, rows 420-470), the band behind the
+# forearm (rows 481-506, from the forearm's back edge to the trunk's) and the seat's back edge over the pocket (rows
+# 506-530, out to 836-838 px), so the build's denim there read as build-only
+concept_add = { side = [
+  [[740, 373], [749, 373], [759, 333], [751, 329]],
+  [[751, 329], [774, 320], [778, 326], [759, 334]],
+  [[774, 320], [800, 316], [800, 324], [778, 326]],
+  [[800, 316], [820, 320], [818, 327], [800, 324]],
+  [[820, 320], [830, 328], [824, 333], [818, 327]],
+  [[822, 328], [834, 328], [834, 420], [822, 420]],
+  [[818, 420], [834, 420], [834, 470], [816, 470]],
+  [[796, 481], [834, 481], [836, 506], [792, 506]],
+  [[822, 506], [836, 506], [838, 530], [822, 530]],
+] }
+# the concept's denim: blue over red and green, no bright grey; an opening of 6 rows drops the shirt's navy stripes
+# (4-5 px here, up to 8 in shadow); the holes inside (stitching, the pocket's seams, highlights) filled
+concept_mask = { b_minus_r = 15, b_minus_g = 6, max = 215, open_ry = 6, close_r = 3, keep_share = 0.02 }
+
+[gate2.classify]
+over_z = "collarbone"        # a piece over this with points in front and behind goes over the shoulder: a strap
+hardware_max_verts = 60      # buckles, buttons, when a piece has no faces or the spec no hardware_material
+# buckles and buttons by their material slot (r12 P): the round buttons have 121 vertices, the buckles 128, the
+# pockets 110, so no vertex limit tells them apart (garment_gate2_geom.is_hardware)
+hardware_material = "hardware"
+
+[gate2.parts.bib]
+classes = ["panel"]
+x_abs = [0, 12.5]
+y = [-40, 0]
+z = ["waistband_top_z+1", "bib_top_z+1"]
+# cut out of the stand (reference_clip), where the hinge row lands on the band: the stiff pass re-solves the bib's
+# rest for the stand, which lifts that row 1-3 cm over the band at rest (r12: its ramp read as a 12-33 mm fold)
+select_in = "reference"
+[gate2.parts.strap_fronts]
+classes = ["strap", "hardware"]
+x_abs = [0, 15]
+y = [-40, 0]
+z = ["waistband_top_z+1", "bib_top_z+0.5"]
+[gate2.parts.back_panel]
+classes = ["panel"]
+x_abs = [0, 13]
+y = [0, 40]
+z = ["waistband_top_z+1", "back_top_z+1"]
+[gate2.parts.strap_backs]
+classes = ["strap", "hardware"]
+x_abs = [0, 15]
+y = [0, 40]
+z = ["waistband_top_z+1", "back_top_z+0.5"]
+[gate2.parts.straps]
+classes = ["strap"]
+x_abs = [0, 40]
+y = [-40, 40]
+z = [0, 200]
+[gate2.parts.waistband]
+classes = ["panel"]
+x_abs = [0, 40]
+y = [-40, 40]
+z = ["waistband_top_z-waistband_h", "waistband_top_z"]
+
+[[gate2.joins]]
+name = "strap fronts on the bib"
+moving = "strap_fronts"
+on = "bib"
+reach_mm = 25
+tol_mm = 3.0                 # [behaviour] bib: the buckles ride on it, slip under 3 mm
+[[gate2.joins]]
+name = "strap backs on the back panel"
+moving = "strap_backs"
+on = "back_panel"
+reach_mm = 25
+tol_mm = 3.0
+
+[[gate2.flat]]
+part = "bib"
+tol_mm = 3.0                 # change from rest: a new fold counts
+[[gate2.flat]]
+part = "back_panel"
+tol_mm = 3.0
+
+# judged on the 95th percentile of the edges' stretch over the clip (the largest is reported beside it)
+[[gate2.stretch]]
+part = "waistband"
+tol_pct = 2.0                # [behaviour] waistband: no stretch over 2 %
+[[gate2.stretch]]
+part = "bib"
+tol_pct = 2.0
+[[gate2.stretch]]
+part = "back_panel"
+tol_pct = 2.0
+[[gate2.stretch]]
+part = "straps"
+tol_pct = 5.0                # bend along their length only
+
+[gate2.pokes]
+max_count = 0                # clothes_proof.py's poke-through, every clip
+
+# Stations on the silhouettes: kind top / bottom (a row inside the columns u), width / front / back (a row's edges
+# inside u at height z). dim: the spec size it checks (its cm and tol_cm); else concept_tol_cm against the concept.
+# Only where both pictures show the garment plainly and the spec means to follow the concept: no seat station in
+# side view (the spec's seat is 7 cm shallower than the concept body's, by choice); the back's top is the straps'
+# crossing.
+[[gate2.stations]]
+view = "front"
+name = "bib top, centre"
+kind = "top"
+u = [-4, 4]
+z = ["waist", "shoulder_top+8"]
+dim = "bib_top_z"
+[[gate2.stations]]
+view = "front"
+name = "bib width under its top"
+kind = "width"
+u = [-16, 16]
+z = "spec:bib_top_z-1.5"
+dim = "bib_top_w"
+[[gate2.stations]]
+view = "front"
+name = "waistband width"
+kind = "width"
+u = [-25, 25]
+z = "spec:waistband_top_z-1"
+dim = "waistband_w"
+[[gate2.stations]]
+view = "front"
+name = "the left thigh"
+kind = "width"
+u = [0.5, 30]
+z = "crotch-3"
+dim = "leg_thigh_w"
+[[gate2.stations]]
+view = "front"
+name = "the left knee"
+kind = "width"
+u = [0.5, 30]
+z = "knee"
+dim = "leg_knee_w"
+[[gate2.stations]]
+view = "front"
+name = "the left hem"
+kind = "bottom"
+u = [3, 30]
+z = ["ankle", "knee"]
+dim = "hem_z"
+[[gate2.stations]]
+view = "side"
+name = "bib front at the bust"
+kind = "front"
+u = [-30, 30]
+z = "bust"
+concept_tol_cm = 1.5
+[[gate2.stations]]
+view = "back"
+name = "back top: the straps' crossing"
+kind = "top"
+u = [-2, 2]
+z = ["waist", "shoulder_top+8"]
+dim = "back_top_z"
+[[gate2.stations]]
+view = "back"
+name = "waistband width"
+kind = "width"
+u = [-25, 25]
+z = "spec:waistband_top_z-1"
+dim = "waistband_w"
+[[gate2.stations]]
+view = "back"
+name = "the left hem"
+kind = "bottom"
+u = [-30, -3]
+z = ["ankle", "knee"]
+dim = "hem_z"
+
+# Named deviations (garment_gate2.apply_deviations; docs/clothes.md, "Gate 2"): an approved exception to one check
+# for one body. The check's threshold stays above (overlap_min.side 0.7, the station's 1.5 cm), so another body, another
+# Idle or another garment is gated in full. body_print is garment_gate2.body_print of the body mesh over the crotch in
+# that view's dump (the stride from Idle_Loop's first frame), the same for every build on this body; a new body or Idle
+# changes it, and the deviation then no longer applies. The floor and ceiling are the unrounded values of the build the
+# engineer approved (ab10d, displayed as IoU 0.547 and 17.2 mm): its IoU 9165/16746 px = 0.547295 and its station
+# 8 px at the concept's 4.64 px/cm = 17.241379 mm, compared with each build's unrounded values (the director,
+# 2026-12-05): a rerun of ab10d passes, a build worse by a pixel fails.
+[[gate2.deviations]]
+id = "D2-m8-idle-side"
+check = "overlap:side"
+min_iou = 0.547295
+body_mesh = "chameleon_char"
+body_above = "crotch"
+body_print = "8be31ad2c93ab833"
+approved = '"Так, приймаємо": the engineer, 2026-12-05, in the director chat (relayed by the director), on the build ab10d (blend_sha256 064c8c2d14fa578b5e3aa8eb1e82b4a3b1c748f97d68ef4312ecb7929a0149a6; art #199, PR #435)'
+reason = """the side silhouette in the concept's stride is limited by the M8 body and its Idle, not the garment: IoU 0.547295
+at approval (ab10d; 0.544929 on ab11i), 0.62 with the arms masked out of both pictures, 0.65 under the shoulder line. The
+straps over the shoulder stand 4-7 cm higher (the Idle raises her shoulders 2 cm over the rest, the shirt there is 3.6
+cm over shoulder_top); her arm is thicker and her forearm longer (the best rigid arm fit overlaps 0.62); the bib's
+front is 1-3.7 cm behind the concept at 100-116 cm (the Idle's stoop). The overlay he saw:
+<raw>/clothes-m8/gate2/r12ab10d/overlay_side.png."""
+[[gate2.deviations]]
+id = "D2-m8-idle-bib-front"
+check = "station:side:bib front at the bust"
+max_mm = 17.241379
+body_mesh = "chameleon_char"
+body_above = "crotch"
+body_print = "8be31ad2c93ab833"
+approved = '"Так, приймаємо": the engineer, 2026-12-05, in the director chat (relayed by the director), on the build ab10d (blend_sha256 064c8c2d14fa578b5e3aa8eb1e82b4a3b1c748f97d68ef4312ecb7929a0149a6; art #199, PR #435)'
+reason = """the same stoop as D2-m8-idle-side: in the stride the bib's front at the bust is 17.24 mm (8 px) behind the
+concept (-6.85 against -8.58 cm). At rest it is on the concept's line (-8.4 against -8.4 cm at 116 cm, within 0.1 cm at 98-103
+cm); in the stand her shirt at the bust moves back 1.6 cm and the bib 1.1 cm (the bib 2 mm off the shirt at rest, 7 mm
+in the stand): the body moves, not the garment. Moving the bib forward would break D1 and the bib's standoffs."""

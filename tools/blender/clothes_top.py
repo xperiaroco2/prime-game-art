@@ -117,7 +117,7 @@ def cut_garment(gar, args) -> dict:
                                                     bib_top + e, back_y, z_apex + e, hw_w + e, hw_a + e)]
     bmesh.ops.delete(bm, geom=gone, context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-    band_h, lap = floats(args.waistband)
+    band_h, lap = floats(args.waistband)[:2]
     n_band = 0
     if band_h > 0:  # the Meshy band beside the bib goes (its layered side opening: shards); waistband() rebuilds it
         hb = band_h - lap
@@ -789,8 +789,10 @@ def material(top, gar, args, rep) -> dict:
     """The top's material: the stripes (the Meshy top's own navy and white) times a soft AO bake, a cotton normal map
     (fine knit ribs and the AO's folds), roughness 0.9."""
     navy, white = args.stripe_cols
-    period, duty = floats(args.stripe)
-    lin = T.stripe_image(navy, white, period, duty, args.shell_per_m, ISLANDS, V0, (IMG_W, IMG_H))
+    sv = floats(args.stripe)
+    period, duty = sv[0], sv[1]
+    arm_period = sv[2] if len(sv) > 2 else period
+    lin = T.stripe_image(navy, white, period, duty, args.shell_per_m, ISLANDS, V0, (IMG_W, IMG_H), arm_period)
     mat = bpy.data.materials.new("top_cotton")
     mat.use_nodes = True
     nt = mat.node_tree
@@ -814,7 +816,7 @@ def material(top, gar, args, rep) -> dict:
     top.data.materials.append(mat)
     ao = np.ones((IMG_H, IMG_W), dtype=np.float32)
     out = {"navy_srgb": [round(float(x) * 255) for x in navy], "white_srgb": [round(float(x) * 255) for x in white],
-           "stripe_period_m": period, "navy_share": duty}
+           "stripe_period_m": period, "navy_share": duty, "arm_period_m": arm_period}
     if args.shell_ao > 0:
         try:
             ao = bake_ao(top, ta, alb, args)
@@ -914,21 +916,51 @@ def pixels(img) -> np.ndarray:
     return np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
 
 
+def auto_strap_uv(gar, args):
+    """art #199: --strap-uv auto[,w,h] (default 44 x 92 texels): the plainest denim rectangle of the garment's diffuse
+    map wholly inside its UV islands (clothes_texture.clean_rect; the M8 map's default rectangle is dark), written
+    back into args.strap_uv as u0,u1,v0,v1 for every later user (the straps, the back bib, the --plain boxes).
+    Returns the rectangle in texels (x, y, w, h), or None (the default rectangle then)."""
+    if not args.strap_uv.startswith("auto"):
+        return getattr(args, "strap_uv_auto_px", None)
+    aw, ah = (int(v) for v in (args.strap_uv.split(",")[1:] or ["44", "92"]))
+    args.strap_uv, args.strap_uv_auto_px = "0.4725,0.4935,0.784,0.829", None
+    dif = garment_maps(gar).get("diffuse")
+    if dif is None:
+        return None
+    w, h = dif.size
+    me = gar.data
+    me.calc_loop_triangles()
+    uvl = me.uv_layers.active.data
+    tri = np.array([[uvl[t.loops[k]].uv[:] for k in range(3)] for t in me.loop_triangles], dtype=np.float64)
+    at0 = T.clean_rect(T.island_mask(tri, w, h), pixels(dif)[..., :3].mean(axis=2), aw, ah)
+    if at0 is not None:
+        args.strap_uv = f"{at0[0] / w:.5f},{(at0[0] + aw) / w:.5f},{at0[1] / h:.5f},{(at0[1] + ah) / h:.5f}"
+        args.strap_uv_auto_px = [int(at0[0]), int(at0[1]), aw, ah]
+    say("strap uv auto", args.strap_uv, args.strap_uv_auto_px)
+    return args.strap_uv_auto_px
+
+
 def strap_patch(gar, args, ufr) -> tuple[tuple[float, float, float, float], dict]:
     """A free patch of the garment's texture as the straps' own: a copy of its plain denim (args.strap_uv: the
     diffuse, normal and roughness texels) with two dashed stitch lines along v in the sketch's orange, args.stitch's
     inset from the strap's edges. Returns its UV rectangle (u0, u1, v0, v1), half a texel in, and its numbers; the
     plain rectangle itself when no room is free."""
-    u0, u1, v0, v1 = floats(args.strap_uv)
     maps = garment_maps(gar)
     dif = maps.get("diffuse")
+    auto = args.strap_uv.startswith("auto")
     if dif is None:
+        if auto:
+            args.strap_uv = "0.4725,0.4935,0.784,0.829"
+        u0, u1, v0, v1 = floats(args.strap_uv)
         return (u0, u1, v0, v1), {"patch": "none: no diffuse map"}
     w, h = dif.size
     me = gar.data
     me.calc_loop_triangles()
     uvl = me.uv_layers.active.data
     tri = np.array([[uvl[t.loops[k]].uv[:] for k in range(3)] for t in me.loop_triangles], dtype=np.float64)
+    picked = auto_strap_uv(gar, args) if auto else getattr(args, "strap_uv_auto_px", None)
+    u0, u1, v0, v1 = floats(args.strap_uv)
     used = T.island_mask(tri, w, h, grow=1)
     x0, x1, y0, y1 = int(u0 * w), int(np.ceil(u1 * w)), int(v0 * h), int(np.ceil(v1 * h))
     pw, ph = x1 - x0, y1 - y0
@@ -957,7 +989,7 @@ def strap_patch(gar, args, ufr) -> tuple[tuple[float, float, float, float], dict
         img.pixels[:] = px.ravel()
         img.update()
     rect = ((rx + 0.5) / w, (rx + pw - 0.5) / w, (ry + 0.5) / h, (ry + ph - 0.5) / h)
-    return rect, {"patch_px": [int(rx), int(ry), pw, ph], "stitch_srgb": [round(255 * c) for c in col],
+    return rect, {"strap_uv": args.strap_uv, "auto_px": picked, "patch_px": [int(rx), int(ry), pw, ph], "stitch_srgb": [round(255 * c) for c in col],
                   "stitch_u": [round(c, 3) for c in cols]}
 
 
@@ -973,6 +1005,16 @@ def bronze_material(args):
     return mat
 
 
+def hw_round(args) -> tuple[list[int], tuple[int, int]]:
+    """--hw-round SEG,RINGS,SEC,PER (art #199 r12 N): the buttons' sides and dome rings, the buckle wire's section
+    and corner points; '' (the default): the old 10-sided cone buttons and flat chamfered rings."""
+    spec = getattr(args, "hw_round", "") or ""
+    if not spec:
+        return [], (10, 0)
+    hw = [int(x) for x in spec.split(",")]
+    return hw, (hw[0], hw[1])
+
+
 def buckles(bm, gar, body, plans, args, uv, dl, gi) -> dict:
     """At each strap's front end a bronze ring over the strap (args.buckle's second place) and a domed button at the
     tab's end (its first), on a new metal material; every vertex of a piece takes the body's weights under the strap's
@@ -984,6 +1026,7 @@ def buckles(bm, gar, body, plans, args, uv, dl, gi) -> dict:
     at_button, at_ring = floats(args.buckle)
     margin, half_l, bar, height = floats(args.buckle_size)
     r, bh, dome = floats(args.button_size)
+    hw, hw_button = hw_round(args)
     n_tris, pieces = 0, []
     for pl in plans:
         ct, sides, nt, along = pl["ct"], pl["sides"], pl["nt"], pl["along"]
@@ -997,11 +1040,14 @@ def buckles(bm, gar, body, plans, args, uv, dl, gi) -> dict:
             nv = t.cross(sv).normalized()
             if nv.dot(Vector(nt[i])) < 0:
                 nv = -nv
-            if kind == "ring":
+            if kind == "ring" and hw:
+                vs, fs = H.buckle_wire(tuple(c), tuple(t), tuple(sv), tuple(nv), args.strap_width / 2 + margin, half_l,
+                                       bar, 0.0005, 0.0005 + height, hw[2], hw[3])
+            elif kind == "ring":
                 vs, fs = H.buckle_ring(tuple(c), tuple(t), tuple(sv), tuple(nv), args.strap_width / 2 + margin, half_l,
                                        bar, 0.0005, 0.0005 + height, 0.003)
             else:
-                vs, fs = H.button(tuple(c), tuple(t), tuple(sv), tuple(nv), r, 0.0005, 0.0005 + bh, dome, 10)
+                vs, fs = H.button(tuple(c), tuple(t), tuple(sv), tuple(nv), r, 0.0005, 0.0005 + bh, dome, *hw_button)
             row = weight_row(body, c - nv * pl["offs"][i])
             bv = []
             for q in vs:
@@ -1015,7 +1061,7 @@ def buckles(bm, gar, body, plans, args, uv, dl, gi) -> dict:
             for f in fs:
                 fa = bm.faces.new([bv[k] for k in f])
                 fa.material_index = mi
-                fa.smooth = kind == "button"
+                fa.smooth = kind == "button" or bool(hw)
                 for loop in fa.loops:
                     loop[uv].uv = (0.0, 0.0)
                 faces.append(fa)
@@ -1098,6 +1144,18 @@ def clear_strap_fronts(bm, gar, plans, rect, args) -> dict:
     return {"faces_cleared_under_the_fronts": len(gone), "hardware_faces_to_denim": recoloured}
 
 
+def strap_cut_line(args):
+    """art #199 r12 H (--strap-cut dz): with a peaked back bib, past(p) for clothes_shell.cut_columns: > 0 once a
+    back point (y > 0) is under the panel's peaked top edge less dz (m), so a strap's back end lies along that edge
+    on the panel; None without a cut or a peak."""
+    dz = getattr(args, "strap_cut", None)
+    bb = floats(args.back_bib) if getattr(args, "back_bib", "") else []
+    if dz is None or len(bb) < 8 or bb[7] <= 0:
+        return None
+    z_c, z_v, x_v = bb[0], bb[1], bb[4]
+    return lambda p: (H.peak_line_z(p[0], z_c, z_v, x_v) - dz - p[2]) if p[1] > 0 else -1.0
+
+
 def straps(gar, char, keep_objs, args) -> dict:
     """Two new strips (see the module) appended to the garment mesh, their stitched patch, the buckles."""
     body = body_weights(char)
@@ -1107,6 +1165,8 @@ def straps(gar, char, keep_objs, args) -> dict:
     ts = [math.radians(t) for t in floats(args.shell_strap_t)]
     xs_k = floats(args.shell_strap_x)
     half, lip = args.strap_width / 2, args.strap_lip
+    flare = floats(args.strap_flare) if getattr(args, "strap_flare", "") else None
+    over_lift, over_in, over_ramp = floats(args.strap_over) if getattr(args, "strap_over", "") else (0.0, 0.0, 0.0)
     t_back = ts[-1]
     if getattr(args, "strap_back_z", None) is not None:  # E1d: the back ends reach under the back panel's apex
         for k in range(80):
@@ -1136,6 +1196,10 @@ def straps(gar, char, keep_objs, args) -> dict:
     me = gar.data
     steps = max(8, int(round((ts[-1] - ts[0]) / math.radians(args.shell_strap_step))))
     angles = [ts[0] + (ts[-1] - ts[0]) * i / steps for i in range(steps + 1)]
+    tab_r, tab_n = floats(args.strap_tab_round) if getattr(args, "strap_tab_round", "") else (0.0, 1)
+    if tab_r > 0 and int(tab_n) > 1:  # art #199 r12 Y: finer stations at the front end for its rounded corners
+        n = int(tab_n)
+        angles = [angles[0] + (angles[1] - angles[0]) * j / n for j in range(n)] + angles[1:]
     n_flat = args.shell_strap_lats - 2
     lats = [(-half, -lip)] + [(-half + 2 * half * k / (n_flat - 1), 0.0) for k in range(n_flat)] + [(half, -lip)]
     ufr = H.lat_us(len(lats), args.strap_lip_u)
@@ -1155,6 +1219,8 @@ def straps(gar, char, keep_objs, args) -> dict:
             nor = nor if nor.dot(d) > 0 else -nor
             hit = last_hit(ktree, loc, nor, args.shell_strap_reach)
             extra = 0.0015 if sgn > 0 else 0.0
+            if sgn > 0 and over_lift > 0 and t > ts[1]:  # art #199 r3: the left strap over the right where they cross
+                extra += over_lift * H.cross_weight(a.x, over_in, over_ramp)
             offs.append(max(args.shell_strap_off, ((hit - loc).length + 0.002) if hit is not None else 0.0) + extra)
             locs.append(loc)
             nors.append(nor)
@@ -1169,12 +1235,20 @@ def straps(gar, char, keep_objs, args) -> dict:
         along = S.arcs(ct)
         grid, uvs = [], []
         for i, (c, s, n) in enumerate(zip(ct, sides, nt)):
+            widen = H.strap_flare_half(angles[i], ts[-1], half, flare) / half if flare else 1.0
+            if tab_r > 0:  # the tab's corners rounded: the strip narrows toward its front end
+                widen *= H.tab_half(along[i], half, tab_r) / half
             for k, (lat, hgt) in enumerate(lats):
-                q = Vector(c) + Vector(s) * lat
+                q = Vector(c) + Vector(s) * (lat * widen)
                 loc, nor, _i, _d = btree.find_nearest(q)
                 nor = nor if nor.dot(Vector(n)) > 0 else -nor
                 grid.append(loc + nor * (offs[i] + hgt))
                 uvs.append((u0 + (u1 - u0) * ufr[k], S.mirror_v(along[i], v0, v1, args.strap_texels)))
+        cut = strap_cut_line(args)
+        if cut is not None:  # art #199 r12 H: the back end cut along the back panel's peaked edge
+            grid, uvs, n_cut = H.cut_columns(grid, uvs, len(ct), len(lats), cut, max(0, len(ct) - 7))
+            grid = [Vector(q) for q in grid]
+            rep.setdefault("cut_columns", []).append(n_cut)
         plans.append({"grid": grid, "uvs": uvs, "rows": len(ct), "cols": len(lats), "nt": nt, "ct": ct,
                       "sides": sides, "along": along, "offs": offs})
         rep["left" if sgn > 0 else "right"] = {
@@ -1237,7 +1311,8 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
     rolls in to (the ledge); at its ends it stays 2 mm under the Meshy it runs under. Its UVs are the straps'
     stitched patch (the top-stitching along it), its weights the trousers' nearest vertices'
     (clothes_shell.blend_rows), and a bronze button sits on it args.band_button beyond each bib edge."""
-    band_h, lap = floats(args.waistband)
+    band_h, lap, *rest = floats(args.waistband)
+    band_w = rest[0] if rest else 0.0
     if band_h <= 0:
         return {}
     z_w = args.waist
@@ -1264,6 +1339,7 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
     bronze = next((i for i, m in enumerate(gar.data.materials) if m and m.name.startswith("buckle_bronze")), None)
     rep: dict = {"height_m": band_h, "lap_m": lap, "top_offset_mm": round(1000 * top_off, 1)}
     tris = 0
+    halves = []  # per side: its vertices and grid, for the bridge over the centre back (r12 P)
     for sgn in (1, -1):
         cols = []  # per station: (angle, [(body point, normal) per lat], whether it runs under a panel)
         steps = int(round(180 / args.band_step))
@@ -1296,7 +1372,7 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
             ends.append(under)
         known = sorted(x for x in lows if x is not None)
         fill = known[len(known) // 2] if known else 0.012
-        lows = S.smooth_open([x if x is not None else fill for x in lows], 3)
+        lows = H.band_lows([x if x is not None else fill for x in lows], getattr(args, "band_low_smooth", "3,0"))
         grid, uvs, offs = [], [], []
         n_pulled = n_on = 0
         along = [0.0]
@@ -1318,7 +1394,14 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
                 grid.append(p + n * off)
                 uvs.append((u0 + (u1 - u0) * ufr[j], S.mirror_v(along[k], v0, v1, args.strap_texels)))
             offs.append(low)
+        if band_w > 0:  # r12 F: each row at least band_w wide in front view, its side-facing points out in x
+            for j in range(nl):
+                ks = range(len(cols))
+                xs = H.band_widen([grid[k * nl + j].x for k in ks], [cols[k][1][j][1].x for k in ks], band_w / 2)
+                for k, x in zip(ks, xs):
+                    grid[k * nl + j] = Vector((sgn * x, grid[k * nl + j].y, grid[k * nl + j].z))
         verts = []
+        halves.append((verts, grid))
         for q in grid:
             v = bm.verts.new(inv @ q)
             near = [(low_vs[i], dd) for _c, i, dd in kd.find_n(q, 4)]
@@ -1344,6 +1427,7 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
         tris += 2 * len(faces)
         side = {"stations": len(cols), "length_m": round(along[-1], 3),
                 "low_mm_min_max": [round(1000 * min(offs), 1), round(1000 * max(offs), 1)], "ends_under": sum(ends),
+                "half_w_mm": round(1000 * max(abs(q.x) for q in grid), 1),
                 "end_points_inside_the_top": n_pulled, "end_points_on_the_panel": n_on}
         if args.band_button > 0 and bronze is not None:
             want = bib_hw + args.band_button
@@ -1352,11 +1436,15 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
                 k = min(fronts, key=lambda i: abs(abs(cols[i][1][nl // 2][0].x) - want))
                 mid_k = k * nl + nl // 2
                 c = Vector(grid[mid_k])
+                if args.band_button_z > 0:  # r12 F: this far under the band's top, on the column between its rows
+                    col_k = [Vector(grid[k * nl + j]) for j in range(nl)]
+                    c = Vector(H.point_at_z(col_k, col_k[-1].z - args.band_button_z))
                 t = (Vector(grid[mid_k + nl]) - Vector(grid[mid_k - nl])).normalized()
                 nv = cols[k][1][nl // 2][1]
                 sv = nv.cross(t).normalized()
                 r, bh, dome = floats(args.button_size)
-                vs, fs = H.button(tuple(c), tuple(t), tuple(sv), tuple(nv), r, 0.0005, 0.0005 + bh, dome, 10)
+                vs, fs = H.button(tuple(c), tuple(t), tuple(sv), tuple(nv), r, 0.0005, 0.0005 + bh, dome,
+                                  *hw_round(args)[1])
                 row = {g: w for g, w in verts[mid_k][dl].items()}
                 bv = []
                 for q in vs:
@@ -1376,9 +1464,34 @@ def waistband(bm, gar, body, gtree, rect, args, uv, dl, gi) -> dict:
                 tris += sum(len(f) - 2 for f in fs)
                 side["button"] = [round(x, 3) for x in c]
         rep["left" if sgn > 0 else "right"] = side
+    if getattr(args, "band_bridge", 0.0) > 0 and len(halves) == 2:
+        rep["bridge_mm"] = band_bridge(halves, nl, args.band_bridge, args.band_axis_y, inv)
     rep["tris"] = tris
     say("waistband", rep)
     return rep
+
+
+def band_bridge(halves, nl: int, reach: float, ay: float, inv) -> float:
+    """r12 P (--band-bridge reach): the band's back rows bridge the spine's groove at the centre line: per row both
+    halves' back points (y over the waist's axis ay) in one fit (H.band_bridge: the points within reach lifted out
+    to the row's curve, never in), so the two halves' centre columns land on one point for --close-centre's weld.
+    Each point moves along its ray from the axis; returns the largest move (mm)."""
+    most = 0.0
+    for j in range(nl):
+        pts = [(verts, grid, k) for verts, grid in halves for k in range(len(grid) // nl)
+               if grid[k * nl + j].y > ay]
+        qs = [grid[k * nl + j] for _v, grid, k in pts]
+        rs = H.band_bridge([q.x for q in qs], [math.hypot(q.x, q.y - ay) for q in qs], reach)
+        for (verts, grid, k), q, r in zip(pts, qs, rs):
+            d = Vector((q.x, q.y - ay, 0.0))
+            if d.length < 1e-9 or r - d.length < 1e-7:
+                continue
+            d = d.normalized() * r
+            new = Vector((d.x, ay + d.y, q.z))
+            most = max(most, (new - q).length)
+            grid[k * nl + j] = new
+            verts[k * nl + j].co = inv @ new
+    return round(1000 * most, 1)
 
 
 def late_islands(gar, args) -> dict:
@@ -1518,6 +1631,10 @@ def cuff_ring(gar, char, shoe, args) -> dict:
     n_st = int(vals[4])
     lap = vals[5] if len(vals) > 5 else 0.008
     most = vals[6] if len(vals) > 6 else 0.010  # the shoe pushes the outer wall out by at most this (d69: 90 mm)
+    bulge = vals[7] if len(vals) > 7 else 0.0  # art #199 r12 W: the outer wall's soft roll (H.cuff_profile folds),
+    crease = vals[8] if len(vals) > 8 else 0.0  # varied round the leg by fold_wave so the ring reads as cloth
+    bulge2 = vals[9] if len(vals) > 9 else 0.0  # r12 Z: a second roll under the crease (H.cuff_profile)
+    wave_lo = vals[10] if len(vals) > 10 else 0.45  # r12 Z: fold_wave's floor
     z_bot, z_cut = z_top - height, z_top - lap
     dg = bpy.context.evaluated_depsgraph_get()
     btree = BVHTree.FromObject(char, dg)
@@ -1525,8 +1642,10 @@ def cuff_ring(gar, char, shoe, args) -> dict:
     mw = gar.matrix_world
     inv = mw.inverted()
     nm = mw.to_3x3().transposed()  # world -> local for a plane's normal (no shear)
-    rep: dict = {"z_top": z_top, "height": height, "thick": thick, "clear": clear, "stations": n_st, "z_cut": z_cut}
+    rep: dict = {"z_top": z_top, "height": height, "thick": thick, "clear": clear, "stations": n_st, "z_cut": z_cut,
+                 "folds": [bulge, crease] + ([bulge2] if bulge2 > 0 else []), "wave_lo": wave_lo}
     tris = 0
+    folds: list[float] = []
     for sgn, side in ((1.0, "left"), (-1.0, "right")):
         gt = tree_of([gar])
         bm = bmesh.new()
@@ -1589,7 +1708,11 @@ def cuff_ring(gar, char, shoe, args) -> dict:
             ri_t = min(ri_t, r_out[k] - 0.004)
             ri_b = r_skin_b[k] + clear if r_skin_b[k] is not None else ri_t
             ri_b = max(0.005, min(ri_b, ri_t))
-            profs.append(H.cuff_profile(r_out[k], ri_t, ri_b, z_top, z_bot))
+            wv = H.fold_wave(2 * math.pi * k / n_st, sgn, wave_lo)
+            # r12 Z: the second roll swells against the first's wave (one deep where the other eases)
+            wv2 = H.fold_wave(2 * math.pi * k / n_st + 1.3, -sgn, wave_lo)
+            profs.append(H.cuff_profile(r_out[k], ri_t, ri_b, z_top, z_bot,
+                                        folds=(bulge * wv, crease * wv) + ((bulge2 * wv2,) if bulge2 > 0 else ())))
         # the old leg's weights and UVs for the ring, by its nearest vertices (before the cut)
         kd = KDTree(len(old))
         for i, v in enumerate(old):
@@ -1626,6 +1749,11 @@ def cuff_ring(gar, char, shoe, args) -> dict:
             if abs(r2 - r) > 1e-6 and r > 1e-6:
                 v.co = inv @ Vector((ax.x + dx * r2 / r, ax.y + dy * r2 / r, p.z))
                 held += 1
+        # art #199 r3: the ring is closed (no boundary), so its fold, the hem's real opening, is recorded for
+        # clothes_open.opening_points: per station the profile's lowest point (the bare ankle under it no poke)
+        for k in range(n_st):
+            r_lo, z_lo = min(profs[k], key=lambda rz: rz[1])
+            folds += list(Vector((ax.x, ax.y, z_lo)) + dirs[k] * r_lo)
         # the ring
         npr = len(profs[0])
         grid = []
@@ -1669,6 +1797,8 @@ def cuff_ring(gar, char, shoe, args) -> dict:
         bm.free()
         gar.data.update()
     rep["tris"] = tris
+    gar["hem_openings"] = folds
+    rep["hem_opening_points"] = len(folds) // 3
     say("cuff ring", rep)
     return rep
 
@@ -2187,30 +2317,249 @@ def _quad_fit(xs: list[float], ys: list[float]) -> tuple[float, float, float]:
     return float(sol[0]), float(sol[1]), float(sol[2])
 
 
-def back_bib(gar, char, args) -> dict:
+def back_bib(gar, char, args, over=None) -> dict:
     """M2f: her back bib to the approved turnaround's back view, in place of Meshy's low V panel (it ended at the
     shoulder blades' foot and the straps met in a lump at the waistband: from behind she read as jeans with
-    suspenders). args.back_bib "z_c,z_v,hw_b,hw_t,x_v,off,border": Meshy's back panel over the waist goes; a new
-    stiff panel (clothes_shell.back_bib_grid's outline: sides from half width hw_b at the waist to hw_t at the top
-    corners' height z_c, the V top down to z_v) is built from rays at the body's back, each row one quadratic across
-    (the spine's groove bridged, as stiff denim does) at least off clear of the body, its rows under the waist tucked
-    2 mm under the Meshy band, its sides and top folded args.strap_lip toward the body; one piece with the spine
-    (clothes_shell.chain_row along args.bib_chain). Its border faces carry a 'bib_border' UV (across, along) and a
-    'bib_kind' face flag for back_bib_uv, which lays the straps' stitched patch on them once straps() has made it;
-    the inner faces get plain texels from a --plain box. The straps' back ends are aimed at its top corners
-    (clothes_dress: strap_back_z)."""
-    z_c, z_v, hw_b, hw_t, x_v, off, border = floats(args.back_bib)
-    z_w = args.waist
-    back_y = floats(args.back)[0]
-    z0 = z_w - 0.008
-    g = H.back_bib_grid(z0, z_c, z_v, hw_b, hw_t, x_v, border)
+    suspenders). args.back_bib "z_c,z_v,hw_b,hw_t,x_v,off,border[,border_top]": Meshy's back panel over the waist goes;
+    a new stiff panel (clothes_shell.back_bib_grid's outline: sides from half width hw_b at the waist to hw_t at the
+    top corners' height z_c, the V top down to z_v; with border_top a peak up to z_v instead, the cross-back) is built
+    by _bib_panel. art #199 r3: args.back_patch "z_bot,z_side,hw,width" adds the diamond patch's lower edges, a
+    stitched V seam strip from its bottom point up to the straps' lower legs (clothes_shell.v_seam_end); over: the
+    top, built first, which the panel then clears instead of the body. The straps' back ends are aimed at its top
+    corners (clothes_dress: strap_back_z)."""
+    vals = floats(args.back_bib)
+    z_c, z_v, hw_b, hw_t, x_v, off, border = vals[:7]
+    border_top = vals[7] if len(vals) > 7 else 0.0  # art #199: the cross-back's peak and the straps' lower legs
+    g = H.back_bib_grid(args.waist - 0.008, z_c, z_v, hw_b, hw_t, x_v, border, border_top=border_top)
+    seams = []
+    if getattr(args, "back_patch", "") and border_top > 0:
+        z_pb, z_side, hw_p, width = floats(args.back_patch)
+        bt = border_top * math.hypot(x_v, z_v - z_c) / x_v
+        x_end = H.v_seam_end(z_pb, z_side, hw_p, z_v - bt, (z_v - z_c) / x_v)
+        path = H.v_seam_path(z_pb, z_side, hw_p, x_end, width)
+        if path:
+            seams.append((path, width))
+    rep = _bib_panel(gar, char, args, g, off, 1, over, seams=seams, name="back bib")
+    if getattr(args, "back_patch", "") and border_top > 0:
+        rep["v_seam"] = "built" if seams else "none: its arms under two strip widths, the straps' legs reach its tip"
+    args.back_bib_top = max(z_c, z_v)
+    return rep
+
+
+def front_bib(gar, char, args, over=None) -> dict:
+    """art #199 r3, the hybrid route's next step (Meshy's bib broke into crumpled shards at the hips whatever the
+    patch): the front bib built like the back one. args.front_bib "z_top,hw_b,hw_t,off,border": a stiff panel from
+    under the waistband to its straight top edge, half width hw_b at the waist and hw_t at the top, off clear of the
+    top (or the body), its sides and top a stitched border; args.front_pocket "z0,z1,hw,lift,border": the bib pocket,
+    a smaller panel lift over the bib, its sides and hem stitched."""
+    z_t, hw_b, hw_t, off, border = floats(args.front_bib)[:5]
+    g = H.back_bib_grid(args.waist - 0.008, z_t, z_t, hw_b, hw_t, hw_t, border)
+    rep = _bib_panel(gar, char, args, g, off, -1, over, name="front bib")
+    if getattr(args, "front_pocket", ""):
+        z0, z1, hw, lift, pb = floats(args.front_pocket)
+        gp = H.back_bib_grid(z0, z1, z1, hw, hw, hw, pb, cols=8, rows=8)
+        rep["pocket"] = _bib_panel(gar, char, args, gp, lift, -1, None, onto=True, name="bib pocket")
+    return rep
+
+
+def back_pockets(gar, char, args) -> dict:
+    """art #199 r12 G: the seat's two patch pockets (the concept's back view), args.back_pockets
+    "z_top,z_corner,z_point,hw,cx,lift,border" (m): each a pentagon panel lift over the trousers' seat at |x| cx, its
+    open top at z_top, its sides down to z_corner, its bottom a point at z_point; its sides and pointed bottom a
+    stitched border like the bib pocket's. The grid is clothes_shell.back_bib_grid's peaked outline turned upside down
+    (the peak the bottom point); it lies on the garment (onto) and takes the trousers' nearest vertices' weights, so it
+    moves with the seat (clothes_denim: the 'seat_pocket' part, the legs' stiff plan)."""
+    z_t, z_c, z_p, hw, cx, lift, pb = floats(args.back_pockets)
+    if not (z_p < z_c < z_t) or hw <= 0 or lift <= 0:
+        raise ValueError("bad back pockets")
+    rep = {}
+    for sgn in (1, -1):
+        g = H.back_bib_grid(0.0, z_t - z_c, z_t - z_p, hw, hw, hw, pb, cols=8, rows=8, border_top=pb)
+        g = dict(g, points=[(sgn * cx + x, z_t - z) for x, z in g["points"]])
+        rep["left" if sgn > 0 else "right"] = _bib_panel(gar, char, args, g, lift, 1, None, onto=True,
+                                                         name="back pocket", garment_weights=True)
+    return rep
+
+
+def side_close(gar, char, args, over=None) -> dict:
+    """art #199 r12 AB, the closed sides (the director's decision: "the bib joins the back under the arm, as in the
+    concept's side view"): the concept's side is denim from the band up under the arm; the built panels' side edges
+    stood apart round her flank. Per side a panel bridges them: args.side_close "z_hi,tuck,off,cols[,smooth]" (m, m,
+    m, columns, rounds) from under the band's top (args.waist - 0.008, the panels' own first row) up to z_hi, each
+    row a run from the front bib's side edge to the back panel's (_bib_panel's panel_edges at that height), both
+    ends tuck m in under the panel along its row and 1.5 mm inward, its inner columns on the arc between them round
+    her axis (angle and distance from the axis interpolated) and at least off clear of the top (rays in toward her
+    axis at y = 0.02), then relaxed `smooth` rounds toward their neighbours and lifted clear again. Its top row of
+    faces is a stitched border like the panels' (bib_kind 'top'); its own island, which the denim stage classes as
+    'side' (clothes_stiff_geom.island_part) and weights like the back panel."""
+    z_hi, tuck, off, cols, *more = floats(args.side_close)
+    cols = int(cols)
+    smooth = int(more[0]) if more else 0
+    pe = getattr(args, "panel_edges", {}) or {}
+    if "front bib" not in pe or "back bib" not in pe or cols < 2:
+        return {"skipped": "needs both built bibs and 2 columns"}
+    z_lo = args.waist - 0.008
+    border = floats(args.back_bib)[6]
+    nrow = max(2, int(round((z_hi - z_lo) / 0.006))) + 1
+    zs = [z_lo + (z_hi - z_lo) * k / (nrow - 1) for k in range(nrow)]
     mw = gar.matrix_world
     inv = mw.inverted()
     me = gar.data
     bm = bmesh.new()
     bm.from_mesh(me)
-    gone = [f for f in bm.faces if (lambda c: c.y > back_y and c.z > z_w + 1e-4)(mw @ f.calc_center_median())]
-    mats = [f.material_index for f in gone]
+    tree = tree_of([over]) if over is not None else body_weights(char)["tree"]
+    body = body_weights(char)
+    dl = bm.verts.layers.deform.verify()
+    gi = {gg.name: gg.index for gg in gar.vertex_groups}
+    uv = bm.loops.layers.uv.active
+    if uv is not None and uv.name == "bib_border":
+        uv = next(lay for lay in bm.loops.layers.uv.values() if lay.name != "bib_border")
+    bord = bm.loops.layers.uv.get("bib_border") or bm.loops.layers.uv.new("bib_border")
+    kind = bm.faces.layers.int.get("bib_kind") or bm.faces.layers.int.new("bib_kind")
+    pu0, pu1, pv0, pv1 = floats(args.strap_uv)
+    centre = ((pu0 + pu1) / 2, (pv0 + pv1) / 2)
+    mat = next((i for i, m in enumerate(me.materials) if m and m.name == "trousers"), 0)
+    axis_y = 0.02
+
+    def at(chain, z):
+        if z <= chain[0][0][2]:
+            return Vector(chain[0][0]), Vector(chain[0][1])
+        for (a0, a1), (b0, b1) in zip(chain, chain[1:]):
+            if z <= b0[2]:
+                t = (z - a0[2]) / max(1e-9, b0[2] - a0[2])
+                return Vector(a0).lerp(Vector(b0), t), Vector(a1).lerp(Vector(b1), t)
+        return Vector(chain[-1][0]), Vector(chain[-1][1])
+
+    def radial(p):
+        d = Vector((p.x, p.y - axis_y, 0.0))
+        return d.normalized() if d.length > 1e-9 else Vector((1.0, 0.0, 0.0))
+
+    def arc(a, b, t):
+        """ab11e (the stair-stepped shadow across the side panel in the game's look): the point t of the way from a to
+        b round her axis, its angle and its distance from the axis each interpolated, so the panel runs flush with
+        both panels' edges round the flank instead of on the straight chord, which cut into her and was lifted to 3 mm
+        off the top, in a trench under the back panel's edge"""
+        ra, rb = Vector((a.x, a.y - axis_y)), Vector((b.x, b.y - axis_y))
+        aa, ab = math.atan2(ra.y, ra.x), math.atan2(rb.y, rb.x)
+        if ab - aa > math.pi:
+            ab -= 2 * math.pi
+        elif aa - ab > math.pi:
+            ab += 2 * math.pi
+        ang = aa + (ab - aa) * t
+        r = ra.length + (rb.length - ra.length) * t
+        return Vector((r * math.cos(ang), axis_y + r * math.sin(ang), a.z + (b.z - a.z) * t))
+
+    def tucked(edge, inner, z):
+        e = Vector((edge.x, edge.y, z))
+        step = Vector((inner.x - edge.x, inner.y - edge.y, 0.0))
+        p = e + (step.normalized() * tuck if step.length > 1e-9 else Vector())
+        return p - radial(p) * 0.0015
+
+    rep = {"rows": nrow, "cols": cols, "lifted": 0, "gap_mm": []}
+    for key in ("left", "right"):
+        fch, bch = pe["front bib"].get(key), pe["back bib"].get(key)
+        if not fch or not bch:
+            rep[key] = "no edge"
+            continue
+        def lift(p, count=True):
+            d = radial(p)
+            o = Vector((0.0, axis_y, p.z))
+            hit = tree.ray_cast(o + d * 0.5, -d, 0.5)[0]
+            if hit is not None:
+                need = (hit - o).length + off
+                r = (p - o).length
+                if count and r < need:
+                    rep["lifted"] += 1
+                # ab11h (a stair-stepped light and dark edge across the panel in the game's look, with shadows off
+                # too): a hard max(r, need) creased the panel where the lift began, and the coarse grid drew the
+                # crease as a zigzag; a smooth max (never under either, k = 2 off) has no crease
+                k = 2 * off
+                return o + d * ((r + need + math.sqrt((r - need) ** 2 + k * k)) / 2)
+            return p
+
+        pts = []
+        for z in zs:
+            fe, fi = at(fch, z)
+            be, bi = at(bch, z)
+            a, b = tucked(fe, fi, z), tucked(be, bi, z)
+            rep["gap_mm"].append(round(1000 * (Vector((fe.x, fe.y)) - Vector((be.x, be.y))).length, 1))
+            pts.append([a.lerp(b, c / cols) if c in (0, cols) else lift(arc(a, b, c / cols)) for c in range(cols + 1)])
+        # r12 AB (the critic on ab10d: a faceted, stair-stepped patch where only some inner columns were lifted): the
+        # inner points relaxed toward their four neighbours, then lifted clear of the top again; the ends stay tucked
+        for _r in range(smooth):
+            nxt = [row[:] for row in pts]
+            for r in range(nrow):
+                for c in range(1, cols):
+                    nb = [pts[r][c - 1], pts[r][c + 1]] + ([pts[r - 1][c]] if r > 0 else []) \
+                        + ([pts[r + 1][c]] if r < nrow - 1 else [])
+                    m = sum(nb, Vector()) / len(nb)
+                    nxt[r][c] = lift(pts[r][c].lerp(Vector((m.x, m.y, pts[r][c].z)), 0.5), count=False)
+            pts = nxt
+        grid = []
+        for r in range(nrow):
+            row = []
+            for c in range(cols + 1):
+                p = pts[r][c]
+                v = bm.verts.new(inv @ p)
+                for bname, wt in weight_row(body, p).items():
+                    if bname not in gi:
+                        gi[bname] = gar.vertex_groups.new(name=bname).index
+                    v[dl][gi[bname]] = wt
+                row.append((v, p))
+            grid.append(row)
+        length = [0.0]
+        for c in range(cols):
+            length.append(length[-1] + (grid[-1][c + 1][1] - grid[-1][c][1]).length)
+        for r in range(nrow - 1):
+            for c in range(cols):
+                q = [grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c]]
+                f = bm.faces.new([v for v, _p in q])
+                f.smooth = True
+                f.material_index = mat
+                top_row = r == nrow - 2
+                f[kind] = 2 if top_row else 0
+                cs = [c, c + 1, c + 1, c]
+                rs = [r, r, r + 1, r + 1]
+                for loop, cc, rr in zip(f.loops, cs, rs):
+                    loop[uv].uv = centre
+                    loop[bord].uv = ((0.0 if rr == nrow - 1 else border), length[cc]) if top_row else (0.0, 0.0)
+                n = mw.to_3x3() @ f.normal
+                mid = sum((p for _v, p in q), Vector()) / 4
+                if n.dot(radial(mid)) < 0:
+                    f.normal_flip()
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    g = rep.pop("gap_mm")
+    rep["corner_gap_mm_min_max"] = [min(g), max(g)] if g else None
+    say("side close", rep)
+    return rep
+
+
+def _bib_panel(gar, char, args, g, off, side, over=None, seams=(), onto=False, name="panel",
+               garment_weights=False) -> dict:
+    """One built panel (M2f's back bib, art #199 r3's front bib and pocket) on the garment: the grid g
+    (clothes_shell.back_bib_grid) in the side's view, side +1 the back, -1 the front. Rays from outside find what it
+    lies on (the body, the top when over is given, the garment itself when onto: a pocket on its bib); each row is
+    one quadratic across (the spine's groove bridged, as stiff denim does) at least off clear of it, its rows under the
+    waist tucked 2 mm under any Meshy band there, its edges folded args.strap_lip toward the body; one piece with the
+    spine (clothes_shell.chain_row along args.bib_chain) or the body's weights. Its border faces carry a 'bib_border'
+    UV (across, along) and a 'bib_kind' face flag for back_bib_uv, which lays the straps' stitched patch on them once
+    straps() has made it; the inner faces get the strap patch's centre texel, then plain texels from a --plain box.
+    seams: (path, width) strips in the (x, z) view lying 1.2 mm over the panel, stitched like its border."""
+    z_w = args.waist
+    back_y = floats(args.back)[0]
+    mw = gar.matrix_world
+    inv = mw.inverted()
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    gone = []
+    if not onto:
+        lim = back_y if side > 0 else 0.0
+        gone = [f for f in bm.faces if (lambda c: side * c.y > lim and c.z > z_w + 1e-4)(mw @ f.calc_center_median())]
+    mats = [f.material_index for f in (gone or bm.faces)]
     mat = max(set(mats), key=mats.count) if mats else 0
     bmesh.ops.delete(bm, geom=gone, context="FACES")
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
@@ -2218,30 +2567,38 @@ def back_bib(gar, char, args) -> dict:
     gtree = BVHTree.FromPolygons(gco, [[v.index for v in f.verts] for f in bm.faces]) if bm.faces else None
     bm.verts.index_update()
     body = body_weights(char)
-    btree = body["tree"]
+    trees = [gtree] if onto else ([tree_of([over])] if over is not None else []) + [body["tree"]]
     pts, nc, nr = g["points"], g["cols"], g["rows"]
-    d = Vector((0.0, -1.0, 0.0))
+    d = Vector((0.0, -float(side), 0.0))
 
-    def hit_y(tree, x, z):
+    def depth(tree, x, z):
         if tree is None:
             return None
-        loc = tree.ray_cast(Vector((x, 0.5, z)), d, 1.0)[0]
-        return None if loc is None else loc.y
-    by = [hit_y(btree, x, z) for x, z in pts]
+        loc = tree.ray_cast(Vector((x, 0.5 * side, z)), d, 1.0)[0]
+        return None if loc is None else H.panel_depth(side, loc.y)
+
+    def under(x, z):
+        for t in trees:
+            h = depth(t, x, z)
+            if h is not None:
+                return h
+        return None
+    by = [under(x, z) for x, z in pts]
     known = [y for y in by if y is not None]
     if not known:
         bm.free()
-        return {"skipped": "no body behind the panel"}
-    by = [y if y is not None else max(known) for y in by]
+        return {"skipped": "nothing behind the " + name}
+    by = H.fill_row_misses(by, nc, max(known))
     ys = [0.0] * len(pts)
     tucked = 0
     for r in range(nr):
         ids = range(r * nc, (r + 1) * nc)
         z_r = max(pts[i][1] for i in ids)
-        if z_r <= z_w + 1e-4:  # under the band: tucked 2 mm under the Meshy band, never nearer the body than 2 mm
+        if z_r <= z_w + 1e-4 and not onto:  # under the band: 2 mm under any Meshy band, never nearer than 2 mm
             for i in ids:
-                gy = hit_y(gtree, *pts[i])
-                ys[i] = max(by[i] + 0.002, gy - 0.002 if gy is not None else by[i] + off)
+                gy = depth(gtree, *pts[i])
+                # art #199 r3: no band over it (built later, all round): 2 mm out, under the built band's ledge
+                ys[i] = max(by[i] + 0.002, gy - 0.002 if gy is not None else by[i] + min(off, 0.002))
                 tucked += 1
             continue
         a, b, c = _quad_fit([pts[i][0] for i in ids], [by[i] + off for i in ids])
@@ -2249,34 +2606,52 @@ def back_bib(gar, char, args) -> dict:
         lift = max(0.0, max(by[i] + off - f for i, f in zip(ids, fit)))
         for i, f in zip(ids, fit):
             ys[i] = f + lift
-    for _ in range(2):  # smooth up each column (the free rows), never nearer the body than off
+    for _ in range(2):  # smooth up each column (the free rows), never nearer than off
         prev = ys[:]
         for r in range(1, nr - 1):
             for c in range(nc):
                 i = r * nc + c
-                if pts[i][1] <= z_w + 1e-4 or pts[(r - 1) * nc + c][1] <= z_w + 1e-4:
+                if not onto and (pts[i][1] <= z_w + 1e-4 or pts[(r - 1) * nc + c][1] <= z_w + 1e-4):
                     continue
                 ys[i] = max(by[i] + off, (prev[i - nc] + 2 * prev[i] + prev[i + nc]) / 4)
-    knots = chain_knots(char, getattr(args, "bib_chain", ""))
+    knots = None if garment_weights else chain_knots(char, getattr(args, "bib_chain", ""))
     dl = bm.verts.layers.deform.verify()
     gi = {gg.name: gg.index for gg in gar.vertex_groups}
-    vs = []
-    yf = []  # the depths as built (the edge's lip folded in): the off-body report's
-    for i, (x, z) in enumerate(pts):
-        y = ys[i]
-        if g["edge"][i]:
-            y = max(by[i] + 0.002, y - args.strap_lip)
-        yf.append(y)
-        v = bm.verts.new(inv @ Vector((x, y, z)))
-        row = H.chain_row(z, knots) if knots else weight_row(body, Vector((x, by[i], z)))
+    gkd, gname = None, {gg.index: gg.name for gg in gar.vertex_groups}
+    if garment_weights:  # r12 G: the seat pockets take the trousers' nearest vertices' weights (they ride the seat)
+        gkd = KDTree(len(gco))
+        for i, co in enumerate(gco):
+            gkd.insert(co, i)
+        gkd.balance()
+        gverts = list(bm.verts)
+    lip = min(args.strap_lip, max(0.0, off - 0.001)) if onto else args.strap_lip
+
+    def weigh(v, x, dep, z):
+        if gkd is not None:
+            near = gkd.find_n(Vector((x, side * dep, z)), 4)
+            row = H.blend_rows([({gname[k]: w for k, w in gverts[i][dl].items() if k in gname}, max(dd, 1e-5))
+                                for _c, i, dd in near])
+        else:
+            row = H.chain_row(z, knots) if knots else weight_row(body, Vector((x, side * dep, z)))
         for bname, wt in row.items():
             if bname not in gi:
                 gi[bname] = gar.vertex_groups.new(name=bname).index
             v[dl][gi[bname]] = wt
+    vs, yf = [], []  # yf: the depths as built (the edge's lip folded in), the off report's
+    for i, (x, z) in enumerate(pts):
+        y = ys[i]
+        if g["edge"][i]:
+            y = max(by[i] + (0.001 if onto else 0.002), y - lip)
+        yf.append(y)
+        v = bm.verts.new(inv @ Vector((x, side * y, z)))
+        weigh(v, x, by[i], z)
         vs.append(v)
     uv = bm.loops.layers.uv.active
-    bord = bm.loops.layers.uv.new("bib_border")
-    kind = bm.faces.layers.int.new("bib_kind")
+    if uv is not None and uv.name == "bib_border":
+        uv = next(lay for lay in bm.loops.layers.uv.values() if lay.name != "bib_border")
+    bord = bm.loops.layers.uv.get("bib_border") or bm.loops.layers.uv.new("bib_border")
+    kind = bm.faces.layers.int.get("bib_kind") or bm.faces.layers.int.new("bib_kind")
+    auto_strap_uv(gar, args)
     pu0, pu1, pv0, pv1 = floats(args.strap_uv)
     centre = ((pu0 + pu1) / 2, (pv0 + pv1) / 2)
     faces = []
@@ -2289,24 +2664,80 @@ def back_bib(gar, char, args) -> dict:
             loop[uv].uv = centre
             loop[bord].uv = buv[n] if buv else (0.0, 0.0)
         faces.append(f)
+    n_seam = 0
+    if seams:
+        ptree = BVHTree.FromPolygons([mw @ v.co for v in vs], g["faces"])
+        for path, width in seams:
+            sg = H.strip_grid(path, width)
+            svs = []
+            for (x, z) in sg["points"]:
+                h = depth(ptree, x, z)
+                dep = (h if h is not None else (under(x, z) or max(known))) + 0.0012
+                v = bm.verts.new(inv @ Vector((x, side * dep, z)))
+                weigh(v, x, dep, z)
+                svs.append(v)
+            for q in sg["faces"]:
+                f = bm.faces.new([svs[j] for j in q])
+                f.smooth = True
+                f.material_index = mat
+                f[kind] = 1
+                for loop, j in zip(f.loops, q):
+                    loop[uv].uv = centre
+                    loop[bord].uv = sg["border_uv"][j]
+                faces.append(f)
+                n_seam += 1
     bm.normal_update()
-    mid = faces[len(faces) // 2]
-    if (mw.to_3x3() @ mid.normal).y < 0:
-        for f in faces:
+    for f in faces:
+        if (mw.to_3x3() @ f.normal).y * side < 0:
             f.normal_flip()
+    if not onto:  # r12 AB: each side's outline points and their inner neighbours by row, for side_close
+        edges = {}
+        for key, c_out, c_in in (("left", nc - 1, nc - 2), ("right", 0, 1)):
+            rows_e = []
+            for r in range(nr):
+                a, b = r * nc + c_out, r * nc + c_in
+                if pts[a][0] * (1 if key == "left" else -1) > 0:
+                    rows_e.append((tuple(mw @ vs[a].co), tuple(mw @ vs[b].co)))
+            edges[key] = sorted(rows_e, key=lambda e: e[0][2])
+        args.panel_edges = dict(getattr(args, "panel_edges", {}) or {}, **{name: edges})
     bm.to_mesh(me)
     bm.free()
     me.update()
-    args.back_bib_top = z_c
     gap = [yf[i] - by[i] for i in range(len(pts))]
     worst = sorted(range(len(pts)), key=lambda i: -gap[i])[:4]  # M2k: where the panel stands farthest off
     rep = {"meshy_faces_removed": len(gone), "verts": len(pts), "tris": 2 * len(faces), "tucked_verts": tucked,
+           "seam_faces": n_seam, "on": "the garment" if onto else ("the top" if over is not None else "the body"),
            "off_body_mm_min_max": [round(1000 * min(gap), 1), round(1000 * max(gap), 1)],
            "off_body_worst_x_z_mm": [(round(pts[i][0], 3), round(pts[i][1], 3), round(1000 * gap[i], 1),
-                                      "edge" if g["edge"][i] else "inner") for i in worst],
-           "outline": {"z0": z0, "z_c": z_c, "z_v": z_v, "hw_b": hw_b, "hw_t": hw_t, "x_v": x_v}}
-    say("back bib", rep)
+                                      "edge" if g["edge"][i] else "inner") for i in worst]}
+    say(name, rep)
     return rep
+
+
+def shirt_left(gar) -> dict:
+    """art #199 r3: the Meshy shirt's texels left on the garment after the cut (the r2 back's torn striped shards):
+    each face's texel at its centre and its corners (clothes_shell.face_samples), counted when any is a shirt texel
+    (clothes_shell.shirt_texel), with their heights; 0 means none of Meshy's shirt is left anywhere."""
+    dif = garment_maps(gar).get("diffuse")
+    if dif is None:
+        return {"skipped": "no diffuse map"}
+    px = pixels(dif)[..., :3]
+    h, w = px.shape[:2]
+    me = gar.data
+    uvl = me.uv_layers.active.data
+    mw = gar.matrix_world
+    hits = []
+    for p in me.polygons:
+        cs = [tuple(uvl[li].uv) for li in p.loop_indices]
+        c = (sum(u for u, _v in cs) / len(cs), sum(v for _u, v in cs) / len(cs))
+        for u, v in H.face_samples(c, cs):
+            r, g, b = px[min(h - 1, max(0, int(v * h))), min(w - 1, max(0, int(u * w)))]
+            if H.shirt_texel(float(r), float(g), float(b)):
+                hits.append(round((mw @ p.center).z, 3))
+                break
+    hits.sort()
+    return {"faces": len(hits), "z_min_max": [hits[0], hits[-1]] if hits else None,
+            "over_0_30_m": sum(z > 0.30 for z in hits)}
 
 
 def back_bib_uv(gar, args) -> dict:
@@ -2336,3 +2767,47 @@ def back_bib_uv(gar, args) -> dict:
     me.attributes.remove(me.attributes["bib_kind"])
     me.update()
     return {"border_faces": n, "patch": list(rect) if rect else None}
+
+
+def widen(gar, arm, args) -> dict:
+    """art #199: the Meshy bib and legs widened to the spec's sizes, before the straps and the top are built. Each
+    'z:f' knot list (clothes_shell.widen_factor, held at the ends):
+    - args.bib_widen: the garment's front (y < 0) over the lowest knot: x times the factor at its height
+      (the M8's Meshy bib is 19 cm wide at the top and 15 at the band, the spec's 24.0 and 21.5);
+    - args.leg_widen: the garment under the crotch, each vertex on its side's leg bones' axis (UpperLeg, LowerLeg,
+      Foot heads at its height) moved out by the factor (the knee and hem 11 and 8 cm, the spec's 12.5 and 10.5).
+    Returns the vertices moved."""
+    from mathutils.geometry import intersect_point_line
+
+    def knots(spec):
+        return [tuple(float(v) for v in k.split(":")) for k in spec.split(",") if k]
+    bk, lk = sorted(knots(getattr(args, "bib_widen", ""))), sorted(knots(getattr(args, "leg_widen", "")))
+    mw = gar.matrix_world
+    inv = mw.inverted()
+    head = lambda n: arm.matrix_world @ arm.data.bones[n].head_local
+    chains = {}
+    if lk:
+        for side in ("Left", "Right"):
+            chains[side] = [head(side + n) for n in ("UpperLeg", "LowerLeg", "Foot")]
+    crotch = max(z for z, _f in lk) if lk else 0.0
+    nb = nl = 0
+    for v in gar.data.vertices:
+        p = mw @ v.co
+        if bk and p.y < 0 and p.z > bk[0][0]:
+            f = H.widen_factor(p.z, bk)
+            p = Vector((p.x * f, p.y, p.z))
+            nb += 1
+        elif lk and p.z < crotch:
+            ch = chains["Left" if p.x > 0 else "Right"]
+            seg = (ch[0], ch[1]) if p.z > ch[1].z else (ch[1], ch[2])
+            q, _t = intersect_point_line(p, *seg)
+            x, y = H.widen_point((p.x, p.y), (q.x, q.y), H.widen_factor(p.z, lk))
+            p = Vector((x, y, p.z))
+            nl += 1
+        else:
+            continue
+        v.co = inv @ p
+    gar.data.update()
+    rep = {"bib_verts": nb, "leg_verts": nl, "bib_knots": bk, "leg_knots": lk}
+    say("widen", rep)
+    return rep

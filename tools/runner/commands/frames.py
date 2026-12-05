@@ -43,6 +43,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--lod", choices=("auto", "off"), default="auto",
                         help="auto: the importer's mesh LODs as the game draws them; off: always the full mesh (the "
                              "viewport's mesh_lod_threshold 0; art #196 H1g, the fingers' facets)")
+    parser.add_argument("--diag", default="",
+                        help="diagnosis switches, a comma list: noshadow (every light's shadow off), nossao, nonormal "
+                             "(every material's normal map off), aniso (anisotropic texture filtering), nomip (no "
+                             "mipmaps), hide=NAME (the meshes whose node name holds NAME hidden), shadow_opacity=X, "
+                             "light_size=DEG (every shadowed directional light's); docs/godot.md")
     parser.add_argument("--blend", type=Path, help="the character .blend for the comparison (default: the one the export names)")
     parser.add_argument("--face", default="", help="also a face close-up sheet (sheets/face.png, front and three-quarter) "
                         "at the first frame of this clip, e.g. Idle")
@@ -95,6 +100,12 @@ def run(args: argparse.Namespace) -> int:
         spec["look_off"] = off
     if args.lod == "off":
         spec["lod"] = "off"
+    try:
+        diag = _frames.parse_diag(args.diag)
+    except ValueError as e:
+        raise common.Failure(str(e)) from None
+    if diag:
+        spec["diag"] = diag
     if args.face:
         if args.face not in by_label:
             raise common.Failure(f"unknown clip {args.face} for --face; {glb.name} has: {', '.join(sorted(by_label))}")

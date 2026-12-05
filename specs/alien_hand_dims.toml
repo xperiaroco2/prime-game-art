@@ -9,6 +9,7 @@ blend_mm = 50.0       # the new forearm's end fitted to the body's cut ring, eas
 gap_mm = 2.0          # the bridge's height between the two rings
 band_mm = 14.0        # the band smoothed either side of the bridge
 band_rounds = 12
+ring_window_mm = 40.0  # the cut ring's window before the cut (a dressed body's sleeve hole lies a few cm before it, art#199)
 grid_mm = 2.5         # surface nets' step in the design's mm
 uv_rect = [0.004, 0.004, 0.064, 0.064]   # the new hand's UVs in the body atlas: a plain-skin corner (no island there)
 mesher = "quadriflow"  # the design's surface retopologised into even quads (or "decimate")

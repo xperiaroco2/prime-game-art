@@ -70,9 +70,58 @@ class Sections(unittest.TestCase):
         self.assertAlmostEqual(lo, -0.5)
         self.assertAlmostEqual(hi, 0.5)
 
+    def test_leg_x_splits_legs_touching_at_the_inseam(self):
+        # r12 E: the 1 m tube as two trouser legs merged at the inseam: no leg without split, its own half with it
+        sec = S.Sections(self.probe(), ["m"])
+        self.assertIsNone(S.leg_x(sec, 0.5))
+        lo, hi = S.leg_x(sec, 0.5, split=True)
+        self.assertAlmostEqual(lo, 0.0, places=3)
+        self.assertAlmostEqual(hi, 0.5)
+        lo, hi = S.leg_x(sec, 0.5, side=-1.0, split=True)
+        self.assertAlmostEqual(lo, -0.5)
+
+    def test_trunk_x_outer_takes_the_band_strips_not_the_buttons(self):
+        # r12 F: the 1 m tube (the trousers' top) with a side strip over it out to x 0.6 (the band) and a 2 cm
+        # piece at x 0.7 (a button): the trunk piece alone, or its outer span with the strip and without the button
+        pr = self.probe()
+        m = pr["meshes"][0]
+
+        def strip(xy):
+            base = len(m["vertices"])
+            for x, y in xy:
+                m["vertices"] += [[x, y, 0], [x, y, 1]]
+            for k in range(len(xy) - 1):
+                a, b = base + 2 * k, base + 2 * k + 2
+                m["tris"] += [[a, b, b + 1, 0], [a, b + 1, a + 1, 0]]
+        strip([(0.4, -0.55), (0.6, 0.0), (0.4, 0.55)])
+        strip([(0.69, -0.01), (0.71, 0.01)])
+        sec = S.Sections(pr, ["m"])
+        self.assertAlmostEqual(S.trunk_x(sec, 0.5)[1], 0.5)
+        lo, hi = S.trunk_x(sec, 0.5, outer=True)
+        self.assertAlmostEqual(lo, -0.5)
+        self.assertAlmostEqual(hi, 0.6)
+
     def test_plane_on_a_vertex_row(self):
         sec = S.Sections(self.probe(), ["m"])       # z = 1.0 lies on the top vertices: moved up, no crossing
         self.assertEqual(sec.pieces(1.0), [])
+
+    def test_top_on_x_reads_the_crossing_not_an_edge_beside_it(self):
+        # two straps crossing at x = 0 in an X over y = 0.1 (slope 3, 4 cm tall across): their union's top on the
+        # line x = 0 is the crossing's notch at 1.02, while a strap's upper edge 1 cm off the centre is at 1.05
+        v, t = [], []
+        for sg in (1, -1):
+            xs = [-0.1, -0.05, -0.01, 0.01, 0.05, 0.1]
+            k = len(v)
+            for x in xs:
+                v += [[x, 0.1, 1.0 + sg * 3 * x - 0.02], [x, 0.1, 1.0 + sg * 3 * x + 0.02]]
+            for i in range(len(xs) - 1):
+                a = k + 2 * i
+                t += [[a, a + 2, a + 3, 0], [a, a + 3, a + 1, 0]]
+        sec = S.Sections({"bones": {}, "meshes": [{"name": "m", "materials": [""], "vertices": v, "tris": t}]}, ["m"])
+        near = max(q[2] for q in sec.pts if abs(q[0]) < 0.01 + 1e-9)
+        self.assertAlmostEqual(near, 1.05)
+        self.assertAlmostEqual(sec.top_on_x(0.0, 0.03, 0.5, 1.5), 1.02, places=3)
+        self.assertIsNone(sec.top_on_x(0.0, 0.2, 0.5, 1.5))     # nothing behind y 0.2
 
 
 class SpecFile(unittest.TestCase):

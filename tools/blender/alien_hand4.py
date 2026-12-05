@@ -156,8 +156,11 @@ class Frame:
 # ------------------------------------------------------------------------------------------------ the body
 def scene_objects():
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-    body = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == arm),
-               key=lambda o: len(o.data.vertices))
+    rigged = [o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == arm]
+    # the skin: the mesh with a *_body_skin material, as the splice finds it (_alien_hand4.body_primitive); a dressed
+    # character's garments can be larger than the body (art#199: the M8 dungarees' shirt), so size alone is not enough
+    skin = [o for o in rigged if any(s.material and s.material.name.endswith("_body_skin") for s in o.material_slots)]
+    body = max(skin or rigged, key=lambda o: len(o.data.vertices))
     return arm, body
 
 
@@ -567,6 +570,7 @@ def build(args, design: dict, cfg: dict) -> dict:
         W[:, stub] = 0.0
     order, top = FH.top4(W)
     design_len = float(design["hand"]["hand_len_mm"])
+    win = float(cfg["hand"].get("ring_window_mm", 40.0))
 
     me = body.data
     mw_b = body.matrix_world
@@ -619,7 +623,9 @@ def build(args, design: dict, cfg: dict) -> dict:
         # hanging on two open edges goes with its faces on the hand's side (body B's cut left two pinches)
         cleaned = 0
         for _ in range(20):
-            bedges = cut_loops(bm, lambda v: share[v.index] > 0.3 and P[v.index, 0] > u_cut - 40.0)
+            # the ring's window before the cut (design mm): 40 on the bare packages (body B's cut is irregular); a
+            # dressed body (art#199) has the cut sleeve's hole a few cm before it, whose rim joined the ring
+            bedges = cut_loops(bm, lambda v: share[v.index] > 0.3 and P[v.index, 0] > u_cut - win)
             deg: dict = {}
             for e in bedges:
                 for v in e.verts:

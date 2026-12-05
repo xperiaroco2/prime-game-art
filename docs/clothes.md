@@ -538,6 +538,79 @@ final); drivers `tools/out/dress/e1k/`.
 Raw output: `2026-10-30-alien-dress-e1/d38/` (the specks and the region) and `d39/` (the final); drivers and probes
 `tools/out/dress/e1l/`.
 
+### Shorter, with near-black lines (art #199 r12 J)
+The engineer read the M8's r11 pair as "long, flat and pale". `clothes_dress.py --sneaker key=value,...` sets any
+`Params` field (a tuple's parts joined by `/`) and the paint's sRGB colours by name (`canvas`, `stripe`, `edge`, ...;
+`sneaker_build.configure`), so a garment's recipe carries its shoe. `Params.toe_len` scales the forefoot ahead of
+the ball (after `toe_room`): a long mitten foot's shoe then ends close to the toes, as the concept's does; the toes
+past the tip are mostly Toes and the dress cuts them (`in_shoe`). The M8 dungarees' recipe: `toe_len` 0.7 (the
+outline 33.0 -> about 31.5 cm; 0.58 put the toe cap's rise behind the throat and tore the lacing's front),
+`cap_top` 5 cm, `cap_reach` 3.5 cm, the painted cap reaching 5 cm back, the canvas sRGB 235, 227, 214, the two
+foxing lines and the outsole's edge near-black (26, 26, 31 and 77, 74, 74), as the concept's re-read in
+`specs/dungarees_m8_dims.toml` (`[dims_shoes.rim_z]` `concept`).
+
+### A round toe, steel grommets, flat laces (art #199 r12 K)
+Beside the concept the J pair was a doorstop: a straight front in plan (the squashed hull), a tent-shaped vamp (the
+toe box's columns fan to the throat, so the section between them is straight), hexagonal dark dots for eyelets and
+the tongue's front corners poking through the vamp as white wedges. New `Params`:
+- `toe_round` (m) and `toe_round_n`: the plan's front remade as a superellipse from both sides' widths, never
+  starting behind the ball (`round_toe`; the ball's width, the shoe's widest, is kept);
+- `toe_full`: the fullness ahead of the ball (`column_full`): under 1 the toe box's columns rise first and then run
+  in, an arch in section;
+- `eyelet_seg` (8): round grommets with a rolled top and a sunk dark hole; the paint shades the top from
+  `EYELET_HI` (outer edge) to `EYELET` (cold steel) by the UV bands `sneaker_geom.EYELET_V`, the hole `EYELET_HOLE`;
+- `tongue_front`: the tongue's front end behind the slot's front, narrowed to the slot there;
+- `bow_seg`: the bow's loops round (5 points read as pentagons).
+
+The M8 recipe adds `toe_round` 9 cm, `toe_full` 0.4, `dome` 2.4 cm, `taper` 0.24, `cap_top` 4.2 cm, the painted cap
+4.5 cm up and 7 cm back with a 3 mm lip, `throat` 2 cm (a longer vamp), flat laces 7.2 x 2 mm, grommets 5.8 mm,
+`heel_collar` 1.0, `side_collar` 0.88, `pad` 8 mm and a warmer canvas (sRGB 237, 227, 207). A shoe costs 2,130
+triangles (J: 1,766; the grommets +300, the bow +64).
+
+### The form from the concept's traced profile (art #199 r12 L)
+K's settings still made a long, flat, tall-soled boat: settings tuned one at a time cannot hit a shape nobody
+measured. The concept's near shoe's side silhouette is now traced by hand in the spec (`[shoe_profile]` in
+`specs/dungarees_m8_dims.toml`: the `top` line from the toe over the toe cap, the vamp, the lacing, the collar's dip
+and the heel tab; the `bottom`; the rubber's `sole` line; in the concept's pixels, with the camera's `elev_deg`).
+`tools/blender/sneaker_profile.py` (no bpy, `test_sneaker_profile.py`) normalises it by the shoe's length and
+does two things:
+- **the drive**: `--sneaker profile=specs/dungarees_m8_dims.toml` sets `Params.profile`, and `sneaker_geom` takes the
+  heights from the trace at the shoe's own length (`span`, `prof_z`): the rubber's line (`prof_sole` x the trace's,
+  the toe spring added), the opening's rim (`rim_prof_z`: the top less `prof_lace` along the stays, where the laces,
+  the bow and the tongue fill the line, less `prof_collar` round the collar), and the toe box (`dome_column`: each
+  column ahead of the throat lifted onto a height field, the trace's top over the rubber shaped across by a
+  superellipse quarter of run `dome_r` and exponent `dome_n` in from the outline: a round shoulder and a flat crown,
+  no ridge where the columns meet; eased in over the 3 cm before the throat). `cap_top`, `throat_rise`,
+  `heel_collar`, `side_collar` and `stay_cap` no longer set those heights when a profile is given;
+- **the check**: `overlap` projects the build's near half and middle (v >= -2.5 cm: the concept's ankle hides the
+  far collar) from its outside, looking down `elev_deg`, boxes it to the length and compares it with the traced
+  polygon on a 0.5 % grid: the IoU, the cells extra and missed, the top's mean difference in five bands along the
+  length (+: the build taller); `overlay_png` draws both masks (grey both, blue the build only, red the trace only).
+
+Parts as geometry: `seam_ridge` pushes the vamp/quarter seam's column out (a ridge line from the sole to the first
+eyelet), `front_lining` shortens the lining's roll round the slot's front (0: straight down, no flap over the
+tongue); the grommets are bigger (`eyelet_r`, `eyelet_in`) with a brighter ring (`eyelet_hi`, `eyelet` paints).
+
+### The last, the toe cap, the throat, the collar roll (art #199 r12 M)
+- **Width and the lacing's line.** The plan was the foot's hull narrowed by `slim`, whose slice middle came from the
+  hull points within 1 cm of each point: on a hull's sparse points mostly the point itself, so nothing narrowed. The
+  M8's forefoot splays 16 cm out from the Foot-Toes axis (the frame's v = 0, where the slot runs) and 4 cm in: a
+  20.3 cm wide plan with the lacing on its medial edge, a slipper in 3/4. `last_k` > 0 uses `last` instead: each
+  slice (`slice_v`, the polygon's crossing) scaled about its own middle by `last_k` from the ankle to the ball, and
+  `straight` pulls the forefoot's middles onto the axis. The recipe's 1.08 and 1 give 16.2 cm across, the concept's
+  16-17, with the lacing down the vamp's middle. The foot under it is cut by the dress (`in_shoe`, `through_shoe`).
+- **The toe's tip.** `nose` keeps the rubber's line under the trace's top at the tip (there the trace's sole line
+  climbs to its top and the rows folded); in the recipe the toe cap's lip is 0 and its arc 2 cm, so the cap is a
+  smooth white rubber nose over the front rather than a squeezed lip.
+- **The throat's flap.** It was a hole: vertical rays over the slot's front (`tools/out/s12/m/ray.py`, the top face
+  per plan point) hit the sole's `bottom` between the tongue's front end and the vamp's rim at the slot's round end:
+  the inside seen. `tongue_front` -0.016 brings the tongue 1.6 cm ahead of the throat, under the vamp's rim. The
+  medial upper's faces turned down at the throat (the outline's medial edge inside the slot's half-gap) went with
+  the centred last.
+- **The collar roll and the quarter's step.** `roll_r` adds a round tube (`roll_seg` sides) along the collar's rim
+  from one slot corner round the heel to the other, its radius easing to nothing over `roll_ease` before the slot;
+  `quarter_step` stands the quarters out over the vamp at the seam (a step, where `seam_ridge` is a ridge).
+
 C1's raw output is under `<raw>/2026-10-28-alien-clothes-m1/c1/` (`cloth/`, `body_f2/`, `fit/`, `dress/`,
 `proof/`).
 
@@ -964,6 +1037,717 @@ fit run on her own body, her head kept on it:
   studio sky's ambient and reflections, SSAO, soft shadows, MSAA 4x, the approved lights); the default `studio` is
   the linear review light.
 
+## The dungarees on the M8 avatar (art #199)
+- **The character .blend** for `--char` is the M8 package's GLB imported as is (`chameleon_char` on
+  `CharacterArmature`, the 18 game clips as `Walk_Loop` and so on, the packaged GLB's stray `Icosphere` dropped);
+  the fit's body .blend is the same import with the actions cleared, so the rests match. `clothes_proof.py` finds
+  the clips with or without the `CharacterArmature|` prefix. The clips stay the game's: `--toes-cap= --sole-floor=`.
+- **The slots**: `--slots garment=trousers,top=top,shoes=shoes,hardware=hardware` renames each cloth piece's
+  material to its slot (`clothes_shell.slot_names`) and merges every `buckle_*` metal into one untinted `hardware`
+  material, so a tint of the trousers leaves the buttons alone; the body keeps `chameleon_body_skin` and
+  `chameleon_static_skin` (the game's look swaps them by name). The hardware is cold steel, `--bronze
+  0.66,0.68,0.72,0.9,0.32` (no copper or bronze in new work).
+- **The bib's top**: `--bib-fix hw,top` keeps the bib's half width and top as given under `--planes bones` (the M8's
+  Meshy bib reaches 1.24 m, its spec's 1.241; the mapped top was 1.19). `--waist-z 1.053` and `--waistband
+  0.049,0.006` put the built band at the spec's 100.4 to 105.3 cm.
+- **The straps' denim** (r2): `--strap-uv auto[,w,h]` (default 44 x 92 texels, `clothes_top.auto_strap_uv`) takes
+  the plainest denim rectangle inside the garment's islands (`clothes_texture.clean_rect`) for the straps, the back
+  bib and the `--plain` boxes; the default rectangle lies on near-black texels of the M8 map (r1's black straps).
+- **The cross-back** (r2): `--back-bib` takes an 8th value, border_top: the panel's top is then a peak (a Λ from
+  the top corners at z_c up to z_v, `clothes_shell.back_bib_grid`), its top border border_top wide across the slope
+  and laid with the straps' stitched patch: the crossing straps' lower legs. The straps' back ends then reach
+  `--strap-back-below` under z_v, and with a negative last `--shell-strap-x` (`=`-form, e.g.
+  `--shell-strap-x=0.10,0.10,-0.014`) they cross over the peak, the left 1.5 mm over the right. r2:
+  `--back-bib 1.136,1.258,0.115,0.1125,0.1125,0.005,0.012,0.04 --shell-strap-t=-94,20,60 --strap-back-below 0.022`.
+  A back-bib ray that misses the body (the M8's waist is 18 cm under the 23 cm panel) takes its row's nearest hit
+  (`clothes_shell.fill_row_misses`); the panel's deepest hit stood the waist rows 13 cm off.
+- **The widths** (r2): `--bib-widen` and `--leg-widen`, `z:f` knots (`clothes_top.widen`, after the cut): the Meshy
+  bib's x, and the legs' distance from their bones' axis, times the factor at the height. r2: `--bib-widen
+  1.053:1.40,1.24:1.25 --leg-widen 0.20:1.22,0.53:1.14,0.70:1.04,0.78:1.0` gave bib 24.75 / 21.03, knee 12.45; the
+  bib widen also stretched Meshy's side walls over the waist (shards at the hips, the measured band 32 cm wide).
+- **The turn-ups** (r2): `--cuff-ring 0.233,0.065,0.005,0.003,24,0.008,0.004 --ankle-top 0.200` with a light
+  `--plain` box cut at 0.233: hem 16.8, turn-up 6.45.
+- **The thigh's dark blotch** is in the texture, not the faces: no flipped faces there (r1, a per-face normal test
+  against the leg bones' axis); the close-ups show dark smudges baked into the Meshy map on the right thigh.
+- **The crouch gaps** (r2, up to 278 vertices a frame) are the toes' skin at the shoe's toe box (RightToes,
+  RightFoot at z 0.004 to 0.04): the uncapped Toes bone bends the foot inside the sneaker.
+- **The built upper parts** (r3; the October lesson again: r2's patched Meshy bib broke into crumpled shards at the
+  hips and beside the back panel). Meshy keeps only the trousers under the waistband; everything over it is code:
+  - `--bib-fix 0.001,1.06 --back-fix 0.03,1.12,0.0005,0.0005`: the cut keeps no Meshy bib, back panel or band
+    (`--back-fix` gives `--back`'s four values under `--planes bones`);
+  - `--front-bib z_top,hw_b,hw_t,off,border` (`clothes_top.front_bib`): the bib built like the back one
+    (`_bib_panel`, the shared builder: rows of one quadratic, off clear, a stitched border from the straps' patch);
+    with it the top is built first and both bibs clear the top, not the body; `--front-pocket z0,z1,hw,lift,border`
+    a pocket panel lift over the bib;
+  - `--back-patch z_bot,z_side,hw,width`: the cross-back's diamond patch, a stitched V seam strip from its bottom
+    point up to the straps' lower legs (`clothes_shell.v_seam_end`, `strip_grid`);
+  - `--strap-over lift,inner,ramp`: the left back strap lifted that much more where the straps cross
+    (`clothes_shell.cross_weight`), lips and all clear of the right one (r2's crumpled knot);
+  - `--shell-hide 0`: no top face is hidden under the panels, so the top is one clean shell (r2's torn striped
+    shards were the hidden faces' edges); `--strap-front 0` (no Meshy bib under the straps to clear);
+  - the dress reports `shirt_left` (`clothes_top.shirt_left`): the garment faces still showing a Meshy shirt texel.
+- **The turn-up's fold is the hem's opening** (r3): the built cuff ring is closed, so its lowest point per station
+  goes on the garment as `hem_openings` and `clothes_open.opening_points` adds it; r2's 24.8 mm "poke" in every clip
+  was the bare ankle under the turn-up, 9 cm from the only boundary (the leg's cut inside the ring).
+- **One denim made in code** (r4, `tools/blender/clothes_denim.py` on the dressed .blend, numpy maths in
+  `clothes_denim_tex.py`): a fresh UV at one texel scale, the texels' rest positions baked, and the colour computed
+  per texel in 3D (twill, slubs, fibre, fade, the orange stitching along the built pieces' edges and the legs'
+  outseams). The M8's colour is `--denim 0.118,0.153,0.220` (Godot's legs then read the concept's 45, 56, 74).
+- **The denim pass's r5 fixes**:
+  - the twill's moire: `--weft-share 0.07` (r4's 0.16 drew wavy bands in close-ups), `--pitch 0.003`, the roughness
+    swing 0.02. The GLB's sampler is LINEAR_MIPMAP_LINEAR and the extracted textures get mipmaps, but Godot's glTF
+    import gives every material `texture_filter` 3 (linear with mipmaps, not anisotropic; checked with a run-time
+    `GLTFDocument` load), so the game should set the trousers' material to `LINEAR_WITH_MIPMAPS_ANISOTROPIC`;
+  - `--panels`: the built bibs' side columns Taubin-smoothed (`smooth_points`; their rows followed the body's bumps,
+    up to 37 mm of zigzag at the lower corner) and kept 2 mm off the top; it only pushes a panel *out* to the
+    clearance, never in. On the M8 (art #199 r12a3) the dress stage builds the front bib to clear the dress stage's
+    top, and `--top-body` then rebuilds the top as a tight offset of the body: the bib's lower half is left 2.3-3.1 cm
+    off the new shirt at the centre in Idle's first frame (measured at |x| < 1 cm; `--panels 0,...` changes nothing
+    there);
+  - `--pull-in` (r12a4, after `--panels`, before `--patch-lift`): that missing step. The bib and the back panel are
+    moved in along the skin's normal to the spec's standoff off the skin (`clothes_stiff_geom.PULL_IN`: the shirt's
+    0.5 cm plus the bust standoff rising to the top's, the back's flat), as whole plates: the inward amounts are
+    smoothed over the plate (`rounds`), then faded in over `z0..z1` above the band's hinge (after the smoothing: a
+    pinned row inside it drained the whole plate's pull in the first try) and held `min` off the top; every other
+    garment vertex near a plate (pocket, buttons, buckles, strap ends, patch) takes its nearest plate vertex's move,
+    fading out from `reach0` to `reach1`. Positions only: the stiff weights come after. The gaps that remain come
+    from the room off the top (the rebuilt top lies about 6 mm off the skin) and the pocket's own offset; the report
+    `pull_in.<plate>.centre` lists the centre column's gap, target, move and room by height. `tools/out/s12/standoff.py`
+    measures the result at rest and in Idle. Since r12a5 the move is along y only (`axis` 1; the plates are flat
+    boards): along the skin's normal (`axis=0`) the flank vertices went sideways and the plates' bottoms narrowed
+    (bib_bottom_w 24.26 -> 21.29, back_bottom_w 23.01 -> 19.68; along y 24.35 and 21.84);
+  - The back patch's stitched V (`--back-patch`, `clothes_shell.strip_grid`): the M8's V has 6.8 mm arms under a
+    10 mm strip, so the arms' inner side lines crossed past the centre and the tip's quads folded over (one face
+    wound against the skin, its normals 97 degrees off: the dark notch under the V, r12a3-a4). Since r12a5 the strip
+    is offset mitred and its points past a corner's bisector are spread between the mitre and the next row;
+  - `--tuck`: the legs' top under the band pushed 2 mm inside it (they stood 1-3 mm outside its lower edge);
+  - `--follow`: the top's vertices under the bibs and the band take the panel's skin weights, ramped in from the rim;
+    `limit_influences`: every mesh cut to 4 bones a vertex before the export, so Blender's checks deform as Godot does;
+  - the normal map: a built panel's texels flat, every other one's tilt at most `--max-tilt` 50 degrees (`tame_normals`;
+    18,256 panel texels were steeper);
+  - stitching: a crease counts within `--lip` of the rim (the back panel's fold lies up to 3 cm in), crease chains
+    shorter than `--min-crease` 5 cm dropped; `--cuff-light 1.5` lights the turn-ups' outside;
+  - `garment_drawing.measure_build`: the bib widths over the front's whole half (y < -0.5 cm: a built bib wraps the
+    chest's flanks), the band's top from its own separate piece (`band_top`; r3 and r4 read the legs' top, 101.3),
+    and `waistband_h` that same piece's height (`band_piece`; until r12a3 it took the piece of the side's highest
+    vertex, the legs' top under a band cinched at its top, and read "absent").
+- r6 (art #199): the stiff parts as plates. With the body's per-vertex weights the bib bent 45-57 mm and stretched
+  20-35 % in Jog, Strafe, Crouch and Jump; a blend of two bones is no plate either (Chest + UpperChest at 0.5 each
+  still bent 12 mm and stretched 7 % in Strafe). The denim pass's `--stiff` (`clothes_stiff_geom`) gives each plate
+  one bone: the bib and the back panel UpperChest, the band and the legs' top tucked under it Hips; the bib's rows
+  under the band's top take the band's bone, with a 1 cm hinge from 105.4 to 106.4 cm (Gate 2 measures neither part
+  there). The straps' ends take their plate's bone; their crest over 1.40 m keeps the body's weights (a crest on
+  UpperChest let the neck's base through by 15-20 mm), smoothed between (`strap_smooth`). `--follow`'s third number
+  sinks the followed top inward (its long triangles under the bib reached from the band to the chest and crossed the
+  bib in pose: the white shards); `--patch-lift` keeps the back's diamond patch over the panel.
+- r7 (art #199): the plates fitted to the stand. A plate on UpperChest kept the T-pose's shape; in Idle the spine
+  bends below UpperChest, so the bib stood off the belly like a board (lifted lower corners, the top showing behind
+  its side). `--pose-rest Idle` re-solves every re-weighted vertex's rest (the garment's and the followed top's) so
+  that in Idle's first frame it lands where the body's weights put it (`clothes_stiff_geom.rest_at_pose`): Idle
+  looks as with the body's weights, and every frame is still one bone's rigid motion of the new rest (bib, back,
+  band 0.0 mm / 0.0 %). The rest pose itself moves by up to 3 cm: measures taken at rest (the spec probe, the
+  proof's rest) see that shape. The bib on Chest instead of UpperChest gives the same stand, but the straps' fronts
+  slip 7.8 mm and stretch 31 %. The straps' crest on UpperChest (0.8, the clavicle 0.2) stretches them 5.8 % at
+  most, but the neck's base pokes 19 mm through in Jog_Bwd and Jump_Land; the body's weights by the neck
+  (`neck=x0,x1,z0`) stretch them 23-44 %; the crest on the body's weights (kept) about 20 %. The straps can only
+  pass with a path further from the neck (the dress), not by weights.
+- r8 (art #199): the strap path off the neck. The dress's `--shell-strap-t`/`--shell-strap-x` take any number of
+  stations: over the shoulder's flatter top at |x| 11.6 cm (inner edge 9.6 cm, the neck's base at 7.75), then
+  stations along the cosine of the angle so each back strap runs straight in z down to the crossing (at about 82
+  degrees), past it to x 3.1 cm the other side, under the back panel's lowered peak (`--back-bib` peak 1.215, no
+  `--back-patch`: its V seam was the stitched hook). Off the neck, the crest's weights work: UpperChest 0.9 with the
+  shoulder 0.1 stretches the straps 2.6 % at most (0.8/0.2: 5.2 %, UpperChest 1: 0 % but one vertex 4.4 mm through
+  under the right back strap); the body's weights there still 17.9 %. The top kept the body's split seams as
+  separate vertices whose weights part in motion: `--weld-top 0.0005` welds the coincident pairs whose normals agree
+  (119 on the M8), which also ended the left armpit's 5-6 mm rest poke. The thin cyan lines on the sleeves are the
+  seams already open at rest (about 1300 open edges); `--weld-gap` closes them across (286 on the M8) but pulls the
+  top 9-13 mm into the body in every clip: do not use it as is. `--top-clear radius,extra` pushes the top out over
+  skin through it at rest (none left on the M8 after the weld).
+- r9 (art #199): `--polish bridge,top_rounds,hip_rounds,hip_z0,hip_z1`, last before the export, at rest. The garment
+  and the top carry custom normals (Meshy's, the shell's) that stayed with the old shape after the hips' smoothing:
+  hip_R's dark and light shards were those normals, not folds. The polish flattens the legs' folded faces between
+  hip_z0 and hip_z1 (`unfold`: a face against the skin's normal or at 90 degrees to a neighbour; 28 on the M8, 6
+  left) and gives the hips and the top smooth normals merged over split seams (`smooth_normals`): hip_R reads clean.
+  Two parts are off on the M8 (both 0): the top's unfold (`top_rounds`) warps the stripes into chevrons, since the
+  UVs stay; `bridge` (`bridge_seams`: new faces across the top's open seams, paired in Idle's first frame, no vertex
+  moved) made 271 faces but 130-180 skin vertices then poke 9-13 mm through them in every clip, and the cyan lines
+  at the front armpits stayed: they are holes in the top's near side (dense rays: skin first, the top's far side
+  25-30 cm behind), not the seams it found.
+- r10 (art #199): `--hide-under reach,erode,min_hits,frames_per_clip` removes the body's faces under the top at
+  `--hide-bones` (default shoulders, upper arms, chest; the M8 build adds `LowerArm`) after the polish: a vertex
+  goes when its normal's ray and at least min_hits of the five cover rays meet the top or the garment within reach
+  (at rest and in `--hide-clips`' frames), the mask's pinholes filled, eroded by `erode` rings; the faces join
+  `body_removed`. Through the top's sub-mm holes one then sees the top's inside, not the cyan skin. Tried on the
+  M8: the cover required in every frame of six clips (r10/a) or of all five rays (r10/d) kept the skin under the
+  sleeves and the cyan lines with it; 3 of 5 rays without the normal's (r10/b) took skin seen through the cuffs
+  (about 290 removed vertices open in every frame). `--top-flip z0,z1,xmax` turns over the top's faces wound against
+  the skin under them (`flip_inverted`): it leaves the bib's dark side edges as they were (r10/b against r10/c) and
+  on the left armpit lit the top's crumpled fold as a flat bright shard (r10/a), so the M8 build leaves it off. The
+  proof's gap check leaves out removed vertices within `--opening` of an open edge, and the top's open seams count
+  as such, so the new cut's motion check is the same rule without that exclusion (the step-3 handoff, r10).
+- r11 (art #199): `--top-body <undressed character .blend>` rebuilds the striped top as a welded offset of the body's
+  own faces (`body_top`, first in the denim pass; `--top-body-cfg key=value,...`, the keys in `BODY_TOP`). The
+  source body's faces of the top's bones over the hem (the dress step's planes, read from `dress.json` beside
+  `--blend`) are welded by position first: glTF splits the body's vertices at its UV seams, and r1-r10's top kept
+  those splits as open seams (about 1300 open edges), through which the cyan skin showed along the sleeves and at the
+  armpits. Then the hem, cuffs and crew neck are cut (`neck_r` 0.16 on the M8, so the cut runs straight across the
+  shoulders' slope and not along the bones' jagged border), leaving one piece with exactly four openings; it is
+  pushed out along smoothed normals (`clothes_shell.smooth_dirs`) by the dress step's clearance (6 mm, 2 mm at the
+  hem, kept 3 mm under a panel or strap, at least 2 mm), relaxed lightly (`relax_points`), checked for flipped or
+  crossing faces (none on the M8), and the collar's and cuffs' rims get a lip down to 1.2 mm over the skin. The
+  weights are the dressed body's own at each source vertex; the dress step's follow runs under the trousers' waist.
+  The UVs are the dress step's islands; the sleeves' v comes from the stand (`idle_stripes`: the arc along the arm's
+  bones in Idle's first frame, blended over the elbow), because rings of the T-pose cut the body's big shoulder
+  triangles and the skinning bent each stripe edge at every triangle edge. The torso keeps the rest's v: the stand's
+  v there (`idle_v=2`) left the upper back's stripes ragged. The body's faces under the top, all but the skin within
+  `keep` (2 cm) of an opening, join `body_removed`. The old top's material stays (`ao=0`; a rebake with `ao>0`
+  makes the stripes and AO again on the new UVs).
+- r12 (art #199, the engineer on r11: "the bib hangs far too low"): read a panel's heights off the concept against
+  marks that hold in the game's stand, not only at rest. The M8 hunches in Idle: the stiff bib rides UpperChest, which
+  Idle tips forward, so its top drops 4.4-5.0 cm from rest while the crew collar drops 3.4; a bib top matched to the
+  concept's bust and collarbone rows at rest showed about 10 stripes over it in the frames, the concept 3.5.
+  Measure the dressed build in Idle's first frame (the evaluated meshes: the collar's front, the bib top, the stripe
+  periods between, the front-view armpit, the hardware), then set the rest number that lands there. The spec's bib rows now say
+  what they were read against (`specs/dungarees_m8_dims.toml`). The denim pass tells the bib pocket by
+  `clothes_stiff_geom.island_part`: a front island whose top is under 1.2 m or whose area is under 0.035 m2 (the
+  re-read pocket's top is 1.219 m).
+- Rounds r1 to r5's numbers, pictures and open defects: the step-3 handoff on art #199; raw output
+  `<raw>/clothes-m8/dress/r1/`, `<raw>/clothes-m8/dress/r2/b/`, `<raw>/clothes-m8/dress/r3/`, `r4/e`, `r5/<x>`.
+
+### The M8 dungarees' recipe (art #199 r12 I)
+The build is one committed recipe, `recipes/dungarees_m8.toml`: the inputs under the raw root (the M8 body
+`clothes-m8/body/m8_v7/chameleon_char.blend`, the package version 7's clips since r12 AB (version 2's since r12 Y);
+the fit with the Meshy trousers
+`clothes-m8/dress/r1/fit/fit_base.blend`) and each stage's flags, every flag once (the round scripts under the
+ignored `tools/out/s12/` layered environment overrides and repeated flags; both parsers keep a repeated flag's last
+value). One command rebuilds it from a clean checkout:
+
+    tools/run.sh clothes-build recipes/dungarees_m8.toml --out C:/prime-art-raw/clothes-m8/dress/r12/<sub>
+
+(about 3 minutes; `<sub>/dress/`, `<sub>/den/chameleon_char.{blend,glb}`, `<sub>/build.json`). The checks and
+pictures after it are the usual commands on `<sub>/den/`: `godot-check`, `frames`, `garment_spec_probe.py` and
+`garment_drawing.py`, `clothes_proof.py` over the 18 clips, `gate2` (Gate 2 above). A try appends flags
+(`--denim-extra "--pull-in z0_bib=1.01"`) and may reuse a dress (`--from-dress <other sub>`).
+- The pull-in's settings are `clothes_stiff_geom.PULL_IN`'s defaults but `min_back` (`--pull-in min_back=0.0005`):
+  r12 H2's bust and back 2 mm under the spec's standoff, the bib 4 mm past the top's surface (`--follow`'s 4 mm
+  sink covers it), the back panel 0.5 mm clear of it (r12 AB; the default 1.5 mm held 265 of its 272 vertices by
+  their nearest distance to the top, so the flat panel stood 1.03 cm off the spine's groove at 112 cm, over
+  `back_standoff`'s 1.0), 4 rounds. The back panel fades its pull in over 1.01 to 1.055 (`z0`, `z1`; r12 J: over 1.06 to
+  1.11 its lower corners stayed where the dress put them while the panel over them came in, so at the band's top
+  they stood 3.7 cm off the band's surface, a dark wedge in back-side views; now its side's y runs 4.0 cm at 102
+  to 9.6 at 108 without a kink). The bib fades its pull in over its own ramp, 1.01 to 1.055 (`z0_bib`,
+  `z1_bib`), under the band's top (r12 I): over 1.06 to 1.11 the bib's wrapped sides, which take the largest pull,
+  sheared, and the lower outer corners stood 1-2 cm forward of the side above (the section at Idle: the side's y
+  2.7 cm at 103 cm rising to 4.6 at 108, now 5.1 to 4.7), the "notch" just above the band with the shirt in it.
+  `--back-patch` is gone (back since r12 AB, lifted over the panel by `--patch-lift`; its V seam strip lay under
+  the tall back panel and showed through as dark marks, r12 H2).
+- The proof (r12 I): the recipe's build against r12 H2's h6 (built by the round scripts): the same vertex and face
+  counts in every mesh, positions equal in the body and shoes, at most 0.12 mm apart in the garment and 0.012 mm
+  in the top; two builds of the recipe differ by up to 1.0 mm in the garment (the build is not bit-exact from run
+  to run), so the recipe is h6 within the build's own noise.
+
+### The garment's look against the concept (art #199 r12 N)
+A fresh critic's list on r12 m1 (judged from pictures only), each item checked against the concept first:
+- **Stripes.** The concept's stripes, read by colour runs on the 1536 px picture: 10-11 px a period only on the
+  chest just under the collar (foreshortened), 14-17 px on the sleeves and 17 px on the back (navy about half);
+  the spec's 2.2 cm (`[dims_top.stripe_period]`) holds the chest the engineer counted, the sleeves at 2.2 cm
+  read as hatching. `--stripe period,share,arm_period` gives the sleeves their own period
+  (`clothes_texture.stripe_image`'s `arm_period`; the denim stage's rebuilt top takes it from `dress.json`'s
+  `arm_period_m`); the recipe's 3.2 cm.
+- **Hardware.** `--hw-round SEG,RINGS,SEC,PER` (dress): buttons with 24 sides and a round cap of 3 rings
+  (`clothes_shell.button`'s `rings`), the slider a smooth-shaded round steel wire (`buckle_wire`, a round
+  rectangle swept by an elliptic section) in place of the flat chamfered ring. The steel stays cold steel, lighter
+  (`--steel 0.72,0.74,0.78,0.75,0.40`).
+- **The band's side buttons** existed (two 19.5 mm islands on Hips) but sat 0.5 mm over the band's built strip,
+  which the later moves left outside them: only a white sliver showed (the critic's `band_L`). `--seat-buttons
+  zmax,lift` (denim, last) turns each hardware island under zmax onto the normal of the outermost denim face a
+  horizontal ray from outside meets and sets it lift over it.
+- **The centre slit.** The trousers' centre seam was open at the band, front and back: a V up to 6 mm wide
+  (mirrored open vertex pairs at |x| 2-3 mm, 1.01-1.03 m), the white slit in `back_low` and `band_front`.
+  `--close-centre xmax,zlo,zhi` moves each mirrored open pair (`centre_pairs`: a boundary edge more vertical than
+  across, so the band's top edge stays) to x = 0 and welds it.
+- **The back panel** stands off the M8's hunched upper back and faces 40-60 degrees down (normals z -0.59 to
+  -0.67 over 1.08-1.20 m at rest), so under the High look's key it read near-black. `--panel-normal
+  zlo,zhi,ymin,k` turns its corner normals k toward the horizontal back direction (the shape stays).
+- **Denim and turn-ups.** The denim's median `0.118,0.153,0.220` to `0.140,0.180,0.258` (the concept's bib reads
+  about 54,68,87 under its soft light); the turn-up's outside in the denim's paler back (`--cuff-out-light`,
+  `--light-denim 0.46,0.54,0.64`), as the concept's.
+- **Stitching and pockets.** The thread stays the concept's orange, finer (`--stitch 0.0045,0.0012,0.0026,0.0012`:
+  1.2 mm wide, 2.6 mm dashes). `--pocket hem,twin,shade`: the patch pockets (bib and seat) get a twin row, a hem row
+  under their top edge and a darker rim; `--front-lines` draws the fly's J and the front pockets' mouths on the
+  legs' front texels by their (x, z) (`clothes_denim_tex.polyline_dist`).
+
+### The shoe's last poke, the side buttons, the back slit (art #199 r12 O)
+- **The foot beside the shoe.** The M8's forefoot splays 4 to 5 cm past the slim last (r12 M); r12 m1 and n2 kept
+  one foot vertex 45 mm outside the shoe's side, a poke in all 18 clips: `through_shoe` stops at 30 mm, and the
+  collar's plane rule keeps every face with a vertex over its plane (the bisect left a 13 cm sliver face out to it).
+  `--shoe-out tol` (dress, after the collar's cuts): every body face with a Foot/Toes vertex more than tol outside
+  a shoe (the nearest shoe face's signed distance, no upper limit), that point over 1 cm from the opening's rim,
+  and over 5 mm below the rim where it stands (`clothes_fit_geom.beside_shoe`), goes; the recipe's 2 mm cut 63
+  vertices' 138 faces.
+- **The side buttons** were crushed to 19 x 8 x 7 mm by the denim stage's moves (a white crescent at `band_L`, not
+  a winding fault). `--seat-buttons zmax,lift,dia,height,dome` rebuilds each in place: a fresh `clothes_shell.button`
+  of that size on the band's hit point and normal, its layout read back from its faces whatever their indices
+  (`clothes_shell.button_rings`: the top, the rings from the base up, one turning order), its winding kept outward
+  and its corners' custom normals the new shape's; the recipe's 18 mm steel domes.
+- **The back slit.** The centre back seam stayed open in a V under the band (1.00 to 1.02 m), its sides not mirrored
+  (x 6-9 mm and 0 to -3 mm), so `--close-centre`'s mirrored pairs missed it. `--zip-back xmax,zlo,zhi` (denim)
+  finds its apex (the back's lowest open vertex in the box with both boundary edges rising), follows both sides up
+  and moves them onto their middle line (`clothes_fit_geom.zip_targets`). The band's centre pleat and its ruffled
+  lower edge stay (not fixed in r12 O).
+
+### The back band's groove and the panel's corner (art #199 r12 P)
+- **Hardware by its slot.** Gate 2 finds buckles and buttons by the spec's `[gate2.classify] hardware_material`
+  (see "Gate 2"): the round buttons (121 vertices) and buckles (128) passed the old 60-vertex limit, and a raised one
+  would take the pockets (110) too. On o3: buckle and buckle-button pieces panel -> hardware in the motion classes,
+  the side buttons panel -> hardware, the pockets stay panels.
+- **The band's centre pleat.** The dress stage built it: the band's two halves end on the ray through the centre back,
+  where the spine's groove took their last columns 13 mm in (the pleat, a pinched lower edge). `--band-bridge reach`
+  (dress) fits each back row of both halves together as r = c0 + c2 x^2 over reach..2 reach and lifts the points
+  inside reach out to it, never in (`clothes_shell.band_bridge`, `clothes_top.band_bridge`), so both halves' centre
+  columns land on one point and `--close-centre` welds them (o3 12 pairs, p3 13). The recipe's 0.014 lifts up to
+  14 mm. Per half fits (a first try) left the halves 3+ mm apart in y: unwelded, a white slit. The bridged band's
+  lower edge then met the legs' top at the centre back and `--close-centre` welded them into one piece (p4: Gate 2
+  lost the separate band, its waistband rows read the side button, and the back panel's box took in the band: 48
+  off); `centre_pairs` now pairs only within one part (`labels`, the denim stage's island kinds).
+- **The panel's corner.** `--pull-in` moves the back panel in y only; at its lower corners on the flanks the y move
+  closes no gap and slid them forward past the band's edge (o3's flap at corner_back_L; gone with the pull off).
+  `side_k` (`clothes_stiff_geom.side_scale`) multiplies each vertex's pull by |ny|^k, ny its normal's y share: the
+  default `side_k` 2 (the recipe runs `--pull-in on`) fades it on the flanks and keeps it facing the back.
+
+### The pull-in's ramp, the band's lower edge, the collar rib (art #199 r12 Q)
+- **The ramp.** The power |ny|^2 also took 10-25 % off the back panel's gently curved middle (|x| 3-5 cm, |ny|
+  0.85-0.95), whose pull the top's room limits: p5's back_standoff 1.38 cm (0.5 +- 0.5) with back_bottom_w 22.57,
+  `side_k` 0's 0.97 with 20.5, `side_k` 1's 1.19 with 22.41 (denim-only builds from p5's dress, measured by
+  `garment_drawing.measure_build`). `PULL_IN` `side_lo`, `side_hi` (hi > lo replaces the power): 0 up to |ny| lo, 1
+  from hi, smooth between. The defaults 0.3, 0.7 give 0.97 and 22.57, both within; 0.15, 0.55 narrowed the bottom
+  to 21.64. A smoothed normal (the spine's groove) changed nothing: the curve, not the groove, was the cause.
+- **The band's lower edge.** Its offsets per half came from the trousers' surface under each station with 3
+  smoothing rounds whose ends stay: the edge followed the trousers' wrinkles (p5's wavy lower edge) and the halves'
+  last station at the centre back kept its raw offset, sunk into the spine's groove (the notch under the centre
+  crease). `--band-low-smooth rounds,reach` (dress; `clothes_shell.band_lows`) takes each offset as the most within
+  `reach` stations first (an envelope: the smoothed edge stays out of the trousers, the end station takes its
+  neighbours'), then the rounds; the default `3,0` is the old rule. Tried in q6 at `12,3`: the sides' lower edge
+  came out smoother, but the centre's crease and notch stayed and a white sliver under it grew (the trousers' open
+  centre under the lifted edge): not in the recipe. Next: probe the legs' top at x = 0 under the band (the notch is
+  theirs, not the band's offsets).
+- **The weld's wire.** `--close-centre` welded a pair across a thin triangle at the front centre (z 1.025); the
+  collapsed triangle's other edge stayed as a faceless wire, two loose vertices that Gate 2's motion classes counted
+  as 1-vertex hardware pieces. `drop_wire` deletes the wire edges within 1 cm of a welded point and the vertices
+  they leave (`wire_dropped` 2).
+- **The collar rib.** `--top-body-cfg rib_w,rib_h,rib_ramp` (off by default): the rebuilt top's vertices within
+  rib_w of the collar's rim (inside the shoulder seams) stand rib_h further out along their offset, falling off over
+  rib_ramp at the band's lower edge, meant to read as a raised white band over a shadow line. Tried in q6 at 12 mm,
+  1.5 mm, 4 mm: no visible band (the neck's rows are about 1 cm apart, so the raise is one row's tilt) and the rim's
+  small triangles grew jagged: not in the recipe. A rib needs its own rows (a cut ring under the rim).
+
+### The sneaker's toe box, heel rim and eyelets; the denim's wash (art #199 r12 R)
+- **The toe box was flat and low** because the laces' allowance (`prof_lace`, 14 mm under the traced top line) was
+  applied over the whole toe box, ahead of the throat, where there are no laces: `dome_column` then met its
+  `dome_min` floor and drew a flat plate. `toe_fade` (m) fades the allowance out over that run ahead of the throat
+  (`sneaker_geom.lace_allow`); the recipe's 0.03 raises the toe box about 5 mm at 5 cm from the tip (trace 6.7 cm,
+  build 5.9 -> 6.4) with `dome_n` 2.0 (a round section, not 2.6's box) and `dome_r` 0.036 (a longer shoulder).
+- **The ragged heel edge** was the rim's heights: round the heel's back they come from the trace's top line where it
+  turns steeply down, so neighbouring columns jumped +-5 mm. `rim_z_smooth` passes smooth them, the two corner ramp
+  columns at each end kept.
+- **Faceted sole**: 40 columns turned up to 12.8 degrees per column at the toe; 56 columns with `bend` 6 turn at
+  most 9.2 (60: 8.6; the gain flattens, the triangles grow 32 per column): 2,822 triangles per shoe.
+- **Eyelets as rings**: the painted rings were nearly the canvas's colour, so only the 6.4 mm dark hole read (dark
+  dots). Steel grey 0.48/0.50/0.54 with a 0.90 highlight, a 14.4 mm ring round a 4.2 mm hole (`eyelet_r`).
+- **Warm cream in Godot**: the High look takes most of the albedo's warmth: the old 0.93/0.89/0.81 rendered lit at
+  about (221, 219, 215), the concept's canvas (229, 222, 214); the recipe's 0.97/0.90/0.76 renders about (222, 218, 211) and
+  (213, 207, 196) in shadow, red over blue 11 to 17 against the concept's 15. Judge it in
+  Godot (`frames --look high`), not in Blender, where it reads far yellower.
+- `cap_edge` (a paint key) sets the toe cap's edge line apart from the outsole's near-black `edge`.
+- **The denim's wash**: `--wash amount,knee_z,knee_w,thigh_z,thigh_w,thigh_k` mixes the legs' front toward
+  `--light-denim` by up to `amount`, in two Gaussian bands (the knee, the thigh at `thigh_k` of it), fading round the
+  sides as cos^1.5 of the angle from the front and broken by a 6 cm value noise (`clothes_denim_tex.wash_weight`); the
+  back keeps the dark denim. `denim.json` `wash` holds each leg's mean and max share.
+- **The side bulge** at the back of the hip (side Idle): the trousers follow the body's own seat. Measured on q7's
+  rest pose (the side silhouette's back line, x > 0): the body's seat peaks at 15.3 cm behind the origin at z 0.94
+  and falls to 7.9 by z 0.82, the garment 1.5 to 2 cm outside it all the way (17.2 -> 9.9), so the cloth tucks under
+  the seat instead of hanging from it; and the back band and panel stand 3 cm out at z 1.04 to 1.08 (15.2 against the
+  top's 12.0), a shelf over the seat. Not fixed in r12 R: a fix lets the legs' back hang straight from the seat's
+  peak (a side-view hull of the back line) and lowers the band's shelf.
+
+### The toe cap as a rounded rubber shell; the shoe camera; the wash (art #199 r12 S)
+- **The squarish front** was the rubber's wall: under the toe cap it climbed with the trace's sole line to about 5 cm
+  at the tip, vertical, and the canvas stepped in 2 mm (`cap_step`) where the painted cap began: a box nose with a
+  crease. `cap_round` (0..1) keeps the wall under the cap that share nearer its height at the cap's back end (eased
+  over the cap's whole reach, `sneaker_geom.cap_drop_weight`; never under the band's top + 4 mm), so the foxing's
+  two navy lines run level round the toe; where the cap covers the join the step in and the upper's 2 mm inset fade
+  out (`cap_weight`), and the toe box's dome rounds over from the low wall as one rubber shell. The sole's arcs are
+  counted as if the wall kept its height, so the stripes painted by v stay on their rows. A first try lowered the
+  wall by a length weighted by the cap's arc: the arc's 12 mm ease made a step in the navy lines where the cap ends.
+- `cap_lip_n`: `cap_lip` along the surface's normal in the column's plane (`lip_normal`); along the outline's normal
+  a lip on the toe's top moved sideways and did not read (r12 R's 2 mm showed nothing).
+- The recipe: `cap_round=0.8`, `toe_cap=0.034/0.060/0.012` (the cap's arc longer: it covers the taller dome),
+  `cap_lip=0.0015`, `cap_lip_n=1`: 2,822 triangles per shoe (no new rows), width 16.16 cm, profile overlap 0.90.
+- **The shoe camera**: the Godot shoe tiles are centred on the shoe's middle (x 0.12, z -0.03), all at one scale
+  (0.46 m tall), so the heel is no longer cut, and a concept|build page puts the concept's side, front and back
+  crops beside them at that scale (the spec's `px_per_cm` 4.64).
+- **The wash** `--wash` amount 0.18 -> 0.27 (judged in a leg close-up).
+- **The side bulge, a try left out**: hanging the legs' back from the seat's peak by the side view's upper convex hull
+  of the back line barely changed the silhouette (under the peak the line falls convex, the hull follows it) and the
+  carried seat pockets stood out as a knob in the side Idle. The fix needs a hang with a slope limit and the pockets
+  re-laid on the moved cloth, not carried.
+
+### The stays' lean, the collar roll's line, the turn-ups' shade (art #199 r12 T)
+- **Measure first.** Read on the concept|build page at one scale, the build's side silhouette is not lower than the
+  concept's: over the floor at 10-70 % of the length from the toe the concept stands 6.8, 7.2, 8.8, 10.1, 11.8, 14.1,
+  11.8 cm, the build within about 1 cm of it, and the Blender overlap against the trace has the build a little
+  taller (bands +0.4 to +0.9 cm). The trace matches the concept's pixels within 0.5 cm. What reads low and flat is
+  the near side: the columns' round shoulder (`_ring_point`: the rise `sin`, the run in `1 - cos`) turns level at
+  the rim, so the stays lie as a flat deck, their eyelets face up and the side view shows a low wall under it.
+  Lowering `prof_lace` (14 -> 8 mm) lifts the whole lacing over the trace (overlap 0.90 -> 0.88): not used.
+- `stay_lean` (0..1): over the slot (the rim from its rear end to the throat, eased over `stay_ease`,
+  `sneaker_geom.stay_weight`) the columns blend that share toward a straight line from the join to the rim: the
+  stays lean like the concept's, the eyelets on a leaning face. The recipe 0.8: overlap 0.899 -> 0.896, the middle
+  band's excess height +0.93 -> +0.62 cm; in Godot's side view the change is small (heights at the stations within
+  0.5 cm of before), the eyelets still read weakly from the side.
+- `roll_smooth`: the collar roll's centre line (in plan) and out directions smoothed along the heel, its ends kept,
+  and `roll_seg` 6 -> 8; its heights stay (the rim's are smoothed already, `rim_z_smooth`). 2,898 triangles per
+  shoe. In Godot the heel's top edge barely changed: the waves are not (only) the roll's line.
+- **Not solved, a regression**: with these the shoe's highest point fell 13.53 -> 13.15 cm and Gate 2's
+  `ankle_strip_h` reads 4.45 cm, over its 3.26 + 1.0 (likely the lean: the eyelets sit `eyelet_in` down a steeper
+  face, so the tongue and bow, `tongue_rise` over the top eyelets, sit lower; not yet proved). Next: `tongue_rise`
+  +4 mm, or the lean off.
+  Proved and fixed in r12 U: the shoe alone at the recipe's spec, lean 0 vs 0.8, has its highest point at the same
+  vertex (the tongue's top) 13.53 vs 13.15 cm; `tongue_rise` 0.016 -> 0.020 puts it at 13.55 (0.024: 13.95);
+  Gate 2 of the recipe's build (r12 u1): `ankle_strip_h` 4.05 cm, within.
+- **The turn-ups**: `--cuff-light` 1.0 -> 0.70 (the concept's side and back turn-up pixels are darker than the build's
+  at the same hue: the paleness was its lightness against the darker legs); `--cuff-ring` 0.241/0.065 ->
+  0.238/0.062 and the `--plain` cut with it: `turnup_h` 6.45 -> 6.15 cm (spec 6.5 +- 0.5; the concept's side reads
+  about 5 cm), the hem and the ankle strip unchanged.
+
+### The black leg smears in Godot (art #199 r12 U)
+The front Idle's black smears on her right thigh (the left of the picture) and the back Idle's on her flank moved
+from frame to frame. `frames --diag` (docs/godot.md) shot one Idle frame (1.875 s) with one switch at a time:
+`noshadow` and `hide=chameleon_char` (the body, so the hands, hidden) took them away, `nossao`, `nonormal` and
+`--lod off` left them as they were. They are the hanging hand's cast shadow from the High look's key light (the key
+comes from her right front, the hand hangs about 8 cm beside the thigh; the light's angular size of 1.5 degrees
+keeps it nearly hard), black because the dark denim in the key's shadow has only the weak sky ambient (0.12). Not a
+fault of the garment: its normals, tangents, LOD, its normal map and the skin under it are clear. What would soften
+it is the look's light (`shadow_opacity` 0.6: a grey patch; `light_size` 4: noisy), a look decision for the
+engineer, or the hands held further from the legs (the body's clips). The faceted dark wedges on the inner knee also
+go with `noshadow` only: the other leg's and the trousers' own shadow edges.
+
+The stripes, measured (r12 U): the concept's sleeve period is 12-16 px (about 15) at its 4.64 px/cm, 3.2 cm, navy
+about 45 %; its torso's 10-11 px, 2.2-2.4 cm. The recipe's `--stripe 0.022,0.455,0.032` is the same, so the stripes
+are not finer than the concept's. At the frames sheets' scale (about 2 px/cm) a torso period is about 4.5 px;
+`--diag aniso` changed the oblique sleeves' stripes only slightly.
+
+### The sneaker built from its parts (art #199 r12 V)
+Steps K-T tuned one surface of columns (`sneaker_geom.build`) to the traced profile: its outline matched (overlap
+about 0.90), but it still read as a slipper, because a sneaker's parts did not exist as parts. `--sneaker ...,parts=1`
+builds it like a canvas low-top instead (`tools/blender/sneaker_parts.py`; the old shell stays for the other bodies,
+`parts=0`). Every part is its own geometry in the foot's frame, fitted to the same outline (`last_k`, `straight`,
+`toe_round`) and the same trace:
+- the sole: the outline `sole_out` out, from the outsole's bottom (rounded by `sole_round`, lifted `toe_spring` at the
+  tip) to the foxing's top, level at the trace's rubber line's median x `fox_k`; a flange in under the upper and the
+  bottom. Its UV v is the height over the bottom, so the two near-black lines (`sneaker_build.FOX_LINES_MM`: 7 mm over
+  the bottom, 7.5 mm under the foxing's top) run level all round;
+- the upper: the quarters are columns from the foot line behind the throat to the rim, each a cubic Bezier leaving the
+  foxing straight up and arriving at the rim at `stay_deg` over the floor along the stays (they stand: 55 in the M8
+  recipe) and `collar_deg` round the heel (78: the heel cup), handles `q_bez`; the vamp is `v_stations` cross arches
+  from the throat to the toe under the trace's top (less the lacing's allowance fading over `toe_fade`), handles
+  `v_bez` (fuller), the slot's gap and the stays' lean closing over `vamp_close`; its rear arch is the quarters' first
+  and last column, and the seam between them is painted as a line with a stitch row;
+- the opening: the collar is the leg's section at `collar_z` x the ankle's height behind its middle, `collar_clear`
+  out, its radii smoothed (`collar_smooth`): a clean curve that hugs the ankle, no waves; its sides run on to the
+  slot's rear corners (`corner_in`); the slot is `gap` wide at the throat and `gap_rear` at the top; the heights are
+  the trace's (the lace line, the collar's dip under the ankle bone and its rise to the heel), smoothed (`rim_smooth`);
+- the toe cap: a rubber shell `cap_t[2]` thick over the vamp's front, its edge a U from above (whole arches ahead of
+  `cap_t[1]` behind the tip, easing down to nothing at `cap_t[0]`), its foot tucked behind the foxing's top edge;
+- the collar roll and the stays' binding: one closed tube along the rim, `roll_r` round the heel, `bind_r` on the
+  stays (eased over `roll_ease`); a lining inside the collar and an insole;
+- the tongue: a curved plate under the slot (`tongue_wing` under each stay, following the stays' slope down), its
+  top `tongue_rise` over the lace line's top;
+- the eyelets: `eyelets` steel grommets per stay (`eyelet_r`, `eyelet_seg`) `eyelet_in` under the lace edge along
+  `eyelet_span`, each set on the stay's surface normal, so they face out and read from the side;
+- the laces: flat strips (`lace` width and thickness) crossing between the eyelets, a front bar, and a bow whose
+  loops droop down the stays (`bow`, `bow_droop`).
+Faces are wound by an outward hint, so every part's normals face out (tests: `test_sneaker_parts.py`). The parts
+are many islands, so `sneaker_build.shoes` names the opening's rim on the object (`rim_world`, `heel_rim_z`) and the
+dress takes it in place of the main island's boundary. The atlas is `sneaker_parts.ATLAS`: a metric canvas box (one
+weave on every canvas part), the rubber box, the cap, the tread, the lining, the steel's bands, the laces
+(`sneaker_build.paint_parts`). The shoe-only loop: `tools/out/s12/v/try.sh NAME "EXTRA"` (Blender, about 80 s:
+textured and per-part coloured tiles, the profile overlap).
+
+The M8 recipe's build (r12 V, `dress/r12/v2`): 3,256 triangles per shoe (sole 550, upper 926, cap 204, roll 396,
+lining 112, tongue 128, eyelets 560, laces 380), length 32.3 cm, the sole 17.2 cm wide, the foxing's top 3.63 cm,
+profile overlap 0.888 (the old shell's 0.90; the stays standing at 55 degrees cost a little), the opening's perimeter
+27.3 cm round an ankle section whose hull is 30.4 cm (the hull takes in the instep's front), the eyelets' normals
+about 45 degrees out of the stays. The concept's station heights (the shoe page's side row, 10-70 % from the toe)
+6.8, 7.2, 8.8, 10.1, 11.8, 14.1, 11.8 cm against the build's 7.0, 7.9, 8.9, 9.7, 10.9, 12.5, 12.6: the lacing's top
+at 50-60 % is 1-1.6 cm under the concept's (its laces stand higher there). Gate 2's `ankle_strip_h` 3.23 (3.26 +- 1);
+0 pokes and no exposed skin in all 18 clips.
+
+### The shoe's bow, grommets and foxing lines; the turn-ups' roll and colour (art #199 r12 W)
+The sneaker (all in the recipe's `--sneaker` spec):
+- the bow: `bow_yaw` turns its loops from straight out toward the toe, `bow_tilt` turns their flat side from up
+  toward their own side so they read from the side, `bow_lift` raises the knot (`sneaker_parts.bow_dir`, `bow_up`).
+  M8: `bow=0.034/0.017,bow_droop=18,bow_yaw=55,bow_tilt=35`. A loop standing up is not in the spec's traced
+  profile (the trace has no bow), so the bow costs the shoe-only profile overlap about 0.01 (0.888 -> 0.878);
+- the grommets: `eyelet=0.27/0.28/0.30`, `eyelet_hi=0.56/0.57/0.60` (darker steel) and a 3.6 mm hole
+  (`eyelet_r=0.0080/0.0036/0.0018`); the laces 11 mm wide (`lace=0.0110/0.0018`); `heel_slim=0.72`;
+- the foxing's lines: `sneaker_parts.FOX_LINES_MM` holds per line its middle, height and reach (the share of the
+  sole's perimeter each way from the heel): the concept's one line round the toe just under the cap and the canvas
+  (-4 mm under the foxing's top, all round) and a low second line (11.5 mm over the bottom) only from about 38 % of
+  the length from the toe round the heel (reach 0.31); `fox_line_mask` paints them.
+
+The turn-ups: `--cuff-ring`'s 8th and 9th values give the outer wall a soft roll (`clothes_shell.cuff_profile`'s
+`folds`: a bulge out a third of the way down, a crease in two thirds down), weighted round the leg by `fold_wave`
+(0.45-1, mirrored per leg) so it swells and eases rather than forming an even ring; M8 `0.0022,0.0010`. The denim
+step colours the turn-ups' outside on its own: `--cuff-colour` (M8 0.42,0.46,0.52 sRGB, before `--cuff-light`; the
+legs' wash keeps `--light-denim`), `--cuff-mottle amp,scale` (a value-noise fade, M8 0.30 at 6 mm) and `--cuff-seam
+half` (the outseam's two stitch rows carried onto the turn-up, M8 +-4 mm). In Godot (the shoe page's side row, lit
+side) the turn-up samples sRGB (128,137,149) against the concept's (125,135,147); r12 V's was (141,158,174).
+
+### The crew neck's rib and the cuffs as bands of their own (art #199 r12 X)
+
+On the concept the shirt's neck edge is a white rib band (about 1.2-1.6 cm) with the first navy stripe right under
+it, and each sleeve ends in a navy band (about 2.2 cm at the concept's 4.64 px/cm). r12 Q's rib raised the top's
+own rows near the rim; they are about 1 cm apart there, so no band showed. `--top-body-cfg` now builds the bands as
+rows of their own (`clothes_denim.top_bands`, before the lip):
+
+- per band, every vertex's distance from its rim's polyline (the collar: the boundary inside the shoulder seams; the
+  cuffs: outside them); the mesh cut along the iso-lines at the band's width and at width + ramp (edges split where
+  the distance crosses, the points joined across each face; a crossing within 5 % of a vertex moves that vertex
+  instead, so no slivers; boundary edges are never split). The ops re-index the vertices into the deleted ones'
+  slots, so the originals take their own index back afterwards (the lip reads `dirs`/`offs` by index);
+- the band stands `collar_h` / `cuff_h` out along the smoothed normal, falling off over the ramp
+  (`clothes_shell.band_weight`): a lit band over a soft shadow line;
+- after the stripes' v (`idle_stripes`), every face whose vertices all lie in one band (within 0.3 ramp of the cut:
+  a moved vertex sits a little off the level) takes its band's patch in the stripe image (`clothes_denim.band_uvs`):
+  v by the distance from the rim (`band_v`), u kept; the collar's patch (`COLLAR_V`, under the torso's first stripe
+  row) painted the shirt's white, the cuffs' (`CUFF_V`, over the sleeves' shoulder ends, v at most 0.6 there) its
+  navy, both with a knit rib across u (`rib_px`, `rib_amp`, `rib_shade`);
+- `collar_phase=1`: the torso's v shifted so a navy row starts at the front's band edge (`navy_start`; the stripes
+  are horizontal and the neck tilts, so the back's edge lands where it lands).
+
+Keys `collar_w`, `collar_h` (1.5 mm), `collar_ramp` (3 mm), `cuff_w`, `cuff_h` (1 mm), `cuff_ramp` (3 mm), `rib_px`
+(4), `rib_amp` (0.08), `collar_phase`; all off by default. The M8 recipe: `collar_w=0.016,cuff_w=0.025,
+collar_phase=1` (the report: `top_body.bands` per band its cuts' splits and joins, `top_body.band_uv` the faces per
+band, the phase's shift and the highest v outside the bands).
+
+### Version 2 of the body; the elbows, the strap tabs, the seat pockets (art #199 r12 Y)
+
+The recipe's body is now the chameleon package version 2 (art PR #414: the round-3 strafes, the old crouches, the new
+Idle/Walk/Jog/Sprint): `clothes-m8/body/m8_v2/chameleon_char.blend`, made from
+`assets/character/alien_chameleon/export/alien_chameleon.glb` (sha256 `772b9bc1...`) as `m8_1729` was (the GLB
+imported, the Icospheres dropped, the pose cleared, every action kept). Its rest skeleton, mesh and weights match
+`m8_1729`'s to 0.0 mm (a dump of both: bones' heads and tails, every vertex, every vertex group), so the fit at rest
+stays valid; only the clips differ (the strafes and crouches by up to 16-23 cm at a bone, Idle by 0).
+
+- **The elbows** (`--top-body-cfg elbow_fill=k`, `clothes_denim.elbow_fill`): the top is an offset of the arm's skin,
+  and the M8 arm is narrow at the elbow (at rest about 40 mm from the bone line there, 55-60 mm over the forearm's
+  bulge and the biceps), so the sleeve kept the hollow and read pinched on the inside in a bend. Each sleeve vertex
+  within `elbow_half` (6 cm) of the elbow, fading over `elbow_ramp` (4 cm), moves out radially by the share k of its
+  hollow under the upper hull of the sleeve's (t, r) profile in its sector round the rest arm (`elbow_sectors` 12,
+  the two nearest blended; `clothes_shell.upper_hull`, `hull_at`, `zone_weight`, `fill_step`), at most `elbow_cap`
+  (8 mm). Outward only. The M8 recipe: `elbow_fill=0.6`. The cause measured first: in Walk the sleeve's gap to the
+  skin on the bend's inside stays 5-7 mm (`tools/out/s12/y/elbow.py`), so the weights were not the cause; the
+  hollow is the body's shape.
+- **The strap tabs** (`--strap-tab-round rad,n`, `clothes_shell.tab_half`): the straps' front ends had square
+  corners; the first station interval is split into n and the strip narrows toward its end as a rounded rectangle of
+  corner radius rad. The M8 recipe: `0.012,4`.
+- **The seat pockets** (`--pocket hem,twin,shade,seat_lift,rim_px`): in the back's shade the seat went near black
+  and its pockets with it; the seat pockets' patch is now a lighter wash (times `seat_lift`) with the rim's shade
+  over `rim_px` texels. The M8 recipe: `0.012,0.004,0.35,1.25,3`.
+
+### The bow's soft loops, metal grommets, a round heel; the turn-ups' two rolls (art #199 r12 Z)
+
+- **The bow** (`--sneaker bow_sag=m`, `sneaker_parts._laces`): each loop's points drop by `bow_sag` x (x / length)^2
+  along it, so the far end hangs lowest and the loop reads as soft lace, not a stiff ring. The M8 recipe: loops 46 x
+  16 mm, `bow_seg=16`, `bow_sag=0.009`, `bow_droop=26`, `bow_yaw=50`, `bow_tilt=20`: long loops lying low on the
+  throat, toward the toe.
+- **The grommets** (`steel_metal`, `steel_rough`, `sneaker_build.orm_pixels`): the shoe stays one material, now with
+  a metallic-roughness map (G roughness, B metallic; the glTF exporter writes it as `metallicRoughnessTexture`): the
+  canvas, rubber and laces at roughness 0.85 and metallic 0, the grommets' texels (the atlas's steel box) at
+  `steel_rough` and `steel_metal`. Without the keys (0.85 and 0) no map is made. The M8 recipe: 0.35 and 0.9.
+- **The heel** (`heel_bulge`, `heel_deg`, `heel_reach`, `sneaker_parts.heel_weight`, `col_curve(..., bulge)`): the
+  quarters' columns at the heel's back, by a weight 1 at the heel's middle column easing to 0 over `back_n` x
+  `heel_reach` columns, have their rim handle moved out by `heel_bulge` (the wall leaves the sole straight up, swells
+  high and rounds into the rim) and/or arrive at the rim at `heel_deg` in place of `collar_deg`; the rim itself is
+  unchanged. The M8 recipe: `heel_deg=45,heel_reach=1.3`, no bulge (the bulge with `heel_deg` showed a light patch
+  low on the heel's back; either alone did not; the bulge alone rounded less).
+- **The turn-ups** (`--cuff-ring` values 10 and 11: `bulge2`, the wave's floor; `clothes_shell.cuff_profile` with
+  three folds, `fold_wave(a, sgn, lo)`): two rolls down the outer wall (a bulge a quarter down, the crease in the
+  middle, a second bulge three quarters down), the second's wave turned against the first's round the leg, and the
+  wave's floor lowered from 0.45 so the rolls deepen and ease as cloth does. The M8 recipe: bulge 3.0 mm, crease 2.5
+  mm, bulge2 2.2 mm, floor 0.25.
+- **The elbows**: `elbow_fill=0.9,elbow_cap=0.012` (r12 Y's fill, stronger).
+
+### The tucked top's gap, the back slit's strip, a lower bow and a rounder sole (art #199 r12 AA)
+
+- **The white slivers under the bib** were the tucked top showing through the trousers' front: a ray through the
+  sliver (x -0.02, z 1.035 in Idle) met the trousers and then the top 0.2 mm behind them. The band and bib follow
+  Hips and UpperChest stiffly while the top keeps the skin's weights, so the pose closes a gap the rest still had.
+  `--top-under zmax,gap,skin,reach,per_clip,cap` (`clothes_denim.top_under`, after `--zip-back`): in `per_clip`
+  frames of each `--top-under-clips` clip (Idle, Walk, Jog_Fwd, Crouch_Idle), every top vertex under `zmax`: its
+  skin point and normal from the whole skin (`body` and `body_removed`; the dressed body alone has holes under the
+  cloth and found nothing), the trousers' inside along that normal, the depth `clothes_fit_geom.tuck_depth` asks for
+  (`gap` under the trousers, never nearer the skin than `skin`). The most any pose asks comes off the vertex at rest
+  along its rest normal, at most `cap` (a crouch asked 14 mm of one vertex) and never nearer the rest skin. The
+  recipe: `1.06,0.003,0.0015,0.03,4,0.006`.
+- **The back's V slit** under the band: `--zip-back`'s two sides had four and two points, so its weld found no pair
+  and a 2 mm wedge stayed open (the dark notch in `back_low`). The fourth value 1 closes the two chains with a strip
+  of triangles (`clothes_fit_geom.zip_strip`, `fill_slit`; each new corner copies its vertex's UV and custom normal)
+  before the weld.
+- **The shoe**: `bow_lift=-0.010` (the knot 1 cm lower over the top pair), `sole_round=0.011` (the outsole's bottom
+  edge rounded 11 mm, the corners from behind less square), `heel_slim=0.62` with `heel_reach=1.8` (a narrower,
+  rounder heel), `eyelet_hi=0.50/0.51/0.54` (the grommets' rolled tops darker steel: the lit rings in Godot were
+  this colour, 0.80, not a lost map).
+- **The grommets' map in Godot**: the GLB's shoe material carries the metallic-roughness texture (`sneaker_orm`), and
+  `godot/check/inspect.gd` now reports per material `metallic_mapped`, `roughness_mapped` and their texture
+  channels, so a godot-check shows whether the import kept it.
+
+### Version 7 of the body, the diamond patch's V, the back panel nearer; D1 and D2 in the stand (art #199 r12 AB)
+
+- **The body**: the chameleon package version 7 (`clothes-m8/body/m8_v7/chameleon_char.blend`, imported from the
+  package's GLB as is). Its rest skeleton, mesh, vertex groups and weights equal version 2's to 0.0 mm; only the
+  clips changed (art #417-#422). The 18-clip proof on it: 0 pokes, 0 exposed skin, 0 pieces inside another. The
+  shirt's cuffs and the wrists depend on the hands, which art #433 (the four-digit hand) reworks: they are refitted
+  after it merges.
+- **The diamond patch's V seam** (`--back-patch 1.167,1.2054,0.06,0.010`, `--patch-lift 0.003`, the back bib's
+  `border_top` 0.012): at 1.2 mm over the panel the strip was covered in Godot and showed only dark dots (ab1); at
+  3 mm under the 3 cm border its V was nearly flat (ab2). A 1.2 cm top border, a steeper V (its arms rise 3.8 cm
+  from the tip) and a 1 cm strip read as a stitched V in the back close-up (ab3).
+- **The back panel nearer the shirt**: `back_standoff` read 1.03 cm (tolerance 0.5 +- 0.5) at 112 cm, the spine's
+  groove under the flat panel; it was 1.04 at x = 0 since ab0 (ab2's 0.97 came from the measure's window around the
+  centre). The pull-in held 265 of the panel's 272 vertices at `min_back` (1.5 mm from the top by nearest distance,
+  the groove's walls), so a deeper `back` target changed nothing (ab5). `min_back` 0.5 mm: 0.92 (ab6); the dress
+  stage's clearance `off` 4 mm instead of 5 took 0.2 mm (ab4).
+- **D1 and D2 in the stand** (the engineer's option (a),
+  https://github.com/xperiaroco2/prime-game-art/issues/199#issuecomment-7436219020): `[gate2] stand` measures
+  `bib_lean_deg` in `Idle_Loop`'s first frame, the stand's meshes moved onto the rest's hips (Gate 2 above). D1
+  passes (-1.29 deg). The side view first read 0.33 in the stand; the director then had it measured in the concept's
+  stride (below).
+- **The rows Gate 2 left unmeasured** are measured since this round (Gate 2 above): the band's depth, the back
+  panel's side tops and their width, the diamond patch's bottom and width, the seat's width and depth.
+  `back_side_top_z` and `back_side_w` were re-read on the concept's white rows (119.5 and 14.4 cm; the old 113.6 and
+  22.5 had been read on a navy stripe row, where the outline merges with the shirt).
+
+### D2 in the concept's stride, the closed sides, the back's line (art #199 r12 AB, the director's round)
+
+The director's decisions after ab8: measure D2 against a pose that matches the concept, keep D1 in the stand,
+lower no threshold, and follow the concept on what remains.
+- **The stride** (`[gate2] stride`, Gate 2 above): the side view is measured with the Idle's first frame turned
+  per bone into the concept side view's stride, a measurement-only pose. The legs are fitted to the concept's legs.
+  The near arm is fitted to the concept's traced arm by a coordinate search on the dump's arm, turned rigidly per bone
+  (the arm silhouettes overlap 0.62 at best: her arm is thicker and her forearm longer than the concept's). The far
+  arm takes the same angles (the Idle's far arm hangs 21 deg back). The concept mask gains `concept_add`
+  polygons: the straps and three dark areas behind the arm, which the colour rule reads as background.
+- **Why the side IoU stays near 0.55**: an earlier note blamed the legs, but the side view counts the trunk's rows
+  only (crotch to shoulder_top + 8). With the arms masked out of both pictures it reads 0.62, and 0.65 under the
+  shoulder line. What is left belongs to the body and its Idle, not the garment:
+  - the straps over the shoulder stand 4-7 cm higher, because the Idle raises her shoulders 2 cm over the rest and
+    the shirt there is 3.6 cm over `shoulder_top`;
+  - the bib's front is 1-3.7 cm behind the concept at 100-116 cm, because of the Idle's hunch; this is also the
+    failing side station "bib front at the bust" (17.2 mm against 15). At rest the bib's front is within 0.1 cm of
+    the concept at 98-103 and 116 cm (-8.4 against -8.4 at the bust). In the stand her shirt at the bust moves back 1.6
+    cm and the bib 1.1 cm (its stand-off from the shirt 2 mm at rest, 7 mm in the stand): the body moves, not the
+    garment. Moving the
+    bib forward would break D1 and the bib's standoffs.
+- **The back's line** (`--back-fill`, clothes_stiff_geom.back_fill_dy): the concept's back runs straight from the
+  shoulder blades to the seat (826-838 px). The built panel and seat lay on her back, 2-4.5 cm in front of that line.
+  The denim stage now moves the garment back along +y before the pose rest. The amount is a piecewise-linear profile
+  in z (0 at 83 and 116 cm, up to 4.6 cm at 95.5) times ((y - yc) / r)^1.5 round an axis at y 0.022, so the sides
+  fade out and the front stays. In the stride the build's centre back is within 0.5 cm of the concept from 84 to
+  116 cm.
+- **The closed sides** (`--side-close z_hi,tuck,off,cols[,smooth]`, clothes_top.side_close): the concept's side
+  view is denim from the band up under the arm. Per flank, a panel of rows about 6 mm apart runs from the front bib's
+  side edge to the back panel's (`_bib_panel` records both edges per row) from under the band's top up to 1.17 m.
+  Each row has its ends tucked 10 mm under the panels and its inner columns (12 across) on the arc between them
+  round her axis (angle and distance from the axis interpolated, so the panel runs flush with both edges; the
+  straight chord cut into her and lay in a trench under the back panel's edge), kept at least 3 mm clear of the
+  top by a smooth max (k = 6 mm: a hard max creased the panel where the lift began). The inner points are then
+  relaxed 6 rounds toward their four neighbours (heights kept) and lifted clear again. Its top row is a
+  stitched border. The denim stage classes it `side` (by place: one flank, across y = 0, top under 1.22 m), weights
+  it like the back panel and refuses a build with any number of `side` islands other than 0 or 2. A first try to
+  1.07 m was covered by the band and the bibs' corners and did not read; 1.19 m left a 20 cm gap between the edges at
+  its top, with holes.
+- **The legs' volume** (`--leg-widen` knots): the front view's widths, read on the concept every 15 px, are within
+  0.5 cm from the thigh to the hem. One row at 73.5 cm is 1.7 cm narrower, and the turn-up's top at 19 cm is 1.2 cm
+  wider.
+- **The spec re-read on the concept**: `band_d` 20.5 (was 17.0: the M8 plus ease, never read on the concept),
+  `seat_d` 24.0 (was 21.4), `back_standoff` 2.2 +- 0.6 (was 0.5 +- 0.5: with the panel on the concept's straight
+  line, the gap is what her lumbar hollow leaves under it). Each row's note gives the concept's pixels.
+- **The critic's majors**:
+  - The crease at the back waistband's centre: close_centre and zip_back move the slit's sides onto their middle line
+    after the tuck, and the legs' top then stood 4-8 mm out behind the band. `--retuck 0.015` first relaxes the
+    zipped slit's box (clothes_denim.smooth_box, the legs' vertices only: twice zip_back's x window, from 1 cm
+    under it to its top, 10 rounds), then runs the tuck again with a 15 mm reach. The retuck's fade counts from the
+    nearest band point's height (`tuck_legs(local=True)`): counted from the band's lowest point anywhere (1.006 m,
+    at its sides) it pressed the legs 1-2 cm under the centre back's lower edge (1.019 m) 8 mm in, the shards under
+    the band.
+  - The seam through the band's centre back (ab10d-ab11b): the halves, welded on x = 0, kept a sliver slit from the
+    band's lower edge 1.5 cm up, its sides 1-3 mm apart. `--band-smooth xmax,rounds` first welds it
+    (clothes_denim.close_band_slit: the band's rising boundary edges within 12 mm of x = 0 welded within 5 mm, a
+    hole of up to 4 sides left there filled), then relaxes the band within xmax of the centre back (smooth_box with
+    `edges`, `keep_z` and `fade`: the boundary straightens along itself, the rows keep their heights and so the
+    stitch lines, and the move fades to 0 at xmax).
+  - The back panel's edges beside the side panels: `--edge-relax xmin,xmax,rounds` relaxes the back panel's
+    vertices at |x| from xmin to xmax (both sides, 0.98-1.30 m, heights kept, faded to 0 at both ends) after the
+    back fill, whose fade to the sides is steepest there.
+  - The stair-steps on the right flank in the game's look were not a shadow: they stayed with `frames --diag
+    noshadow` and with the top or the body hidden. `--panel-normal` (clothes_denim.panel_normals) turned the back's
+    custom normals per face by its centre (y over 0.05), and where that line crossed the flank's grid the faces
+    either side shaded apart along a zigzag of edges. The turn is now weighted by each corner's vertex position (a
+    smoothstep 3 cm either side of ymin in y, and 3 cm inside the z range's ends), so a vertex's corners turn alike.
+    `frames --diag` (noshadow, nossao, nonormal, hide=NAME) is the quick way to tell a shading artefact from a
+    shadow.
+  - The collar's rib: `collar_smooth=6` (the top's config, clothes_denim.smooth_band) relaxes the band and its ramp
+    ring, then smooths the rim along itself (Taubin: k, then -1.06 k, so it straightens without shrinking): the grey
+    fold, the diagonal step and the crumpled top edge.
+  - The black strip on the right thigh is the hanging right hand's cast shadow (r12 U), so it waits for the hand
+    with the cuffs' jagged edge (art #433).
+- **The director's ab11i review (r12 AC-AD)**, each cause measured before its fix:
+  - The back waistband's centre (a V in the lower stitch, an upright crease, a faceted wedge with a dark crack
+    under it). (1) Two faces there had UVs spanning the atlas (95 and 7 times the median UV size per metre:
+    close_band_slit's hole fill and zip_back's slit), each drawing a squeezed streak of the whole map. `--uv-repair
+    factor` (clothes_denim.uv_repair, at the end) maps such faces again from a sane neighbour's plane-to-UV map.
+    (2) The stitching is drawn when the texture is baked, and the band changes after it: its halves (islands of
+    their own until then) are welded at the slit, whose rims' last 1-2 cm flared 6-10 mm out, and pose_rest,
+    band_smooth and band_level move it, so rows a fixed distance from the baked rim ran into a V on the final band
+    whatever was done at the bake (rims run on to the seam, ac6-ac7; rows taken across at one height, ac9).
+    `--band-stitch-ends` draws the band's stitching again after its last move (clothes_denim.band_restitch): its
+    faces are rasterised in UV over the band's texels for their final rest positions, the rows lie a fixed height
+    over the final band's lowest edge and under its highest at each angle round the waist (2 degree bins), the
+    bake's margin texels take their nearest drawn texel's coverage, and the unstitched colour and roughness kept
+    from the bake go under the new coverage in the albedo and roughness images. Measured in 3D from the nearest edge
+    the rows ran from the lower lip's inner rim on the flanks (2-3 mm higher, just under the outer cloth) and from
+    the outer rim at the centre, where the lip was smoothed away: a step 2 cm either side of the seam (ad3-ad5).
+    (3) `--band-level xin,xout` lays the band's centre back on a curve fitted on its flanks
+    (clothes_stiff_geom.band_level_moves), and the moved band's corners get smooth custom normals again (their old
+    ones drew upright light and dark strips). (4) `--centre-relax xw,z0`
+    (clothes_denim.relax_centre, after the retuck): in the box |x| < xw from z0 to 12 mm over the band's lower edge,
+    sideways faces (|normal.x| over 0.8) lose their shortest edge, the legs are relaxed in x and z and laid on a
+    smooth surface fitted beside and under the box (no further out than the tuck's depth inside the band's lower
+    edge from 2 mm under it up), and the box's corners get smooth normals. Without the box's top it ran up the back
+    panel and drew light rectangles there (ac3).
+  - The side panel's join to the bib (a thin dark crack with a white sliver): rays in round the flanks in the stand
+    went between the bib's side rim (2.3 degrees round from +x) and the panel's foremost fold (2.7 degrees) to the
+    top. `--side-join reach` gives the side panel's ends the plates' weights (they swept 1-2 cm apart in motion) and
+    `--side-overlap reach,ext_bib,ext_side` runs the front bib's side rim on `ext_bib` along its surface over the
+    panel's front (and the panel's front rim `ext_side` under the bib). The bib's lap widens the bib by about twice
+    `ext_bib` (5 mm: bib_bottom_w 24.27 to 25.20 against 24.0 +- 0.8, ad8), so the recipe's is 2.5 mm (24.71,
+    ad15); the panel's lap poked through the bib in the stand at 10 mm (ad14) and is off. Two 0.5 degree slits at
+    z 1.06-1.065 on the left (gap.py's rays) do not show in the close-ups.
+  - The shirt's stripes stair-stepped beside the bib: ours. The top is the body's offset in 1-1.5 cm triangles, so a
+    stripe (a plane's cut of a faceted surface) kinks at every edge, and seen at a slant the kinks read as steps (a
+    Blender render without the game's look showed the same; one subdivision removed them). `--top-subdiv` cuts the
+    faces seen at a slant there once with smooth 1 (the top's 9439 triangles to 17817), and `--restripe` makes the
+    sleeves' v again from the final stand. Not yet on the torso's sides at the back (the jB close-ups, ad15, as on
+    ab11i): there the torso keeps the rest's v (the stand's v left the upper back ragged, r11/e), the rest's level
+    planes bend with the skinning, and the cut's new vertices take the old faces' UVs, so the steps stay.
+  - The denim's moire (curved ripple bands in close-ups): beats baked into the albedo where an island's texels are
+    1-1.5 mm and the 3 mm twill gets 2-3 texels a period; not visible at game distance nor in the jog video.
+    `--twill-limit full,none` (clothes_denim_tex.twill_reach) fades the twill's swing where a texel's phase step to
+    its neighbours passes `full` periods (none of it from `none`). The recipe's 0.2,0.35 touches 4% of the texels; a
+    harder 0.12,0.2 (45%) drew flat rectangles on the back panel.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
@@ -991,6 +1775,18 @@ cd tools/blender && $PYTHON_BIN garment_drawing.py --spec ../../specs/dungarees_
   off her upper chest (d80-d82's board); (B, the spec's choice) straight across with one smooth side-view bend over
   the bust, the top edge 0.8 cm off the shirt. The d79 build is off in 14 of 21 measured sizes (bib top -8.9 cm,
   band -6.5, hem -5.2). Her rest is a T-pose: her armpit landmark is a T-pose armpit, higher than an A-pose one.
+- **The dungarees outfit on the M8** (`specs/dungarees_m8_dims.toml`, art #199): the chameleon concept
+  (`ch_overall.png`, drawn on the older, chunkier base body) on the slender M8 (waist 18.1 under hips of 31.3,
+  1.94 m). One scale both ways on the concept (`px_per_cm` 4.64, its height scale, which also matches the M8's hips
+  and bust depth), so the spec's lines show where it is slimmer than the concept: the band 24.0 against the
+  concept's 28.2, the seat depth 21.4. Bib top 124.1, 24.0 wide to 21.5 at the band; straps 4.0 wide at 10.0 from
+  the centre; a cross-back (the straps cross at 124.3 over a diamond patch down to 115.6; the drawing draws it when
+  the spec has `patch_w`); legs 17.0 / 12.5 / 10.5; turn-ups 23.3-16.8; a 3.3 cm bare ankle over the sneaker rim
+  at 13.5. Four taste points are marked `TASTE POINT` in the file. Besides `[dims]` (the dungarees, which Gate 2
+  measures) a spec may hold `[dims_<part>]` tables for the outfit's other garments (`[dims_top]`, `[dims_shoes]`):
+  the same format and checks (`garment_spec.all_dims`), not measured by `measure_build`. Its dims that
+  `measure_build` does not measure count as unmeasured, so Gate 2 cannot pass before it learns them (since r12 AB
+  it measures every M8 dim).
 - **Placing the spec on the concept** (`garment_spec.concept_pairs`, `garment_drawing.concept_map`): heights go
   piecewise through the concept's landmark rows, except those in `[concept] unmapped`. The armpit is unmapped: her
   T-pose armpit (118.05) against the concept's A-pose one (367 px) made the band 113-125 cm 1 px/cm under it and
@@ -1011,12 +1807,42 @@ tools/run.sh frames <build.glb> --clips Walk,Jog_Fwd --video Walk,Jog_Fwd --comp
     --video-camera 'torso@0,1.06,0~Chest/0.55/0' --out <raw>/.../video
 tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json> --blend <build .blend>
     --poke <clothes_proof poke.json> --video <raw>/.../video --out <raw>/.../gate2 --tag dNN
-    [--dress <dress.json> (recorded only)] [--probe <build probe.json>] [--motion <motion.json>]
+    [--dress <dress.json> (recorded only)] [--probe <build probe.json>] [--probe-stand <its stand dump>]
+    [--motion <motion.json>]
 ```
+
+- **Rows in the stand** (art #199, D1/D2: the engineer's option (a), 2026-12-05,
+  [art#199 comment 7436219020](https://github.com/xperiaroco2/prime-game-art/issues/199#issuecomment-7436219020)):
+  every number is measured on the build's rest dump except those the spec's `[gate2] stand = { dims = [...], views =
+  [...] }` names, which are measured on a second dump of the build in the stand, `reference_clip`'s first frame
+  (`garment_spec_probe.py --clip <clip>`: the armature takes that action, the meshes and bones are dumped posed and
+  the dump records `"pose"`; `gate2` makes it as `OUT/probe_stand.json`, or takes `--probe-stand`), with the same
+  targets and tolerances. The stand dump is first moved so that the stand's `align` bone's head (default `Hips`)
+  sits where the rest has it: the concept is placed on her rest's landmarks, and the M8's stand is 3.7 cm further
+  back and 2.9 cm lower at the hips (unaligned, the side view read 0.12). The M8's `bib_lean_deg` and side
+  silhouette are measured so: at rest her T-pose chest recedes 1.7 cm toward the collarbone and the concept
+  stands, so neither could pass on her rest (-7.2 deg, IoU 0.43). A stand row's `how` names the pose and keeps
+  the rest value as `rest_cm`; a stand view's sheet and overlay are drawn from the stand dump. `check_gate2`
+  refuses a stand with a key other than `dims`, `views` and `align`, a dim the spec does not size, a view Gate 2
+  does not draw, or a spec with no `reference_clip` (an empty stand is no stand); `gate2` refuses a stand dump of
+  another clip or a rest dump before its Blender motion run.
+- **Views in the concept's stride** (art #199 r12 AB, the director's decision of 2026-12-05: "Measure D2 against a
+  pose that matches the concept"; the threshold unchanged; what stays off is under named deviations, below): the views
+  the spec's `[gate2] stride = { views = [...], aim = { Bone = deg, ... }, align = "Hips" }` names are drawn from a
+  third dump, a measurement-only pose never shipped: `reference_clip`'s first frame with each named bone turned in the
+  side plane to `deg` from straight down (+ to her front; `garment_spec_probe.py --clip <clip> --aim Bone=deg,...`,
+  the dump's `"pose"` ends in `aim <the same text>`; `gate2` makes it as `OUT/probe_stride.json`, or takes
+  `--probe-stride`, and refuses one whose clip or aim text differs from the spec's). It is aligned on the rest's
+  `Hips` like the stand. The M8's side view: the near leg steps back, the far one forward and the near arm swings
+  forward, fitted to the concept side mask's leg centre lines within 1-3 px. `check_gate2` refuses a stride with a key
+  other than `views`, `aim` and `align`, a view the stand also names, an empty aim, an angle outside -90..90, or no
+  `reference_clip`; a stand dump with an aim is no stand dump.
 
 - **Spec numbers** (`garment_drawing.measure_build`): every spec size on the build against its `tol_cm`. The
   hardware and the pocket are measured on the mesh (`garment_drawing.mesh_hardware`): a button is a connected piece of
-  at most `hardware_max_verts` vertices and 3 cm across, its diameter the disc's (`garment_spec.disc_size`: the
+  hardware (`garment_gate2_geom.is_hardware`: every face in the spec's `[gate2.classify] hardware_material` slot,
+  else at most `hardware_max_verts` vertices; art #199 r12 P: the round buttons have 121 vertices, the buckles 128
+  and the pockets 110, so no vertex limit tells them apart) and 3 cm across, its diameter the disc's (`garment_spec.disc_size`: the
   widest width across its thinnest direction); the buckle buttons sit in front over the band's top + 5 cm, the side
   buttons over 6 cm off the centre near the band's top; the pocket is a `*pocket*` material's triangles, else a
   piece on the bib's front. A part looked for and not there (d79's pocket is texture only; its bib ends under her
@@ -1025,7 +1851,14 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   chord of the garment's centre front from the band's top + 0.5 cm to the bib top - 0.5 cm; the band's and the
   turn-up's heights are those of the separate pieces holding the band's top and the leg's lowest vertex (absent when
   that piece is fused with the rest, over 15 cm tall); the back top is the highest vertex within 1 cm of the centre
-  back, its widths sections 1.5 cm over it and 2.5 cm over the band; the back stand-off the most of five heights; the
+  back, its widths sections 1.5 cm over it and 2.5 cm over the band; the back stand-off the most of five heights
+  (art #199 r12 AB, the rows unmeasured until then: the band's depth its own piece's section 0.5 cm under its top at
+  the centre; the back panel, the largest piece wholly behind from under the band + 5 cm to under her collarbone, its
+  side tops the outline's points furthest up-and-out (the most |x| + z a side) and its width the section 0.5 cm under
+  them; the diamond patch the V seam piece behind (`--back-patch`) whose lowest point is at the centre, its bottom the
+  strip's middle there and its width the piece's x span; the seat's width the garment section 6.5 cm over her
+  crotch, its outer span, and its depth the back - front of the trousers' own piece there, the largest across her
+  centre, so the lifted seat pockets stay out); the
   turn-up's width its section's outer width at its mid-height; the bare ankle the hem less the `shoes` mesh's highest
   point on her left (d79: 12.5, the collar's top, not dress.json's 11.1 rim). A garment with no front or no band
   points gives every size absent, never an error.
@@ -1041,15 +1874,19 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   front and back the legs moved onto the concept's leg lines, as the drawing does), against the concept's garment
   mask (`garment_gate2_geom.concept_mask`: blue over red and green, an opening of 4 rows that drops the shirt's navy
   stripes, a closing, the large pieces, the holes filled; `concept_mask_<view>.png`; a hand mask `mask_<view>` in
-  `[gate2]` replaces it). The overlap is the intersection over union (`overlap_min` per view; the side view's over
+  `[gate2]` replaces it; `[gate2] concept_add = { <view> = [[[x, y], ...], ...] }` adds traced convex polygons in
+  concept pixels to the colour rule's mask, for garment parts it drops: the M8's straps over the shoulder in the
+  side view, thin and edge-on in shadow). The overlap is the intersection over union (`overlap_min` per view; the side view's over
   the trunk only, `overlap_z`, as the concept's side legs stride). `overlay_<view>.png`: green both, blue the concept
   only, red the build only. The stations' table: per station the concept's, the spec's and the build's cm and the
   error in mm against the spec (against the concept where the spec has no size), only where both pictures show the
   garment plainly (the concept's side arm hides the back at the bust; its bib is narrower than the spec's).
 - **Motion** (`garment_motion.py`, headless Blender, every frame of each clip, measured from `reference_clip`'s first
   frame, the stand; from the T-pose rest every panel moves as the arms come down): the garment's pieces are classed as
-  `strap` (over the collarbone with points in front and behind), `hardware` (at most 60 vertices) or `panel`; a part
-  is those classes inside a box. Slip at a join is clothes_bibmove's (each moving vertex tied at rest to its nearest
+  `strap` (over the collarbone with points in front and behind), `hardware` (its faces all in the `hardware_material` slot, else at most 60 vertices) or `panel`; a part
+  is those classes inside a box, cut out of the rest or, with `select_in = "reference"`, out of the stand (the
+  M8's bib, r12: `--pose-rest` re-solves a plate's rest for the stand, which lifted the bib's hinge row 1-3 cm over
+  the band at rest, and the rest box took that join's ramp in as a 12-33 mm fold). Slip at a join is clothes_bibmove's (each moving vertex tied at rest to its nearest
   point on the other part, turned back by that part's best fit), flatness the largest distance from the part's own
   rest shape moved rigidly onto it (change from rest: lean B's drawn bend is the rest shape, only a new bend counts),
   stretch the edges' |length / rest - 1|, judged on the 95th percentile (the largest beside it: one torn edge;
@@ -1059,4 +1896,21 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
 - **The page** (`index.html` in OUT, with `gate2.json`, `numbers.png`): per view concept | the spec drawn over the
   concept | the build with the spec's lines at 5 px/cm (`garment_drawing.view_sheet` on the build's probe), the
   overlays, the tables, and the front close-up Walk and Jog videos (`frames --video-camera`, copied in as
-  `closeup_<clip>.mp4`). The verdict is PASS only with every number measured and within tolerance and both videos.
+  `closeup_<clip>.mp4`). The verdict is PASS only with every number measured and within tolerance (or under a
+  named deviation, below) and both videos.
+- **Named deviations** (art #199 r12 AB, the engineer's decision of 2026-12-05, relayed by the director: "Так,
+  приймаємо"; `docs/decisions/2026-12-05-gate2-body-deviations.md`): `[[gate2.deviations]]` entries in the spec, each
+  an approved exception to one check for one body. `check` is `overlap:<view>` with `min_iou` (the worst IoU it
+  covers) or `station:<view>:<station name>` with `max_mm`; `body_mesh`, `body_above` (a landmark) and `body_print`
+  (garment_gate2.body_print: 16 hex of SHA-256 over that mesh's vertices at or over the landmark, to 0.1 mm, in that
+  view's own dump before alignment: the stride or the stand) bind it to the body and its clip's pose; `approved`
+  quotes the decision and `reason` gives the numbers. A deviation covers its check only when the check fails its own
+  threshold, the print matches and the value is no worse than its bound; the page, `numbers.png` and `gate2.json`
+  mark the check `deviation <id>`, and the summary counts them apart. The thresholds stay in the spec, so another
+  body, another Idle (the print changes) or another garment's spec is gated in full. The print skips the feet: the
+  dressing moves them under the shoes in each build; over the crotch it was the same for ab10d, ab11e and ab11i.
+  The M8 dungarees carry two: `D2-m8-idle-side` (the side IoU in the stride, floor 0.547295) and
+  `D2-m8-idle-bib-front` (the bib front at the bust, ceiling 17.241379 mm), both the body's and its Idle's (the
+  section above, "D2 in the concept's stride"). The bounds are the unrounded values of the build he approved (ab10d,
+  shown as 0.547 and 17.2 mm), and Gate 2 compares each build's unrounded values (`iou_exact`, `err_mm_exact`, to 6
+  places), so a rerun of that build cannot fail on the displayed rounding.
