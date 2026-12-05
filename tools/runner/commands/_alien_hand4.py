@@ -37,6 +37,9 @@ CHAINS = {"Index": ("Proximal", "Intermediate", "Distal"), "Middle": ("Proximal"
 SIDES = ("Left", "Right")
 MOVED = tuple(s + c + p for s in SIDES for c, ps in CHAINS.items() for p in ps)
 LITTLE = tuple(s + "Little" + p for s in SIDES for p in ("Proximal", "Intermediate", "Distal"))
+# the joints whose rest frames turn onto the new fingers (new_rest): the three fingers, the thumb kept as it was (its
+# grips are tuned to its old frames, the first-person rig's)
+ALIGNED = tuple(s + c + p for s in SIDES for c in ("Index", "Middle", "Ring") for p in CHAINS[c])
 BODY_TAG = "_body_skin"
 
 
@@ -86,23 +89,43 @@ def _from_col_major(v) -> list[list[float]]:
     return [[v[c * 4 + r] for c in range(4)] for r in range(4)]
 
 
-def new_rest(rig: A.Rig, joints: dict[str, list[float]]) -> dict[str, tuple]:
-    """Per moved joint (and any joint whose parent moved) its new rest translation: its new position (or its old
-    one, carried with its parent) in its parent's rest frame, the parent's rotation unchanged."""
+def new_rest(rig: A.Rig, joints: dict[str, list[float]], align: tuple[str, ...] = ()) -> tuple[dict, dict, dict]:
+    """The new rest: per moved joint (and any joint whose parent moved) its translation, its new position (or its old
+    one, carried with its parent) in its parent's new rest frame; per joint in `align` a rotation whose Y runs along
+    its new bone (to its child joint; a Distal along its parent's bone), turned from the old by the least angle, so its
+    curl axis (X) lies square to the new finger. Returns (translations, rotations, G): G per aligned joint the turn
+    from its old rest frame to its new one in its own frame (world rest' = world rest * G)."""
     rest = {n: list(v) for n, v in rig.rest.items()}
     w = rig.fk(rest)
     pos = {n: tuple(joints[n]) if n in joints else w[n][0] for n in rig.order}
-    out = {}
+    kids: dict[str, list[str]] = {}
+    for n in rig.order:
+        if rig.parents[n]:
+            kids.setdefault(rig.parents[n], []).append(n)
+    G: dict[str, tuple] = {}
+    wrot: dict[str, tuple] = {}
+    for n in rig.order:
+        wq = w[n][1]
+        if n in align:
+            child = next((c for c in kids.get(n, []) if c in joints), None)
+            d = A.sub(pos[child], pos[n]) if child else A.sub(pos[n], pos[rig.parents[n]])
+            local = A.q_rot(A.q_inv(wq), A.unit(d))
+            G[n] = A.q_between((0.0, 1.0, 0.0), local)
+            wq = A.q_norm(A.q_mul(wq, G[n]))
+        wrot[n] = wq
+    trans, rots = {}, {}
     for n in rig.order:
         p = rig.parents[n]
-        if p is None or (n not in joints and p not in joints):
+        if p is None:
             continue
-        pp, pq = pos[p], w[p][1]
-        out[n] = A.q_rot(A.q_inv(pq), A.sub(pos[n], pp))
-    return out
+        if n in align or p in align:
+            rots[n] = A.q_norm(A.q_mul(A.q_inv(wrot[p]), wrot[n]))
+        if n in joints or p in joints or p in align:
+            trans[n] = A.q_rot(A.q_inv(wrot[p]), A.sub(pos[n], pos[p]))
+    return trans, rots, G
 
 
-def splice(src: Path, mesh_glb: Path, joints_json: Path, dst: Path) -> dict[str, Any]:
+def splice(src: Path, mesh_glb: Path, joints_json: Path, dst: Path, align: tuple[str, ...] = ALIGNED) -> dict[str, Any]:
     gltf, blob = R.read_glb(src)
     mg, mb = R.read_glb(mesh_glb)
     data = json.loads(joints_json.read_text(encoding="utf-8"))
@@ -114,51 +137,69 @@ def splice(src: Path, mesh_glb: Path, joints_json: Path, dst: Path) -> dict[str,
     out = bytearray(blob)
     report: dict[str, Any] = {"source": src.as_posix(), "mesh": mesh_glb.as_posix()}
 
-    # --- the joints: translations, inverse bind matrices, translation keys
-    tnew = new_rest(rig, joints)
+    # --- the joints: rests, inverse bind matrices, keys
+    tnew, rnew, G = new_rest(rig, joints, align)
     skin = gltf["skins"][0]
     names = [gltf["nodes"][j]["name"] for j in skin["joints"]]
-    rest_world = {}
     frame = {n: list(v) for n, v in rig.rest.items()}
     for n, t in tnew.items():
-        frame[n] = [t, rig.rest[n][1]]
+        frame[n][0] = t
+    for n, q in rnew.items():
+        frame[n][1] = q
     wn = rig.fk(frame)
     ibm_old = R.accessor(gltf, blob, skin["inverseBindMatrices"])
     ibm = []
     worst_ibm = 0.0
     w_old = rig.fk({n: list(v) for n, v in rig.rest.items()})
+    changed = set(tnew) | set(rnew)
     for i, n in enumerate(names):
         m_old = R.mat(w_old[n][0], w_old[n][1])
         check = R.mul(_from_col_major(ibm_old[i]), m_old)
         worst_ibm = max(worst_ibm, max(abs(check[r][c] - (1.0 if r == c else 0.0)) for r in range(4) for c in range(4)))
-        if n in tnew:
-            ibm.append(_col_major(_inv(R.mat(wn[n][0], wn[n][1]))))
-        else:
-            ibm.append(tuple(ibm_old[i]))
+        ibm.append(_col_major(_inv(R.mat(wn[n][0], wn[n][1]))) if n in changed else tuple(ibm_old[i]))
     if worst_ibm > 1e-3:
         raise ValueError(f"the package's inverse bind matrices are not its rest's inverse ({worst_ibm:.2e}): "
                          "the splice assumes the bind pose is the rest")
     skin["inverseBindMatrices"] = _append(gltf, out, ibm, "MAT4", 5126)
-    for n, t in tnew.items():
-        gltf["nodes"][rig.index[n]]["translation"] = [float(x) for x in t]
-    moved_keys = 0
+    for n in changed:
+        gltf["nodes"][rig.index[n]]["translation"] = [float(x) for x in frame[n][0]]
+        gltf["nodes"][rig.index[n]]["rotation"] = [float(x) for x in frame[n][1]]
+    ident = (0.0, 0.0, 0.0, 1.0)
+    moved_t = moved_r = 0
     for anim in gltf.get("animations", []):
         for ch in anim["channels"]:
             name = gltf["nodes"][ch["target"]["node"]]["name"]
-            if name not in tnew or ch["target"]["path"] != "translation":
+            path = ch["target"]["path"]
+            if name not in changed or path not in ("translation", "rotation"):
                 continue
+            gp = G.get(rig.parents[name], ident)
+            if path == "translation":
+                t0 = rig.rest[name][0]
+                vals = [A.add(A.q_rot(A.q_inv(gp), A.sub(v, t0)), frame[name][0])
+                        for v in R.accessor(gltf, blob, anim["samplers"][ch["sampler"]]["output"])]
+                kind = "VEC3"
+                moved_t += 1
+            else:
+                if name not in G and rig.parents[name] not in G:
+                    continue
+                gn = G.get(name, ident)
+                vals = [A.q_norm(A.q_mul(A.q_mul(A.q_inv(gp), tuple(v)), gn))
+                        for v in R.accessor(gltf, blob, anim["samplers"][ch["sampler"]]["output"])]
+                kind = "VEC4"
+                moved_r += 1
             s = anim["samplers"][ch["sampler"]]
             if sum(1 for c in anim["channels"] if c["sampler"] == ch["sampler"]) > 1:
                 anim["samplers"].append(dict(s))
                 ch["sampler"] = len(anim["samplers"]) - 1
                 s = anim["samplers"][-1]
-            step = A.sub(tnew[name], rig.rest[name][0])
-            vals = [A.add(v, step) for v in R.accessor(gltf, blob, s["output"])]
-            s["output"] = _append(gltf, out, vals, "VEC3", 5126)
-            moved_keys += 1
-    report["joints_moved"] = {n: round(A.length(A.sub(wn[n][0], w_old[n][0])) * 1000.0, 1) for n in tnew}
-    report["translation_channels_moved"] = moved_keys
+            s["output"] = _append(gltf, out, vals, kind, 5126)
+    report["joints_moved"] = {n: round(A.length(A.sub(wn[n][0], w_old[n][0])) * 1000.0, 1) for n in MOVED}
+    report["frames_aligned_deg"] = {n: round(2.0 * math.degrees(math.acos(min(1.0, abs(q[3])))), 1)
+                                    for n, q in G.items()}
+    report["translation_channels_moved"] = moved_t
+    report["rotation_channels_turned"] = moved_r
     report["package_ibm_rest_error"] = worst_ibm
+    report["aligned"] = list(align)
 
     # --- the body's primitive
     mi, pi = body_primitive(gltf)
@@ -234,26 +275,46 @@ def check(src: Path, dst: Path, hand_radius_m: float = 0.32) -> dict[str, Any]:
     n1 = [g1["nodes"][j]["name"] for j in g1["skins"][0]["joints"]]
     if n0 != n1:
         fails.append("the skin's joints differ")
-    for n in r1.index:
-        if max(abs(a - b) for a, b in zip(r0.rest[n][1], r1.rest[n][1])) > 1e-6:
-            fails.append(f"{n}: rest rotation changed")
+    w0r = r0.fk({n: list(v) for n, v in r0.rest.items()})
+    w1r = r1.fk({n: list(v) for n, v in r1.rest.items()})
+    # each joint's turn from its old rest frame to its new one (world rest' = world rest * G): only the aligned
+    # fingers' may turn, and theirs must lay Y along the new bone
+    G = {n: A.q_norm(A.q_mul(A.q_inv(w0r[n][1]), w1r[n][1])) for n in r1.index}
+    aligned_off = 0.0
+    for n, g in G.items():
+        turned = 2.0 * math.degrees(math.acos(min(1.0, abs(g[3]))))
+        if n not in ALIGNED and turned > 1e-3:
+            fails.append(f"{n}: rest frame turned {turned:.3f} degrees")
+        if n in ALIGNED and turned > 1e-3:
+            kid = next((c for c in r1.order if r1.parents[c] == n and c in MOVED), None)
+            d = A.sub(w1r[kid][0], w1r[n][0]) if kid else A.sub(w1r[n][0], w1r[r1.parents[n]][0])
+            y = A.q_rot(w1r[n][1], (0.0, 1.0, 0.0))
+            aligned_off = max(aligned_off, math.degrees(math.acos(max(-1.0, min(1.0, A.dot(A.unit(d), y))))))
+    if aligned_off > 0.5:
+        fails.append(f"an aligned finger's frame is {aligned_off:.2f} degrees off its bone")
     c0 = {(a["name"], g0["nodes"][c["target"]["node"]]["name"], c["target"]["path"]) for a in g0.get("animations", [])
           for c in a["channels"]}
     c1 = {(a["name"], g1["nodes"][c["target"]["node"]]["name"], c["target"]["path"]) for a in g1.get("animations", [])
           for c in a["channels"]}
     if c0 != c1:
         fails.append("the clips' channels differ")
-    # rotation keys untouched
+    # rotation keys: the old ones, carried over a turned rest frame (k' = Gp^-1 k Gn: the bones move as they did)
     rot_diff = 0.0
+    ident = (0.0, 0.0, 0.0, 1.0)
     for a0, a1 in zip(g0.get("animations", []), g1.get("animations", [])):
         for ch0, ch1 in zip(a0["channels"], a1["channels"]):
             if ch0["target"]["path"] != "rotation":
                 continue
+            n = g1["nodes"][ch1["target"]["node"]]["name"]
+            gp, gn = G.get(r1.parents.get(n) or "", ident), G.get(n, ident)
             v0 = R.accessor(g0, b0, a0["samplers"][ch0["sampler"]]["output"])
             v1 = R.accessor(g1, b1, a1["samplers"][ch1["sampler"]]["output"])
-            rot_diff = max(rot_diff, max(max(abs(x - y) for x, y in zip(p, q)) for p, q in zip(v0, v1)))
-    if rot_diff > 1e-7:
-        fails.append(f"rotation keys changed ({rot_diff:.2e})")
+            for p, q in zip(v0, v1):
+                want = A.q_mul(A.q_mul(A.q_inv(gp), tuple(p)), gn)
+                rot_diff = max(rot_diff, min(max(abs(x - y) for x, y in zip(want, q)),
+                                             max(abs(x + y) for x, y in zip(want, q))))
+    if rot_diff > 1e-5:
+        fails.append(f"rotation keys changed ({rot_diff:.2e} off the old ones carried over, per component)")
     # inverse bind matrices against the rest
     skin = g1["skins"][0]
     ibm = R.accessor(g1, b1, skin["inverseBindMatrices"])
@@ -298,5 +359,6 @@ def check(src: Path, dst: Path, hand_radius_m: float = 0.32) -> dict[str, Any]:
     if far > 1e-4:
         fails.append(f"a body vertex away from the hands moved {far * 1000:.2f} mm")
     return {"ok": not fails, "fails": fails, "rotation_key_change": rot_diff, "ibm_error": worst,
+            "aligned_frames_off_deg": round(aligned_off, 4),
             "weights_on_little": on_little, "body_far_from_hands_moved_mm": round(far * 1000.0, 4),
             "body_vertices_checked": counted}
