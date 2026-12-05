@@ -2,15 +2,20 @@
 # on the spliced package with these settings and the grips of alien_hand4_hands.toml. Every clip of the packages is
 # listed, so every clip's fingers take a four-digit grip (h1_grips on by default); the trunk is left as the package
 # has it (no face_forward). Talk keeps the hands apart, the jumps keep the fingers out of the thighs with `flat`'s
-# spread and thumb swing capped, as alien_grips.toml has them for the five-digit hand (art #419, #422).
+# spread and thumb swing capped, as alien_grips.toml has them for the five-digit hand (art #419, #422). The crouches
+# keep the fist's fingers out of the thighs too (art#431 round 4: the fist with the thumb across bends the fingers
+# more at the knuckles, and in Crouch_Fwd and Crouch_Run the right hand's reached 3.3 cm into its thigh).
 [defaults]
 h1_grips = true
 
 [clips.Crouch_Fwd_Loop]
+thighs_clear = true
 
 [clips.Crouch_Idle_Loop]
+thighs_clear = true
 
 [clips.Crouch_Run_Loop]
+thighs_clear = true
 
 [clips.Idle_Loop]
 

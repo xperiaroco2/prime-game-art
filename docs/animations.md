@@ -2089,10 +2089,10 @@ palm (art#416, #430). Their build inputs are lost, so the hand is rebuilt on eac
    unmoved).
 4. **The grips:** the packages' finger keys were made for five slim digits, so every clip's fingers take a four-digit
    grip (`tools/blender/anim_sets/alien_hand4_hands.toml`) through alien-grips' edit (`_alien_grips.run`, per clip from
-   `alien_hand4_grips.toml`): the runs the first-person hand's approved fist, the crouches a half-closed hand, Idle,
+   `alien_hand4_grips.toml`): the runs and the crouches a fist with the thumb folded across it, Idle,
    Walk and Talk H1's relaxed hand, the jumps relaxed into `flat`; Talk keeps the hands apart and the jumps keep the
-   fingers out of the thighs. The thumb keeps the package's frames. The shipped fist and half fist are the centred
-   layout's (below: the thumb hooked [0, 30, 15], swung 15 degrees off the palm). On the first round's c1 hand the
+   fingers out of the thighs. The thumb keeps the package's frames. The shipped fist is the fourth round's (below:
+   "The tucked thumb"; the crouches' half fist is gone). On the first round's c1 hand the
    frames curled the thumb into the index's side: at -45 degrees about its length any curl sank 9-23 mm into the
    index and a straight thumb read as a thumbs-up, so c1 took the thumb [0, 40, 55] turned [-120, 0], in front of the
    index. The grips were tuned on variant grids: one GLB whose clips are copies of a host clip, each with one grip,
@@ -2120,7 +2120,7 @@ critic against the sketch and his words: sketch_1 8/7/8/8/7 (not removed, sketch
 critic's four notes. For it `fp_hand_model.Hand` reads the palm's profile (`profile_v_min` / `profile_v_max` at
 `palm.u`), the mounds (`thumb_mound`, a `little_mound` of radius 0 leaves it out) and each finger's `radii` from the
 spec, the first-person hand's defaults unchanged. On the new layout c1's fist sank the curled fingers 21-25 mm into the
-thumb's mound and each other (grids 9-15): the fist is now [50, 55, 35] with the fingers drawn 5 degrees together and
+thumb's mound and each other (grids 9-15): the fist became [50, 55, 35] with the fingers drawn 5 degrees together and
 the half fist [40, 45, 25] drawn 8, both with the thumb hooked toward the fingers ([0, 30, 15]) and swung 15 degrees off
 the palm (0 mm on both tests). c1's thumb, curled in front of the index, sank 16-23 mm into the centred index at every
 turn tried; swung toward the palm, the curled index's tip sank into the thumb's mound; near straight, it stood out of
@@ -2142,9 +2142,33 @@ wide, 8/8/8/7/9; `thumb_c`, an arc from 51 to 33 degrees, 7/7/7/8/9 (its tip cur
 1.5 mm), 130 mm from the root to the tip's centre (8% longer), its width 46 tapered to 0.8 of it at the tip, the root no
 fuller than the shaft (so it keeps clear of the index's root) and the thumb's mound about 10% lower. Its tip reaches v 158,
 so the surface grid's v bound is 190. On the straight thumb sketch_1r's grip [0, 30, 15] swung 15 left it standing up
-beside the fist; the fist and the half fist now curl its two phalanges 45 degrees each and swing it 30 off the palm, so
-it wraps onto the index's side (grid 16: 0 mm on both tests; rolled across the index at [-60, -10], [-120, 0] or
-[-30, -20] it sank 6-26 mm).
+beside the fist; the third round's fist and half fist curled its two phalanges 45 degrees each and
+swung it 30 "off the palm" (in fact toward the back of the hand), so it wraps onto the index's side (grid 16: 0 mm
+on both tests; rolled across the index at [-60, -10], [-120, 0] or [-30, -20] it sank 6-26 mm).
+
+**The tucked thumb** (art#431's fourth round). The engineer on #434: the open hand is fine, but folded, in the run, the
+thumb sticks out and goes up, and the review missed it. It did: in the package's thumb frames a swing of -30 lifts the
+thumb toward the back of the hand, so the third round's fist held it as a hook over the knuckles in every frame, and the
+review's stills showed the fist from its back and palm, where the hook hides against the fingers. Measured
+(`part-check`'s thumb-tucked check, docs/godot.md "Part check"), its tip stood 52-73 mm over the knuckles' plane and
+28-41 mm off the fingers on both bodies in all twelve closed clips. In those frames the thumb's curls also behave unlike
+a finger's: the metacarpal's curl sweeps the thumb across the palm (opposition), the phalanges' curl folds it toward the
+wrist, and the swing moves it between the palm (+) and the back (-). The grip was found by an evolution search on the
+rest skeleton (headless Blender, about 300 grips a pass), scored by part-check's own measures (no tip in the hand, the
+tip below the knuckles' plane, on the index or middle finger, across toward the middle finger, at the middle phalanges'
+depth, its last phalanx not pointing up), with the fingers' curl and spread free: `four_fist` is now the thumb [14, 25,
+60] turned [-1, 12] on fingers [66, 30, 10] (+2, +5 for the middle and ring) drawn 3 degrees together. It rises from the
+palm and lies across the front of the index's middle phalanx, its tip pointing across toward the middle finger. The
+searches that kept the old fingers ([50, 55, 35]) found only a thumb along the index's side, its tip past the fist's
+front (a hook the two limits the engineer named would pass, hence `out_mm`), or one across the index sunk 6-24 mm into
+it: the old fist's curled middle phalanges filled the room the thumb needs. The crouches' half fist could not hold the
+thumb across either (3-11 mm into the index at knuckles of 52-58 degrees), so the crouches take the fist too. The fist
+is longer than the half fist; the crouches' right hand went 1.1-1.2 cm (A) and up to 5.3 cm (B) into the right thigh in
+Crouch_Fwd and Crouch_Run, so the three crouches now set `thighs_clear`: the right upper arm turns up to 6 degrees out
+on A and 10 on B (`grips.json`'s `thigh_turn`), the fingers 0 cm in the thigh. The review is in motion: every frame of
+one cycle of Jog_Fwd, Sprint_Fwd and Crouch_Fwd at game distance (an orthographic 2.4 m over 400 px, the game's
+75-degree lens at 4.5 m on a 1080p screen showing 2.56 m) from the front, the right side and three-quarters, and the
+right hand's close-up, each decoded from the Godot MP4s.
 
 `--shots` shoots the result in headless Blender (Workbench clay): per pose the hand from six sides (back, palm,
 thumb, outer, tips, wrist; the tips and wrist views' open ring is the camera's near plane cutting the arm, not a
