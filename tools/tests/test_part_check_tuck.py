@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from runner.commands import part_check as P  # noqa: E402
 
+FIXTURE_R10 = Path(__file__).resolve().parent / "fixtures" / "part_check" / "fist_r10.json"
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "part_check" / "fist_434.json"
 GRIPS = tomllib.loads(P.GRIPS.read_text(encoding="utf-8"))
 CLIPS = ["Crouch_Fwd", "Crouch_Idle", "Crouch_Run", "Idle", "Jog_Bwd", "Jog_Bwd_Left", "Jog_Bwd_Right", "Jog_Fwd",
@@ -52,6 +53,14 @@ class ClosedClips(unittest.TestCase):
                        "Air": {"grip": "flat"}}}
         self.assertEqual(P.closed_clips(g, ["Run", "Land", "Hold", "Pose_A", "Air", "Idle"]),
                          {"Run": ["fist"], "Hold": ["fist"]})
+
+    def test_one_hand_s_grip_leaves_the_other_its_grip(self):
+        # as the set's builder reads an entry (alien_hands_math.plan_of): a hand takes its own `Left`/`Right`, else
+        # `grip`; with neither it has no grip, and the clip is not closed
+        g = {"set": {"default": "open"}, "grips": {"open": {"Index": [10, 10, 0]}, "fist": {"Index": [50, 55, 35]}},
+             "clips": {"OneOpen": {"grip": "open", "Left": "fist"}, "Both": {"grip": "fist", "Right": "fist"},
+                       "LeftOnly": {"Left": "fist"}}}
+        self.assertEqual(P.closed_clips(g, ["OneOpen", "Both", "LeftOnly"]), {"Both": ["fist"]})
 
     def test_the_curl_threshold(self):
         g = {"set": {"default": "a"}, "grips": {"a": {"all": [30, 30, 30]}, "b": {"all": [30, 30, 29]}},
@@ -95,7 +104,16 @@ class Judge(unittest.TestCase):
 
     def test_a_closed_clip_without_a_thumb_fails(self):
         bad = P.judge(measures({"Jog_Fwd": {"Left": tucked()["Left"]}}, {"Jog_Fwd": ["four_fist"]}))
-        self.assertEqual(bad, ["thumb: Jog_Fwd: closed, but the thumb's tip was measured on 1 hands of 2"])
+        self.assertEqual(bad, ["thumb: Jog_Fwd: closed, but the Right thumb's tip was not measured"])
+
+    def test_a_lost_measure_fails(self):
+        # the Blender side always writes all four; one missing or short is a failure, not an empty pass
+        for key in ("above_mm", "gap_mm", "out_mm", "point"):
+            t = tucked()
+            del t["Left"][key]
+            with self.subTest(key=key):
+                self.assertEqual(P.judge(measures({"Jog_Fwd": t}, {"Jog_Fwd": ["four_fist"]})),
+                                 [f"thumb: Jog_Fwd: Left: {key} has 0 values for 3 frames"])
 
 
 class Fist434(unittest.TestCase):
@@ -120,3 +138,19 @@ class Fist434(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FistR10(unittest.TestCase):
+    """Art#431 round 4's fist, judged right in motion: it passes in every frame on both bodies, with all four
+    measures present and on the right side of their limits (a flipped hand frame would put its tip over the plane)."""
+
+    def test_it_passes_on_both_bodies(self):
+        fx = json.loads(FIXTURE_R10.read_text(encoding="utf-8"))
+        for body in ("A", "B"):
+            with self.subTest(body=body):
+                self.assertEqual(sorted(fx[body]["tuck_clips"]), sorted(P.closed_clips(GRIPS, CLIPS)))
+                self.assertEqual(P.judge(measures(fx[body]["tuck"], fx[body]["tuck_clips"])), [])
+                for clip, sides in fx[body]["tuck"].items():
+                    for side, t in sides.items():
+                        self.assertLess(max(t["above_mm"]), -5.0, (clip, side))  # B's least margin -10.0
+                        self.assertLess(max(t["out_mm"]), -5.0, (clip, side))  # B's least -8.0

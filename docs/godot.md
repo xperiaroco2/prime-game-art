@@ -1562,7 +1562,9 @@ sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 
   calibrated on round 4's fist, judged right in motion: its tip at most 5.9 mm (A) and 6.3 mm (B) off the fingers
   in any frame; #434's fist, the failing fixture (`tools/tests/fixtures/part_check/fist_434.json`, tests
   `test_part_check_tuck.py`), stood 52-73 mm over the plane and 28-41 mm off the fingers in every frame of all twelve
-  closed clips on both bodies (B's also 5-7 mm out past the index).
+  closed clips on both bodies (B's also 5-7 mm out past the index); round 4's fist is the passing one
+  (`fist_r10.json`). A missing grips file, one that closes none of the clips, a closed clip with a hand not measured
+  or a measure with fewer values than frames fails, so the check cannot switch itself off.
 
 A body's package passes `part-check` before anyone looks at it.
 

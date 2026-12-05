@@ -53,7 +53,7 @@ GRIPS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_hand4_hands.tom
 CLOSED_DEG = 90.0  # a grip closes the hand at this sum of its index finger's curls (four_fist 106; #434's fist 140 and
 # half fist 110; four_relaxed 24)
 TUCK_ABOVE_MM = 0.0  # the thumb's tip below the knuckles' plane (#434's fist: 52-73 mm over it)
-TUCK_GAP_MM = 10.0  # the thumb's tip on the fingers: art#431's tucked fist 3.6-6.3 mm off them at worst (A, B),
+TUCK_GAP_MM = 10.0  # the thumb's tip on the fingers: art#431's tucked fist 5.9 (A) and 6.3 (B) mm off them at worst,
 # #434's 27.6-41.4 mm (calibrated 2026-12-05)
 TUCK_OUT_MM = 0.0  # the tip no further out than the index's outer side: the tucked fist -11 to -29 mm, #434's A -8
 # to -9 and B +5 to +7, a hook along the index's side (round 4's first search) +13
@@ -73,8 +73,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 def closed_clips(grips: dict, names) -> dict[str, list[str]]:
     """The clips (game names) whose every grip closes the hand, each with its grips: a clip takes the first
-    `[clips]` pattern matching it (fnmatch, in file order; `grip`, `Left`/`Right` or `keys`), else the default grip;
-    a skipped clip, or one with a grip this file does not define (a pose's `flat`), is not closed."""
+    `[clips]` pattern matching it (fnmatch, in file order; `keys`, or per hand its `Left`/`Right` else `grip`, as the
+    set's builder reads them), else the default grip; a skipped clip, or one with a grip this file does not define (a
+    pose's `flat`) or a hand with no grip, is not closed."""
     lib = grips.get("grips", {})
     st = grips.get("set", {})
 
@@ -89,8 +90,8 @@ def closed_clips(grips: dict, names) -> dict[str, list[str]]:
         entry = next((c for p, c in grips.get("clips", {}).items() if fnmatch.fnmatchcase(n, p)),
                      {"grip": st.get("default", "")})
         used = ([g for k in entry["keys"] for g in k[1:]] if "keys" in entry
-                else [entry[k] for k in ("grip", "Left", "Right") if k in entry])
-        if used and all(closed(g) for g in used):
+                else [entry.get(side, entry.get("grip")) for side in ("Left", "Right")])
+        if used and all(g is not None and closed(g) for g in used):
             out[n] = sorted(set(used))
     return out
 
@@ -133,11 +134,16 @@ def judge(m: dict) -> list[str]:
                        f"{r['deepest_mm']} mm)")
     for clip in sorted(h.get("tuck_clips", {})):
         sides = h.get("tuck", {}).get(clip, {})
-        if len(sides) < 2:
-            bad.append(f"thumb: {clip}: closed, but the thumb's tip was measured on {len(sides)} hands of 2")
+        for side in ("Left", "Right"):
+            if side not in sides:
+                bad.append(f"thumb: {clip}: closed, but the {side} thumb's tip was not measured")
         for side, t in sorted(sides.items()):
-            hi = [(a, f) for a, f in zip(t["above_mm"], t["frames"]) if a > TUCK_ABOVE_MM]
-            off = [(g, f) for g, f in zip(t["gap_mm"], t["frames"]) if g > TUCK_GAP_MM]
+            for key in ("above_mm", "gap_mm", "out_mm", "point"):  # a measure lost is a failure, not a pass
+                if len(t.get(key, [])) != len(t["frames"]):
+                    bad.append(f"thumb: {clip}: {side}: {key} has {len(t.get(key, []))} values for "
+                               f"{len(t['frames'])} frames")
+            hi = [(a, f) for a, f in zip(t.get("above_mm", []), t["frames"]) if a > TUCK_ABOVE_MM]
+            off = [(g, f) for g, f in zip(t.get("gap_mm", []), t["frames"]) if g > TUCK_GAP_MM]
             out = [(o, f) for o, f in zip(t.get("out_mm", []), t["frames"]) if o > TUCK_OUT_MM]
             up = [(d, f) for d, f in zip(t.get("point", []), t["frames"]) if d > TUCK_POINT]
             if hi:
@@ -177,15 +183,18 @@ def table(m: dict, bad: list[str]) -> str:
             "- tip vertices tested in the hand (skipped as the root): "
             + (", ".join(f"{d} {n['tested']} ({n['root']})" for d, n in sorted(h.get("digits", {}).items())) or "-"),
             f"- verdict: {'PASS' if not bad else 'FAIL'}", *[f"  - {b}" for b in bad], ""]
-    tuck = ["", f"The thumb tucked (closed clips, every frame; over the knuckles' plane max {TUCK_ABOVE_MM} mm, off the "
-            f"fingers max {TUCK_GAP_MM} mm, out past the index max {TUCK_OUT_MM} mm, pointing up max {TUCK_POINT}; "
+    tuck = ["", "The thumb tucked (closed clips, every frame; over the knuckles' plane max "
+            f"{TUCK_ABOVE_MM} mm, off the fingers max {TUCK_GAP_MM} mm, out past the index max {TUCK_OUT_MM} mm, "
+            f"pointing up max {TUCK_POINT}; "
             "the worst frame's):", "",
-            "| clip | grips | side | frames | over the plane mm | off the fingers mm | out past the index mm | points up |",
+            "| clip | grips | side | frames | over the plane mm | off the fingers mm | out past the index mm "
+            "| points up |",
             "|---|---|---|---|---|---|---|---|"]
     for clip, grips in sorted(h.get("tuck_clips", {}).items()):
         for side, t in sorted(h.get("tuck", {}).get(clip, {}).items()):
-            tuck.append(f"| {clip} | {', '.join(grips)} | {side} | {len(t['frames'])} | {max(t['above_mm'])} | "
-                        f"{max(t['gap_mm'])} | {max(t.get('out_mm') or ['-'])} | {max(t.get('point') or ['-'])} |")
+            worst = [max(t.get(k) or ["-"]) for k in ("above_mm", "gap_mm", "out_mm", "point")]
+            tuck.append(f"| {clip} | {', '.join(grips)} | {side} | {len(t['frames'])} | "
+                        + " | ".join(str(w) for w in worst) + " |")
     return "\n".join(head + rows + (tuck if h.get("tuck_clips") else [])) + "\n"
 
 
@@ -195,6 +204,9 @@ def run(args: argparse.Namespace) -> int:
     for p in (glb, src, args.ref):
         if not Path(p).is_file():
             raise common.Failure(f"no GLB {Path(p).as_posix()}")
+    if not args.grips.is_file():  # without it the thumb-tucked check would judge no clip and pass
+        raise common.Failure(f"no grips file {args.grips.as_posix()}")
+    grips = tomllib.loads(args.grips.read_text(encoding="utf-8"))
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     res = blender.run_script("part_check.py", ["--glb", str(glb), "--source", str(src), "--ref", str(args.ref),
@@ -203,8 +215,10 @@ def run(args: argparse.Namespace) -> int:
     if not (out / "parts.json").is_file():
         raise common.Failure("part_check.py wrote no parts.json:\n" + res.stdout[-2000:])
     m = json.loads((out / "parts.json").read_text(encoding="utf-8"))
-    grips = tomllib.loads(args.grips.read_text(encoding="utf-8")) if args.grips.is_file() else {}
     m["hands"]["tuck_clips"] = closed_clips(grips, m["hands"]["pen"])
+    if not m["hands"]["tuck_clips"]:
+        raise common.Failure(f"{args.grips.as_posix()} closes none of the clips {sorted(m['hands']['pen'])}: "
+                             "the thumb-tucked check would judge nothing")
     (out / "parts.json").write_text(json.dumps(m, indent=1), encoding="utf-8", newline="\n")
     bad = judge(m)
     md = table(m, bad)
