@@ -1612,8 +1612,8 @@ stays valid; only the clips differ (the strafes and crouches by up to 16-23 cm a
   after it merges.
 - **The diamond patch's V seam** (`--back-patch 1.167,1.2054,0.06,0.010`, `--patch-lift 0.003`, the back bib's
   `border_top` 0.012): at 1.2 mm over the panel the strip was covered in Godot and showed only dark dots (ab1); at
-  3 mm under the 3 cm border its V was nearly flat (ab2). A 1.2 cm top border, a steeper V (its arms rise 3.8 cm from the
-  tip) and a 1 cm strip read as a stitched V in the back close-up (ab3).
+  3 mm under the 3 cm border its V was nearly flat (ab2). A 1.2 cm top border, a steeper V (its arms rise 3.8 cm
+  from the tip) and a 1 cm strip read as a stitched V in the back close-up (ab3).
 - **The back panel nearer the shirt**: `back_standoff` read 1.03 cm (tolerance 0.5 +- 0.5) at 112 cm, the spine's
   groove under the flat panel; it was 1.04 at x = 0 since ab0 (ab2's 0.97 came from the measure's window around the
   centre). The pull-in held 265 of the panel's 272 vertices at `min_back` (1.5 mm from the top by nearest distance,
