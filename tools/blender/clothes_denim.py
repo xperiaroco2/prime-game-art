@@ -335,7 +335,10 @@ def back_fill(gar, spec: str) -> dict:
     parts = spec.split(";")
     if len(parts) != 3:
         raise SystemExit(f"--back-fill: 'knots;yc;power', got {spec!r}")
-    knots, yc, power = S.parse_knots(parts[0]), float(parts[1]), float(parts[2])
+    try:
+        knots, yc, power = S.parse_knots(parts[0]), float(parts[1]), float(parts[2])
+    except ValueError as e:
+        raise SystemExit(f"--back-fill: {e}")
     mw, mi = gar.matrix_world, gar.matrix_world.inverted()
     moved, most = 0, 0.0
     for v in gar.data.vertices:
@@ -2277,10 +2280,12 @@ def zip_back(gar, ti: int, xmax: float, zr: tuple[float, float], fill: bool = Fa
             "top_z": [round(a[-1][2], 4), round(b[-1][2], 4)], "welded": welded, "filled": filled}
 
 
-def smooth_box(gar, ti: int, xmax: float, zr: tuple[float, float], rounds: int, k: float = 0.5) -> dict:
+def smooth_box(gar, ti: int, xmax: float, zr: tuple[float, float], rounds: int, k: float = 0.5,
+               only=None) -> dict:
     """art #199 r12 AB (with --retuck): the zipped back slit's fold (its sides were not mirrored, the fill strip's
     triangles stood out as a dark V under the band's centre): the trousers' inner (non-boundary) vertices on the back
-    (y > 0) within xmax of x = 0 and in zr moved k of the way to their neighbours' mean, `rounds` times."""
+    (y > 0) within xmax of x = 0 and in zr moved k of the way to their neighbours' mean, `rounds` times; `only`: the
+    vertex indices allowed (the legs island's; the band's lower part lies in the same box)."""
     me = gar.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -2290,8 +2295,8 @@ def smooth_box(gar, ti: int, xmax: float, zr: tuple[float, float], rounds: int, 
         p = mw @ v.co
         return p.y > 0 and abs(p.x) < xmax and zr[0] < p.z < zr[1]
 
-    vs = [v for v in bm.verts if inside(v) and v.link_faces and all(f.material_index == ti for f in v.link_faces)
-          and not any(e.is_boundary for e in v.link_edges)]
+    vs = [v for v in bm.verts if (only is None or v.index in only) and inside(v) and v.link_faces
+          and all(f.material_index == ti for f in v.link_faces) and not any(e.is_boundary for e in v.link_edges)]
     most = 0.0
     start = {v: v.co.copy() for v in vs}
     for _r in range(rounds):
@@ -2791,6 +2796,8 @@ def main() -> int:
     isl = islands(bm, ti)
     kinds = classify(isl, mw)
     rep["islands"] = [{"part": k, "faces": len(c)} for k, c in zip(kinds, isl)]
+    if kinds.count("side") not in (0, 2):  # the dress stage's --side-close builds one per flank, or none
+        raise SystemExit(f"denim: {kinds.count('side')} 'side' islands, expected 0 or 2 (clothes_stiff_geom.island_part)")
     legs = [f.index for f in isl[0]]
     bm.free()
     if args.top_body:
@@ -3209,7 +3216,11 @@ def main() -> int:
         dep, bel = floats(args.tuck)
         if args.zip_back:
             xm, zlo, zhi, *_fl = floats(args.zip_back)
-            rep["slit_smooth"] = smooth_box(gar, ti, 2 * xm, (zlo - 0.01, zhi), 4)
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            legs_v = {v.index for f in islands(bm, ti)[0] for v in f.verts}
+            bm.free()
+            rep["slit_smooth"] = smooth_box(gar, ti, 2 * xm, (zlo - 0.01, zhi), 4, only=legs_v)
             say("slit smooth", rep["slit_smooth"])
         bm = bmesh.new()
         bm.from_mesh(me)

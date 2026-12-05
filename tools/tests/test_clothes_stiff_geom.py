@@ -31,6 +31,10 @@ class Islands(unittest.TestCase):
         self.assertEqual(S.island_part(6, (-0.13, -0.03, 1.045), (-0.10, 0.02, 1.07), 0.0011), "side")
         # up under the arm, to the back panel's side tops (the concept's side view: denim to the armpit behind the arm)
         self.assertEqual(S.island_part(6, (0.10, -0.04, 1.045), (0.14, 0.04, 1.18), 0.004), "side")
+        # the back panel spans x = 0, a strap rises over 1.22, a seat pocket sits under the band: none is a side
+        self.assertNotEqual(S.island_part(4, (-0.12, 0.05, 1.01), (0.12, 0.13, 1.24), 0.05), "side")
+        self.assertNotEqual(S.island_part(7, (0.08, -0.06, 1.05), (0.14, 0.12, 1.42), 0.01), "side")
+        self.assertNotEqual(S.island_part(9, (0.04, 0.10, 0.86), (0.12, 0.15, 0.98), 0.012), "side")
         self.assertEqual(S.island_part(6, (0.10, -0.03, 1.01), (0.13, 0.02, 1.06), 0.02), "band")
         self.assertEqual(S.island_part(6, (0.02, 0.05, 1.12), (0.06, 0.10, 1.2), 0.0011), "patch")
 
@@ -177,6 +181,13 @@ class PosedFix(unittest.TestCase):
 
 class BackFill(unittest.TestCase):
     """r12 AB: the back fill's knots and its fade around the trunk."""
+
+    def test_bad_knots_named(self):
+        # the fresh review: a missing colon, an empty d and non-finite values are refused naming the knot
+        for bad in ("1.0", "1.0:", "nan:0.01", "1.0:inf", "0.9:0.01,x:0.02"):
+            with self.assertRaises(ValueError) as cm:
+                S.parse_knots(bad)
+            self.assertIn("bad knot", str(cm.exception))
 
     def test_parse_knots(self):
         self.assertEqual(S.parse_knots("1.1:0.02, 0.9:0,1.0:0.03"), [(0.9, 0.0), (1.0, 0.03), (1.1, 0.02)])
