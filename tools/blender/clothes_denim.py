@@ -656,7 +656,6 @@ def side_join(gar, ti: int, reach: float) -> dict:
     me = gar.data
     bm = bmesh.new()
     bm.from_mesh(me)
-    bm.faces.ensure_lookup_table()
     mw = gar.matrix_world
     isl = islands(bm, ti)
     kinds = classify(isl, mw)
