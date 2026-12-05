@@ -419,6 +419,24 @@ class EdgePeel(unittest.TestCase):
         self.assertAlmostEqual(H.band_v(-0.03, 0.016, lo, hi), hi)
         self.assertAlmostEqual(H.band_v(0.002, 0.016, lo, hi), lo)
 
+    def test_band_face(self):
+        # art #199 r12 AB: inside one band, the face takes it as is
+        w = {1: 0.016, 2: 0.025}
+        self.assertEqual(H.band_face([2, 2, 2], [0.0, 0.01, 0.02], w), (2, [0.0, 0.01, 0.02]))
+        # ab7's pentagon on the right cuff: three vertices on the 2.5 cm line, one 1.25 cm in, one 2.81 cm out
+        # (unlabelled): the cuff's patch, the outer vertex at the band's edge
+        self.assertEqual(H.band_face([2, 2, 0, 2, 2], [0.0125, 0.025, -1.0, 0.025, 0.025], w),
+                         (2, [0.0125, 0.025, 0.025, 0.025, 0.025]))
+        # a face just outside the band touches its edge only with vertices on the line: it keeps the stripes
+        self.assertIsNone(H.band_face([2, 2, 0], [0.025, 0.0245, -1.0], w))
+        # the collar's narrower band uses its own width
+        self.assertIsNone(H.band_face([1, 1, 0], [0.016, 0.0135, -1.0], w))
+        self.assertEqual(H.band_face([1, 0, 0], [0.004, -1.0, -1.0], w), (1, [0.004, 0.016, 0.016]))
+        # no band, two bands, or a vertex with no distance: the stripes
+        self.assertIsNone(H.band_face([0, 0, 0], [-1.0, -1.0, -1.0], w))
+        self.assertIsNone(H.band_face([1, 2, 2], [0.01, 0.01, 0.01], w))
+        self.assertIsNone(H.band_face([2, 2, 2], [0.01, -1.0, 0.01], w))
+
     def test_band_patches_clear_of_the_stripes(self):
         # the collar's patch lies under the torso's first stripe row (v0 0.06), the cuffs' over a sleeve's shoulder
         # end (0.01 + ~0.45 m * 1.29 per m)
