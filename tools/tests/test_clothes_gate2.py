@@ -13,6 +13,7 @@ import garment_gate2_geom as G  # noqa: E402
 import garment_spec as S  # noqa: E402
 
 SPEC = Path(__file__).resolve().parents[2] / "specs" / "dungarees_dims.toml"
+M8_SPEC = Path(__file__).resolve().parents[2] / "specs" / "dungarees_m8_dims.toml"
 
 try:
     import numpy  # noqa: F401
@@ -237,6 +238,117 @@ class Gate2SpecTest(unittest.TestCase):
             GG.build_of(pr, "aa", "--probe")
             with self.assertRaises(SystemExit):
                 GG.build_of(pr, "bb", "--probe")
+
+
+class StandTest(unittest.TestCase):
+    """art #199 D1/D2, the engineer's option (a) (2026-12-05): bib_lean_deg and the side silhouette are measured on
+    the build's dump in the stand (reference_clip's first frame), the targets and tolerances unchanged."""
+
+    def test_m8_spec_measures_d1_d2_in_the_stand(self):
+        spec = S.load_spec(M8_SPEC)
+        self.assertEqual(GG.check_gate2(spec), [])
+        self.assertEqual(GG.stand_cfg(spec), {"dims": ["bib_lean_deg"], "views": ["side"]})
+        self.assertEqual((spec["dims"]["bib_lean_deg"]["cm"], spec["dims"]["bib_lean_deg"]["tol_cm"]), (0.0, 2.0))
+        self.assertEqual(spec["gate2"]["overlap_min"]["side"], 0.7)
+
+    def test_no_stand_by_default(self):
+        self.assertEqual(GG.stand_cfg(S.load_spec(SPEC)), {"dims": [], "views": []})
+
+    def test_bad_stand_reported(self):
+        spec = S.load_spec(M8_SPEC)
+        spec["gate2"]["stand"] = {"dims": ["bib_lean"], "views": ["top"], "clip": "Idle"}
+        bad = " ".join(GG.check_gate2(spec))
+        for word in ("'bib_lean'", "'top'", "'clip'"):
+            self.assertIn(word, bad)
+        spec["gate2"]["stand"] = {"dims": ["bib_lean_deg"]}
+        del spec["gate2"]["reference_clip"]
+        self.assertIn("reference_clip", " ".join(GG.check_gate2(spec)))
+
+    def test_only_the_stand_rows_change(self):
+        spec = S.load_spec(M8_SPEC)
+        rest = {"bib_lean_deg": {"cm": -7.22, "how": "chord"}, "bib_top_z": {"cm": 129.1, "how": "top"}}
+        stand = {"bib_lean_deg": {"cm": 0.8, "how": "chord"}, "bib_top_z": {"cm": 127.0, "how": "top"}}
+        m = GG.apply_stand(spec, rest, stand, "Idle_Loop frame 1")
+        self.assertEqual(m["bib_lean_deg"]["cm"], 0.8)
+        self.assertEqual(m["bib_lean_deg"]["rest_cm"], -7.22)
+        self.assertTrue(m["bib_lean_deg"]["how"].startswith("in the stand (Idle_Loop frame 1)"))
+        self.assertEqual(m["bib_top_z"], rest["bib_top_z"])
+        self.assertEqual(rest["bib_lean_deg"]["cm"], -7.22)           # the rest measures are not changed in place
+        _, rows = GD.table(spec, m, "build")
+        row = next(r for r in rows if r[0] == "bib_lean_deg")
+        self.assertTrue(row[5])                                       # 0.8 within 0 +- 2
+        m = GG.apply_stand(spec, rest, {}, "Idle_Loop frame 1")
+        self.assertIsNone(m["bib_lean_deg"]["cm"])                    # not found in the stand: unmeasured, not rest's
+
+    def test_stand_dump_must_be_the_reference_clip(self):
+        spec = S.load_spec(M8_SPEC)
+        GG.check_stand_probe(spec, {"pose": "Idle_Loop frame 1"})
+        GG.check_stand_probe(spec, {"pose": "CharacterArmature|Idle frame 0"})
+        for probe in ({}, {"pose": "Walk_Loop frame 1"}):
+            with self.assertRaises(SystemExit):
+                GG.check_stand_probe(spec, probe)
+
+    def test_stand_rows_need_the_stand_dump(self):
+        spec = S.load_spec(M8_SPEC)
+        with self.assertRaises(SystemExit):
+            GG.spec_numbers(spec, {"meshes": []}, None)
+
+
+def piece(pts):
+    lo = tuple(min(q[k] for q in pts) for k in range(3))
+    hi = tuple(max(q[k] for q in pts) for k in range(3))
+    return {"pts": pts, "lo": lo, "hi": hi, "verts": len(pts)}
+
+
+class BackAndSeatRowsTest(unittest.TestCase):
+    """art #199 r12 AB: the seven rows Gate 2 left unmeasured (band_d, the back panel's side tops, the diamond patch,
+    the seat), each by its spec definition."""
+
+    def test_centre_depth(self):
+        pts = [(0.0, -0.08, 1.0), (0.02, 0.09, 1.0), (0.12, 0.2, 1.0), (-0.04, -0.07, 1.0)]
+        self.assertAlmostEqual(GD.centre_depth(pts), 17.0)          # x 0.12 is off the centre: left out
+        self.assertIsNone(GD.centre_depth([(0.2, 0, 1.0)]))
+
+    def outline(self, z_c, hw_t, z_v):
+        """A peaked back panel's outline points: sides from (+-0.12, 1.05) up to (+-hw_t, z_c), the top up to z_v."""
+        pts = []
+        for i in range(11):
+            t = i / 10
+            for sgn in (1, -1):
+                pts.append((sgn * (0.12 + (hw_t - 0.12) * t), 0.1, 1.05 + (z_c - 1.05) * t))
+                pts.append((sgn * hw_t * (1 - t), 0.1, z_c + (z_v - z_c) * t))
+        return pts
+
+    def test_side_tops_on_a_peaked_and_a_bell_panel(self):
+        c = GD.side_tops(self.outline(1.136, 0.1125, 1.24))
+        self.assertEqual(sorted(round(q[0], 4) for q in c), [-0.1125, 0.1125])
+        self.assertTrue(all(abs(q[2] - 1.136) < 1e-9 for q in c))
+        c = GD.side_tops(self.outline(1.20, 0.082, 1.243))           # r12 Z's bell: sides narrowing upward
+        self.assertTrue(all(abs(q[2] - 1.20) < 1e-9 for q in c))
+
+    def test_back_panel_and_patch_pieces(self):
+        panel = piece(self.outline(1.136, 0.1125, 1.24))
+        strap = piece([(0.05, -0.05, 1.20), (0.15, 0.15, 1.40)])     # over the shoulder: its top over the collarbone
+        front = piece([(-0.13, -0.1, 1.04), (0.13, -0.02, 1.29)])    # the bib: in front
+        v = piece([(-0.05, 0.12, 1.20), (0.0, 0.12, 1.15), (0.0, 0.12, 1.16), (0.05, 0.12, 1.20)])
+        pockets = piece([(0.04, 0.12, 0.84), (0.13, 0.12, 0.95)])
+        pieces = [front, panel, strap, v, pockets]
+        self.assertIs(GD.back_panel_piece(pieces, 105.0, 136.0), panel)
+        self.assertIsNone(GD.back_panel_piece([front, strap], 105.0, 136.0))
+        self.assertIs(GD.patch_piece(pieces, panel, 105.0, 124.0), v)
+        self.assertAlmostEqual(GD.patch_bottom(v["pts"]), 1.155)
+        self.assertIsNone(GD.patch_piece([front, panel, strap, pockets], panel, 105.0, 124.0))
+        side = piece([(0.02, 0.12, 1.20), (0.10, 0.12, 1.15)])       # lowest point off the centre: no V
+        self.assertIsNone(GD.patch_piece([side], panel, 105.0, 124.0))
+
+    def test_rows_on_an_empty_garment_are_absent(self):
+        spec = S.load_spec(M8_SPEC)
+        body = {"meshes": []}
+        m = GD.measure_build(spec, {"meshes": [{"name": "garment", "vertices": [], "tris": [], "materials": []}]},
+                             S.Sections(body))
+        for k in ("band_d", "back_side_top_z", "back_side_w", "patch_bottom_z", "patch_w", "seat_w", "seat_d"):
+            self.assertIn(k, m)
+            self.assertIsNone(m[k]["cm"])
 
 
 class MotionTest(unittest.TestCase):
