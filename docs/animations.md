@@ -2053,15 +2053,16 @@ already the rule (a thumb and three fingers, 2026-11-20; the contract's `fingers
 packages were recovered after the D: loss with five slim digits, and their fists sank digits into each other and the
 palm (art#416, #430). Their build inputs are lost, so the hand is rebuilt on each package's own GLB:
 
-    tools/run.py alien-hand4 <package glb> --body A|B --out DIR [--variant sketch_1r]
+    tools/run.py alien-hand4 <package glb> --body A|B --out DIR [--variant thumb_br]
         [--shots default|label:clip:share,...] [--grips TOML] [--hands TOML] [--no-grips] [--shots-only]
 
 (`tools/runner/commands/alien_hand4.py`, `_alien_hand4.py`, `tools/blender/alien_hand4.py`; settings
 `specs/alien_hand_dims.toml`; tests `tools/tests/test_alien_hand4.py`, `test_alien_hand4_blender.py`). In order:
 1. **The hand** (headless Blender): the approved first-person hand's design (`specs/fp_hand_dims.toml`, built by
    `fp_hand_model.Hand` as a signed distance field in its own mm: u along the forearm, v toward the thumb, w the back)
-   with the centred layout's sizes over it (the variant `sketch_1r`, the spec's `[blueprint] variant` and the default:
-   a variant's `design` table replaces any of the design's sizes; see "The centred layout" below) at the body's scale
+   with the centred layout's sizes over it (the variant `thumb_br`, the spec's `[blueprint] variant` and the default: a
+   variant's `design` table replaces any of the design's sizes; see "The centred layout" and "The straight thumb" below)
+   at the body's scale
    k (the package's old hand length, wrist to the middle finger's tip, over the design's 208.4 mm: A 1.269, B 0.875),
    meshed by surface nets, remeshed (a 1.2 mm voxel remesh, then QuadriFlow to about 2,300 quads a
    hand) and projected back onto the field, cut across the forearm at u -70.
@@ -2124,6 +2125,26 @@ the half fist [40, 45, 25] drawn 8, both with the thumb hooked toward the finger
 the palm (0 mm on both tests). c1's thumb, curled in front of the index, sank 16-23 mm into the centred index at every
 turn tried; swung toward the palm, the curled index's tip sank into the thumb's mound; near straight, it stood out of
 the fist like a finger gun.
+
+**The straight thumb** (art#431's third round, `[variants.thumb_br]`, the blueprint's variant). The engineer on #434:
+the three fingers are right, the thumb is crooked. sketch_1r kept the design's thumb joints, which put every joint but
+the tip out at the tip's v: the metacarpal left the mound 52 degrees out and the phalanges ran 18 and 9, a turn of 34
+degrees at the thumb's base, and `waist_mm` slimmed the proximal phalanx between two knuckle bulges, so the thumb read
+as a hooked stub. A thumb with `axis = "line"` (`fp_hand_model.Hand`) has its joints on the line from the root to the
+tip, bowed `bow_mm` away from the fingers by a sine along it (one smooth curve), and its own `radii`; a variant's `like`
+names the variant applied before it (`alien_hand4.load_spec`), so the thumb variants change sketch_1r's thumb alone.
+Three were built on body A, each from the palm, the back and the thumb's side at rest and in the fist, and scored by a
+fresh critic against "the thumb reads as straight and natural next to the three fingers" and the sketch (straight and
+natural / sketch / full and even / palm flow / fingers unchanged): `thumb_b`, straight 50 degrees out, low and 46 mm
+wide, 8/8/8/7/9; `thumb_c`, an arc from 51 to 33 degrees, 7/7/7/8/9 (its tip curls back toward the fingers);
+`thumb_a`, straight 40 degrees out, 6/5/6/5/9 (high, short and near the index's root, a seam there); sketch_1r's thumb
+2/3/4/2 on the first four. `thumb_br` is thumb_b with the critic's notes: 52 degrees at the root to 48 at the tip (the chord 50, bowed
+1.5 mm), 130 mm from the root to the tip's centre (8% longer), its width 46 tapered to 0.8 of it at the tip, the root no
+fuller than the shaft (so it keeps clear of the index's root) and the thumb's mound about 10% lower. Its tip reaches v 158,
+so the surface grid's v bound is 190. On the straight thumb sketch_1r's grip [0, 30, 15] swung 15 left it standing up
+beside the fist; the fist and the half fist now curl its two phalanges 45 degrees each and swing it 30 off the palm, so
+it wraps onto the index's side (grid 16: 0 mm on both tests; rolled across the index at [-60, -10], [-120, 0] or
+[-30, -20] it sank 6-26 mm).
 
 `--shots` shoots the result in headless Blender (Workbench clay): per pose the hand from six sides (back, palm,
 thumb, outer, tips, wrist; the tips and wrist views' open ring is the camera's near plane cutting the arm, not a
