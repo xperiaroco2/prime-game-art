@@ -247,12 +247,24 @@ class StandTest(unittest.TestCase):
     def test_m8_spec_measures_d1_d2_in_the_stand(self):
         spec = S.load_spec(M8_SPEC)
         self.assertEqual(GG.check_gate2(spec), [])
-        self.assertEqual(GG.stand_cfg(spec), {"dims": ["bib_lean_deg"], "views": ["side"]})
+        self.assertEqual(GG.stand_cfg(spec), {"dims": ["bib_lean_deg"], "views": ["side"], "align": "Hips"})
         self.assertEqual((spec["dims"]["bib_lean_deg"]["cm"], spec["dims"]["bib_lean_deg"]["tol_cm"]), (0.0, 2.0))
         self.assertEqual(spec["gate2"]["overlap_min"]["side"], 0.7)
 
     def test_no_stand_by_default(self):
-        self.assertEqual(GG.stand_cfg(S.load_spec(SPEC)), {"dims": [], "views": []})
+        self.assertEqual(GG.stand_cfg(S.load_spec(SPEC)), {"dims": [], "views": [], "align": "Hips"})
+
+    def test_stand_aligned_on_the_rest_hips(self):
+        rest = {"bones": {"Hips": {"head": [0.0, 0.043, 0.87], "tail": [0, 0, 1]}}, "meshes": []}
+        stand = {"pose": "Idle_Loop frame 0", "bones": {"Hips": {"head": [0.0, 0.08, 0.841], "tail": [0, 0.08, 0.95]}},
+                 "meshes": [{"name": "garment", "vertices": [[0.1, 0.1, 1.0]], "tris": []}]}
+        out, d = GG.align_stand(stand, rest, "Hips")
+        self.assertEqual([round(c, 4) for c in d], [0.0, -0.037, 0.029])
+        self.assertEqual([round(c, 4) for c in out["meshes"][0]["vertices"][0]], [0.1, 0.063, 1.029])
+        self.assertEqual([round(c, 4) for c in out["bones"]["Hips"]["head"]], [0.0, 0.043, 0.87])
+        self.assertEqual(stand["meshes"][0]["vertices"][0], [0.1, 0.1, 1.0])     # the dump itself unchanged
+        with self.assertRaises(SystemExit):
+            GG.align_stand(stand, rest, "Spine")
 
     def test_bad_stand_reported(self):
         spec = S.load_spec(M8_SPEC)
