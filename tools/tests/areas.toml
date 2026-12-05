@@ -119,7 +119,8 @@ sources = ["tools/runner/commands/_alien_posture.py", "tools/runner/commands/ali
 tests = ["test_alien_posture*", "test_alien_foot_contact*"]
 
 [area.part_check]
-sources = ["tools/runner/commands/part_check.py", "tools/blender/part_check.py"]  # the gills' and hands' shape check (art#415)
+sources = ["tools/runner/commands/part_check.py", "tools/blender/part_check.py",
+           "tools/blender/part_digits.py"]  # the gills' and hands' shape check (art#415)
 tests = ["test_part_check*"]
 
 [area.alien_swing]
