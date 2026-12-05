@@ -1621,15 +1621,59 @@ stays valid; only the clips differ (the strafes and crouches by up to 16-23 cm a
   stage's clearance `off` 4 mm instead of 5 took 0.2 mm (ab4).
 - **D1 and D2 in the stand** (the engineer's option (a),
   https://github.com/xperiaroco2/prime-game-art/issues/199#issuecomment-7436219020): `[gate2] stand` measures
-  `bib_lean_deg` and the side view's silhouette in `Idle_Loop`'s first frame, the stand's meshes moved onto the
-  rest's hips (Gate 2 above). D1 passes (-1.29 deg). D2 does not: the side IoU in the stand is 0.33 (0.41 at rest),
-  0.57 with both pictures' arms masked out. What is left between them is the concept's closed sides (the bib and the
-  back panel joined under the arm) and its seat about 7 cm deeper (the spec keeps the M8's seat plus 1 cm); both
-  are the engineer's to decide.
+  `bib_lean_deg` in `Idle_Loop`'s first frame, the stand's meshes moved onto the rest's hips (Gate 2 above). D1
+  passes (-1.29 deg). The side view first read 0.33 in the stand; the director then had it measured in the concept's
+  stride (below).
 - **The rows Gate 2 left unmeasured** are measured since this round (Gate 2 above): the band's depth, the back
   panel's side tops and their width, the diamond patch's bottom and width, the seat's width and depth.
   `back_side_top_z` and `back_side_w` were re-read on the concept's white rows (119.5 and 14.4 cm; the old 113.6 and
   22.5 had been read on a navy stripe row, where the outline merges with the shirt).
+
+### D2 in the concept's stride, the closed sides, the back's line (art #199 r12 AB, the director's round)
+
+The director's decisions after ab8: measure D2 against a pose that matches the concept, keep D1 in the stand,
+lower no threshold, and follow the concept on what remains.
+- **The stride** (`[gate2] stride`, Gate 2 above): the side view is measured with the Idle's first frame turned
+  per bone into the concept side view's stride, a measurement-only pose. The legs are fitted to the concept's legs.
+  The near arm is fitted to the concept's traced arm by a coordinate search on the dump's arm, turned rigidly per bone
+  (the arm silhouettes overlap 0.62 at best: her arm is thicker and her forearm longer than the concept's). The far
+  arm takes the same angles (the Idle's far arm hangs 21 deg back). The concept mask gains `concept_add`
+  polygons: the straps and three dark areas behind the arm, which the colour rule reads as background.
+- **Why the side IoU stays near 0.55**: an earlier note blamed the legs, but the side view counts the trunk's rows
+  only (crotch to shoulder_top + 8). With the arms masked out of both pictures it reads 0.62, and 0.65 under the
+  shoulder line. What is left belongs to the body and its Idle, not the garment:
+  - the straps over the shoulder stand 4-7 cm higher, because the Idle raises her shoulders 2 cm over the rest and
+    the shirt there is 3.6 cm over `shoulder_top`;
+  - the bib's front is 1-2.4 cm behind the concept at 100-116 cm, because of the Idle's hunch. At rest the bib's front
+    at the bust matches the concept (-8.1 against -8.4 cm). Moving it would break D1 and the bib's standoffs.
+- **The back's line** (`--back-fill`, clothes_stiff_geom.back_fill_dy): the concept's back runs straight from the
+  shoulder blades to the seat (826-838 px). The built panel and seat lay on her back, 2-4.5 cm in front of that line.
+  The denim stage now moves the garment back along +y before the pose rest. The amount is a piecewise-linear profile
+  in z (0 at 83 and 116 cm, up to 4.6 cm at 95.5) times ((y - yc) / r)^1.5 round an axis at y 0.022, so the sides
+  fade out and the front stays. In the stride the build's centre back is within 0.5 cm of the concept from 84 to
+  116 cm.
+- **The closed sides** (`--side-close z_hi,tuck,off,cols`, clothes_top.side_close): the concept's side view is denim
+  from the band up under the arm. Per flank, a panel of rows about 6 mm apart runs from the front bib's side edge to
+  the back panel's (`_bib_panel` records both edges per row) from under the band's top up to 1.17 m. Each row is
+  straight with its ends tucked 10 mm under the panels. Its inner columns are lifted at least 3 mm clear of the top,
+  and its top row is a stitched border. The denim stage classes it `side` (by place: one flank, across y = 0, top
+  under 1.22 m) and weights it like the back panel. A first try to 1.07 m was covered by the band and the bibs'
+  corners and did not read.
+- **The legs' volume** (`--leg-widen` knots): the front view's widths, read on the concept every 15 px, are within
+  0.5 cm from the thigh to the hem. One row at 73.5 cm is 1.7 cm narrower, and the turn-up's top at 19 cm is 1.2 cm
+  wider.
+- **The spec re-read on the concept**: `band_d` 20.5 (was 17.0: the M8 plus ease, never read on the concept),
+  `seat_d` 24.0 (was 21.4), `back_standoff` 2.2 +- 0.6 (was 0.5 +- 0.5: with the panel on the concept's straight
+  line, the gap is what her lumbar hollow leaves under it). Each row's note gives the concept's pixels.
+- **The critic's majors**:
+  - The crease at the back waistband's centre: close_centre and zip_back move the slit's sides onto their middle line
+    after the tuck, and the legs' top then stood 4-8 mm out behind the band. `--retuck 0.015` first relaxes the
+    zipped slit's box (clothes_denim.smooth_box: twice zip_back's x window, from 1 cm under it to its top, 4
+    rounds), then runs the tuck again with a 15 mm reach.
+  - The grey fold on the collar's rib: a facet and a diagonal step across the raised band. `collar_smooth=3` (the
+    top's config, clothes_denim.smooth_band) relaxes the band and its ramp ring, not the rim.
+  - The black strip on the right thigh is the hanging right hand's cast shadow (r12 U), so it waits for the hand
+    with the cuffs' jagged edge (art #433).
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
