@@ -24,8 +24,8 @@ body's scale (0.875: 182 mm from the wrist to the middle finger's tip), grafted 
 Index, Middle, Ring and Thumb joints moved onto the new fingers, the three fingers' rest frames turned along their
 bones with every key carried over (each bone moves in the world as it did); the Little chain stays in the skeleton,
 unweighted (the contract's `fingers_unweighted`). Every clip's fingers take a four-digit grip
-(`tools/blender/anim_sets/alien_hand4_hands.toml`): the runs, sprint and strafes a fist with the thumb curled onto
-the index's side, the crouches a half fist, Idle, Walk and Talk a relaxed hand, the jumps relaxed opening flat. Part-check
+(`tools/blender/anim_sets/alien_hand4_hands.toml`): the runs, sprint and strafes a fist with the thumb folded down
+across the index's middle phalanx, the crouches the same fist, Idle, Walk and Talk a relaxed hand, the jumps relaxed opening flat. Part-check
 (every fingertip against its neighbours and against the rest of its hand): 0 mm in every clip.
 
 **What the game takes:** `export/alien_axolotl.glb` (the body mesh's hands, the finger joints' rest, the finger keys),
