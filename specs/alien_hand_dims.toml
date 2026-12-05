@@ -30,27 +30,102 @@ finger_width = 1.14
 finger_len = 0.9
 thumb_width = 1.1
 
-# The blueprint (Gate 1; the hero-piece path's step 3). Taken: c1, the fresh critic's pick (its scores of
-# 2026-12-05: c1 7/7/7/7/7, c2 6/6/6/6/7 (thin rake fingers), c3 6/6/7/5/4 (faceting, a clipped thumb tip)).
-# Sizes in the design's mm (specs/fp_hand_dims.toml) and per body at its scale k: the package's old hand length, wrist
-# to the middle finger's tip, over the design's hand_len_mm (208.4); the build reports k per side (`hand4.json`).
+# The centred layout (art#431's second round). The engineer, 2026-12-05: c1 "looks as if we simply removed a finger";
+# his sketch (the side-session notes' hand-sketch/engineer-sketch-2026-12-05.png, right): the fingers centred like an
+# ordinary hand's, an alien one with four digits, organic, "so that at first a person might not even notice the
+# missing finger". Read from the sketch: the middle finger the longest, on the forearm's axis (v 0); the outer two
+# fanned away from it, the ring more than the index (the thumb's side is crowded); the fingers fuller and teardrop
+# (narrower at the root, widest past the first joint, a round tip), the crotches deep, so the palm is short; the palm
+# flaring from the wrist so the ring's outer edge runs on from the wrist's line, no shoulder; the thumb low on the side
+# from near the wrist, angled out. c1 kept the five-digit hand's palm (its knuckle row's middle 18 mm toward the
+# little side, its little mound and 10 mm of palm past the ring). Kept: the hand's length (wrist to the middle's tip,
+# 208.4), the skin, the forearm. Sizes in the design's mm; a finger's line runs from (knuckle_u, knuckle_v) to
+# (tip_u, centre_v[1]); `radii` its radius at the knuckle, the two middle joints and the tip as shares of half the width.
+[variants.sketch_1]    # the sketch, moderate: index 10 deg out, ring 18, fingers 42 / 46 / 42, the thumb 31 deg out
+[variants.sketch_1.design.palm]
+u = [0.0, 18.0, 36.0, 56.0, 72.0]
+profile_v_max = [40.0, 45.0, 50.0, 55.0, 58.0]
+profile_v_min = [-40.0, -45.0, -50.0, -55.0, -59.0]
+little_mound = { c = [64.0, -42.0, -8.0], r = [0.0, 0.0, 0.0] }
+thumb_mound = { c = [30.0, 40.0, -8.0], r = [30.0, 22.0, 18.0] }
+[variants.sketch_1.design.fingers]
+index = { knuckle_u = 72.0, crotch_u = 89.0, tip_u = 192.0, knuckle_v = 38.0, centre_v = [41.0, 59.0], width = 42.0, thickness = 37.0, radii = [0.8, 1.0, 0.96, 0.88] }
+middle = { knuckle_u = 75.0, crotch_u = 92.0, tip_u = 208.0, knuckle_v = 0.0, centre_v = [0.0, 0.0], width = 46.0, thickness = 40.5, radii = [0.8, 1.0, 0.96, 0.88] }
+ring = { knuckle_u = 72.0, crotch_u = 89.0, tip_u = 186.0, knuckle_v = -38.0, centre_v = [-43.5, -75.0], width = 42.0, thickness = 37.0, radii = [0.8, 1.0, 0.96, 0.88] }
+thumb = { base_u = 12.0, apart_u = 55.0, tip_u = 118.0, centre_v = [40.0, 93.0], width = 38.0 }
+
+[variants.sketch_2]    # the sketch as drawn: index 12 deg, ring 24, fingers 46 / 50 / 46 and more teardrop, the palm
+                       # shorter, the thumb 40 deg out
+[variants.sketch_2.design.palm]
+u = [0.0, 16.0, 32.0, 50.0, 64.0]
+profile_v_max = [40.0, 46.0, 52.0, 58.0, 62.0]
+profile_v_min = [-40.0, -47.0, -54.0, -60.0, -63.0]
+little_mound = { c = [64.0, -42.0, -8.0], r = [0.0, 0.0, 0.0] }
+thumb_mound = { c = [26.0, 42.0, -8.0], r = [28.0, 22.0, 18.0] }
+[variants.sketch_2.design.fingers]
+index = { knuckle_u = 64.0, crotch_u = 81.0, tip_u = 190.0, knuckle_v = 40.0, centre_v = [43.6, 66.8], width = 46.0, thickness = 40.5, radii = [0.75, 1.0, 0.95, 0.85] }
+middle = { knuckle_u = 66.0, crotch_u = 83.0, tip_u = 208.0, knuckle_v = 0.0, centre_v = [0.0, 0.0], width = 50.0, thickness = 44.0, radii = [0.75, 1.0, 0.95, 0.85] }
+ring = { knuckle_u = 64.0, crotch_u = 81.0, tip_u = 184.0, knuckle_v = -40.0, centre_v = [-47.6, -93.4], width = 46.0, thickness = 40.5, radii = [0.75, 1.0, 0.95, 0.85] }
+thumb = { base_u = 10.0, apart_u = 48.0, tip_u = 108.0, centre_v = [40.0, 105.0], width = 40.0 }
+
+[variants.sketch_3]    # the sketch made symmetric: index and ring both 16 deg out and equal, fingers 42 / 46 / 42,
+                       # the thumb as sketch_1's
+[variants.sketch_3.design.palm]
+u = [0.0, 18.0, 36.0, 56.0, 72.0]
+profile_v_max = [40.0, 45.0, 50.0, 55.0, 59.0]
+profile_v_min = [-40.0, -45.0, -50.0, -55.0, -59.0]
+little_mound = { c = [64.0, -42.0, -8.0], r = [0.0, 0.0, 0.0] }
+thumb_mound = { c = [30.0, 40.0, -8.0], r = [30.0, 22.0, 18.0] }
+[variants.sketch_3.design.fingers]
+index = { knuckle_u = 72.0, crotch_u = 89.0, tip_u = 192.0, knuckle_v = 38.0, centre_v = [42.9, 72.4], width = 42.0, thickness = 37.0, radii = [0.8, 1.0, 0.96, 0.88] }
+middle = { knuckle_u = 75.0, crotch_u = 92.0, tip_u = 208.0, knuckle_v = 0.0, centre_v = [0.0, 0.0], width = 46.0, thickness = 40.5, radii = [0.8, 1.0, 0.96, 0.88] }
+ring = { knuckle_u = 72.0, crotch_u = 89.0, tip_u = 192.0, knuckle_v = -38.0, centre_v = [-42.9, -72.4], width = 42.0, thickness = 37.0, radii = [0.8, 1.0, 0.96, 0.88] }
+thumb = { base_u = 12.0, apart_u = 55.0, tip_u = 118.0, centre_v = [40.0, 93.0], width = 38.0 }
+
+[variants.sketch_1r]   # sketch_1 refined by the fresh critic's notes (its scores of 2026-12-05: sketch_1 8/7/8/8/7, the pick;
+                       # sketch_2 8/8/6/5/6, a splayed claw; sketch_3 7/6/8/8/7; c1 3/2): the index and ring fuller
+                       # teardrops (45 wide, the root narrower), the middle 48; index 12 deg out, ring 19; the side
+                       # fingers' knuckles 40 out so the palm's outer side widens and the ring's edge runs on to the
+                       # wrist; the thumb 34 deg out, its root blended further into a fuller mound (no elbow, no ridge)
+[variants.sketch_1r.design.palm]
+u = [0.0, 18.0, 36.0, 56.0, 72.0]
+profile_v_max = [40.0, 46.0, 51.0, 56.0, 60.0]
+profile_v_min = [-40.0, -46.0, -52.0, -58.0, -62.0]
+little_mound = { c = [64.0, -42.0, -8.0], r = [0.0, 0.0, 0.0] }
+thumb_mound = { c = [30.0, 43.0, -8.0], r = [33.0, 25.0, 19.0] }
+[variants.sketch_1r.design.fingers]
+index = { knuckle_u = 72.0, crotch_u = 89.0, tip_u = 192.0, knuckle_v = 40.0, centre_v = [43.6, 65.5], width = 45.0, thickness = 39.6, radii = [0.76, 1.0, 0.96, 0.88] }
+middle = { knuckle_u = 75.0, crotch_u = 92.0, tip_u = 208.0, knuckle_v = 0.0, centre_v = [0.0, 0.0], width = 48.0, thickness = 42.2, radii = [0.76, 1.0, 0.96, 0.88] }
+ring = { knuckle_u = 72.0, crotch_u = 89.0, tip_u = 186.0, knuckle_v = -40.0, centre_v = [-45.9, -79.3], width = 45.0, thickness = 39.6, radii = [0.76, 1.0, 0.96, 0.88] }
+thumb = { base_u = 12.0, apart_u = 55.0, tip_u = 116.0, centre_v = [40.0, 98.0], width = 38.0, web_mm = [14.0, 6.0] }
+
+# The blueprint (Gate 1; the hero-piece path's step 3). Taken: sketch_1r, the centred layout (the engineer's sketch and
+# words of 2026-12-05; the fresh critic's pick, sketch_1, with its notes). Was: c1, the first round's pick (its critic
+# of 2026-12-05: c1 7/7/7/7/7, c2 6/6/6/6/7, c3 6/6/7/5/4), which kept the five-digit palm and read as a hand with its
+# little finger removed.
+# Sizes in the design's mm (specs/fp_hand_dims.toml with sketch_1r over it) and per body at its scale k: the package's
+# old hand length, wrist to the middle finger's tip, over the design's hand_len_mm (208.4); the build reports k per
+# side (`hand4.json`).
 [blueprint]
+variant = "sketch_1r"
 digits = ["Thumb", "Index", "Middle", "Ring"]   # the contract's fingers_unweighted = ["Little"]: its bones kept, unweighted
 joints = { Thumb = ["Metacarpal", "Proximal", "Distal"], Index = ["Proximal", "Intermediate", "Distal"], Middle = ["Proximal", "Intermediate", "Distal"], Ring = ["Proximal", "Intermediate", "Distal"] }
-finger_width_mm = { Index = 37.0, Middle = 38.0, Ring = 35.0, Thumb = 36.0 }   # thickness 0.88 of the width
-knuckle_to_tip_mm = { Index = 97.0, Middle = 110.0, Ring = 97.0 }              # the middle the longest
-knuckle_row_mm = 131.0
+finger_width_mm = { Index = 45.0, Middle = 48.0, Ring = 45.0, Thumb = 38.0 }   # thickness 0.88 of the width; roots 0.76
+finger_out_deg = { Index = 12.0, Middle = 0.0, Ring = 19.0, Thumb = 34.0 }     # from the forearm's axis, in the palm's plane
+knuckle_v_mm = { Index = 40.0, Middle = 0.0, Ring = -40.0 }                    # the middle on the forearm's axis
+knuckle_to_tip_mm = { Index = 123.0, Middle = 133.0, Ring = 121.0 }            # the middle the longest
+knuckle_row_mm = 122.0            # the palm's profile at the knuckles (u 72), -62 to 60
 phalanges = [0.42, 0.32, 0.26]   # each bone's share of knuckle to tip
 hand_len_mm = 208.4               # the wrist to the middle finger's tip
 
 [blueprint.body.A]   # the chameleon: forearm (LowerArm to Hand) 250 mm
 k = 1.269
 hand_len_mm = 264.4  # 1.06 of the forearm, the package's own proportion kept
-middle_finger_mm = 139.6
-finger_width_mm = 48.2
+middle_finger_mm = 168.8
+finger_width_mm = 60.9
 
 [blueprint.body.B]   # the axolotl: forearm 224 mm
 k = 0.875
 hand_len_mm = 182.3  # 0.81 of the forearm
-middle_finger_mm = 96.2
-finger_width_mm = 33.3
+middle_finger_mm = 116.4
+finger_width_mm = 42.0

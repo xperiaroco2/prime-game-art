@@ -68,9 +68,11 @@ def log(msg: str) -> None:
 
 # ------------------------------------------------------------------------------------------------ the spec
 def load_spec(path: Path, variant: str | None) -> tuple[dict, dict]:
-    """(the design's spec with the variant applied, this file's own settings)."""
+    """(the design's spec with the variant applied, this file's own settings); no variant: the blueprint's (the
+    approved hand), or the design as it is when the blueprint names none."""
     cfg = tomllib.loads(path.read_text(encoding="utf-8"))
     design = tomllib.loads((ROOT / cfg["hand"]["shape"]).read_text(encoding="utf-8"))
+    variant = variant or cfg.get("blueprint", {}).get("variant")
     if variant:
         if variant not in cfg.get("variants", {}):
             raise SystemExit(f"no variant {variant!r} in {path}")
@@ -78,9 +80,21 @@ def load_spec(path: Path, variant: str | None) -> tuple[dict, dict]:
     return design, cfg
 
 
+def merge(dst: dict, src: dict) -> None:
+    """src's values into dst, table by table (a value replaces, a table merges)."""
+    for key, val in src.items():
+        if isinstance(val, dict) and isinstance(dst.get(key), dict):
+            merge(dst[key], val)
+        else:
+            dst[key] = val
+
+
 def apply_variant(design: dict, var: dict) -> None:
-    """Scales the three fingers' width and thickness (`finger_width`), their knuckle-to-tip length (`finger_len`;
-    the crotch stays a share of it) and the thumb's width (`thumb_width`), in the design's mm."""
+    """First the variant's `design` table merged into the design's spec (any of its sizes, e.g. the centred
+    layout's knuckles, palm outline and thumb, art#431), then the three fingers' width and thickness scaled
+    (`finger_width`), their knuckle-to-tip length (`finger_len`; the crotch stays a share of it) and the thumb's width
+    (`thumb_width`), in the design's mm."""
+    merge(design, var.get("design", {}))
     fw, fl, tw = float(var.get("finger_width", 1.0)), float(var.get("finger_len", 1.0)), float(var.get("thumb_width", 1.0))
     for name in FH.DIGITS:
         f = design["fingers"][name]
@@ -210,7 +224,8 @@ def hand_mesh(hand, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
     def fn(p):
         return np.maximum(hand.sdf(p), (u_cut - 6.0) - p[:, 0])
 
-    lo, hi = [u_cut - 12.0, -125.0, -95.0], [245.0, 130.0, 80.0]
+    # (v wide enough for a thumb angled far out, the centred layout's sketch_2: 130 cut its tip open, art#431)
+    lo, hi = [u_cut - 12.0, -150.0, -95.0], [245.0, 160.0, 80.0]
     F = FH.grid_eval(fn, lo, hi, h)
     v, f = FH.surface_nets(F, lo, h)
     v = FH.relax(v, f, fn, 6)
@@ -368,22 +383,67 @@ def zipper(bm, fr: Frame, ring_a: list, ring_b: list, body) -> list:
     return faces
 
 
+def largest_shell(ob) -> int:
+    """Keeps the mesh's largest connected shell (a voxel remesh can leave a closed pocket inside or a crumb beside
+    it, which QuadriFlow refuses as non-manifold) with its faces' normals made consistent; returns the vertices
+    dropped."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.verts.ensure_lookup_table()
+    seen, shells = set(), []
+    for v0 in bm.verts:
+        if v0.index in seen:
+            continue
+        stack, shell = [v0], []
+        seen.add(v0.index)
+        while stack:
+            v = stack.pop()
+            shell.append(v)
+            for e in v.link_edges:
+                o = e.other_vert(v)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+        shells.append(shell)
+    shells.sort(key=len, reverse=True)
+    drop = [v for s in shells[1:] for v in s]
+    if drop:
+        bmesh.ops.delete(bm, geom=drop, context="VERTS")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+    if drop:
+        log(f"voxel remesh: {len(shells) - 1} shell(s) besides the hand's dropped ({len(drop)} vertices)")
+    return len(drop)
+
+
 def quadriflow(v: np.ndarray, f: np.ndarray, fn, target_faces: int, u_cut: float):
     """The design's closed surface (with its cap at the cut) retopologised into even quads by Blender's QuadriFlow
     (about `target_faces`), every vertex projected back onto the field (`fn`), then cut at u_cut as `crop` does:
     (vertices, faces as lists, the cut loop's indices)."""
-    ob = FH.make_mesh("h4qf", v, np.asarray(f))
-    bpy.ops.object.select_all(action="DESELECT")
-    ob.select_set(True)
-    bpy.context.view_layer.objects.active = ob
-    ob.data.remesh_voxel_size = 1.2   # the design's mm: surface nets' sheets that touch made it non-manifold
-    ob.data.use_remesh_preserve_volume = False
-    bpy.ops.object.voxel_remesh()
-    r = bpy.ops.object.quadriflow_remesh(target_faces=int(target_faces), use_mesh_symmetry=False,
-                                         use_preserve_sharp=False, use_preserve_boundary=False, smooth_normals=False,
-                                         mode="FACES", seed=1)
+    # the voxel remesh first (the design's mm: surface nets' sheets that touch made it non-manifold); QuadriFlow
+    # refuses a remesh it reads as non-manifold now and then (a deep crotch, the centred layout's sketch_2, art#431),
+    # so a few voxel sizes and seeds are tried in turn, the first that finishes taken
+    r = None
+    for voxel, seed in ((1.2, 1), (1.0, 1), (1.4, 1), (1.2, 2), (1.1, 3)):
+        ob = FH.make_mesh("h4qf", v, np.asarray(f))
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        ob.data.remesh_voxel_size = voxel
+        ob.data.use_remesh_preserve_volume = False
+        bpy.ops.object.voxel_remesh()
+        largest_shell(ob)
+        r = bpy.ops.object.quadriflow_remesh(target_faces=int(target_faces), use_mesh_symmetry=False,
+                                             use_preserve_sharp=False, use_preserve_boundary=False,
+                                             smooth_normals=False, mode="FACES", seed=seed)
+        if "FINISHED" in r:
+            break
+        log(f"quadriflow {r} at voxel {voxel} mm, seed {seed}: the next")
+        bpy.data.objects.remove(ob, do_unlink=True)
     if "FINISHED" not in r:
-        raise SystemExit(f"quadriflow: {r}")
+        raise SystemExit(f"quadriflow: {r} at every voxel size and seed tried")
     me = ob.data
     nv = np.array([tuple(x.co) for x in me.vertices])
     faces = [list(p.vertices) for p in me.polygons]

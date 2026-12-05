@@ -34,7 +34,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--body", required=True, choices=("A", "B"), help="the body's settings in the spec")
     parser.add_argument("--out", type=Path, required=True, help="output folder")
     parser.add_argument("--spec", type=Path, default=SPEC, help="the hand's settings (default specs/alien_hand_dims.toml)")
-    parser.add_argument("--variant", default=None, help="a [variants] entry of the spec")
+    parser.add_argument("--variant", default=None, help="a [variants] entry of the spec (default: the blueprint's, the approved hand)")
     parser.add_argument("--shots", default=None, help="clip shots of the result: 'default' or label:clip:share,...")
     parser.add_argument("--side", default="Left", choices=("Left", "Right"))
     parser.add_argument("--grips", type=Path, default=GRIPS, help="per clip grip settings (alien_hand4_grips.toml)")
