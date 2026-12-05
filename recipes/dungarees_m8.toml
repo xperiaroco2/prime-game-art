@@ -13,13 +13,15 @@ spec = "specs/dungarees_m8_dims.toml"
 
 [inputs]
 # relative to the raw root (ART_RAW_DIR, `<raw>`)
-# the body: the chameleon package version 7 (art #417-#422 on version 2: the swing keys, the sprint's knee, the talking
-# and jumping hands, the backpedal's feet; assets/character/alien_chameleon/export/alien_chameleon.glb sha256
-# 9dce14ae...) imported as is (armature, the 18 clips); its rest skeleton, mesh, vertex groups and weights are
-# version 2's to 0.0 mm, only clips differ (art #199 r12 AB; m8_v2 was version 2, r12 Y)
-char = "clothes-m8/body/m8_v7/chameleon_char.blend"
-# the fit: the Meshy trousers fitted to the M8 body (r1), clips cleared
-fit = "clothes-m8/dress/r1/fit/fit_base.blend"
+# the body: the chameleon package version 8, the four-digit hand (art #431/#434 on version 7: the hand grafted at the
+# wrist, the fingers' joints and the grips; assets/character/alien_chameleon/export/alien_chameleon.glb sha256
+# 1c561a77...) imported as is (armature, the 18 clips), so the shirt's sleeves and cuffs are built on the new forearm
+# (art #199 r12 AF; m8_v7 was version 7, r12 AB; m8_v2 version 2, r12 Y)
+char = "clothes-m8/body/m8_v8/chameleon_char.blend"
+# the fit: the Meshy trousers fitted to the M8 body (r1), clips cleared; fit_v8 is r1's fit with its armature's rest
+# set to version 8's (the hands' and fingers' bones; the trousers' few wrist vertices carry hand weights under 0.04),
+# its meshes unchanged to 0.0 mm, so the dress stage's rest check passes (art #199 r12 AF)
+fit = "clothes-m8/dress/r1/fit_v8/fit_base.blend"
 
 [dress]
 script = "clothes_dress.py"
@@ -71,5 +73,5 @@ args = [
   "--close-centre", "0.006,0.98,1.10", "--zip-back", "0.015,0.98,1.03,1", "--retuck", "0.015", "--band-smooth", "0.03,6", "--band-level", "0.035,0.09", "--top-under", "1.06,0.003,0.0015,0.03,4,0.006", "--seat-buttons", "1.10,0.0008,0.018,0.0018,0.0030", "--panel-normal", "1.06,1.30,0.05,0.5",
   "--front-lines", "0.028:1.008/0.028:0.905/0.016:0.886/0.0:0.880;-0.09:1.008/-0.10:0.975/-0.125:0.950/-0.165:0.935;0.09:1.008/0.10:0.975/0.125:0.950/0.165:0.935",
   "--normal", "legs=0,cuff_out=0.6,cuff_in=0.6", "--drop-normal", "top",
-  "--twill-limit", "0.2,0.35", "--band-stitch-ends", "--side-join", "0.03", "--side-overlap", "0.02,0.0025,0", "--centre-relax", "0.03,0.95", "--uv-repair", "3", "--top-subdiv", "0.0,1.15,0.07,0.3,0.98,1.30", "--restripe",
+  "--twill-limit", "0.2,0.35", "--band-stitch-ends", "--side-join", "0.03", "--side-overlap", "0.02,0.0025,0", "--centre-relax", "0.03,0.95", "--undertuck", "0.06", "--uv-repair", "3", "--top-subdiv", "0.0,1.15,0.07,0.3,0.98,1.30", "--restripe",
 ]

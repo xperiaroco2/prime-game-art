@@ -1748,6 +1748,29 @@ lower no threshold, and follow the concept on what remains.
     its neighbours passes `full` periods (none of it from `none`). The recipe's 0.2,0.35 touches 4% of the texels; a
     harder 0.12,0.2 (45%) drew flat rectangles on the back panel.
 
+### Version 8 of the body: the four-digit hand under the cuffs (art #199 r12 AF)
+
+- **The body** (the director's option (a)): the chameleon package version 8 (art #431/#434: the four-digit hand
+  grafted at the wrist, the fingers' joints, the grips), `clothes-m8/body/m8_v8/chameleon_char.blend`, imported from
+  the package's GLB as is (the same import as version 7: the armature, the 18 clips, no pose). The shirt's sleeves and
+  cuffs are now built on its forearm, so the cuff fits the new wrist; dressing version 7 and grafting the hand after
+  (ad15g) swelled the wrist past a cuff sized for the old one.
+- **The fit's rest** (`clothes-m8/dress/r1/fit_v8/fit_base.blend`): the dress stage refuses a fit whose cloth bones
+  rest elsewhere than the body's, and the Meshy trousers' few wrist vertices (from the T-pose fit) carry weights under
+  0.04 on `LeftHand`, `RightHand` and `LeftThumbMetacarpal`, whose tails and frames version 8 moved. fit_v8 is r1's
+  fit with its armature's rest set to version 8's (26 bones of the hands), its meshes unchanged to 0.0 mm.
+- **The undertuck** (`--undertuck reach`, tuck_legs `above_only`): on version 8 the dress stage's cut kept one face
+  of the Meshy trousers' top at the centre back (a 30 mm2 five-sided face from the band's foot 2 cm up; version 7's
+  cut removed it, the same code on version 7 too, af3). The back fill carried it 4-5 cm out behind the band, beyond the
+  retuck's 15 mm reach, and seen from behind it drew a wedge through the band's centre (af2). After the retuck and
+  the centre relax, the legs' vertices at or over their nearest band point's height, the top the band covers, go under
+  the band from up to 6 cm (51 vertices, the most 42 mm, af5).
+- **D2 on version 8**: the deviations are bound to the body's print, and version 8 changes it, so they no longer
+  apply; the engineer decides them again (the bounds are not changed). The side view's IoU fell from 0.543 (ad15,
+  version 7) to 0.531788 (af5) only where the hand hangs: the four-digit hand is shorter, so more of the concept's
+  area under it is uncovered (the overlays' difference is all in the hand's rows and columns); the garment's outline
+  is the same. The station "bib front at the bust" is 17.241379 mm, as approved.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
