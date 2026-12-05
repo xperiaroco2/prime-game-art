@@ -1709,6 +1709,17 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   refuses a stand with a key other than `dims`, `views` and `align`, a dim the spec does not size, a view Gate 2
   does not draw, or a spec with no `reference_clip` (an empty stand is no stand); `gate2` refuses a stand dump of
   another clip or a rest dump before its Blender motion run.
+- **Views in the concept's stride** (art #199 r12 AB, the director's decision of 2026-12-05: "Measure D2 against a
+  pose that matches the concept"; the threshold unchanged, no named deviation): the views the spec's `[gate2] stride
+  = { views = [...], aim = { Bone = deg, ... }, align = "Hips" }` names are drawn from a third dump, a
+  measurement-only pose never shipped: `reference_clip`'s first frame with each named bone turned in the side plane
+  to `deg` from straight down (+ to her front; `garment_spec_probe.py --clip <clip> --aim Bone=deg,...`, the dump's
+  `"pose"` ends in `aim <the same text>`; `gate2` makes it as `OUT/probe_stride.json`, or takes `--probe-stride`, and
+  refuses one whose clip or aim text differs from the spec's). It is aligned on the rest's `Hips` like the stand.
+  The M8's side view: the near leg steps back, the far one forward and the near arm swings forward, fitted to the
+  concept side mask's leg centre lines within 1-3 px. `check_gate2` refuses a stride with a key other than `views`,
+  `aim` and `align`, a view the stand also names, an empty aim, an angle outside -90..90, or no `reference_clip`; a
+  stand dump with an aim is no stand dump.
 
 - **Spec numbers** (`garment_drawing.measure_build`): every spec size on the build against its `tol_cm`. The
   hardware and the pocket are measured on the mesh (`garment_drawing.mesh_hardware`): a button is a connected piece of
@@ -1746,7 +1757,9 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   front and back the legs moved onto the concept's leg lines, as the drawing does), against the concept's garment
   mask (`garment_gate2_geom.concept_mask`: blue over red and green, an opening of 4 rows that drops the shirt's navy
   stripes, a closing, the large pieces, the holes filled; `concept_mask_<view>.png`; a hand mask `mask_<view>` in
-  `[gate2]` replaces it). The overlap is the intersection over union (`overlap_min` per view; the side view's over
+  `[gate2]` replaces it; `[gate2] concept_add = { <view> = [[[x, y], ...], ...] }` adds traced convex polygons in
+  concept pixels to the colour rule's mask, for garment parts it drops: the M8's straps over the shoulder in the
+  side view, thin and edge-on in shadow). The overlap is the intersection over union (`overlap_min` per view; the side view's over
   the trunk only, `overlap_z`, as the concept's side legs stride). `overlay_<view>.png`: green both, blue the concept
   only, red the build only. The stations' table: per station the concept's, the spec's and the build's cm and the
   error in mm against the spec (against the concept where the spec has no size), only where both pictures show the

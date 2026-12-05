@@ -18,6 +18,9 @@ option (a) for D1/D2, 2026-12-05): its `dims` and `views` are measured on a seco
 reference_clip's first frame (garment_spec_probe.py --clip; --probe-stand), with the same targets and tolerances.
 The stand dump is first moved so that its `align` bone's head (default Hips) sits where it sits at rest: the concept
 is placed on her rest's landmarks, and the stand stands about 4 cm further back and 3 cm lower (her knees bend).
+The views [gate2] stride names (art #199 r12 AB, the director's D2 decision) are drawn from a third dump: the stand
+with the bones of its `aim` turned to the concept's stride (garment_spec_probe.py --clip --aim; --probe-stride), a
+measurement-only pose matched to the concept's side view, aligned the same way.
 
     tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <char probe.json> --blend <dressed .blend>
         [--dress <dress.json>] --poke <poke.json> --out DIR [--probe P] [--probe-stand PS] [--motion M] [--video DIR]
@@ -87,7 +90,8 @@ def apply_stand(spec, meas: dict, meas_stand: dict, pose: str) -> dict:
 
 
 def check_stand_probe(spec, probe: dict) -> None:
-    """A stand dump must be of reference_clip's first frame (garment_spec_probe.py --clip): refused otherwise."""
+    """A stand dump must be of reference_clip's first frame (garment_spec_probe.py --clip), not turned by --aim:
+    refused otherwise."""
     rc = spec["gate2"].get("reference_clip")
     pose = probe.get("pose")
     stem = (lambda n: n.split("|")[-1].split("_Loop")[0])
@@ -95,6 +99,32 @@ def check_stand_probe(spec, probe: dict) -> None:
         raise SystemExit("--probe-stand is a rest dump (no pose): make it with garment_spec_probe.py --clip")
     if stem(pose.split(" frame ")[0]) != stem(rc):
         raise SystemExit(f"--probe-stand is of {pose!r}, not the reference clip {rc!r}")
+    if " aim " in pose:
+        raise SystemExit(f"--probe-stand is turned ({pose!r}): the stand is the clip's frame as it is")
+
+
+def stride_cfg(spec) -> dict:
+    """[gate2] stride: the silhouette views drawn in the concept's stride (reference_clip's first frame with the
+    bones of `aim`, {bone: degrees from straight down in the side plane, + to her front}, turned in order)."""
+    st = spec.get("gate2", {}).get("stride") or {}
+    return {"views": list(st.get("views", [])), "aim": dict(st.get("aim", {})), "align": st.get("align", "Hips")}
+
+
+def aim_arg(cfg: dict) -> str:
+    """The stride's aim as garment_spec_probe.py's --aim text: 'Bone=deg,...' in the spec's order."""
+    return ",".join(f"{b}={d:g}" for b, d in cfg["aim"].items())
+
+
+def check_stride_probe(spec, probe: dict) -> None:
+    """A stride dump must be of reference_clip's first frame turned by exactly the spec's aim: refused otherwise."""
+    rc = spec["gate2"].get("reference_clip")
+    pose = probe.get("pose") or ""
+    stem = (lambda n: n.split("|")[-1].split("_Loop")[0])
+    want = aim_arg(stride_cfg(spec))
+    head, _, aim = pose.partition(" aim ")
+    if not pose or stem(head.split(" frame ")[0]) != stem(rc) or aim != want:
+        raise SystemExit(f"--probe-stride is of {pose or 'the rest'!r}, not {rc!r} turned by {want!r} "
+                         "(garment_spec_probe.py --clip --aim)")
 
 
 # --- 2. the silhouettes ------------------------------------------------------------------------------------------
@@ -177,12 +207,39 @@ def concept_garment(spec, rows, view: str, out: Path, base: Path = Path(".")):
             raise SystemExit(f"gate2.mask_{view}: {w} x {h} px, but the {view} box is {box[2] - box[0]} x {box[3] - box[1]}")
         return w, h, bytearray(1 if sum(p[:3]) > 0 else 0 for r in mrows for p in r)
     w, h, m = G.concept_mask(rows, box, g2["concept_mask"])
+    m = add_polys(m, w, h, box, g2.get("concept_add", {}).get(view, []))
     cv = D.Canvas(w, h, bg=(0, 0, 0))
     for i, v in enumerate(m):
         if v:
             cv.px[3 * i:3 * i + 3] = b"\xff\xff\xff"
     cv.save(out / f"concept_mask_{view}.png")
     return w, h, m
+
+
+def convex(poly) -> bool:
+    """Every turn of the closed polygon the same way (collinear points allowed)."""
+    n, sgn = len(poly), 0
+    for i in range(n):
+        (ax, ay), (bx, by), (cx, cy) = poly[i], poly[(i + 1) % n], poly[(i + 2) % n]
+        cr = (bx - ax) * (cy - by) - (by - ay) * (cx - bx)
+        if cr:
+            if sgn and (cr > 0) != (sgn > 0):
+                return False
+            sgn = cr
+    return True
+
+
+def add_polys(m: bytearray, w: int, h: int, box, polys) -> bytearray:
+    """art #199 r12 AB: the concept's garment the colour rule drops (the straps over the shoulder, thin and in
+    shadow, under the opening), traced as convex polygons in the concept's pixels ([gate2] concept_add.<view>), added
+    to the view's mask."""
+    tris = []
+    for poly in polys:
+        pts = [(x - box[0], y - box[1]) for x, y in poly]
+        tris += [(pts[0], pts[i], pts[i + 1]) for i in range(1, len(pts) - 1)]
+    if tris:
+        G.raster(tris, w, h, owner=m)
+    return m
 
 
 def check_gate2(spec) -> list[str]:
@@ -241,6 +298,30 @@ def check_gate2(spec) -> list[str]:
                 bad.append(f"stand.views: no view {v!r}")
         if not g2.get("reference_clip"):
             bad.append("stand: needs reference_clip (the stand is its first frame)")
+    for v, polys in g2.get("concept_add", {}).items():
+        if v not in VIEWS:
+            bad.append(f"concept_add: no view {v!r}")
+        for i, poly in enumerate(polys):
+            if len(poly) < 3 or any(len(q) != 2 for q in poly):
+                bad.append(f"concept_add.{v}[{i}]: a polygon needs 3 or more [x, y] points")
+            elif not convex(poly):
+                bad.append(f"concept_add.{v}[{i}]: not convex (split it)")
+    sd = g2.get("stride")
+    if sd is not None:
+        for k in set(sd) - {"views", "aim", "align"}:
+            bad.append(f"stride: unknown key {k!r}")
+        for v in sd.get("views", []):
+            if v not in VIEWS:
+                bad.append(f"stride.views: no view {v!r}")
+            if v in (st or {}).get("views", []):
+                bad.append(f"stride.views: {v!r} is in stand.views too")
+        if sd.get("views") and not sd.get("aim"):
+            bad.append("stride: names views but no aim")
+        for b, d in sd.get("aim", {}).items():
+            if not isinstance(d, (int, float)) or not -90 <= d <= 90:
+                bad.append(f"stride.aim.{b}: {d!r} is no angle in -90..90 degrees")
+        if not g2.get("reference_clip"):
+            bad.append("stride: needs reference_clip (the stride turns its first frame)")
     return bad
 
 
@@ -432,7 +513,8 @@ def page(tag, spec, nums, sil, mrows, videos, verdict, out: Path) -> Path:
          f"<h1>Gate 2: {spec['garment']['id']} - build {tag} - {'PASS' if verdict['pass'] else 'NOT PASSED'}</h1>",
          f"<p>{verdict['summary']}</p>", "<h2>Concept | drawing over the concept | build with the spec's lines, one scale</h2>"]
     for v in VIEWS:
-        h.append(f"<h3>{v}{' (in the stand: ' + sil[v]['pose'] + ')' if sil[v].get('pose', 'rest') != 'rest' else ''}</h3><div class=row><img src='sheet_{v}.png' style='max-width:75%'>"
+        ps = sil[v].get("pose", "rest")
+        h.append(f"<h3>{v}{' (in ' + ('the stride' if ' aim ' in ps else 'the stand') + ': ' + ps + ')' if ps != 'rest' else ''}</h3><div class=row><img src='sheet_{v}.png' style='max-width:75%'>"
                  f"<img src='overlay_{v}.png' style='max-width:24%'></div>")
     h.append("<h2>Close-up in motion (front, the torso, carried with the Chest)</h2><div class=row>")
     for name in ("Walk", "Jog_Fwd"):
@@ -443,7 +525,8 @@ def page(tag, spec, nums, sil, mrows, videos, verdict, out: Path) -> Path:
              "<th>build only</th><th>concept only</th><th>pass</th></tr>")
     for v in VIEWS:
         o = sil[v]["overlap"]
-        vl = v if sil[v].get("pose", "rest") == "rest" else f"{v} (stand)"
+        ps = sil[v].get("pose", "rest")
+        vl = v if ps == "rest" else f"{v} ({'stride' if ' aim ' in ps else 'stand'})"
         h.append(f"<tr><td>{vl}</td><td>{o['iou']:.3f}</td><td>{sil[v]['min']}</td><td>{o['b_only']:.3f}</td>"
                  f"<td>{o['a_only']:.3f}</td>{_pass(sil[v]['pass'])}</tr>")
     h.append("</table><table><tr><th>station</th><th>view</th><th>concept cm</th><th>spec cm</th><th>build cm</th>"
@@ -518,6 +601,17 @@ def run(a) -> int:
         stand, mv = align_stand(stand, build, st["align"])
         print(f"the stand: {stand['pose']} for dims {st['dims']} and views {st['views']}, moved "
               f"{[round(c * 100, 2) for c in mv]} cm onto the rest's {st['align']}")
+    sd = stride_cfg(spec)
+    stride = None
+    if sd["views"]:
+        if not a.probe_stride:
+            raise SystemExit("[gate2] stride: give --probe-stride (garment_spec_probe.py --clip <reference_clip> --aim)")
+        build_of(a.probe_stride, sha, "--probe-stride")
+        stride = S.load_probe(a.probe_stride)
+        check_stride_probe(spec, stride)
+        stride, mv = align_stand(stride, build, sd["align"])
+        print(f"the stride: {stride['pose']} for views {sd['views']}, moved {[round(c * 100, 2) for c in mv]} cm onto "
+              f"the rest's {sd['align']}")
     meas, nums = spec_numbers(spec, build, sec, stand)
     print("spec numbers:", sum(1 for r in nums if r[5]), "within,", sum(1 for r in nums if r[5] is False), "off,",
           sum(1 for r in nums if r[5] is None), "unmeasured")
@@ -525,7 +619,7 @@ def run(a) -> int:
     sil = {}
     for v in VIEWS:
         w, h, cm = concept_garment(spec, crow, v, out, Path(a.spec).parent)
-        src = stand if v in st["views"] else build
+        src = stride if v in sd["views"] else stand if v in st["views"] else build
         _, _, bm = build_mask(spec, src, sec, v)
         oz = spec["gate2"].get("overlap_z", {}).get(v)
         lim = None
@@ -539,10 +633,11 @@ def run(a) -> int:
         sts = stations(spec, v, cm, bm, w, h, meas)
         mn = spec["gate2"]["overlap_min"][v]
         sil[v] = {"overlap": o, "min": mn, "pass": o["iou"] >= mn, "stations": sts,
-                  "pose": stand["pose"] if v in st["views"] else "rest"}
+                  "pose": src.get("pose", "rest")}
         print(f"overlay {v}: IoU {o['iou']:.3f} ->", overlay(spec, crow, v, cm, bm, w, h, sts, o, out / f"overlay_{v}.png"))
         print("sheet:", GD.view_sheet(spec, src, sec, crow, v, out / f"sheet_{v}.png",
-                                      f"the build {a.tag}" + (" in the stand" if v in st["views"] else "")))
+                                      f"the build {a.tag}" + (" in the stride" if v in sd["views"] else
+                                                               " in the stand" if v in st["views"] else "")))
     motion = json.loads(Path(a.motion).read_text(encoding="utf-8")) if a.motion else {"clips": {}}
     poke = json.loads(Path(a.poke).read_text(encoding="utf-8")) if a.poke else None
     mrows = motion_rows(spec, motion, poke)
@@ -564,7 +659,8 @@ def run(a) -> int:
                "summary": f"{n_ok} checks within tolerance, {n_bad} off, {n_na} unmeasured; videos {len(videos)}/2 ({vwhy}). "
                           "Gate 2 passes only with every check measured and within tolerance."}
     rep = {"tag": a.tag, "spec": a.spec, "build_probe": a.probe, "stand_probe": a.probe_stand, "stand": st,
-           "stand_aligned": stand.get("aligned") if stand else None,
+           "stand_aligned": stand.get("aligned") if stand else None, "stride_probe": a.probe_stride, "stride": sd,
+           "stride_aligned": stride.get("aligned") if stride else None,
            "dress": a.dress, "verdict": verdict,
            "blend": a.blend, "blend_sha256": sha, "spec_numbers": meas, "silhouettes": sil, "motion": mrows, "motion_raw": motion, "videos": videos}
     (out / "gate2.json").write_text(json.dumps(rep, indent=1), encoding="utf-8", newline="\n")
@@ -581,6 +677,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--probe", required=True, help="garment_spec_probe.py's dump of the dressed build")
     ap.add_argument("--probe-stand", help="its dump in the stand (garment_spec_probe.py --clip <reference_clip>), for "
                                           "[gate2] stand's dims and views")
+    ap.add_argument("--probe-stride", help="its dump in the concept's stride (garment_spec_probe.py --clip "
+                                           "<reference_clip> --aim <[gate2] stride's aim>), for [gate2] stride's views")
     ap.add_argument("--dress", help="the build's dress.json (recorded only: every size is measured on the mesh)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--motion", help="garment_motion.py's result")
