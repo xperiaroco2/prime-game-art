@@ -12,7 +12,15 @@ shape. This command measures them in headless Blender (`tools/blender/part_check
   her fists passed with 6-8 mm; the engineer saw them). Body A's numbers are still measured and shown beside hers;
 - per clip, every digit's tip (the thumb's too) inside the rest of its hand's mesh (the palm and the thumb's base,
   the other digits, its own base, the forearm): the same limits (prime-game#1782: a curled digit sank into the palm,
-  and the finger test measures a tip against the other fingers only). Body A's numbers beside them.
+  and the finger test measures a tip against the other fingers only). Body A's numbers beside them;
+- the thumb tucked (the engineer on art PR #434: in the runs the folded thumb stood up out of the fist as a hook, and
+  the review's stills missed it): in every frame of every clip whose grip closes the hand (`closed_clips`: its index
+  finger's curls sum to CLOSED_DEG or more, from the grips file), on both hands, the thumb's tip lies below the back
+  of the hand's plane through the index's and middle finger's knuckles (its highest vertex at most TUCK_ABOVE_MM over
+  it) and within TUCK_GAP_MM of the index's or middle finger's surface; and (tightened past the engineer's two, for
+  a hook that would pass them: the tip curled along the index's side, touching it, below the plane) it reaches no
+  further than TUCK_OUT_MM past the index finger's outer side, and its last phalanx points no more than TUCK_POINT
+  toward the back of the hand (1 straight up out of the fist).
 
 Writes <out>/parts.json (every measure) and parts.md (the table); exit 1 when any check fails.
 """
@@ -20,7 +28,9 @@ Writes <out>/parts.json (every measure) and parts.md (the table); exit 1 when an
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
+import tomllib
 from pathlib import Path
 
 from .. import blender, common
@@ -39,6 +49,15 @@ ROUGH_MAX_MM = 2.0
 PEN_SHARE = 0.05
 PEN_MM = 2.0
 FRAMES = 24  # 2026-12-04: at 6 a clip her Talk_Upper's thumb read 1.4 mm, at 24 3.0 (a pass between samples)
+GRIPS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_hand4_hands.toml"
+CLOSED_DEG = 90.0  # a grip closes the hand at this sum of its index finger's curls (four_fist 106; #434's fist 140 and
+# half fist 110; four_relaxed 24)
+TUCK_ABOVE_MM = 0.0  # the thumb's tip below the knuckles' plane (#434's fist: 52-73 mm over it)
+TUCK_GAP_MM = 10.0  # the thumb's tip on the fingers: art#431's tucked fist 3.6-6.3 mm off them at worst (A, B),
+# #434's 27.6-41.4 mm (calibrated 2026-12-05)
+TUCK_OUT_MM = 0.0  # the tip no further out than the index's outer side: the tucked fist -11 to -29 mm, #434's A -8
+# to -9 and B +5 to +7, a hook along the index's side (round 4's first search) +13
+TUCK_POINT = 0.5  # the last phalanx's direction toward the back of the hand at most this (straight up: 1)
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -47,6 +66,33 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--ref", type=Path, default=REF, help="body A's GLB (default: the chameleon package's)")
     parser.add_argument("--out", type=Path, required=True, help="the folder for parts.json and parts.md")
     parser.add_argument("--frames", type=int, default=FRAMES, help=f"sampled frames per clip (default {FRAMES})")
+    parser.add_argument("--grips", type=Path, default=GRIPS,
+                        help="the hands' grips file whose closed grips the thumb-tucked check takes (default: "
+                             + GRIPS.relative_to(common.ROOT).as_posix() + ")")
+
+
+def closed_clips(grips: dict, names) -> dict[str, list[str]]:
+    """The clips (game names) whose every grip closes the hand, each with its grips: a clip takes the first
+    `[clips]` pattern matching it (fnmatch, in file order; `grip`, `Left`/`Right` or `keys`), else the default grip;
+    a skipped clip, or one with a grip this file does not define (a pose's `flat`), is not closed."""
+    lib = grips.get("grips", {})
+    st = grips.get("set", {})
+
+    def closed(g: str) -> bool:
+        c = lib.get(g)
+        return c is not None and sum(c.get("Index", c.get("all", [0.0, 0.0, 0.0]))[:3]) >= CLOSED_DEG
+
+    out = {}
+    for n in names:
+        if any(fnmatch.fnmatchcase(n, p) for p in st.get("skip", [])):
+            continue
+        entry = next((c for p, c in grips.get("clips", {}).items() if fnmatch.fnmatchcase(n, p)),
+                     {"grip": st.get("default", "")})
+        used = ([g for k in entry["keys"] for g in k[1:]] if "keys" in entry
+                else [entry[k] for k in ("grip", "Left", "Right") if k in entry])
+        if used and all(closed(g) for g in used):
+            out[n] = sorted(set(used))
+    return out
 
 
 def judge(m: dict) -> list[str]:
@@ -85,6 +131,31 @@ def judge(m: dict) -> list[str]:
             bad.append(f"hand: {clip}: {p['share']:.1%} of the tips inside the rest of the hand, {p['deepest_mm']} mm "
                        f"deep (max {PEN_SHARE:.0%}, {PEN_MM} mm; {p.get('deepest_at', '')}; body A {r['share']:.1%}, "
                        f"{r['deepest_mm']} mm)")
+    for clip in sorted(h.get("tuck_clips", {})):
+        sides = h.get("tuck", {}).get(clip, {})
+        if len(sides) < 2:
+            bad.append(f"thumb: {clip}: closed, but the thumb's tip was measured on {len(sides)} hands of 2")
+        for side, t in sorted(sides.items()):
+            hi = [(a, f) for a, f in zip(t["above_mm"], t["frames"]) if a > TUCK_ABOVE_MM]
+            off = [(g, f) for g, f in zip(t["gap_mm"], t["frames"]) if g > TUCK_GAP_MM]
+            out = [(o, f) for o, f in zip(t.get("out_mm", []), t["frames"]) if o > TUCK_OUT_MM]
+            up = [(d, f) for d, f in zip(t.get("point", []), t["frames"]) if d > TUCK_POINT]
+            if hi:
+                a, f = max(hi)
+                bad.append(f"thumb: {clip}: {side}: the tip {a} mm over the knuckles' plane at frame {f}, "
+                           f"{len(hi)} of {len(t['frames'])} frames (max {TUCK_ABOVE_MM})")
+            if off:
+                g, f = max(off)
+                bad.append(f"thumb: {clip}: {side}: the tip {g} mm off the index and middle finger at frame {f}, "
+                           f"{len(off)} of {len(t['frames'])} frames (max {TUCK_GAP_MM})")
+            if out:
+                o, f = max(out)
+                bad.append(f"thumb: {clip}: {side}: the tip {o} mm out past the index's side at frame {f}, "
+                           f"{len(out)} of {len(t['frames'])} frames (max {TUCK_OUT_MM})")
+            if up:
+                d, f = max(up)
+                bad.append(f"thumb: {clip}: {side}: the tip points up out of the fist ({d}) at frame {f}, "
+                           f"{len(up)} of {len(t['frames'])} frames (max {TUCK_POINT})")
     return bad
 
 
@@ -106,7 +177,16 @@ def table(m: dict, bad: list[str]) -> str:
             "- tip vertices tested in the hand (skipped as the root): "
             + (", ".join(f"{d} {n['tested']} ({n['root']})" for d, n in sorted(h.get("digits", {}).items())) or "-"),
             f"- verdict: {'PASS' if not bad else 'FAIL'}", *[f"  - {b}" for b in bad], ""]
-    return "\n".join(head + rows) + "\n"
+    tuck = ["", f"The thumb tucked (closed clips, every frame; over the knuckles' plane max {TUCK_ABOVE_MM} mm, off the "
+            f"fingers max {TUCK_GAP_MM} mm, out past the index max {TUCK_OUT_MM} mm, pointing up max {TUCK_POINT}; "
+            "the worst frame's):", "",
+            "| clip | grips | side | frames | over the plane mm | off the fingers mm | out past the index mm | points up |",
+            "|---|---|---|---|---|---|---|---|"]
+    for clip, grips in sorted(h.get("tuck_clips", {}).items()):
+        for side, t in sorted(h.get("tuck", {}).get(clip, {}).items()):
+            tuck.append(f"| {clip} | {', '.join(grips)} | {side} | {len(t['frames'])} | {max(t['above_mm'])} | "
+                        f"{max(t['gap_mm'])} | {max(t.get('out_mm') or ['-'])} | {max(t.get('point') or ['-'])} |")
+    return "\n".join(head + rows + (tuck if h.get("tuck_clips") else [])) + "\n"
 
 
 def run(args: argparse.Namespace) -> int:
@@ -123,6 +203,9 @@ def run(args: argparse.Namespace) -> int:
     if not (out / "parts.json").is_file():
         raise common.Failure("part_check.py wrote no parts.json:\n" + res.stdout[-2000:])
     m = json.loads((out / "parts.json").read_text(encoding="utf-8"))
+    grips = tomllib.loads(args.grips.read_text(encoding="utf-8")) if args.grips.is_file() else {}
+    m["hands"]["tuck_clips"] = closed_clips(grips, m["hands"]["pen"])
+    (out / "parts.json").write_text(json.dumps(m, indent=1), encoding="utf-8", newline="\n")
     bad = judge(m)
     md = table(m, bad)
     (out / "parts.md").write_text(md, encoding="utf-8", newline="\n")

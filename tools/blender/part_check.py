@@ -24,6 +24,15 @@ Measures, written to --out (the command judges them):
   digit's own opening in the surface keeps a vertex near it from reading as inside); tip vertices within TIP_ROOT_MM of
   the palm or the digit's own base at rest are its root and are not tested. The digits are read from the rig (every
   child chain of the Hand bone, `part_digits.py`), so a hand with four digits is tested as it is.
+- `hands.tuck` per clip and side, at every frame of the clip (the engineer on art PR #434: in the runs the folded thumb
+  stood up out of the fist, a hook over the back of the hand, and stills from the fist's best side hid it): the thumb's
+  tip (its last phalanx's vertices within TUCK_CAP_MM of its end at rest) against the fist's envelope. `above_mm`: the
+  tip's highest vertex over the back of the hand's plane through the index's and middle finger's knuckles (their first
+  phalanges' heads; the plane holds the line from the wrist to the knuckles and the line across them, its normal
+  toward the back of the hand); `gap_mm`: the tip's least distance to the index's and middle finger's surface;
+  `out_mm`: how far the tip reaches past the index finger's outer side (toward the thumb; the hook along the index's
+  side); `point`: the last phalanx's direction toward the back of the hand (1 straight up out of the fist, -1 into
+  the palm). The command judges them on the clips whose grip closes the hand.
 """
 from __future__ import annotations
 
@@ -44,6 +53,7 @@ FINGERS = ("Thumb", "Index", "Middle", "Ring", "Little")
 NEIGHBOURS = (("Thumb", "Index"), ("Index", "Middle"), ("Middle", "Ring"), ("Ring", "Little"))
 HAND_RADIUS_M = 0.05  # the wrist band in the roughness measure: within this of the Hand bone's head, forearm side
 TIP_ROOT_MM = 8.0  # part_pen: a tip vertex this close to the palm or its own base at rest is its root, not tested
+TUCK_CAP_MM = 10.0  # tuck: the thumb's tip is its last phalanx's vertices within this of its end at rest
 
 
 def load(path: str):
@@ -314,6 +324,68 @@ def part_pen(arm, char, parts: dict, n_frames: int) -> dict:
     return out
 
 
+def tuck_parts(arm, char, dom: np.ndarray) -> dict:
+    """Per side what `tuck` measures (the module's docstring): the thumb's tip vertices, the index's and middle
+    finger's triangles and their first bones (the knuckles are their heads), read from the rig (part_digits)."""
+    tris = triangles(char)
+    rest(arm)
+    co0 = coords(char)
+    parents = {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}
+    out = {}
+    for side in ("Left", "Right"):
+        chains = part_digits.digits(parents, side, weighted={str(b) for b in np.unique(dom)})
+        if not {"Thumb", "Index", "Middle"} <= set(chains):
+            continue
+        last = chains["Thumb"][-1]
+        tip = np.nonzero(dom == last)[0]
+        if not len(tip):
+            continue
+        h, t = (np.array(arm.matrix_world @ v) for v in (arm.data.bones[last].head_local,
+                                                         arm.data.bones[last].tail_local))
+        along = (co0[tip] - h) @ ((t - h) / max(1e-9, float(np.linalg.norm(t - h))))
+        fingers = chains["Index"] + chains["Middle"]
+        out[side] = {"tip": tip[along >= along.max() - TUCK_CAP_MM / 1000],
+                     "tris": tris[np.isin(dom, fingers)[tris].all(axis=1)],
+                     "index": np.nonzero(np.isin(dom, chains["Index"]))[0], "last": last,
+                     "knuckles": (chains["Index"][0], chains["Middle"][0])}
+    return out
+
+
+def tuck(arm, char, parts: dict) -> dict:
+    """Per clip and side, at every frame of the clip, the thumb's tip against the fist's envelope (the module's
+    docstring): {clip: {side: {"frames", "above_mm", "gap_mm", "out_mm", "point"}}}. The back of the hand is u x v on the right hand and
+    v x u on the left (u from the wrist to the knuckles, v from the middle finger's knuckle to the index's): a closed
+    fist's fingertips lie on the other side (art#431, both bodies' runs)."""
+    out = {}
+    mw = arm.matrix_world
+    for act in clips():
+        f0, f1 = (int(round(x)) for x in act.frame_range)
+        rec = {side: {"frames": [], "above_mm": [], "gap_mm": [], "out_mm": [], "point": []} for side in parts}
+        for fr in range(f0, f1 + 1):
+            play(arm, act, fr)
+            co = coords(char)
+            for side, pt in parts.items():
+                pb = arm.pose.bones
+                ki, km = (np.array(mw @ pb[b].head) for b in pt["knuckles"])
+                mid = (ki + km) / 2
+                u = mid - np.array(mw @ pb[side + "Hand"].head)
+                u /= np.linalg.norm(u)
+                v = ki - km
+                v -= (v @ u) * u
+                v /= np.linalg.norm(v)
+                back = np.cross(u, v) * (-1.0 if side == "Left" else 1.0)
+                p = co[pt["tip"]]
+                r = rec[side]
+                r["frames"].append(fr)
+                r["above_mm"].append(round(float(((p - mid) @ back).max()) * 1000, 1))
+                r["gap_mm"].append(round(float(nearest(co, pt["tris"], p)[0].min()) * 1000, 1))
+                r["out_mm"].append(round(float((p @ v).max() - (co[pt["index"]] @ v).max()) * 1000, 1))
+                d = np.array(mw @ pb[pt["last"]].tail) - np.array(mw @ pb[pt["last"]].head)
+                r["point"].append(round(float(d @ back) / max(1e-9, float(np.linalg.norm(d))), 2))
+        out[clip_name(act)] = rec
+    return out
+
+
 def gills(arm, char, dom: np.ndarray, n_frames: int, source: str) -> dict:
     gill = np.array([d.startswith("Gill") for d in dom])
     if not gill.any():
@@ -376,6 +448,7 @@ def main() -> int:
     pen = penetration(arm, char, dom, a.frames)
     parts = hand_parts(arm, char, dom)
     ppen = part_pen(arm, char, parts, a.frames)
+    tucked = tuck(arm, char, tuck_parts(arm, char, dom))
     rest(arm)
     co = coords(char)
     rough = roughness(char, hand_zone(arm, dom, co), co)
@@ -384,11 +457,11 @@ def main() -> int:
                     "source_rough_p99_mm": round(float(np.percentile(srough, 99)) * 1000, 2),
                     "source_rough_max_mm": round(float(srough.max()) * 1000, 2),
                     "pen": pen, "ref_pen": ref_pen, "part_pen": ppen, "ref_part_pen": ref_part_pen,
-                    "digits": digit_report(parts), "ref_digits": digit_report(rparts)}
+                    "digits": digit_report(parts), "ref_digits": digit_report(rparts), "tuck": tucked}
     rep["gills"] = gills(arm, char, dom, a.frames, a.source)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(rep, indent=1), encoding="utf-8", newline="\n")
-    print("PARTS", json.dumps({"hands": {k: v for k, v in rep["hands"].items() if "pen" not in k},
+    print("PARTS", json.dumps({"hands": {k: v for k, v in rep["hands"].items() if "pen" not in k and k != "tuck"},
                                "gills_shape_mm": rep["gills"].get("shape_mm")}), flush=True)
     return 0
 
