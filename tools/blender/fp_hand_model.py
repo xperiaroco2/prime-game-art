@@ -142,8 +142,10 @@ class Hand:
         # palm's outline without the thumb's mound and its thickness), so the wrist is one smooth taper, never a seam
         # between a forearm's end and a palm; the cross-section a rounded ellipse, flatter (a superellipse) in the palm
         th = pa["thickness"]
-        lo_v = [-40.0, -57.0, -70.0, -82.0, -84.0]
-        hi_v = [40.0, 45.0, 48.0, 49.0, 47.5]
+        # (the palm's outline without the mound at pa["u"]; `profile_v_min` / `profile_v_max` override it, e.g. the
+        # alien hand's centred layout, art#431; the default is the first-person hand's, unchanged)
+        lo_v = [float(x) for x in pa.get("profile_v_min", [-40.0, -57.0, -70.0, -82.0, -84.0])]
+        hi_v = [float(x) for x in pa.get("profile_v_max", [40.0, 45.0, 48.0, 49.0, 47.5])]
         pu = list(us) + list(pa["u"])
         half_w = [x / 2 for x in wid] + [(b - a) / 2 for a, b in zip(lo_v, hi_v)]
         half_d = [x / 2 for x in dep] + [x / 2 for x in th]
@@ -168,9 +170,12 @@ class Hand:
                                       b=[-float(h["forearm_len_mm"]) - 6.0, 0.0, 0.0], r1=0.1, r2=0.1))
         fingers = spec["fingers"]
         # the thumb's mound and the little side's on the palm's side
-        self.parts["mound"].append(Part("ell", "ThumbMetacarpal", 4.0, c=[40.0, 36.0, -8.0], r=[34.0, 24.0, 19.0]))
+        # (`thumb_mound` overrides the thumb's; a `little_mound` with a radius of 0 leaves the little side's out)
+        tm = pa.get("thumb_mound", {"c": [40.0, 36.0, -8.0], "r": [34.0, 24.0, 19.0]})
+        self.parts["mound"].append(Part("ell", "ThumbMetacarpal", 4.0, c=tm["c"], r=tm["r"]))
         little = pa.get("little_mound", {"c": [56.0, -52.0, -6.0], "r": [34.0, 17.0, 15.0]})
-        self.parts["mound"].append(Part("ell", "Hand", 4.0, c=little["c"], r=little["r"]))
+        if min(float(x) for x in little["r"]) > 0.0:
+            self.parts["mound"].append(Part("ell", "Hand", 4.0, c=little["c"], r=little["r"]))
         # the fingers: three round cones each (proximal, intermediate, distal), the knuckle a little fuller
         for name in DIGITS:
             f = fingers[name]
@@ -187,7 +192,9 @@ class Hand:
             for share in f["phalanx"]:
                 acc += share
                 pts.append(a + (b - a) * acc)
-            radii = [r * 0.99, r * 1.0, r * 0.99, r * 0.98]
+            # the radius at the knuckle, the two middle joints and the tip's end, as shares of half the width
+            # (`radii`: e.g. the alien hand's fuller, teardrop fingers, narrower at the root, art#431)
+            radii = [r * float(x) for x in f.get("radii", [0.99, 1.0, 0.99, 0.98])]
             self.parts[name] = []
             for i, ph in enumerate(PHAL["finger"]):
                 self.parts[name].append(Part("cone", RIG[name] + ph, 2.2, a=pts[i], b=pts[i + 1], r1=radii[i],
@@ -199,17 +206,27 @@ class Hand:
         r = 0.5 * float(t["width"])
         a = np.array([float(t["base_u"]), t["centre_v"][0], float(t["palmar_w"])])
         b = np.array([float(t["tip_u"]) - r, t["centre_v"][1] + 1.0, float(t["palmar_w"]) + 2.0])
+        # `axis = "line"` (art#431's centred hand): the joints on the root-to-tip line, bowed `bow_mm` away from the
+        # fingers by a sine along it (one smooth curve, no turn at the metacarpal's head); the default puts every
+        # joint but the tip out at the tip's v, so the metacarpal leaves the mound steeper than the phalanges
+        line = t.get("axis", "") == "line"
+        ab = b - a
+        away = np.array([-ab[1], ab[0], 0.0]) / max(1e-9, float(np.hypot(ab[0], ab[1])))   # in the palm's plane
+        if away[1] < 0.0:
+            away = -away                                                                    # away from the fingers
         pts = [a]
         acc = 0.0
         for share in t["phalanx"]:
             acc += share
             p = a + (b - a) * acc
-            if acc < 0.999:
+            if line:
+                p = p + away * float(t.get("bow_mm", 0.0)) * np.sin(np.pi * min(acc, 1.0))
+            elif acc < 0.999:
                 p[1] = t["centre_v"][1] - 5.0 * (1.0 - acc) / 0.6   # the thumb out at the side by its middle
             if len(pts) >= 2:   # the phalanges (past the metacarpal) further from the index's side (m33, m40)
                 p[1] += float(t.get("apart_out_mm", 0.0))
             pts.append(p)
-        radii = [r * 1.12, r * 1.02, r * 1.0, r * 0.98]
+        radii = [r * float(x) for x in t.get("radii", [1.12, 1.02, 1.0, 0.98])]
         self.parts["thumb"] = []
         for i, ph in enumerate(PHAL["thumb"]):
             self.parts["thumb"].append(Part("cone", "Thumb" + ph, 2.6, a=pts[i], b=pts[i + 1], r1=radii[i],

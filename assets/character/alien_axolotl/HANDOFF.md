@@ -13,6 +13,29 @@ passes the game's 1.8 m capsule by -7 cm. The game decides: its camera and capsu
 it scales the model by 1.072 at import (eyes at 1.60 m, the crest at 1.86 m; the sockets and the
 ragdoll are in the bones' frames and scale with it).
 
+## The four-digit hand (art #431)
+
+The engineer on 2026-12-04: the hand looked odd; he wants it very high quality, ideally with four digits. Made by
+`tools/run.py alien-hand4` on the package's GLB (`docs/animations.md`, "The four-digit hand on the packages"): both hands
+rebuilt past a cut 70 mm up the forearm as the approved first-person hand's design, a thumb and three fingers, in the
+centred layout the engineer drew on 2026-12-05 (the middle finger on the forearm's axis, the index and ring fanned out
+either side, fuller fingers, the palm flaring from the wrist, the thumb low, straight and angled out: `thumb_br`), at the
+body's scale (0.875: 182 mm from the wrist to the middle finger's tip), grafted onto the body with a clean seam; the
+Index, Middle, Ring and Thumb joints moved onto the new fingers, the three fingers' rest frames turned along their
+bones with every key carried over (each bone moves in the world as it did); the Little chain stays in the skeleton,
+unweighted (the contract's `fingers_unweighted`). Every clip's fingers take a four-digit grip
+(`tools/blender/anim_sets/alien_hand4_hands.toml`): the runs, sprint and strafes a fist with the thumb folded down
+across the index's middle phalanx, the crouches the same fist, Idle, Walk and Talk a relaxed hand, the jumps relaxed opening flat. Part-check
+(every fingertip against its neighbours and against the rest of its hand): 0 mm in every clip.
+
+**What the game takes:** `export/alien_axolotl.glb` (the body mesh's hands, the finger joints' rest, the finger keys),
+`export/alien_axolotl.ragdoll.json` (the hands' and forearms' bodies re-measured) and the `Hand` socket, moved with the
+middle finger's curl centre to `Vector3(-0.0158, 0.0995, 0.0006)` (2.0 cm from where it was) (the table below). `Talk_Upper`'s upper arms turn up to 3.5 degrees further out
+(at 53 of its keys) so the larger hands stay 5 cm apart. The head, materials, images, every other bone's keys, the
+clip names, lengths, loops and speeds are unchanged (every channel but the fingers' and Talk's upper arms byte for
+byte). The crouch clips' finger bones change too; the rest of the
+crouch is byte for byte.
+
 ## The clips interpolate LINEAR (art #423)
 
 Her first package had 115 moving channels written STEP: the posture edit wrote its channels STEP, and her leg fit
@@ -105,7 +128,7 @@ stands in the curled fingers, not in a closed fist):
 
 | Socket | Bone | Point | Fitted carrying | How |
 |---|---|---|---|---|
-| `Hand` | `RightHand` | `Vector3(-0.0193, 0.1180, 0.0083)` | false | the middle finger's curl centre at the Idle's first frame (the alien has no grip pose) |
+| `Hand` | `RightHand` | `Vector3(-0.0146, 0.1143, -0.0128)` | false | the middle finger's curl centre at the Idle's first frame (the alien has no grip pose) |
 | `Belt` | `Hips` | `Vector3(0.2230, 0.0358, -0.0491)` | false | +5.3 cm off the trunk's left side, -5.8 cm against its middle in depth |
 | `Carry` | `UpperChest` | `Vector3(0.0147, -0.3279, 0.4327)` | true | +40.8 cm in front of the trunk's front |
 

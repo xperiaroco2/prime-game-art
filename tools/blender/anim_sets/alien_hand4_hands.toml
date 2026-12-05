@@ -1,0 +1,63 @@
+# The four-digit hand's grips (art#431): the packages' clips' finger keys were made for five slim digits (their fists
+# sank digits into each other and the palm: art#416, #430), so every clip's fingers take one of these grips through
+# alien-grips' edit (tools/runner/commands/_alien_grips.py `run`, run by `alien-hand4` after the splice; the clips
+# from alien_hand4_grips.toml). The format is alien_hands.toml's (tools/blender/alien_hands_math.py): per finger the
+# degrees at its three joints about the bone's bend axis, the thumb's curl and its [roll, swing] turn; `flat` comes
+# from alien_poses.toml. The Little chain is kept straight: its bones are unweighted (the contract's
+# fingers_unweighted).
+[set]
+poses = "alien_poses.toml"
+default = "four_relaxed"
+skip = ["PoseArms_*", "PoseLegs_*"]
+
+[grips.four_relaxed]  # Idle, Walk, Talk: H1's relaxed hand (the curl growing from the index to the outer finger)
+Index = [12, 10, 2]
+Middle = [20, 16, 4]
+Ring = [28, 22, 6]
+Little = [0, 0, 0]
+mirror = true
+spread = 4
+Thumb = [2, 8, 6]
+ThumbTurn = [4, -6]
+
+[grips.four_fist]  # the runs and the crouches: the centred layout's fist with the thumb folded down across it (art#431
+# round 4). The engineer on art PR #434: in the runs its thumb ([0, 45, 45] swung 30 off the palm) stood up out of the
+# fist as a hook over the back of the hand, 52-73 mm over the knuckles' plane and 28-41 mm off the fingers in every
+# frame (part-check's thumb-tucked check). The thumb's bones keep the package's frames, in which a swing of -30 lifts
+# it toward the back of the hand and its phalanges' curl sweeps the tip toward the wrist: now it is swung 12 toward
+# the palm and its metacarpal curled 14 (across the palm), its phalanges 25 and 60, so it rises from the palm and lies
+# across the front of the index's middle phalanx, its tip pointing across toward the middle finger, 28 mm (A) and
+# 11 mm (B) below the knuckles' plane. The fingers bend more at the knuckles and less after ([66, 30, 10] against
+# [50, 55, 35]): the curled middle phalanges of the old fist took the room the thumb needs and it sank 6-26 mm into
+# the index wherever it crossed (round 4's searches, tools: an evolution search on the rest skeleton scored by
+# part-check's measures). The crouches' looser half fist could not hold the thumb across (it sank 3-11 mm into the
+# index at knuckles 52-58), so they take this fist too.
+Index = [66, 30, 10]
+Middle = [68, 30, 10]
+Ring = [71, 30, 10]
+Little = [0, 0, 0]
+mirror = true
+spread = 3
+Thumb = [14, 25, 60]
+ThumbTurn = [-1, 12]
+
+[clips."Jog_*"]
+grip = "four_fist"
+
+[clips."Sprint_*"]
+grip = "four_fist"
+
+[clips."Strafe_*"]
+grip = "four_fist"
+
+[clips."Crouch_*"]
+grip = "four_fist"
+
+[clips."Jump_Start"]  # the crouch relaxed, the hands opening flat into the air
+keys = [[0.0, "four_relaxed"], [0.6, "four_relaxed"], [1.0, "flat"]]
+
+[clips."Jump_Air"]
+grip = "flat"
+
+[clips."Jump_Land"]
+keys = [[0.0, "flat"], [0.5, "four_relaxed"]]

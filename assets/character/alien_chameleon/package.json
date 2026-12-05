@@ -1,7 +1,7 @@
 {
  "asset": "alien_chameleon",
  "game_dir": "assets/characters/alien_chameleon",
- "version": 7,
+ "version": 8,
  "version_notes": {
   "1": "art PR #398 (art #393): the recovered chameleon's clips",
   "2": "prime-game#1729, the posture edit (alien-posture, round 3b), approved https://github.com/xperiaroco2/prime-game/issues/1729#issuecomment-7372917969: the head over the chest and the face looking ahead in motion, a symmetric Idle; the crouch clips are version 1's byte for byte; clip names, lengths, loops and speeds unchanged (no rename in the game); every file but the GLB unchanged; meshes, skin, materials and images unchanged. art #423: the edited channels interpolate LINEAR (they were STEP, so the chest, neck and head jumped at every 24 fps key); the keys are the same",
@@ -9,7 +9,8 @@
   "4": "art #418, the sprint's locked knee (alien-swing on version 2's GLB, Sprint_Fwd listed with knee_max_deg \"other\"): Sprint_Fwd's left knee, locked straight (176 degrees) off the floor at keys 3-4 and 14-15, bent to the right leg's straightest (145.6) by pulling the ankle 3.4-3.5 cm toward the hip, then keys 3-4 and 13-14 eased; the knee no longer folds 75 degrees in one key (4 -> 5) or 56 across the seam (now 31 and 25 at most); only Sprint_Fwd's left leg rotations changed from version 3: no other clip, no Hips, trunk or arm, no key with the toes down (key 15, the ankle's lowest just before the toes land, raised 3.1 cm as the right leg's landing key 7); clip names, lengths, loops and speeds unchanged; every file but the GLB unchanged",
   "5": "art #419, the talking hands (alien-grips on version 4's GLB, tools/blender/anim_sets/alien_grips.toml): Talk_Upper's finger bones hold Hands H1's relaxed grip (art #196, tools/blender/anim_sets/alien_hands.toml; the recovered GLB predates H1 and carried the A3 cap: every joint at 34 degrees, the tips as bent as the roots, the left index straight all clip long); its hips turned back 13.3 degrees and its spine 4.8 so the shoulders face forward (they were 18.1 degrees right of rest; the legs solved again, the feet within 0.02 mm, the knees bending as before within 2 degrees); the upper arms turned outward about the vertical up to 7.5 degrees so the hands' finger chains stay 5 cm apart (0.2 cm at key 36 before); only Talk_Upper changed: every other clip, clip names, lengths and loops unchanged; every file but the GLB unchanged",
   "6": "art #422, the jumps' hands (alien-grips on version 4's GLB, Talk_Upper as in version 5 and the three jump clips listed with thighs_clear): Jump_Start, Jump_Air and Jump_Land take their Hands H1 grips (art #196: the crouch relaxed, flat in the air, closing to relaxed on landing; was the A3 cap), their finger spread capped at 8 degrees and the thumb's swing at 20 (flat's 18 and -30 laid the right ring finger 12.4 mm into the little one; part-check now 0.12 mm); Jump_Start's left upper arm turned up to 3.5 degrees at keys 0-11 so the left index and middle fingers no longer sink 2.85 cm into the left thigh (keys 4-5): no finger within 4.5 mm of its thigh in any jump; every other clip, clip names, lengths and loops unchanged; every file but the GLB unchanged",
-  "7": "art #422 item 3, the backpedal's feet (alien-feet on version 6's GLB, tools/blender/anim_sets/alien_feet.toml): in Jog_Bwd, Jog_Bwd_Left and Jog_Bwd_Right each foot's planted keys lifted onto the floor (were up to 1.2 cm under it) and its swing keys lifted by 5 cm * sin(pi * s) (the ankle straight up, two-bone IK, the foot's world rotation kept), so each foot touches down once a cycle (the left three times before) and clears the floor by 2.0-8.2 cm in the swing (was 0.6-3.7); only those clips' thigh, shin and foot rotations changed: no Hips, trunk, arm, toe or other clip; clip names, lengths, loops and speeds unchanged; every file but the GLB unchanged"
+  "7": "art #422 item 3, the backpedal's feet (alien-feet on version 6's GLB, tools/blender/anim_sets/alien_feet.toml): in Jog_Bwd, Jog_Bwd_Left and Jog_Bwd_Right each foot's planted keys lifted onto the floor (were up to 1.2 cm under it) and its swing keys lifted by 5 cm * sin(pi * s) (the ankle straight up, two-bone IK, the foot's world rotation kept), so each foot touches down once a cycle (the left three times before) and clears the floor by 2.0-8.2 cm in the swing (was 0.6-3.7); only those clips' thigh, shin and foot rotations changed: no Hips, trunk, arm, toe or other clip; clip names, lengths, loops and speeds unchanged; every file but the GLB unchanged",
+  "8": "art #431, the four-digit hand (alien-hand4 on version 7's GLB): both hands rebuilt with a thumb and three fingers (the first-person hand's design in the centred layout the engineer drew, thumb_br: the middle finger on the forearm's axis, the others fanned either side, the thumb straight, at k 1.269), the finger joints moved and the three fingers' rest frames turned along their bones (keys carried over), every clip's finger keys four-digit grips (runs and crouches a fist with the thumb folded down across the index's middle phalanx, Idle/Walk/Talk relaxed, jumps relaxed into flat); part-check 0 mm in every clip; the Hand socket re-measured (2.3 cm in RightHand's frame), the hands' and forearms' ragdoll bodies re-measured; Talk_Upper's upper arms turned up to 3.0 degrees further out so the larger hands stay 5 cm apart, and in Crouch_Fwd and Crouch_Run the right upper arm up to 6.0 degrees out so the fist's fingers stay out of the thigh; no other bone's key, clip name, length, loop or speed changed"
  },
  "clip_notes": {
   "Idle": "v2: made symmetric (each frame averaged with its mirror), feet under the hips 26 cm apart and turned 7 degrees out, no foot slide, a 2.5 cm weight sway; trunk 5.7 -> 4.6 deg, face -12.7 -> -11.2 deg",
@@ -34,8 +35,8 @@
  "files": [
   {
    "name": "alien_chameleon.glb",
-   "bytes": 9566372,
-   "sha256": "9dce14aecd783976e4cea24e2188f42fe5e990a668adcd0b01e31c95a3ddccf6"
+   "bytes": 9919072,
+   "sha256": "1c561a77f410891a34b722d52b77078597267d3c84926e8e38a47899c3bb4ff9"
   },
   {
    "name": "look/alien_chameleon_look.json",
@@ -74,8 +75,8 @@
   },
   {
    "name": "alien_chameleon.ragdoll.json",
-   "bytes": 10547,
-   "sha256": "0c6870292b7453ffdfe7e88cc4d0311193848e0cc0ef1444aa2404c09604d105"
+   "bytes": 10541,
+   "sha256": "714cea3ece2b15495ce278187df14d9fe2b2b5626aa617a5d990b72677f7e737"
   }
  ],
  "game": {
@@ -107,15 +108,15 @@
   "Hand": {
    "bone": "RightHand",
    "point": [
-    -0.0259,
-    0.1645,
-    0.0124
+    -0.0213,
+    0.1443,
+    0.0022
    ],
    "fitted_carrying": false,
    "rest_skeleton_m": [
-    -0.8266,
-    1.2644,
-    -0.0519
+    -0.8065,
+    1.269,
+    -0.0621
    ],
    "slice_rest_skeleton_m": [
     -0.6525,

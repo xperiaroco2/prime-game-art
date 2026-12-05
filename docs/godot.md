@@ -11,7 +11,7 @@ tools/run.py godot-check <glb> [...] [--out DIR] [--strict-contract] [--humanoid
 tools/run.py frames <glb> [--clips A,B] [--compare all|A,B|''] [--video A,B] [--blend FILE] [--out DIR]
                   [--face CLIP [--face-beside PNG --face-rects 'x,y,w,h;...']] [--yaw DEG]
                   [--closeups 'label@x,y,z[~Bone]/size/yaw[/pitch];...' [--closeup-clip Idle] [--closeup-time S]]
-                  [--look studio|high]
+                  [--look studio|high [--look-off ssao,soft_shadows,shadows,msaa]]
                                                                   Godot-rendered frame sheets (off-screen window);
                                                                   --closeups: targeted orthographic close-ups, two
                                                                   per row, sheets/closeups.png (y up, facing +z);
@@ -284,6 +284,11 @@ Godot's look is lit as the three-quarter view is (art #196: the clothes beside t
 `--look high` (art #196, E1b) shoots in the game's look instead of the studio light: the High preset of
 `godot/showroom/look_presets.json` with the approved lights and the studio sky; `--look studio` (the default) is the
 linear review light above.
+`--look-off` (with `--look high`, a diagnosis) switches parts of that look off: `ssao`, `soft_shadows` (the hard
+filter and the key's angular distance 0; the light's shadow blur stays 1.0), `shadows` (none), `msaa`. Art#431 found with it that the dotted
+dark in the gaps between curled fingers in the close-ups is the High look's soft shadows (`SHADOW_QUALITY_SOFT_ULTRA`
+with an angular distance of 1.5: their sampling noise in the narrow penumbras), not the mesh: the same Crouch_Fwd
+frame of the chameleon shows it with SSAO off and loses it with soft shadows off.
 
 **Measured** on whole frames (2026-10-03, every clip of m1_rex and w1_ivy, 62 joints and 124 axis points): Godot and
 Blender agree within 0.017 mm everywhere. Before the optimizer was turned off they differed by up to 16.7 mm (m1_rex
@@ -1531,7 +1536,15 @@ sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 
   segment, its rest radius): the share at most 5% and the deepest at most 2 mm, absolute; the failure names the
   finger pair and the frame. Body A's (`alien_chameleon.glb`) numbers are measured and shown beside them, no longer
   a baseline: until 2026-12-04 the limits were over A's in the same clip, and A's own fists sink 12-14 mm (Jog_Fwd,
-  Strafe, Sprint, the crouches), so her fists passed with 6-8 mm and the engineer saw fingers inside fingers;
+  Strafe, Sprint, the crouches), so her fists passed with 6-8 mm and the engineer saw fingers inside fingers. The
+  thumb is left out both ways (`part_digits.CAPSULE_SKIP`): no finger's tip against its capsules, none of its tips
+  against a finger's. On the four-digit hand its capsules are as thick as the thumb (37, 31 and 28 mm), so with the
+  thumb across the fist the index's tip read 18-28 mm "in" each of them in turn, and the thumb's tip 2.9 mm in the
+  index's, while the mesh test below finds the tips at most 1.3 mm (A) and 0.2 mm (B) in the hand. The thumb is left
+  to that test and the thumb-tucked check, at their limits. The engineer's yes, through the director on 2026-12-05
+  (art#431): "Так, пропусти" (the index in the thumb's metacarpal), then "Так, винось палець" (the whole thumb).
+  The share is now over the finger-against-finger tips alone (the thumb's pairs are not counted), so it does not
+  compare with earlier reports' shares;
 - per clip every digit's tip (its two outer phalanges: a finger's intermediate and distal, the thumb's proximal and
   distal) inside the rest of its hand's mesh (the palm and the thumb's base, the other digits, its own base, the
   forearm): the same limits, 5% and 2 mm, body A's beside them (prime-game#1782: the engineer saw a curled digit sink
@@ -1546,7 +1559,25 @@ sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 
   or the digit's own base at rest) is not tested: it lies on the opening the tip leaves in that surface. On body A's
   version 7 runs it measures the thumb 11.8 mm in the index (the capsule test 12.5). It sees a tip inside the hand,
   not one hanging in a half-open fist: art#430's version 8 thumb tip hung 17 mm off any skin, read as sunk in the
-  centre, and is inside nothing.
+  centre, and is inside nothing;
+- the thumb tucked (art#431, 2026-12-05: the engineer on art PR #434, "when it is folded, in the run, the thumb
+  sticks out and goes up"; every still of the review showed the fist from a side that hid it): in every frame (not
+  sampled) of every clip whose grip closes the hand, on both hands, the thumb's tip (its last phalanx's vertices
+  within 10 mm of its end at rest) lies inside the fist's envelope: its highest vertex at most 0 mm over the back of
+  the hand's plane through the index's and middle finger's knuckles (the plane holds the line from the wrist to the
+  knuckles and the line across them), and its least distance to the index's or middle finger's surface at most
+  10 mm. Those are the engineer's two limits; two more close a hook they would pass (round 4's first search found a
+  thumb curled along the index's side, touching it, below the plane): the tip reaches no further than 0 mm past the
+  index finger's outer side, and its last phalanx points no more than 0.5 toward the back of the hand (1 is straight
+  up out of the fist). The closed clips come from the grips file (`--grips`, default
+  `tools/blender/anim_sets/alien_hand4_hands.toml`): a clip whose every grip curls the index finger 90 degrees or
+  more in all (`four_fist`; not the relaxed hand of Idle, Walk and Talk, nor a jump that opens flat). The 10 mm is
+  calibrated on round 4's fist, judged right in motion: its tip at most 5.9 mm (A) and 6.3 mm (B) off the fingers
+  in any frame; #434's fist, the failing fixture (`tools/tests/fixtures/part_check/fist_434.json`, tests
+  `test_part_check_tuck.py`), stood 52-73 mm over the plane and 28-41 mm off the fingers in every frame of all twelve
+  closed clips on both bodies (B's also 5-7 mm out past the index); round 4's fist is the passing one
+  (`fist_r10.json`). A missing grips file, one that closes none of the clips, a closed clip with a hand not measured
+  or a measure with fewer values than frames fails, so the check cannot switch itself off.
 
 A body's package passes `part-check` before anyone looks at it.
 

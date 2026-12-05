@@ -1938,9 +1938,9 @@ own baked keys:
     tools/run.py alien-grips [<glb>] [--settings tools/blender/anim_sets/alien_grips.toml] [--out DIR] [--measure]
 
 (`tools/runner/commands/_alien_grips.py`, `alien_grips.py`; tests `tools/tests/test_alien_grips.py`). The input
-defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-422r2/` (the GLB,
-`grips.json`, `grips.md`; never onto the input; art #419's Talk-only run is in `<raw>/grips-419/`, art #422's first,
-uncapped one in `<raw>/grips-422/`). Per listed clip
+defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-416/` (the GLB,
+`grips.json`, `grips.md`; never onto the input; art #419's Talk-only run is in `<raw>/grips-419/`, art #422's in
+`<raw>/grips-422/` (uncapped) and `<raw>/grips-422r2/`). Per listed clip
 (`alien_grips.toml`, `[defaults]` under every `[clips.<name>]`):
 - **the grips:** every finger bone of both hands (the five chains, the thumb's too) from the clip's H1 plan,
   `alien_hands_math.clip_plan` on `alien_hands.toml` (Talk: the default `relaxed`), keyed grips turned between their
@@ -1962,8 +1962,18 @@ uncapped one in `<raw>/grips-422/`). Per listed clip
   axis for the clip (square to the arm and the thigh's normal at the deepest key: the hand moves straight off the
   thigh), eased the same way (a one-shot held at its ends); more than `abduct_max_deg` stops the run.
 - **`spread_max_deg`, `thumb_swing_max_deg`** (art #422): the clip's grips with their `spread` value capped at the
-  first (not a finger's own side turn) and the thumb's swing (`ThumbTurn`'s second value) capped either way at the second, before they are posed;
-  `alien_hands.toml` stays as it is. For a body whose fingers sit closer than H1's (the chameleon's, below).
+  first (not a finger's own side turn) and the thumb's swing (`ThumbTurn`'s second value) capped either way at the
+  second, before they are posed; `alien_hands.toml` stays as it is. For a body whose fingers sit closer than H1's
+  (the chameleon's, below).
+- **`h1_grips`** (on by default; art #416): off, the clip keeps its own finger keys instead of an H1 plan.
+- **`finger_curl`, `finger_spread_deg`** (art #416): per finger (a bone-name prefix, `Thumb` or `RightLittle`; curl
+  also one joint, `ThumbDistal`) its bones brought to a share of their keyed turn from the rest, and its knuckle
+  turned away from the middle finger about the palm's normal, on every key after the grips, curl first
+  (`_alien_posture.finger_curl`, `finger_spread`: art#415's tools for body B's fists). A bone matched by several curl
+  keys takes the longest; matching spread keys add up (`Little` and `LeftLittle` turn the left one twice). A key that
+  names no finger (or `Middle` for spread: the others turn from it) is refused when the settings are read, and so is
+  a spread or thumb cap on a clip with `h1_grips` off. In a tight fist the tips lie behind their knuckles, so a positive turn moves the tip toward the
+  middle finger; in a loose one, away.
 A loop's last key is its first again within 1 degree and 1 mm (Talk closes within 0.42 degrees); the edited loop closes
 exactly. Every other clip and channel stays (within float rounding).
 
@@ -2005,8 +2015,9 @@ from the lost build, so the fix works on the package's own baked keys:
     tools/run.py alien-feet [<glb>] [--settings tools/blender/anim_sets/alien_feet.toml] [--out DIR] [--measure]
 
 (`tools/runner/commands/_alien_feet.py`, `alien_feet.py`; tests `tools/tests/test_alien_feet.py`). The input defaults
-to `<raw>/grips-422r2/alien_chameleon.glb` (version 6), the output to `<raw>/feet-422r2/` (the GLB, `feet.json`,
-`feet.md`; never onto the input; the first run, on version 6's uncapped first build, is in `<raw>/feet-422/`). Per
+to `<raw>/grips-416/alien_chameleon.glb` (the grips' run), the output to `<raw>/feet-416/` (the GLB, `feet.json`,
+`feet.md`; never onto the input; version 7's run is in `<raw>/feet-422r2/`, its first, on version 6's uncapped first
+build, in `<raw>/feet-422/`). Per
 listed loop (`[defaults]` under every `[clips.<name>]`) and foot:
 - **the sole:** per key the lowest of the foot's skinned vertices (those weighted at least half to its `Foot` and
   `Toes`), posed by linear blend skinning as the game draws them, in the skeleton's space (floor 0; the game imports it
@@ -2034,6 +2045,153 @@ lowest with three touches to -0.23 with one. Measured once in Godot 4.7.2 (a scr
 `<raw>/feet-422/`, whose backpedal keys this one keeps byte for byte, at the game's import scale, the skinned soles'
 lowest vertex per frame; the command and output are in art #422's handoff) the planted soles sit at 0-0.47 cm and the
 swing clears at least 1.9 cm. The arms are left as the P4 carry pose has them (a taste call, in the card's handoff).
+
+### The four-digit hand on the packages (M8, art#431)
+
+The engineer on 2026-12-04: the hand "looks odd"; he wants it very high quality, ideally with four digits. Four is
+already the rule (a thumb and three fingers, 2026-11-20; the contract's `fingers_unweighted = ["Little"]`), but both
+packages were recovered after the D: loss with five slim digits, and their fists sank digits into each other and the
+palm (art#416, #430). Their build inputs are lost, so the hand is rebuilt on each package's own GLB:
+
+    tools/run.py alien-hand4 <package glb> --body A|B --out DIR [--variant thumb_br]
+        [--shots default|label:clip:share,...] [--grips TOML] [--hands TOML] [--no-grips] [--shots-only]
+
+(`tools/runner/commands/alien_hand4.py`, `_alien_hand4.py`, `tools/blender/alien_hand4.py`; settings
+`specs/alien_hand_dims.toml`; tests `tools/tests/test_alien_hand4.py`, `test_alien_hand4_blender.py`). In order:
+1. **The hand** (headless Blender): the approved first-person hand's design (`specs/fp_hand_dims.toml`, built by
+   `fp_hand_model.Hand` as a signed distance field in its own mm: u along the forearm, v toward the thumb, w the back)
+   with the centred layout's sizes over it (the variant `thumb_br`, the spec's `[blueprint] variant` and the default: a
+   variant's `design` table replaces any of the design's sizes; see "The centred layout" and "The straight thumb" below)
+   at the body's scale
+   k (the package's old hand length, wrist to the middle finger's tip, over the design's 208.4 mm: A 1.269, B 0.875),
+   meshed by surface nets, remeshed (a 1.2 mm voxel remesh, then QuadriFlow to about 2,300 quads a
+   hand) and projected back onto the field, cut across the forearm at u -70.
+2. **The graft:** each old hand past the same cut is deleted (the arm's UV-seam duplicates welded first), the new
+   hand's end ring fitted radially to the body's cut ring and eased over 50 mm, the two rings zipped by a triangle
+   strip and a 14 mm band either side smoothed. The cut is cleaned into one loop first (a vertex it pinches, or a
+   face hanging on two open edges, goes); the zipper follows both rings' open boundaries, walks them together by arc
+   length and winds every triangle the way that runs the body's ring edge against its face (the build reports the
+   seam's open and flipped edges: 0 and 0 on both bodies). The new faces take the
+   first-person hand's weights (its `weights`, `smooth_thumb`, top four), with nothing on the Little chain, and planar
+   UVs inside a plain corner of the body's atlas (`uv_rect`; both bodies' albedo is one teal there and the normal map
+   flat). Custom normals are kept on the old body and recomputed on the new skin.
+3. **The joints:** Blender's glTF importer turns the bones' frames, so no bone is exported from Blender. The splice
+   (`_alien_hand4.splice`, plain Python) writes the package's own GLB with the Index, Middle, Ring and Thumb joints
+   moved onto the design's joints. The three fingers' rest frames turn by the least angle that lays each bone's Y
+   along its new bone (24-31 degrees on body A): kept as they were, the old five-finger frames left each new finger's
+   curl axis 6-7 degrees off square, so a curl swept its tip on a cone into the middle finger (part-check: 9-14 mm in
+   every fist tried). Each clip's keys on those joints are carried over the turn (k' = Gp^-1 k Gn, G the frame's turn:
+   every bone moves in the world as it did), the translation keys move with the joints, and the inverse bind matrices
+   are the new rest's inverse; the thumb keeps its frames (its grips are tuned to them). The body's primitive is
+   replaced; the head, materials, images and every other key stay byte for byte. `check` proves it (the same joints
+   and channels, only the three fingers' frames turned and each along its bone, every rotation key the old one
+   carried over, every inverse bind matrix the rest's inverse, no weight on Little, the body away from the hands
+   unmoved).
+4. **The grips:** the packages' finger keys were made for five slim digits, so every clip's fingers take a four-digit
+   grip (`tools/blender/anim_sets/alien_hand4_hands.toml`) through alien-grips' edit (`_alien_grips.run`, per clip from
+   `alien_hand4_grips.toml`): the runs and the crouches a fist with the thumb folded across it, Idle,
+   Walk and Talk H1's relaxed hand, the jumps relaxed into `flat`; Talk keeps the hands apart and the jumps keep the
+   fingers out of the thighs. The thumb keeps the package's frames. The shipped fist is the fourth round's (below:
+   "The tucked thumb"; the crouches' half fist is gone). On the first round's c1 hand the
+   frames curled the thumb into the index's side: at -45 degrees about its length any curl sank 9-23 mm into the
+   index and a straight thumb read as a thumbs-up, so c1 took the thumb [0, 40, 55] turned [-120, 0], in front of the
+   index. The grips were tuned on variant grids: one GLB whose clips are copies of a host clip, each with one grip,
+   measured by one `part-check --frames 3`.
+   After the grips every channel but the fingers' is put back from the spliced GLB key for key (`keep_body`:
+   alien-grips closes each loop on its first key, which moved the Idle's hips and legs by up to 0.1 mm and 0.1
+   degrees), except the upper arms of the clips whose settings turn them (`hands_gap_cm`, `thighs_clear`): Talk's
+   arms turn up to 3.0 (A) and 3.5 (B) degrees further out so the larger hands stay 5 cm apart.
+
+**The centred layout** (art#431's second round, `specs/alien_hand_dims.toml` `[variants.sketch_1r]`). The first
+build kept the five-digit design's palm (variant c1), and the engineer on 2026-12-05: it "looks as if we simply removed
+a finger"; centre the fingers like an ordinary hand's, an alien one with four digits, organic, so that at first a
+person might not even notice the missing finger (his Paint sketch, kept in the side-session notes). c1's knuckle row
+ran from v 47.5 to -84: its middle 18 mm toward the little side, the forearm's axis between the index and the middle
+finger, with the little side's mound and 10 mm of palm past the ring. The centred layout puts the middle finger on the
+forearm's axis (v 0), the index 12 degrees and the ring 19 degrees out from knuckles 40 mm either side, the fingers
+fuller teardrops (45 / 48 / 45 mm, their roots 0.76 of that), the palm shorter (the knuckles at u 72 against 97: the
+fingers 133 mm knuckle to tip against 110, the hand's length kept but for the middle tip's rounding: its tip radius,
+0.88 of the half width, ends the rest hand about 1.2% short, 3 mm on A) and flaring from the wrist so the ring's outer edge
+runs on from it, no little side's mound, and the thumb lower and 34 degrees out on a fuller mound (its line from the
+root to the tip's centre, `tip_u` less half its width). Three concepts
+(`sketch_1` moderate, `sketch_2` the sketch as drawn, `sketch_3` symmetric) were built on body A and scored by a fresh
+critic against the sketch and his words: sketch_1 8/7/8/8/7 (not removed, sketch, organic, kept, fist), sketch_2
+8/8/6/5/6 (a splayed claw; its Idle also sank 10 mm), sketch_3 7/6/8/8/7, c1 3/2; `sketch_1r` is sketch_1 with the
+critic's four notes. For it `fp_hand_model.Hand` reads the palm's profile (`profile_v_min` / `profile_v_max` at
+`palm.u`), the mounds (`thumb_mound`, a `little_mound` of radius 0 leaves it out) and each finger's `radii` from the
+spec, the first-person hand's defaults unchanged. On the new layout c1's fist sank the curled fingers 21-25 mm into the
+thumb's mound and each other (grids 9-15): the fist became [50, 55, 35] with the fingers drawn 5 degrees together and
+the half fist [40, 45, 25] drawn 8, both with the thumb hooked toward the fingers ([0, 30, 15]) and swung 15 degrees off
+the palm (0 mm on both tests). c1's thumb, curled in front of the index, sank 16-23 mm into the centred index at every
+turn tried; swung toward the palm, the curled index's tip sank into the thumb's mound; near straight, it stood out of
+the fist like a finger gun.
+
+**The straight thumb** (art#431's third round, `[variants.thumb_br]`, the blueprint's variant). The engineer on #434:
+the three fingers are right, the thumb is crooked. sketch_1r kept the design's thumb joints, which put every joint but
+the tip out at the tip's v: the metacarpal left the mound 52 degrees out and the phalanges ran 18 and 9, a turn of 34
+degrees at the thumb's base, and `waist_mm` slimmed the proximal phalanx between two knuckle bulges, so the thumb read
+as a hooked stub. A thumb with `axis = "line"` (`fp_hand_model.Hand`) has its joints on the line from the root to the
+tip, bowed `bow_mm` away from the fingers by a sine along it (one smooth curve), and its own `radii`; a variant's `like`
+names the variant applied before it (`alien_hand4.load_spec`), so the thumb variants change sketch_1r's thumb alone.
+Three were built on body A, each from the palm, the back and the thumb's side at rest and in the fist, and scored by a
+fresh critic against "the thumb reads as straight and natural next to the three fingers" and the sketch (straight and
+natural / sketch / full and even / palm flow / fingers unchanged): `thumb_b`, straight 50 degrees out, low and 46 mm
+wide, 8/8/8/7/9; `thumb_c`, an arc from 51 to 33 degrees, 7/7/7/8/9 (its tip curls back toward the fingers);
+`thumb_a`, straight 40 degrees out, 6/5/6/5/9 (high, short and near the index's root, a seam there); sketch_1r's thumb
+2/3/4/2 on the first four. `thumb_br` is thumb_b with the critic's notes: 52 degrees at the root to 48 at the tip (the chord 50, bowed
+1.5 mm), 130 mm from the root to the tip's centre (8% longer), its width 46 tapered to 0.8 of it at the tip, the root no
+fuller than the shaft (so it keeps clear of the index's root) and the thumb's mound about 10% lower. Its tip reaches v 158,
+so the surface grid's v bound is 190. On the straight thumb sketch_1r's grip [0, 30, 15] swung 15 left it standing up
+beside the fist; the third round's fist and half fist curled its two phalanges 45 degrees each and
+swung it 30 "off the palm" (in fact toward the back of the hand), so it wraps onto the index's side (grid 16: 0 mm
+on both tests; rolled across the index at [-60, -10], [-120, 0] or [-30, -20] it sank 6-26 mm).
+
+**The tucked thumb** (art#431's fourth round). The engineer on #434: the open hand is fine, but folded, in the run, the
+thumb sticks out and goes up, and the review missed it. It did: in the package's thumb frames a swing of -30 lifts the
+thumb toward the back of the hand, so the third round's fist held it as a hook over the knuckles in every frame, and the
+review's stills showed the fist from its back and palm, where the hook hides against the fingers. Measured
+(`part-check`'s thumb-tucked check, docs/godot.md "Part check"), its tip stood 52-73 mm over the knuckles' plane and
+28-41 mm off the fingers on both bodies in all twelve closed clips. In those frames the thumb's curls also behave unlike
+a finger's: the metacarpal's curl sweeps the thumb across the palm (opposition), the phalanges' curl folds it toward the
+wrist, and the swing moves it between the palm (+) and the back (-). The grip was found by an evolution search on the
+rest skeleton (headless Blender, about 300 grips a pass), scored by part-check's own measures (no tip in the hand, the
+tip below the knuckles' plane, on the index or middle finger, across toward the middle finger, at the middle phalanges'
+depth, its last phalanx not pointing up), with the fingers' curl and spread free: `four_fist` is now the thumb [14, 25,
+60] turned [-1, 12] on fingers [66, 30, 10] (+2, +5 for the middle and ring) drawn 3 degrees together. It rises from the
+palm and lies across the front of the index's middle phalanx, its tip pointing across toward the middle finger. The
+searches that kept the old fingers ([50, 55, 35]) found only a thumb along the index's side, its tip past the fist's
+front (a hook the two limits the engineer named would pass, hence `out_mm`), or one across the index sunk 6-24 mm into
+it: the old fist's curled middle phalanges filled the room the thumb needs. The crouches' half fist could not hold the
+thumb across either (3-11 mm into the index at knuckles of 52-58 degrees), so the crouches take the fist too. The fist
+is longer than the half fist; the crouches' right hand went 1.1-1.2 cm (A) and up to 5.3 cm (B) into the right thigh in
+Crouch_Fwd and Crouch_Run, so the three crouches now set `thighs_clear`: the right upper arm turns up to 6 degrees out
+on A and 10 on B (`grips.json`'s `thigh_turn`), the fingers 0 cm in the thigh. The review is in motion: every frame of
+one cycle of Jog_Fwd, Sprint_Fwd and Crouch_Fwd at game distance (an orthographic 2.4 m over 400 px, the game's
+75-degree lens at 4.5 m on a 1080p screen showing 2.56 m) from the front, the right side and three-quarters, and the
+right hand's close-up, each decoded from the Godot MP4s.
+
+**The thumb across, in the crouch** (art#431's round 4b, tried and not taken). In Crouch_Fwd frames 7-12, seen from
+the thumb's side as the crouching arm hangs, the fist's thumb runs down the fist's side and its tip reaches the
+fingertips' level: a long fifth finger beside the fist. The tucked check passes, for the distal phalanx lies across, but
+the proximal runs along the hand (0.71 of it along the wrist-to-knuckles line) and the tip sits 20 mm (A) and 15 mm (B)
+below the fist's bottom (the index and middle fingers' lowest point along that line). The grip search (on the rest
+skeleton, part-check's measures) shows the trade: with the tip not past the index's outer side and at most 1 mm into a
+finger, the best tip is still 16 mm (A) and 7 mm (B) below the fist's bottom, its proximal 0.70 (A) and 0.44 (B) along
+the hand; a tip inside the fist's outline either reaches 10-17 mm past the index's outer side (part-check's `out_mm`
+fails in every closed frame on A: the thumb [-12, 50, 44] turned [-27, 42] on fingers [63, 39, 9]) or needs the
+fingers' middle joints opened to 5 degrees (a hooked claw, the thumb still down the side). The thumb is too long and
+thick for this fist to hold it across and short. The across thumb also thickens the fist toward the thigh: the
+crouches' right arm would turn out 9.5-11.0 degrees on A, and on B, whose raised right thigh comes up in front of the
+hanging fist in Crouch_Run (the source clip's open hand is 5 cm in it already), out would take 43 degrees, bending the
+wrist would not clear it at all, and the arm had to swing 28.5 degrees forward about the shoulders' line (a fallback
+of `thighs_clear` tried and not kept). So `four_fist` stays as in round 4. The dark speckles between the fingers in
+the review's High-look close-ups are the soft shadows' sampling (`frames --look-off soft_shadows` takes them away; SSAO
+off leaves them), not the mesh (docs/godot.md).
+
+`--shots` shoots the result in headless Blender (Workbench clay): per pose the hand from six sides (back, palm,
+thumb, outer, tips, wrist; the tips and wrist views' open ring is the camera's near plane cutting the arm, not a
+hole), the
+palm close up at 0.45 m and the body at game distance (4.5 m).
 
 ## The first-person hands (art #136)
 

@@ -73,7 +73,7 @@ func _run(scene_path: String, out_dir: String, spec: Dictionary) -> void:
 	if str(spec.get("lod", "")) == "off":
 		root.mesh_lod_threshold = 0.0  # the full mesh at any distance (H1g: the fingers' facets)
 	if str(spec.get("look", "")) == "high":
-		_game_stage(str(spec.get("hdri", "")))
+		_game_stage(str(spec.get("hdri", "")), spec.get("look_off", []))
 	else:
 		_stage()
 	_rig.rotation.y = deg_to_rad(float(spec.get("light_turn_deg", 0.0)))
@@ -219,9 +219,10 @@ func _stage() -> void:
 ## The game's look (art #196, E1b): look_presets.json's High preset (approved 2026-10-13, lights D since 10-19): AgX at
 ## exposure 0.9, the studio sky's ambient (0.12, half sky) and reflections, SSAO 0.6 / 1.5, soft shadows (filter
 ## quality 4, the key's angular distance 1.5), MSAA 4x, and the approved directional lights; the floor, background,
-## camera and label as _stage's. hdri: the studio sky's .hdr (missing: a ProceduralSky).
-func _game_stage(hdri: String) -> void:
-	root.msaa_3d = Viewport.MSAA_4X
+## camera and label as _stage's. hdri: the studio sky's .hdr (missing: a ProceduralSky). off: parts of the look
+## switched off for a diagnosis (`--look-off`: ssao, soft_shadows, shadows, msaa; art#431).
+func _game_stage(hdri: String, off: Array = []) -> void:
+	root.msaa_3d = Viewport.MSAA_DISABLED if "msaa" in off else Viewport.MSAA_4X
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = BACKGROUND
@@ -242,14 +243,15 @@ func _game_stage(hdri: String) -> void:
 	env.ambient_light_color = Color(1.0, 0.8, 0.62)
 	env.ambient_light_energy = 0.12
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.ssao_enabled = true
+	env.ssao_enabled = not "ssao" in off
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.5
 	env.ssao_light_affect = 0.2
 	var world: WorldEnvironment = WorldEnvironment.new()
 	world.environment = env
 	root.add_child(world)
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_HARD if "soft_shadows" in off else RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
 	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	_rig = Node3D.new()
 	root.add_child(_rig)
@@ -261,9 +263,9 @@ func _game_stage(hdri: String) -> void:
 		light.look_at_from_position(Vector3(at[0], at[1], at[2]), Vector3(aim[0], aim[1], aim[2]))
 		light.light_energy = float(l["energy"])
 		light.light_specular = float(l.get("specular", 0.0))
-		light.shadow_enabled = bool(l.get("shadow", false))
+		light.shadow_enabled = bool(l.get("shadow", false)) and not "shadows" in off
 		if light.shadow_enabled:
-			light.light_angular_distance = 1.5
+			light.light_angular_distance = 0.0 if "soft_shadows" in off else 1.5
 			light.shadow_blur = 1.0
 			light.directional_shadow_max_distance = 12.0
 	var floor_mesh: MeshInstance3D = MeshInstance3D.new()

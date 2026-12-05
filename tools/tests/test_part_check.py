@@ -185,5 +185,27 @@ class Digits(unittest.TestCase):
         self.assertEqual(list(D.digits(rig, "Right")), ["Index", "IndexMetacarpal"])
 
 
+class CapsuleSkip(unittest.TestCase):
+    """art#431: the capsule test leaves the thumb out both ways ("Так, винось палець"), on both sides, and keeps every
+    finger-against-finger pair."""
+
+    BONES = sorted({b.replace("Right", side) for side in ("Left", "Right") for b in CONTRACT})
+    FINGERS = ("Index", "Middle", "Ring", "Little")
+
+    def test_only_the_thumb_is_left_out(self):
+        self.assertEqual(D.CAPSULE_SKIP, frozenset({"Thumb"}))
+        for side in ("Left", "Right"):
+            for f in self.FINGERS:
+                self.assertEqual(D.capsule_bones(self.BONES, side, f, "Thumb"), [], (side, f))  # no tip in the thumb
+                self.assertEqual(D.capsule_bones(self.BONES, side, "Thumb", f), [], (side, f))  # nor the thumb's tip
+            for f in self.FINGERS:
+                for g in self.FINGERS:
+                    if f == g:
+                        continue
+                    want = [b for b in self.BONES if b.startswith(side + g)]
+                    self.assertTrue(want, (side, g))
+                    self.assertEqual(D.capsule_bones(self.BONES, side, f, g), want, (side, f, g))
+
+
 if __name__ == "__main__":
     unittest.main()
