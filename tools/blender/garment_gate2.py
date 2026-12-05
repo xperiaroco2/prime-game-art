@@ -13,8 +13,13 @@ plain Python, with headless Blender for the build's rest dump and its motion num
    build), the overlays, the tables, and the close-up Walk and Jog videos (`frames --video-camera`, copied in);
    gate2.json and gate2.md; the verdict: PASS only when every number is measured and within its tolerance.
 
+Every number is measured on the build's rest dump, except those [gate2] stand names (art #199, the engineer's
+option (a) for D1/D2, 2026-12-05): its `dims` and `views` are measured on a second dump of the build in the stand,
+reference_clip's first frame (garment_spec_probe.py --clip; --probe-stand), with the same targets and tolerances.
+
     tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <char probe.json> --blend <dressed .blend>
-        [--dress <dress.json>] --poke <poke.json> --out DIR [--probe P] [--motion M] [--video DIR] [--tag d79]
+        [--dress <dress.json>] --poke <poke.json> --out DIR [--probe P] [--probe-stand PS] [--motion M] [--video DIR]
+        [--tag d79]
 """
 from __future__ import annotations
 
@@ -36,10 +41,44 @@ OK_C, BAD_C, NA_C = (40, 130, 60), (200, 30, 30), (120, 120, 120)
 
 # --- 1. the spec numbers -----------------------------------------------------------------------------------------
 
-def spec_numbers(spec, build_probe, sec) -> tuple[dict, list]:
+def spec_numbers(spec, build_probe, sec, stand_probe=None) -> tuple[dict, list]:
+    """Every spec size measured on the build's rest dump, those [gate2] stand dims on stand_probe instead."""
     meas = GD.measure_build(spec, build_probe, sec)
+    if stand_cfg(spec)["dims"]:
+        if stand_probe is None:
+            raise SystemExit("[gate2] stand names dims to measure in the stand: give --probe-stand")
+        meas = apply_stand(spec, meas, GD.measure_build(spec, stand_probe, sec), stand_probe.get("pose", "?"))
     _md, rows = GD.table(spec, meas, "build")
     return meas, rows
+
+
+def stand_cfg(spec) -> dict:
+    """[gate2] stand: the spec sizes (dims) and silhouette views (views) measured in the stand, not at rest."""
+    st = spec.get("gate2", {}).get("stand") or {}
+    return {"dims": list(st.get("dims", [])), "views": list(st.get("views", []))}
+
+
+def apply_stand(spec, meas: dict, meas_stand: dict, pose: str) -> dict:
+    """meas with the stand dims' rows taken from meas_stand, each one's how prefixed with the pose and its rest value
+    kept as rest_cm (shown, not judged)."""
+    out = dict(meas)
+    for k in stand_cfg(spec)["dims"]:
+        m = dict(meas_stand.get(k, {"cm": None, "how": "not measured"}))
+        m["how"] = f"in the stand ({pose}): {m['how']}"
+        m["rest_cm"] = meas.get(k, {}).get("cm")
+        out[k] = m
+    return out
+
+
+def check_stand_probe(spec, probe: dict) -> None:
+    """A stand dump must be of reference_clip's first frame (garment_spec_probe.py --clip): refused otherwise."""
+    rc = spec["gate2"].get("reference_clip")
+    pose = probe.get("pose")
+    stem = (lambda n: n.split("|")[-1].split("_Loop")[0])
+    if not pose:
+        raise SystemExit("--probe-stand is a rest dump (no pose): make it with garment_spec_probe.py --clip")
+    if stem(pose.split(" frame ")[0]) != stem(rc):
+        raise SystemExit(f"--probe-stand is of {pose!r}, not the reference clip {rc!r}")
 
 
 # --- 2. the silhouettes ------------------------------------------------------------------------------------------
@@ -174,6 +213,18 @@ def check_gate2(spec) -> list[str]:
         for f in g2.get(key, []):
             if f["part"] not in g2["parts"]:
                 bad.append(f"{key}: {f['part']!r} is no part")
+    st = g2.get("stand")
+    if st is not None:
+        for k in set(st) - {"dims", "views"}:
+            bad.append(f"stand: unknown key {k!r}")
+        for k in st.get("dims", []):
+            if k not in dims:
+                bad.append(f"stand.dims: {k!r} is no spec size")
+        for v in st.get("views", []):
+            if v not in VIEWS:
+                bad.append(f"stand.views: no view {v!r}")
+        if not g2.get("reference_clip"):
+            bad.append("stand: needs reference_clip (the stand is its first frame)")
     return bad
 
 
@@ -365,7 +416,7 @@ def page(tag, spec, nums, sil, mrows, videos, verdict, out: Path) -> Path:
          f"<h1>Gate 2: {spec['garment']['id']} - build {tag} - {'PASS' if verdict['pass'] else 'NOT PASSED'}</h1>",
          f"<p>{verdict['summary']}</p>", "<h2>Concept | drawing over the concept | build with the spec's lines, one scale</h2>"]
     for v in VIEWS:
-        h.append(f"<h3>{v}</h3><div class=row><img src='sheet_{v}.png' style='max-width:75%'>"
+        h.append(f"<h3>{v}{' (in the stand: ' + sil[v]['pose'] + ')' if sil[v].get('pose', 'rest') != 'rest' else ''}</h3><div class=row><img src='sheet_{v}.png' style='max-width:75%'>"
                  f"<img src='overlay_{v}.png' style='max-width:24%'></div>")
     h.append("<h2>Close-up in motion (front, the torso, carried with the Chest)</h2><div class=row>")
     for name in ("Walk", "Jog_Fwd"):
@@ -376,7 +427,8 @@ def page(tag, spec, nums, sil, mrows, videos, verdict, out: Path) -> Path:
              "<th>build only</th><th>concept only</th><th>pass</th></tr>")
     for v in VIEWS:
         o = sil[v]["overlap"]
-        h.append(f"<tr><td>{v}</td><td>{o['iou']:.3f}</td><td>{sil[v]['min']}</td><td>{o['b_only']:.3f}</td>"
+        vl = v if sil[v].get("pose", "rest") == "rest" else f"{v} (stand)"
+        h.append(f"<tr><td>{vl}</td><td>{o['iou']:.3f}</td><td>{sil[v]['min']}</td><td>{o['b_only']:.3f}</td>"
                  f"<td>{o['a_only']:.3f}</td>{_pass(sil[v]['pass'])}</tr>")
     h.append("</table><table><tr><th>station</th><th>view</th><th>concept cm</th><th>spec cm</th><th>build cm</th>"
              "<th>error mm (vs)</th><th>tol mm</th><th>build - concept mm</th><th>pass</th></tr>")
@@ -439,14 +491,24 @@ def run(a) -> int:
     body = S.load_probe(a.body)
     sec = S.Sections(body, [spec["body"]["mesh"]])
     build = S.load_probe(a.probe)
-    meas, nums = spec_numbers(spec, build, sec)
+    st = stand_cfg(spec)
+    stand = None
+    if st["dims"] or st["views"]:
+        if not a.probe_stand:
+            raise SystemExit("[gate2] stand: give --probe-stand (garment_spec_probe.py --clip <reference_clip>)")
+        build_of(a.probe_stand, sha, "--probe-stand")
+        stand = S.load_probe(a.probe_stand)
+        check_stand_probe(spec, stand)
+        print(f"the stand: {stand['pose']} for dims {st['dims']} and views {st['views']}")
+    meas, nums = spec_numbers(spec, build, sec, stand)
     print("spec numbers:", sum(1 for r in nums if r[5]), "within,", sum(1 for r in nums if r[5] is False), "off,",
           sum(1 for r in nums if r[5] is None), "unmeasured")
     _, _, crow = BG.read_png(spec["garment"]["concept"])
     sil = {}
     for v in VIEWS:
         w, h, cm = concept_garment(spec, crow, v, out, Path(a.spec).parent)
-        _, _, bm = build_mask(spec, build, sec, v)
+        src = stand if v in st["views"] else build
+        _, _, bm = build_mask(spec, src, sec, v)
         oz = spec["gate2"].get("overlap_z", {}).get(v)
         lim = None
         if oz:
@@ -458,9 +520,11 @@ def run(a) -> int:
         o["rows"] = list(lim) if lim else None
         sts = stations(spec, v, cm, bm, w, h, meas)
         mn = spec["gate2"]["overlap_min"][v]
-        sil[v] = {"overlap": o, "min": mn, "pass": o["iou"] >= mn, "stations": sts}
+        sil[v] = {"overlap": o, "min": mn, "pass": o["iou"] >= mn, "stations": sts,
+                  "pose": stand["pose"] if v in st["views"] else "rest"}
         print(f"overlay {v}: IoU {o['iou']:.3f} ->", overlay(spec, crow, v, cm, bm, w, h, sts, o, out / f"overlay_{v}.png"))
-        print("sheet:", GD.view_sheet(spec, build, sec, crow, v, out / f"sheet_{v}.png", f"the build {a.tag}"))
+        print("sheet:", GD.view_sheet(spec, src, sec, crow, v, out / f"sheet_{v}.png",
+                                      f"the build {a.tag}" + (" in the stand" if v in st["views"] else "")))
     motion = json.loads(Path(a.motion).read_text(encoding="utf-8")) if a.motion else {"clips": {}}
     poke = json.loads(Path(a.poke).read_text(encoding="utf-8")) if a.poke else None
     mrows = motion_rows(spec, motion, poke)
@@ -481,7 +545,8 @@ def run(a) -> int:
     verdict = {"pass": n_bad == 0 and n_na == 0 and len(videos) == 2,
                "summary": f"{n_ok} checks within tolerance, {n_bad} off, {n_na} unmeasured; videos {len(videos)}/2 ({vwhy}). "
                           "Gate 2 passes only with every check measured and within tolerance."}
-    rep = {"tag": a.tag, "spec": a.spec, "build_probe": a.probe, "dress": a.dress, "verdict": verdict,
+    rep = {"tag": a.tag, "spec": a.spec, "build_probe": a.probe, "stand_probe": a.probe_stand, "stand": st,
+           "dress": a.dress, "verdict": verdict,
            "blend": a.blend, "blend_sha256": sha, "spec_numbers": meas, "silhouettes": sil, "motion": mrows, "motion_raw": motion, "videos": videos}
     (out / "gate2.json").write_text(json.dumps(rep, indent=1), encoding="utf-8", newline="\n")
     print("numbers:", numbers_sheet(a.tag, nums, sil, mrows, out / "numbers.png"))
@@ -495,6 +560,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--spec", required=True)
     ap.add_argument("--body", required=True, help="garment_spec_probe.py's dump of the undressed character")
     ap.add_argument("--probe", required=True, help="garment_spec_probe.py's dump of the dressed build")
+    ap.add_argument("--probe-stand", help="its dump in the stand (garment_spec_probe.py --clip <reference_clip>), for "
+                                          "[gate2] stand's dims and views")
     ap.add_argument("--dress", help="the build's dress.json (recorded only: every size is measured on the mesh)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--motion", help="garment_motion.py's result")

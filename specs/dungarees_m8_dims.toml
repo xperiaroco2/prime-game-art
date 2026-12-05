@@ -125,14 +125,15 @@ choice = "B"
 note = """No taste point here (it was the old spec's). The M8's front is flat (y -7.5 to -7.9 from 98 to 124 cm), so
 the old option B, straight across and following the body's side profile, is a plain vertical board: no lean, no
 bend. It moves as one rigid piece with the straps.
-DEVIATION D1 (r12 D, proposed, not applied: Gate 2 still counts this row off). Gate 2 measures the rest dump
-(the T-pose), so the re-posed Idle (prime-game 1729) cannot move it: -9.47 on the old clips, -9.14 on the new. At
+D1 (r12 D; decided): measured in the stand ([gate2] stand; the engineer's option (a), 2026-12-05,
+art#199#issuecomment-7436219020), the target and tolerance unchanged. On the rest dump (the T-pose) it read -9.47 on
+the old clips, -9.14 on the new, -7.22 at r12 Z. At
 rest the M8's chest front at the centre is flat only up to 124; from there to the bib top (129) the shirt's front
 recedes 1.7 cm toward the collarbone (shirt y -8.3 at 106, -7.4 at 124, -5.7 at 128), so a bib that keeps
 bib_standoff_top (0.6 +- 0.4, within) must lean back with it; a vertical board would stand 2.5 cm off at its top.
 The two rows cannot both hold on this body at rest. In the stand (Idle's first frame) the bib follows the shirt
-within 1 cm over its height (gaps 6-11 mm). Options for the engineer: target -9 +- 2 at rest (the body's line),
-or measure this row in the stand."""
+within 1 cm over its height (gaps 6-11 mm). The options were: target -9 +- 2 at rest (the body's line), or
+measure this row in the stand (chosen)."""
 
 [dims.bib_standoff_top]
 what = "the bib top edge's gap to the shirt"
@@ -236,7 +237,7 @@ of = "bust_d"
 ratio = 0.8441
 cm = 17.0
 tol_cm = 1.0
-note = "the M8's 14.2 + the shirt (0.5 a side) + 0.3 in front (the bib's line) + 1.5 behind; the step-1 cloth was 25.1 deep here, its back 10 cm behind the M8's. Not yet measured by garment_drawing.measure_build"
+note = "the M8's 14.2 + the shirt (0.5 a side) + 0.3 in front (the bib's line) + 1.5 behind; the step-1 cloth was 25.1 deep here, its back 10 cm behind the M8's. Measured since r12 AB (garment_drawing.measure_build)"
 
 [dims.side_button_z]
 what = "the side buttons' centres, on the band at its ends"
@@ -291,13 +292,13 @@ between = ["waist", "bust"]
 ratio = 1.0
 cm = 115.58
 tol_cm = 1.0
-note = "the concept's 420 px. Not yet measured by measure_build"
+note = "the concept's 420 px. Measured since r12 AB (garment_drawing.measure_build)"
 
 [dims.patch_w]
 what = "the diamond patch's width at its side corners (half-way between its top and bottom)"
 cm = 11.0
 tol_cm = 1.0
-note = "the concept's 63 px (13.6 cm) narrowed with the M8's back (20.4 wide at 112). Not yet measured by measure_build"
+note = "the concept's 63 px (13.6 cm) narrowed with the M8's back (20.4 wide at 112). Measured since r12 AB (garment_drawing.measure_build)"
 
 [dims.back_side_top_z]
 what = "the back panel's side tops (where its sides meet the straps' outer edges)"
@@ -305,7 +306,7 @@ between = ["waist", "bust"]
 ratio = 0.7996
 cm = 113.6
 tol_cm = 1.0
-note = "the concept's 430 px. Not yet measured by measure_build"
+note = "the concept's 430 px. Measured since r12 AB (garment_drawing.measure_build)"
 
 [dims.back_side_w]
 what = "the back panel's width at its side tops"
@@ -313,7 +314,7 @@ of = "chest_w"
 ratio = 0.7791
 cm = 22.5
 tol_cm = 1.0
-note = "the M8's back is 21.9 wide at 113.6; the panel wraps 0.3 cm past its sides. Not yet measured by measure_build"
+note = "the M8's back is 21.9 wide at 113.6; the panel wraps 0.3 cm past its sides. Measured since r12 AB (garment_drawing.measure_build)"
 
 [dims.back_bottom_w]
 what = "the back panel's width at the waistband (2.5 cm over it)"
@@ -334,7 +335,7 @@ of = "hip_w"
 ratio = 0.9732
 cm = 30.5
 tol_cm = 1.0
-note = "1 cm of ease a side; the step-1 cloth was 34.5 at 88.8. Not yet measured by measure_build"
+note = "1 cm of ease a side; the step-1 cloth was 34.5 at 88.8. Measured since r12 AB (garment_drawing.measure_build)"
 
 [dims.seat_d]
 what = "the trousers' depth 6.5 cm over the crotch (z 87.9; the M8 19.4 there, y -7.0 to 12.4)"
@@ -342,7 +343,7 @@ of = "bust_d"
 ratio = 1.0626
 cm = 21.4
 tol_cm = 1.0
-note = "1 cm of ease front and back: the seat follows the M8's, not the concept body's deeper one (the concept's side view is 7 cm deeper at the seat). Not yet measured by measure_build"
+note = "1 cm of ease front and back: the seat follows the M8's, not the concept body's deeper one (the concept's side view is 7 cm deeper at the seat). Measured since r12 AB (garment_drawing.measure_build)"
 
 [dims.leg_thigh_w]
 what = "a leg's width 3 cm under the crotch"
@@ -514,8 +515,8 @@ shoes = "rigid on the feet: the Foot and Toes bones"
 # --- Gate 2: the build's automatic checks (tools/blender/garment_gate2.py; docs/clothes.md, "Gate 2") -------------
 # Heights and boxes may name a measure: the build's measured value of a spec size (garment_drawing.measure_build),
 # else the spec's cm, else the landmark; 'spec:NAME' always the spec's cm. Boxes in cm on the rest (T-pose).
-# The dims marked "Not yet measured by measure_build" count as unmeasured until it learns them (the cross-back,
-# the depths): Gate 2 does not pass before then.
+# Every dim is measured since r12 AB (the cross-back's side tops and diamond patch, the band's and the seat's depths
+# were unmeasured until then); bib_lean_deg and the side view in the stand ([gate2] stand, D1/D2).
 [gate2]
 # the game's 18 clips as the M8's actions are named (package.json clip_rows' set_name, the GLB's animations)
 clips = ["Walk_Loop", "Jog_Fwd_Loop", "Jog_Bwd_Loop", "Jog_Fwd_Left_Loop", "Jog_Fwd_Right_Loop", "Jog_Bwd_Left_Loop",
@@ -524,16 +525,17 @@ clips = ["Walk_Loop", "Jog_Fwd_Loop", "Jog_Bwd_Loop", "Jog_Fwd_Left_Loop", "Jog_
 # the motion is measured from Idle's first frame, the stand (from the T-pose rest every panel moves as the arms come
 # down)
 reference_clip = "Idle_Loop"
-# DEVIATION D2 (r12 D, proposed, not applied: the side still counts off at 0.43): like every row here the side
-# silhouette is drawn from the rest dump, so the re-posed Idle (prime-game 1729) does not move it (0.434 -> 0.433).
-# Inside the trunk rows the build is in front of the concept down the bib and short of it at the seat: the
-# concept's deeper seat (below) and its standing pose against the build's T-pose rest. Closing it needs the side
-# drawn in the stand, a change to the gate's method for the engineer.
+# D2 (r12 D; decided): drawn from the rest dump the side silhouette read 0.43: inside the trunk rows the build stood
+# in front of the concept down the bib and short of it at the seat, the concept's standing pose against the build's
+# T-pose rest. The engineer chose option (a) on 2026-12-05 (art#199#issuecomment-7436219020): the side view and
+# bib_lean_deg (D1) are measured in the stand, reference_clip's first frame, with the same targets and tolerances.
 # the side view's overlap is lower than the front's: the concept's trunk is 7 cm deeper at the seat than the M8's
 # slim seat (seat_d), by choice
 overlap_min = { front = 0.8, side = 0.7, back = 0.8 }
 # the side view's overlap over the trunk only: the concept's side legs stride, the M8's stand straight
 overlap_z = { side = ["crotch", "shoulder_top+8"] }
+# measured in the stand (reference_clip's first frame, garment_spec_probe.py --clip), not the rest: D1 and D2
+stand = { dims = ["bib_lean_deg"], views = ["side"] }
 # the concept's denim: blue over red and green, no bright grey; an opening of 6 rows drops the shirt's navy stripes
 # (4-5 px here, up to 8 in shadow); the holes inside (stitching, the pocket's seams, highlights) filled
 concept_mask = { b_minus_r = 15, b_minus_g = 6, max = 215, open_ry = 6, close_r = 3, keep_share = 0.02 }

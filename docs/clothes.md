@@ -1658,8 +1658,21 @@ tools/run.sh frames <build.glb> --clips Walk,Jog_Fwd --video Walk,Jog_Fwd --comp
     --video-camera 'torso@0,1.06,0~Chest/0.55/0' --out <raw>/.../video
 tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json> --blend <build .blend>
     --poke <clothes_proof poke.json> --video <raw>/.../video --out <raw>/.../gate2 --tag dNN
-    [--dress <dress.json> (recorded only)] [--probe <build probe.json>] [--motion <motion.json>]
+    [--dress <dress.json> (recorded only)] [--probe <build probe.json>] [--probe-stand <its stand dump>]
+    [--motion <motion.json>]
 ```
+
+- **Rows in the stand** (art #199, D1/D2: the engineer's option (a), 2026-12-05,
+  [art#199 comment 7436219020](https://github.com/xperiaroco2/prime-game-art/issues/199#issuecomment-7436219020)):
+  every number is measured on the build's rest dump except those the spec's `[gate2] stand = { dims = [...], views =
+  [...] }` names, which are measured on a second dump of the build in the stand, `reference_clip`'s first frame
+  (`garment_spec_probe.py --clip <clip>`: the armature takes that action, the meshes and bones are dumped posed and
+  the dump records `"pose"`; `gate2` makes it as `OUT/probe_stand.json`, or takes `--probe-stand`), with the same
+  targets and tolerances. The M8's `bib_lean_deg` and side silhouette are measured so: at rest her T-pose chest
+  recedes 1.7 cm toward the collarbone and the concept stands, so neither could pass on her rest (-7.2 deg, IoU
+  0.43). A stand row's `how` names the pose and keeps the rest value as `rest_cm`; a stand view's sheet and overlay
+  are drawn from the stand dump. `check_gate2` refuses a stand that names no spec size or view, or has no
+  `reference_clip`; `gate2` refuses a stand dump of another clip or a rest dump.
 
 - **Spec numbers** (`garment_drawing.measure_build`): every spec size on the build against its `tol_cm`. The
   hardware and the pocket are measured on the mesh (`garment_drawing.mesh_hardware`): a button is a connected piece of
@@ -1674,7 +1687,13 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   chord of the garment's centre front from the band's top + 0.5 cm to the bib top - 0.5 cm; the band's and the
   turn-up's heights are those of the separate pieces holding the band's top and the leg's lowest vertex (absent when
   that piece is fused with the rest, over 15 cm tall); the back top is the highest vertex within 1 cm of the centre
-  back, its widths sections 1.5 cm over it and 2.5 cm over the band; the back stand-off the most of five heights; the
+  back, its widths sections 1.5 cm over it and 2.5 cm over the band; the back stand-off the most of five heights
+  (art #199 r12 AB, the rows unmeasured until then: the band's depth its own piece's section 0.5 cm under its top at
+  the centre; the back panel, the largest piece wholly behind from under the band + 5 cm to under her collarbone, its
+  side tops the outline's points furthest up-and-out (the most |x| + z a side) and its width the section 0.5 cm under
+  them; the diamond patch the V seam piece behind (`--back-patch`) whose lowest point is at the centre, its bottom the
+  strip's middle there and its width the piece's x span; the seat's width and depth the garment section 6.5 cm over
+  her crotch, its outer span and its back - front); the
   turn-up's width its section's outer width at its mid-height; the bare ankle the hem less the `shoes` mesh's highest
   point on her left (d79: 12.5, the collar's top, not dress.json's 11.1 rim). A garment with no front or no band
   points gives every size absent, never an error.
