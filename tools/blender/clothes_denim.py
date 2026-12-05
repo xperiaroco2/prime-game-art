@@ -517,6 +517,196 @@ def weights_of(obj) -> list[dict]:
     return [{names[g.group]: g.weight for g in v.groups if g.weight > 0} for v in obj.data.vertices]
 
 
+def uv_repair(gar, ti: int, factor: float = 3.0, rounds: int = 3) -> dict:
+    """art #199 r12 AD (--uv-repair; the director on ab11i: the band's lower stitch kinked into a V at the centre back,
+    a vertical crease through the band and a dark crack down the wedge under it): two faces there, one of the band's
+    at its lower edge (made by close_band_slit's hole fill) and one of the legs' under it (zip_back's slit), had UVs
+    spanning the atlas (95 and 7 times the garment's median UV size per metre, ac4's faces 9776 and 7115), so each drew
+    a squeezed streak of the whole map. A denim face whose UV edge per 3D edge is over `factor` times the median (or
+    under 1/factor) takes its UVs from an affine map of its best edge neighbour (a sane one sharing the most
+    vertices with it, then the largest): the neighbour's three first corners fix the map from its plane to UV,
+    and the face's vertices, laid in that plane, are mapped. Returns the faces repaired and the worst ratio left
+    (either way off the median)."""
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uvl = bm.loops.layers.uv.active
+    mw = gar.matrix_world
+
+    def ratio(f) -> float:
+        L = f.loops
+        e3 = max(((mw @ L[i].vert.co) - (mw @ L[i - 1].vert.co)).length for i in range(len(L)))
+        e2 = max((L[i][uvl].uv - L[i - 1][uvl].uv).length for i in range(len(L)))
+        return e2 / e3 if e3 > 1e-6 else 0.0
+
+    den = [f for f in bm.faces if f.material_index == ti]
+    rs = [r for r in (ratio(f) for f in den) if r > 0]
+    if not rs:
+        bm.free()
+        return {"repaired": 0}
+    med = float(np.median(rs))
+
+    def off(f) -> bool:
+        r = ratio(f)
+        return r > factor * med or 0 < r < med / factor
+
+    fixed = 0
+    for _r in range(rounds):
+        bad = [f for f in den if off(f)]
+        if not bad:
+            break
+        for f in bad:
+            nbs = [g for e in f.edges for g in e.link_faces if g is not f and g.material_index == ti and not off(g)]
+            if not nbs:
+                continue
+            g = max(nbs, key=lambda g: (len({v for v in g.verts} & {v for v in f.verts}), g.calc_area()))
+            q = [mw @ lp.vert.co for lp in g.loops[:3]]
+            uv = [lp[uvl].uv.copy() for lp in g.loops[:3]]
+            e1, e2 = q[1] - q[0], q[2] - q[0]
+            n = e1.cross(e2)
+            if n.length < 1e-12:
+                continue
+            ax = e1.normalized()
+            ay = n.normalized().cross(ax)
+            M = np.array([[e1.dot(ax), e2.dot(ax)], [e1.dot(ay), e2.dot(ay)]])
+            U = np.array([[uv[1].x - uv[0].x, uv[2].x - uv[0].x], [uv[1].y - uv[0].y, uv[2].y - uv[0].y]])
+            try:
+                A = U @ np.linalg.inv(M)
+            except np.linalg.LinAlgError:
+                continue
+            for lp in f.loops:
+                d = (mw @ lp.vert.co) - q[0]
+                w = A @ np.array([d.dot(ax), d.dot(ay)])
+                lp[uvl].uv = (uv[0].x + w[0], uv[0].y + w[1])
+            fixed += 1
+    left = max((max(ratio(f) / med, med / ratio(f)) for f in den if ratio(f) > 0), default=0.0)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return {"repaired": fixed, "median_uv_per_m": round(med, 4), "worst_ratio_left": round(left, 2)}
+
+
+def side_overlap(gar, ti: int, reach: float, ext_bib: float, ext_side: float) -> dict:
+    """art #199 r12 AD (--side-overlap reach,ext_bib,ext_side, after --side-join; ac2 still showed a thin dark line
+    with a white sliver at the side panel's join to the front bib, side_L and side_R): rays in round the flanks in the
+    Idle stand (gap.py, ray.py) went between the bib's side rim and the panel's front to the top at z 1.05-1.14: the
+    bib's rim ends at 2.3 degrees round (from +x toward the back), the panel's foremost fold at 2.7 (0.9 mm apart, the
+    panel not under the bib there), and side_join's shared weights keep that as it is. Each piece's rim facing the
+    other runs on further along its own surface (away from its inside: the rim vertex minus its inner neighbours'
+    mean, in the surface): the front bib's side rim within reach of the panel by ext_bib (over the panel), the panel's
+    front rim within reach of the bib by ext_side (under the bib; 0: off). The bib's lap widens the bib by about twice
+    ext_bib (ad8: 5 mm, bib_bottom_w 24.27 -> 25.20 against 24.0 +- 0.8; ad15: 2.5 mm, 24.71), so it stays small; the
+    panel's lap alone left cracks at z 1.05-1.075 (ad12), and at 10 mm it poked through the bib in the stand (ad14),
+    so the recipe leaves it off. Returns the rim vertices moved per piece."""
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.normal_update()
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+    isl = islands(bm, ti)
+    kinds = classify(isl, mw)
+    if "side" not in kinds or "bib_front" not in kinds:
+        bm.free()
+        return {"skipped": "no side panel or front bib"}
+    out = {}
+    for mover, other, ext in (("bib_front", "side", ext_bib), ("side", "bib_front", ext_side)):
+        if ext <= 0:
+            continue
+        pts = [mw @ v.co for c, k in zip(isl, kinds) if k == other for f in c for v in f.verts]
+        tree = KDTree(len(pts))
+        for j, p in enumerate(pts):
+            tree.insert(p, j)
+        tree.balance()
+        move = {}
+        for c, k in zip(isl, kinds):
+            if k != mover:
+                continue
+            own = {v for f in c for v in f.verts}
+            for v in own:
+                if not v.is_boundary:
+                    continue
+                p = mw @ v.co
+                if tree.find(p)[2] > reach:
+                    continue
+                inn = [e.other_vert(v) for e in v.link_edges if not e.is_boundary and e.other_vert(v) in own]
+                if not inn:
+                    continue
+                t = p - sum((mw @ u.co for u in inn), Vector()) / len(inn)
+                n = (mw.to_3x3() @ v.normal).normalized()
+                t -= n * t.dot(n)
+                if t.length > 1e-6 and abs(t.normalized().z) < 0.5:  # the upright rim (top and bottom stay)
+                    move[v] = t.normalized() * ext
+        for v, dv in move.items():
+            v.co = mi @ (mw @ v.co + dv)
+        out[mover] = {"rim_moved": len(move), "ext_mm": round(ext * 1000, 1)}
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return out
+
+
+def side_join(gar, ti: int, reach: float) -> dict:
+    """art #199 r12 AC (--side-join, after --pose-rest; the director on ab11i: a thin dark crack with a white sliver
+    down the side panel's join to the bib): the side close keeps the body's weights while the bib and the back panel
+    move as plates, so in the stand the bib's side edge swept 1-2 cm back over the panel's tucked front end and the
+    top showed between them (at rest the end lies 1 cm under the bib). Each side panel vertex near an end takes that
+    plate's weights, those of the nearest vertex of the front bib (or the back panel) island, by a smoothstep of its
+    distance from it (all of them at 0, none from `reach` m), so its ends move with the plates and stay under them;
+    the rest of it keeps its own. Changes the stand: run after --pose-rest."""
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    mw = gar.matrix_world
+    isl = islands(bm, ti)
+    kinds = classify(isl, mw)
+    vs = {}
+    for c, kd in zip(isl, kinds):
+        if kd in ("side", "bib_front", "bib_back"):
+            vs.setdefault(kd, set()).update(v.index for f in c for v in f.verts)
+    bm.free()
+    if "side" not in vs:
+        return {"skipped": "no side panel"}
+    co = [mw @ v.co for v in me.vertices]
+    w0 = weights_of(gar)
+    trees = {}
+    for kd in ("bib_front", "bib_back"):
+        ids = sorted(vs.get(kd, ()))
+        if ids:
+            t = KDTree(len(ids))
+            for j, i in enumerate(ids):
+                t.insert(co[i], j)
+            t.balance()
+            trees[kd] = (t, ids)
+    groups = {g.name: g for g in gar.vertex_groups}
+    moved, most = 0, 0.0
+    for i in sorted(vs["side"]):
+        shares = []
+        for kd, (t, ids) in trees.items():
+            _c, j, d = t.find(co[i])
+            k = max(0.0, 1.0 - d / reach)
+            shares.append((k * k * (3 - 2 * k), w0[ids[j]]))
+        tot = sum(k for k, _w in shares)
+        if tot <= 0:
+            continue
+        own = max(0.0, 1.0 - tot)
+        mix = {n: x * own for n, x in w0[i].items()}
+        for k, w in shares:
+            for n, x in w.items():
+                mix[n] = mix.get(n, 0.0) + x * k / max(1.0, tot)
+        mix = S.top(S.normalise(mix))
+        for g in list(me.vertices[i].groups):
+            gar.vertex_groups[g.group].remove([i])
+        for n, x in mix.items():
+            if n not in groups:
+                groups[n] = gar.vertex_groups.new(name=n)
+            groups[n].add([i], x, "REPLACE")
+        moved += 1
+        most = max(most, tot)
+    return {"side_verts": len(vs["side"]), "reweighted": moved, "reach_m": reach,
+            "plates": sorted(trees), "largest_share": round(most, 3)}
+
+
 def pose_rest(arm, before: dict, clip: str) -> dict:
     """--pose-rest (r7): every vertex of the objects in `before` (name -> its weights before --stiff/--follow) whose
     weights changed gets the rest at which, in `clip`'s first frame (the stand), it lands where its old weights put
@@ -527,7 +717,7 @@ def pose_rest(arm, before: dict, clip: str) -> dict:
     if act is None:
         raise SystemExit(f"--pose-rest: no clip {clip}")
     ad = arm.animation_data or arm.animation_data_create()
-    keep, keep_pos = ad.action, arm.data.pose_position
+    keep, keep_pos, keep_frame = ad.action, arm.data.pose_position, bpy.context.scene.frame_current
     ad.action = act
     arm.data.pose_position = "POSE"
     bpy.context.scene.frame_set(int(round(act.frame_range[0])))
@@ -2356,6 +2546,243 @@ def close_band_slit(gar, ti: int, only, xmax: float = 0.012, dist: float = 0.005
     return {"slit_verts": len(slit), "welded": welded, "filled": len(new), "rising_edges_left": left}
 
 
+def subdivide_top(top, arm, clip: str, cfg: tuple) -> dict:
+    """art #199 r12 AC (--top-subdiv; the director on ab11i: the shirt's stripes stair-stepped beside the bib and the
+    back): the top is the body's offset, 1-1.5 cm triangles, so a stripe (a plane's cut of a faceted surface) kinks at
+    every edge, and seen at a slant beside the bib or along the arm's inner side the kinks read as steps; the smooth
+    normals hide the facets in the shading only. Its faces seen at a slant there, picked in the stand (clip's first
+    frame), are cut once with smooth 1 (their new vertices on a curved surface, their UVs and weights interpolated):
+    cfg = inner, t_max, x_min, nx_min, z_lo, z_hi: a sleeve's face (u in the arm islands) with its normal's share toward
+    the body over `inner` and its place along the upper arm (shoulder 0, elbow 1) up to t_max; a torso face with |x|
+    over x_min, |normal.x| over nx_min and its centre's height in z_lo..z_hi."""
+    import garment_motion as GM
+    inner, t_max, x_min, nx_min, z_lo, z_hi = cfg
+    act = GM.action_for(clip)
+    if act is None:
+        return {"skipped": f"no clip {clip}"}
+    ad = arm.animation_data or arm.animation_data_create()
+    keep, keep_pos, keep_frame = ad.action, arm.data.pose_position, bpy.context.scene.frame_current
+    ad.action = act
+    arm.data.pose_position = "POSE"
+    bpy.context.scene.frame_set(int(round(act.frame_range[0])))
+    bpy.context.view_layer.update()
+    aw = arm.matrix_world
+    pb = arm.pose.bones
+    ch = {sg: (aw @ pb[f"{side}UpperArm"].head, aw @ pb[f"{side}LowerArm"].head)
+          for side, sg in (("Left", 1), ("Right", -1))}
+    dg = bpy.context.evaluated_depsgraph_get()
+    em = top.evaluated_get(dg).to_mesh()
+    tw = top.matrix_world
+    me = top.data
+    uv = me.uv_layers.active.data
+    pick = set()
+    for p, ep in zip(me.polygons, em.polygons):
+        u = sum(uv[li].uv[0] for li in p.loop_indices) / len(p.loop_indices)
+        c = tw @ ep.center
+        n = (tw.to_3x3() @ ep.normal).normalized()
+        sg = 1 if 0.585 <= u < 0.79 else -1 if 0.795 <= u < 1.0 else 0
+        if sg:
+            s0, e0 = ch[sg]
+            d = e0 - s0
+            if (c - s0).dot(d) / d.dot(d) <= t_max and -sg * n.x > inner:
+                pick.add(p.index)
+        elif abs(c.x) >= x_min and abs(n.x) > nx_min and z_lo < c.z < z_hi:
+            pick.add(p.index)
+    top.evaluated_get(dg).to_mesh_clear()
+    ad.action = keep
+    arm.data.pose_position = keep_pos
+    bpy.context.scene.frame_set(keep_frame)
+    bpy.context.view_layer.update()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    n0 = len(bm.faces)
+    tris0 = sum(len(f.verts) - 2 for f in bm.faces)
+    edges = list({e for i in pick for e in bm.faces[i].edges})
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=1, smooth=1.0, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    tris1 = sum(len(f.verts) - 2 for f in bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return {"faces_picked": len(pick), "faces": [n0, len(me.polygons)], "triangles": [tris0, tris1]}
+
+
+def level_band(gar, band_v: set[int], xin: float, xout: float) -> dict:
+    """art #199 r12 AC (--band-level, after --band-smooth): the band's centre back on a smooth curve
+    (clothes_stiff_geom.band_level_moves): its lower edge had risen 8 mm into a V at x = 0 and its middle stood 2 cm
+    out in a ridge over the welded slit, so the lower stitch kinked and a crease ran down the band. Its back
+    vertices within xout of x = 0 (y > 0); its edges are the band island's boundary, lower or top by their height
+    against the middle of the band's boundary there."""
+    import clothes_stiff_geom as G
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    mw = gar.matrix_world
+    inv3 = mw.inverted().to_3x3()
+    vs = {v.index: v for v in bm.verts if v.index in band_v}
+    pts = {}
+    for i, v in vs.items():
+        p = mw @ v.co
+        if p.y > 0 and abs(p.x) < xout:
+            pts[i] = (p.x, p.y, p.z)
+    bnd = [i for i in pts if vs[i].is_boundary]
+    if len(bnd) < 6:
+        bm.free()
+        return {"skipped": "no band edge at the centre back"}
+    zs = sorted(pts[i][2] for i in bnd)
+    mid = (zs[0] + zs[-1]) / 2
+    lower = {i for i in bnd if pts[i][2] < mid}
+    upper = set(bnd) - lower
+    moves = G.band_level_moves(pts, lower, upper, xin, xout)
+    most = 0.0
+    for i, (dy, dz) in moves.items():
+        vs[i].co += inv3 @ Vector((0.0, dy, dz))
+        most = max(most, math.hypot(dy, dz))
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    low = sorted(((pts[i][0], pts[i][2] + moves.get(i, (0, 0))[1]) for i in lower if abs(pts[i][0]) < xin + 0.015))
+    rise = (max(z for _x, z in low) - min(z for _x, z in low)) * 1000 if low else None
+    return {"verts": len(moves), "lower": len(lower), "upper": len(upper), "most_mm": round(most * 1000, 1),
+            "lower_edge_rise_mm": None if rise is None else round(rise, 1)}
+
+
+def relax_centre(gar, ti: int, xw: float, z0: float, depth: float, nx_max: float = 0.8, rounds: int = 4,
+                 above: float = 0.012) -> dict:
+    """art #199 r12 AD (--centre-relax xw,z0; the director on ab11i: under the band's centre back a triangular wedge,
+    hard faceted, a thin dark crack down its left edge): zip_back's welded slit left the legs' top there as 13-16 mm
+    triangles, two of them standing sideways (normals +-x, ac2's faces 2008 and 10032-10034, the band's too), and the
+    legs' surface 4 mm proud at x -1 cm and 4 mm sunk at x 0 below the band's lower edge, with its tuck's slope starting
+    a row under that edge. In the box |x| < xw, y > 0, z from z0 to `above` over the band's lower edge at the centre
+    (ac3: without that top the box ran up the back panel, and its new normals drew light rectangles there):
+    1. the legs' and the band's faces facing sideways (world normal's |x| over nx_max) lose their shortest edge
+       (collapsed), 3 passes;
+    2. the legs' inner vertices there are relaxed in x and z only (`rounds`, half way to their neighbours' mean);
+    3. the legs' vertices' y is laid on a smooth surface y(x, z) (least squares in 1, x, x^2, dz, dz^2, x^2 dz) fitted on
+       the legs beside the box (xw <= |x| < xw + 3 cm, under the band's lower edge) and under it (z0 - 4 cm .. z0),
+       and from 2 mm under the band's lower edge up no further out than `depth` inside that edge's y; the move fades
+       over the box's outer 1 cm in x and its lowest 1.5 cm in z;
+    4. the corners of the box's faces get smooth custom normals (their old ones kept the folded shape's light).
+    Returns the collapsed edges, the moved vertices, the largest move (mm) and the fit's rms (mm)."""
+    me = gar.data
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+    r3 = mw.to_3x3()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+
+    def kinds_now():
+        bm.faces.index_update()
+        bm.normal_update()
+        isl = islands(bm, ti)
+        return {f: k for c, k in zip(isl, classify(isl, mw)) for f in c}
+
+    # the band's lower edge at the centre: its boundary's lowest vertex on the back within xw of x = 0
+    kf = kinds_now()
+    zb = [(mw @ v.co).z for f, k in kf.items() if k == "band" for v in f.verts
+          if v.is_boundary and (mw @ v.co).y > 0 and abs((mw @ v.co).x) < xw]
+    if not zb:
+        bm.free()
+        return {"skipped": "no band at the centre back"}
+    ztop = min(zb) + above
+
+    def in_box(p) -> bool:
+        return p.y > 0 and abs(p.x) < xw and z0 < p.z < ztop
+
+    collapsed = 0
+    for _pass in range(3):
+        kf = kinds_now()
+        bad = [f for f, k in kf.items() if k in ("legs", "band") and in_box(mw @ f.calc_center_median())
+               and abs((r3 @ f.normal).normalized().x) > nx_max]
+        if not bad:
+            break
+        edges = list({min(f.edges, key=lambda e: e.calc_length()) for f in bad})
+        bmesh.ops.collapse(bm, edges=edges, uvs=True)
+        collapsed += len(edges)
+    kf = kinds_now()
+    legs = {v for f, k in kf.items() if k == "legs" for v in f.verts}
+    band = {v for f, k in kf.items() if k == "band" for v in f.verts}
+    # the band's lower edge: its boundary vertices on the back near the centre, under its mid height
+    zmid = sum((mw @ v.co).z for v in band) / max(1, len(band))
+    low = sorted(((mw @ v.co).x, (mw @ v.co).y, (mw @ v.co).z) for v in band if v.is_boundary
+                 and (mw @ v.co).y > 0 and abs((mw @ v.co).x) < xw + 0.04 and (mw @ v.co).z < zmid)
+    if len(low) < 3:
+        bm.free()
+        return {"collapsed": collapsed, "skipped": "no band edge"}
+    lx = np.array([q[0] for q in low])
+    ly = np.array([q[1] for q in low])
+    lz = np.array([q[2] for q in low])
+    ord_ = np.argsort(lx)
+    lx, ly, lz = lx[ord_], ly[ord_], lz[ord_]
+    zl_c = float(np.interp(0.0, lx, lz))
+    inner = [v for v in legs if in_box(mw @ v.co) and not v.is_boundary]
+    for _r in range(rounds):
+        new = {}
+        for v in inner:
+            nb = [e.other_vert(v) for e in v.link_edges]
+            m = sum((u.co for u in nb), Vector()) / len(nb)
+            q = v.co.lerp(m, 0.5)
+            w = mi @ Vector(((mw @ q).x, (mw @ v.co).y, (mw @ q).z))  # x and z only
+            new[v] = w
+        for v, co in new.items():
+            v.co = co
+    ref = []
+    for v in legs:
+        p = mw @ v.co
+        if p.y <= 0:
+            continue
+        zl = float(np.interp(p.x, lx, lz))
+        if (xw <= abs(p.x) < xw + 0.03 and z0 - 0.02 < p.z < zl - 0.006) or (abs(p.x) < xw + 0.03
+                                                                              and z0 - 0.04 < p.z <= z0):
+            ref.append((p.x, p.z, p.y))
+    if len(ref) < 8:
+        bm.free()
+        return {"collapsed": collapsed, "skipped": f"{len(ref)} reference vertices"}
+    R = np.array(ref)
+
+    def basis(x, z):
+        dz = z - zl_c
+        return np.stack([np.ones_like(x), x, x * x, dz, dz * dz, x * x * dz], axis=-1)
+
+    coef, *_ = np.linalg.lstsq(basis(R[:, 0], R[:, 1]), R[:, 2], rcond=None)
+    rms = float(np.sqrt(np.mean((basis(R[:, 0], R[:, 1]) @ coef - R[:, 2]) ** 2)))
+
+    def step(t: float) -> float:
+        t = max(0.0, min(1.0, t))
+        return t * t * (3 - 2 * t)
+
+    moved, most = 0, 0.0
+    for v in legs:
+        p = mw @ v.co
+        if not in_box(p):
+            continue
+        yt = float((basis(np.array([p.x]), np.array([p.z])) @ coef)[0])
+        zl = float(np.interp(p.x, lx, lz))
+        if p.z > zl - 0.002:
+            yt = min(yt, float(np.interp(p.x, lx, ly)) - depth)
+        w = step((xw - abs(p.x)) / 0.01) * step((p.z - z0) / 0.015)
+        dy = (yt - p.y) * w
+        if abs(dy) < 1e-6:
+            continue
+        v.co = mi @ Vector((p.x, p.y + dy, p.z))
+        moved += 1
+        most = max(most, abs(dy))
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    # the box's faces of the legs and the band only (the back panel's normals are panel_normals')
+    bm2 = bmesh.new()
+    bm2.from_mesh(me)
+    isl2 = islands(bm2, ti)
+    keep = {f.index for c, k in zip(isl2, classify(isl2, mw)) if k in ("legs", "band") for f in c}
+    bm2.free()
+    zone = lambda poly: poly.index in keep and in_box(mw @ poly.center)  # noqa: E731
+    corners = smooth_normals(gar, zone) if me.has_custom_normals else 0
+    return {"collapsed": collapsed, "relaxed": len(inner), "moved": moved, "most_mm": round(most * 1000, 1),
+            "fit_rms_mm": round(rms * 1000, 2), "fit_refs": len(ref), "band_low_z": round(zl_c, 4),
+            "normal_corners": corners}
+
+
 def smooth_box(gar, ti: int, xmax: float, zr: tuple[float, float], rounds: int, k: float = 0.5,
                only=None, edges: bool = False, keep_z: bool = False, xmin: float = 0.0, fade: bool = False,
                back: bool = True) -> dict:
@@ -2704,11 +3131,124 @@ def strap_back_end(comp, mw) -> set:
     return out
 
 
+def band_restitch(gar, ti: int, st: dict, args) -> dict:
+    """art #199 r12 AD (--band-stitch-ends; the director on ab11i: the band's lower stitch kinked into a V at the
+    centre back): the stitching is drawn when the texture is baked, and the band changes after it: its halves (islands
+    of their own until then) are welded at the slit, whose rims' last 1-2 cm flared 6-10 mm out, and pose_rest,
+    band_smooth and band_level move it, so rows a fixed distance from the baked rim ran into a V on the final band,
+    whatever was done to them at the bake (runs of the rims on to the seam, ac6-ac7; rows taken across at one height,
+    ac9). After the band's last move its stitching is drawn again on its final shape: each band face's triangles are
+    rasterised in UV over the band's texels (st["sel"], the bake's), giving each its final rest position; the rows lie
+    a fixed height over the final band's lowest edge and under its highest at the texel's angle round the waist (its
+    rims and creases, edge_samples, binned by 2 degrees: measured in 3D from the nearest edge they stepped 2-3 mm by the
+    seam, ad3-ad5); the texels' colour and roughness are the unstitched ones (st) under the new coverage, written into
+    the albedo and roughness images; the bake's margin texels round the islands take their nearest drawn texel's.
+    Returns the texels drawn again and the stitch texels."""
+    me = gar.data
+    mw = gar.matrix_world
+    n, texel = st["n"], st["texel"]
+    sel = st["sel"]
+    where = np.full(n * n, -1)
+    where[sel] = np.arange(len(sel))
+    fpos = np.zeros((len(sel), 3))
+    fisl = np.full(len(sel), -1)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    uvl = bm.loops.layers.uv.active
+    isl = islands(bm, ti)
+    kinds = classify(isl, mw)
+    bands = [c for c, k in zip(isl, kinds) if k == "band"]
+    for b_i, comp in enumerate(bands):
+        for f in comp:
+            L = list(f.loops)
+            for i in range(1, len(L) - 1):
+                tri = (L[0], L[i], L[i + 1])
+                uv = np.array([lp[uvl].uv[:] for lp in tri]) * n - 0.5
+                P = np.array([(mw @ lp.vert.co)[:] for lp in tri])
+                x0, y0 = np.floor(uv.min(0)).astype(int)
+                x1, y1 = np.ceil(uv.max(0)).astype(int)
+                if x1 - x0 > n // 8 or y1 - y0 > n // 8:  # a face spanning the atlas: left alone
+                    continue
+                gx, gy = np.meshgrid(np.arange(max(x0, 0), min(x1, n - 1) + 1),
+                                     np.arange(max(y0, 0), min(y1, n - 1) + 1))
+                gx, gy = gx.ravel(), gy.ravel()
+                T = np.array([[uv[1, 0] - uv[0, 0], uv[2, 0] - uv[0, 0]], [uv[1, 1] - uv[0, 1], uv[2, 1] - uv[0, 1]]])
+                if abs(np.linalg.det(T)) < 1e-12:
+                    continue
+                w12 = np.linalg.solve(T, np.stack([gx - uv[0, 0], gy - uv[0, 1]]))
+                w0 = 1 - w12.sum(0)
+                ins = (w0 >= -1e-4) & (w12[0] >= -1e-4) & (w12[1] >= -1e-4)
+                j = where[gy[ins] * n + gx[ins]]
+                ok = j >= 0
+                bw = np.stack([w0[ins], w12[0][ins], w12[1][ins]], 1)[ok]
+                fpos[j[ok]] = bw @ P
+                fisl[j[ok]] = b_i
+    lips = dict(kv.split("=") for kv in args.lip.split(",")[1:])
+    lip = float(lips.get("band", args.lip.split(",")[0]))
+    off, width, dash, gap = st["stitch"]
+    pts = np.concatenate([edge_samples(bm, comp, mw, "band", args.crease, texel * 0.5, lip, args.min_crease)[0]
+                          for comp in bands] or [np.zeros((0, 3))])
+    cov = np.full(len(sel), -1.0)
+    got = fisl >= 0
+    if len(pts) and got.any():
+        # the rows a fixed height over the band's lowest edge and under its highest at each angle round the waist:
+        # measured in 3D from the nearest edge (ad3-ad5) they ran from the lower lip's inner rim on the flanks, 2-3 mm
+        # higher and just under the outer cloth, and from the outer rim at the centre back, where band_smooth and
+        # band_level had smoothed that lip away: a 2-3 mm step 2 cm either side of the seam
+        cx, cy = pts[:, 0].mean(), pts[:, 1].mean()
+        nb = 180
+        th = np.arctan2(pts[:, 1] - cy, pts[:, 0] - cx)
+        b_ = np.clip(((th + math.pi) / (2 * math.pi) * nb).astype(int), 0, nb - 1)
+        lo, hi = np.full(nb, np.nan), np.full(nb, np.nan)
+        for k_ in range(nb):
+            z_ = pts[b_ == k_, 2]
+            if len(z_):
+                lo[k_], hi[k_] = z_.min(), z_.max()
+        ctr = (np.arange(nb) + 0.5) / nb * 2 * math.pi - math.pi
+        ok = ~np.isnan(lo)
+        cc = np.concatenate([ctr[ok] - 2 * math.pi, ctr[ok], ctr[ok] + 2 * math.pi])
+        P = fpos[got]
+        tt = np.arctan2(P[:, 1] - cy, P[:, 0] - cx)
+        zl = np.interp(tt, cc, np.tile(lo[ok], 3))
+        zh = np.interp(tt, cc, np.tile(hi[ok], 3))
+        d = np.maximum(np.minimum(P[:, 2] - zl, zh - P[:, 2]), 0.0)
+        rad = float(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy).mean())
+        cov[got] = D.stitch(d, (tt + math.pi) * rad, [off], width, dash, gap, texel)
+        # the bake's margins round the band's islands (texels no face covers, sampled across UV seams and by the mips)
+        # take their nearest drawn texel's coverage, so no baked stitch is left there (ad6's orange ticks)
+        free = np.flatnonzero(~got)
+        if len(free):
+            kd2 = KDTree(int(got.sum()))
+            done = np.flatnonzero(got)
+            for i_, t_ in enumerate(sel[done]):
+                kd2.insert((float(t_ % n), float(t_ // n), 0.0), i_)
+            kd2.balance()
+            for t_ in free:
+                _c, i_, dd = kd2.find((float(sel[t_] % n), float(sel[t_] // n), 0.0))
+                if dd <= 12:
+                    cov[t_] = cov[done[i_]]
+    bm.free()
+    got = cov >= 0
+    alb, rgh = (bpy.data.images[x] for x in st["images"])
+    c = cov[got][:, None]
+    for img, val in ((alb, D.to_srgb(st["col"][got] * (1 - c) + st["thread"] * c)),
+                     (rgh, np.repeat((st["rough"][got] * (1 - cov[got]) + st["rthread"] * cov[got])[:, None], 3, 1))):
+        px = np.empty(n * n * 4, np.float32)
+        img.pixels.foreach_get(px)
+        px = px.reshape(-1, 4)
+        px[sel[got], :3] = val
+        img.pixels.foreach_set(px.ravel())
+        img.save()
+    return {"texels": int(got.sum()), "of": int(len(sel)), "stitch_texels": int((cov[got] > 0.5).sum())}
+
+
 def edge_samples(bm, comp, mw, kind: str, crease_deg: float, step: float, lip: float = 0.013,
-                 min_crease: float = 0.0, skip: set = frozenset()):
+                 min_crease: float = 0.0, skip: set = frozenset(), ends: list | None = None):
     """The stitch lines' source of one island: its boundary edges and its creases sharper than crease_deg within lip
     of the rim, as dense points with their arc lengths; a band's or a turn-up's only where they run round (not up); a
-    crease chain shorter than min_crease m dropped (r4/f: a stitched hairpin at the back panel's bottom centre)."""
+    crease chain shorter than min_crease m dropped (r4/f: a stitched hairpin at the back panel's bottom centre).
+    ends (a list, r12 AC): filled with (sample index, outward unit tangent) for each open rim chain's two ends."""
     fs = {f.index for f in comp}
     rim = KDTree(sum(1 for f in comp for e in f.edges if sum(g.index in fs for g in e.link_faces) == 1) * 2 + 1)
     for f in comp:
@@ -2742,6 +3282,13 @@ def edge_samples(bm, comp, mw, kind: str, crease_deg: float, step: float, lip: f
             np.array([(mw @ bm.verts[i].co)[:] for i in c])) >= min_crease]:
         q = np.array([(mw @ bm.verts[i].co)[:] for i in ch])
         s_pts, s_arc = D.sample_chain(q, step)
+        if ends is not None and ch[0] != ch[-1] and len(s_pts) > 1:
+            base = sum(len(x) for x in pts)
+            for j, k in ((0, 1), (len(s_pts) - 1, len(s_pts) - 2)):
+                t = s_pts[j] - s_pts[k]
+                ln = float(np.linalg.norm(t))
+                if ln > 0:
+                    ends.append((base + j, t / ln))
         pts.append(s_pts)
         arcs.append(s_arc)
     if not pts:
@@ -2783,6 +3330,35 @@ def main() -> int:
                     help="art #199 r12 AB: xmax,rounds: with --retuck, --tuck and --zip-back, the band's centre back slit "
                          "welded (close_band_slit), then the band within xmax of x = 0 relaxed (smooth_box with its "
                          "edges, heights kept); '': off")
+    ap.add_argument("--band-stitch-ends", action="store_true",
+                    help="art #199 r12 AC-AD: the band's stitch rows cut square at its open edges' ends when baked, "
+                         "and drawn again on the band's final shape after its last move (band_restitch)")
+    ap.add_argument("--uv-repair", type=float, default=0.0,
+                    help="art #199 r12 AD: factor: at the end, denim faces whose UV size per metre is over factor "
+                         "times the median (or under 1/factor) take UVs mapped from a sane neighbour (uv_repair); "
+                         "0: off")
+    ap.add_argument("--side-overlap", default="",
+                    help="art #199 r12 AD: reach,ext_bib,ext_side (m): after --side-join, the front bib's side rim within "
+                         "reach of the side panel runs on ext_bib over it, the panel's front rim ext_side under the bib "
+                         "(side_overlap); '': off")
+    ap.add_argument("--side-join", type=float, default=0.0,
+                    help="art #199 r12 AC: reach (m): after --pose-rest, the side panel's ends take the front bib's and "
+                         "the back panel's weights within reach of them, so the plates do not sweep off them in "
+                         "motion (side_join); 0: off")
+    ap.add_argument("--top-subdiv", default="",
+                    help="art #199 r12 AC: inner,t_max,x_min,nx_min,z_lo,z_hi: before --restripe, the top's faces seen "
+                         "at a slant beside the bib and along the arms' inner side cut once, smooth (subdivide_top); "
+                         "'': off")
+    ap.add_argument("--restripe", action="store_true",
+                    help="art #199 r12 AC: last before the save, the sleeves' stripes (v) made again from the final "
+                         "stand (idle_stripes, arms only; needs --top-body and --pose-rest)")
+    ap.add_argument("--centre-relax", default="",
+                    help="art #199 r12 AD: xw,z0 (m): after --retuck, the centre back under the band: sideways faces "
+                         "collapsed, the legs relaxed and laid on a smooth fitted surface, custom normals smoothed "
+                         "(relax_centre); '': off")
+    ap.add_argument("--band-level", default="",
+                    help="art #199 r12 AC: xin,xout (m): after --band-smooth, the band's centre back laid on a smooth "
+                         "curve fitted on its flanks (xin+0.015 <= |x| < xout), fully within xin (level_band); '': off")
     ap.add_argument("--zip-back", default="",
                     help="art #199 r12 O: xmax,zlo,zhi[,fill] (m): the centre back's V slit under the band (its sides not "
                          "mirrored) zipped shut onto its middle line and welded (zip_back); fill 1 (r12 AA): the two "
@@ -2881,6 +3457,10 @@ def main() -> int:
     ap.add_argument("--max-tilt", type=float, default=50.0,
                     help="the normal map's steepest tilt (deg); the built panels' texels flat (r5: white shards)")
     ap.add_argument("--pitch", type=float, default=0.003, help="the twill's line spacing along TWILL_DIR (m)")
+    ap.add_argument("--twill-limit", default="",
+                    help="art #199 r12 AC: full,none (periods per texel): the twill's swing per texel only as far as "
+                         "the texel can hold it (clothes_denim_tex.twill_reach), so the albedo and roughness hold no "
+                         "beat rings; '': off")
     ap.add_argument("--stitch-colour", default="0.78,0.48,0.22")
     ap.add_argument("--stitch", default="0.0045,0.0014,0.0032,0.0018",
                     help="the edges' stitching: offset from the edge, width, dash, gap (m)")
@@ -3153,16 +3733,22 @@ def main() -> int:
     isl_id = np.rint(pm[:, 0]).astype(int)
     part = np.rint(pm[:, 1]).astype(int)
     idx = np.nonzero(valid)[0]
+    # art #199 r12 AC: the twill's swing only as far as each texel can hold it (ab11i's albedo held rings of beats)
+    reach = D.twill_reach(pos.reshape(n, n, 3), valid.reshape(n, n), args.pitch, *floats(args.twill_limit))         if args.twill_limit else np.ones(n * n)
+    rep["twill_reach"] = {"mean": round(float(reach[idx].mean()), 3),
+                          "under_half": round(float((reach[idx] < 0.5).mean()), 3)}
     col = np.zeros((n * n, 3))
-    col[idx] = D.denim(pos[idx], floats(args.denim), floats(args.weft), args.pitch, weft=args.weft_share)
+    col[idx] = D.denim(pos[idx], floats(args.denim), floats(args.weft), args.pitch, weft=args.weft_share,
+                       reach=reach[idx])
     inn = idx[part[idx] == PARTS.index("cuff_in")]
     if len(inn):
-        col[inn] = D.denim(pos[inn], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share)
+        col[inn] = D.denim(pos[inn], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share,
+                           reach=reach[inn])
     cout = idx[part[idx] == PARTS.index("cuff_out")]
     if len(cout):
         if args.cuff_out_light:  # r12 N: the turn-up shows the denim's paler back, as the concept's
             col[cout] = D.denim(pos[cout], floats(args.cuff_colour or args.light_denim), floats(args.weft),
-                                args.pitch, weft=args.weft_share)
+                                args.pitch, weft=args.weft_share, reach=reach[cout])
         col[cout] *= args.cuff_light
         if args.cuff_mottle:  # r12 W: the concept's turn-ups are a mottled, faded grey-blue
             amp, sc = floats(args.cuff_mottle)
@@ -3179,9 +3765,12 @@ def main() -> int:
         if kind == "legs":
             continue
         lips = dict(kv.split("=") for kv in args.lip.split(",")[1:])
+        ends = [] if kind == "band" and args.band_stitch_ends else None
         pts, arc = edge_samples(bm, comp, mw, kind, args.crease, texel * 0.5,
                                 float(lips.get(kind, args.lip.split(",")[0])), args.min_crease,
-                                strap_back_end(comp, mw) if kind == "strap" and args.no_strap_end_stitch else set())
+                                strap_back_end(comp, mw) if kind == "strap" and args.no_strap_end_stitch else set(),
+                                ends)
+        cap = dict(ends or [])
         lines[f"{k}:{kind}"] = round(float(arc.max()) if len(arc) else 0.0, 3)
         sel = idx[isl_id[idx] == k]
         if not len(pts) or not len(sel):
@@ -3194,6 +3783,11 @@ def main() -> int:
         for j, t in enumerate(sel):
             _c, i, dist = kd.find(pos[t])
             d[j], s[j] = dist, arc[i]
+            # art #199 r12 AC (the director on ab11i: the band's lower stitch kinked into a V at the centre back): past
+            # an open chain's end (the band's halves end at the centre slit, welded after this bake) the texels'
+            # nearest point was the end itself, so the stitch rows curled round it up into the band; cut them square
+            if i in cap and float(np.dot(pos[t] - pts[i], cap[i])) > 0.25 * texel:
+                d[j] = 1.0
         rows = [off]
         if kind in ("pocket", "seat_pocket") and pocket_cfg:
             # art #199 r12 N: a patch pocket as the concept's: twin topstitching round it, a hem row under its top
@@ -3244,7 +3838,8 @@ def main() -> int:
                                                                     seam_off + half], seam_w, dash, gap, texel) > 0.5).sum())
         if args.wash:  # art #199 r12 R: the washed denim's soft fade at the knees and the thighs' front
             ww = D.wash_weight(a, _r, pos[ss, 2], pos[ss], floats(args.wash))
-            lite = D.denim(pos[ss], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share)
+            lite = D.denim(pos[ss], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share,
+                           reach=reach[ss])
             col[ss] = col[ss] * (1 - ww)[:, None] + lite * ww[:, None]
             rep.setdefault("wash", {})["LR"[sg > 0]] = {"mean": round(float(ww.mean()), 4), "max": round(float(ww.max()), 4)}
     # art #199 r12 N: the front's fly and pocket mouths, stitched lines on the legs' front texels by their (x, z)
@@ -3258,10 +3853,15 @@ def main() -> int:
             cov[m] = np.maximum(cov[m], D.stitch(d, s, [0.0], width, dash, gap, texel))
             col[m] *= (1 - 0.3 * np.clip(1 - np.abs(d - 0.003) / (texel * 1.2), 0, 1))[:, None]
     thread = D.to_linear(floats(args.stitch_colour))
+    band_sel = idx[np.isin(isl_id[idx], [k for k, kd in enumerate(kinds) if kd == "band"])]
+    band_col = col[band_sel].copy()  # r12 AD: the band's unstitched colour for band_restitch
     col = col * (1 - cov[:, None]) + thread * cov[:, None]
     rbase, rswing, rthread = floats(args.rough)
     rough = np.full(n * n, rbase)
-    rough[idx] = rbase + rswing * (D.twill(pos[idx], args.pitch) - 0.5)
+    rough[idx] = rbase + rswing * (D.twill(pos[idx], args.pitch) - 0.5) * reach[idx]
+    restitch = {"sel": band_sel, "col": band_col, "rough": rough[band_sel].copy(), "n": n, "texel": texel,
+                "stitch": (off, width, dash, gap), "thread": thread, "rthread": rthread,
+                "images": (f"{args.name}_denim_albedo", f"{args.name}_denim_roughness")}
     rough = rough * (1 - cov) + rthread * cov
     rep["stitch_lines_m"] = lines
     rep["stitch_texels"] = int((cov > 0.5).sum())
@@ -3332,6 +3932,13 @@ def main() -> int:
         # before them and stitched the hinge's folds at the back panel's foot)
         rep["pose_rest"] = pose_rest(arm, before, args.pose_rest)
         say("pose rest", rep["pose_rest"])
+    if args.side_join:
+        rep["side_join"] = side_join(gar, ti, args.side_join)
+        say("side join", rep["side_join"])
+    if args.side_overlap:
+        reach, ext_bib, ext_side = floats(args.side_overlap)
+        rep["side_overlap"] = side_overlap(gar, ti, reach, ext_bib, ext_side)
+        say("side overlap", rep["side_overlap"])
     if args.polish:
         polish(args, rep, gar, body, ti, arm)
     if args.panel_normal:
@@ -3377,6 +3984,17 @@ def main() -> int:
                 rep["band_smooth"] = smooth_box(gar, ti, bx, (zlo - 0.02, zhi + 0.08), int(brounds),
                                                 only=band_v, edges=True, keep_z=True, fade=True)
                 say("band smooth", rep["band_smooth"])
+                if args.band_level:
+                    xin, xout = floats(args.band_level)
+                    rep["band_level"] = level_band(gar, band_v, xin, xout)
+                    say("band level", rep["band_level"])
+                    if me.has_custom_normals:
+                        # r12 AD (ac5's close-up: light and dark upright strips across the band's centre back): the
+                        # smoothed and levelled band kept its old corners' custom normals; they are made smooth again
+                        mw_ = gar.matrix_world
+                        rep["band_level"]["normal_corners"] = smooth_normals(
+                            gar, lambda poly: all(v in band_v for v in poly.vertices)
+                            and (mw_ @ poly.center).y > 0 and abs((mw_ @ poly.center).x) < xout + 0.01)
         bm = bmesh.new()
         bm.from_mesh(me)
         bm.faces.ensure_lookup_table()
@@ -3386,6 +4004,10 @@ def main() -> int:
         bands = [fi for c, k in zip(isl, kinds) if k == "band" for fi in c]
         rep["retuck"] = tuck_legs(gar, isl[0], bands, dep, bel, reach=args.retuck, local=True)
         say("retuck", rep["retuck"])
+        if args.centre_relax:
+            xw, z0 = floats(args.centre_relax)
+            rep["centre_relax"] = relax_centre(gar, ti, xw, z0, dep)
+            say("centre relax", rep["centre_relax"])
     if args.top_under:
         zmax, gap, skin, reach, *more = floats(args.top_under)
         rep["top_under"] = top_under(bpy.data.objects.get("top"), gar, body, arm, ti, zmax, gap, skin, reach,
@@ -3412,6 +4034,27 @@ def main() -> int:
     if args.steel:
         rep["steel"] = steel(args.steel)
         say("steel", rep["steel"])
+    if args.uv_repair:
+        rep["uv_repair"] = uv_repair(gar, ti, args.uv_repair)
+        say("uv repair", rep["uv_repair"])
+    if args.band_stitch_ends:
+        rep["band_restitch"] = band_restitch(gar, ti, restitch, args)
+        say("band restitch", rep["band_restitch"])
+    if (args.top_subdiv or args.restripe) and (bpy.data.objects.get("top") is None or not args.pose_rest):
+        say("top subdiv / restripe skipped: they need the top and --pose-rest")
+    if args.top_subdiv and bpy.data.objects.get("top") is not None and args.pose_rest:
+        rep["top_subdiv"] = subdivide_top(bpy.data.objects["top"], arm, args.pose_rest, tuple(floats(args.top_subdiv)))
+        say("top subdiv", rep["top_subdiv"])
+    if args.restripe and bpy.data.objects.get("top") is not None and args.pose_rest:
+        # art #199 r12 AC (the director on ab11i: the sleeves' stripes stair-stepped beside the bib and the back): the
+        # sleeves' v is the arc along the arm in the stand, set in body_top, but the steps after it (the follow, the
+        # poke clearing, the polish, top_under) moved the sleeve's vertices 2-7 mm along the arm, unevenly, so each
+        # vertex kept a stripe phase of a place it had left; the sleeves' v made again from the final stand
+        pl = json.loads((Path(args.blend).parent / "dress.json").read_text(encoding="utf-8"))["planes"]
+        c = _cfg(args.top_body_cfg, BODY_TOP)
+        rep["restripe"] = idle_stripes(bpy.data.objects["top"], arm, args.pose_rest, (pl["seam_x"], pl["arm_z"]),
+                                       c["per_m"], pl["neck"][1], pl["cuff_x"], torso=False)
+        say("restripe", rep["restripe"])
     arm.data.pose_position = "POSE"
     blend = out / f"{args.name}_char.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)

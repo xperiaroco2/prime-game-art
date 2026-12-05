@@ -64,12 +64,41 @@ def twill(p: np.ndarray, pitch: float) -> np.ndarray:
     return 0.5 + 0.5 * np.cos(2 * math.pi * ph)
 
 
+def twill_reach(pos: np.ndarray, valid: np.ndarray, pitch: float, full: float = 0.2, none: float = 0.35) -> np.ndarray:
+    """art #199 r12 AC (the director on ab11i: curved ripple bands across the twill in close-ups; ab11i's albedo held
+    them, rings of beats where an island's texels are 1-1.5 mm and the 3 mm lines got 2-3 texels a period): per texel
+    of an n x n position map (pos n x n x 3, m; valid n x n) the share of the twill's swing it can hold without
+    aliasing: the twill's phase step to its right and lower neighbours (the larger, in periods per texel; a neighbour
+    off the map or invalid is skipped), 1 up to `full` periods a texel (5 texels a period), 0 from `none` (under 3),
+    smoothstep between. Returns n*n values."""
+    d = np.array(TWILL_DIR) / np.linalg.norm(TWILL_DIR)
+    ph = (np.asarray(pos, dtype=np.float64) @ d) / pitch
+    ok = np.asarray(valid, dtype=bool)
+    step = np.zeros(ph.shape)
+    for ax in (0, 1):
+        dp = np.abs(np.diff(ph, axis=ax))
+        both = ok[1:, :] & ok[:-1, :] if ax == 0 else ok[:, 1:] & ok[:, :-1]
+        dp = np.where(both, dp, 0.0)
+        lo = [slice(None), slice(None)]
+        hi = [slice(None), slice(None)]
+        lo[ax], hi[ax] = slice(0, -1), slice(1, None)
+        step[tuple(lo)] = np.maximum(step[tuple(lo)], dp)
+        step[tuple(hi)] = np.maximum(step[tuple(hi)], dp)
+    t = np.clip((step - full) / (none - full), 0.0, 1.0)
+    return (1.0 - t * t * (3 - 2 * t)).reshape(-1)
+
+
 def denim(p: np.ndarray, base_srgb, weft_srgb, pitch: float = 0.0025, seed: int = 7,
-          weft: float = 0.07, slub: float = 0.10, fibre: float = 0.07, fade: float = 0.10) -> np.ndarray:
+          weft: float = 0.07, slub: float = 0.10, fibre: float = 0.07, fade: float = 0.10,
+          reach: np.ndarray | None = None) -> np.ndarray:
     """The denim's linear colour (n x 3) at points p (n x 3, m): the base blue with the twill's lighter weft lines
-    (weft share: r4's 0.16 drew moire bands in close-ups, r5 0.07), vertical warp slubs, fibre noise and a slow fade; its median is the base colour."""
+    (weft share: r4's 0.16 drew moire bands in close-ups, r5 0.07), vertical warp slubs, fibre noise and a slow fade; its median is the base colour.
+    reach (per point, twill_reach): the twill's swing a texel can hold (r12 AC); None: all of it."""
     base, wcol = to_linear(base_srgb), to_linear(weft_srgb)
-    t = twill(p, pitch)[:, None]
+    t = twill(p, pitch)
+    if reach is not None:  # twill_reach: the swing a texel can hold, its mean beyond that
+        t = 0.5 + (t - 0.5) * reach
+    t = t[:, None]
     col = base * (1 - weft * t) + wcol * weft * t
     s = value_noise(p, (0.0012, 0.0012, 0.012), seed)  # the warp's slubs: streaks along the leg (z)
     n = value_noise(p, 0.0009, seed + 1)

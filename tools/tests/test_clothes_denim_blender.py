@@ -79,6 +79,7 @@ if IN_BLENDER:
         r["stiff"], r["lift"] = stiff_and_lift()
         r["weld"], r["clear"] = weld_and_clear()
         r["wire"] = drop_wire()
+        r["uv_repair"] = uv_repair_case()
         r["polish"] = bridge_and_unfold()
         r["hide"] = flip_and_hide()
         r["body_top"] = body_top_case(out)
@@ -286,6 +287,29 @@ if IN_BLENDER:
         ys = [round(me.vertices[i].co.y, 5) for i in (8, 9, 10, 11)]
         return [cnt, w], [lift, ys, flip]
 
+    def uv_repair_case():
+        """r12 AD: uv_repair on a 4 x 4 grid of 1 cm quads with UV = position x 10, one inner quad's corner thrown
+        across the atlas (as close_band_slit's hole fill did): that quad is mapped again from a neighbour, exactly."""
+        import bpy
+        import clothes_denim as CD
+        vs = [(i * 0.01, j * 0.01, 0.0) for j in range(5) for i in range(5)]
+        fs = [(j * 5 + i, j * 5 + i + 1, (j + 1) * 5 + i + 1, (j + 1) * 5 + i) for j in range(4) for i in range(4)]
+        me = bpy.data.meshes.new("uvr_t")
+        me.from_pydata(vs, [], fs)
+        uv = me.uv_layers.new(name="UVMap")
+        for lp in me.loops:
+            co = me.vertices[lp.vertex_index].co
+            uv.data[lp.index].uv = (co.x * 10, co.y * 10)
+        bad = me.polygons[5]  # inner: i 1, j 1
+        uv.data[bad.loop_indices[2]].uv = (0.9, 0.95)
+        me.update()
+        ob = bpy.data.objects.new("uvr_t", me)
+        bpy.context.scene.collection.objects.link(ob)
+        rep = CD.uv_repair(ob, 0, 3.0)
+        err = max((uv.data[li].uv - me.vertices[me.loops[li].vertex_index].co.xy * 10).length
+                  for li in me.polygons[5].loop_indices)
+        return [rep["repaired"], rep["worst_ratio_left"], round(err, 6)]
+
     def drop_wire():
         """r12 Q: drop_wire on a triangle with a wire edge hanging off it near the weld (dropped) and one far (kept)."""
         import bmesh
@@ -463,6 +487,12 @@ else:
             self.assertEqual(verts, 10)
             self.assertEqual(gapw["gaps_closed"], 1)   # the 3 mm seam's middle pair closed, the corners kept
             self.assertEqual(gapw["xs"], [0.0, 0.1, 0.1015, 0.103, 0.2])
+
+        def test_uv_repair(self) -> None:  # art #199 r12 AD: the centre back's faces spanning the atlas
+            repaired, worst, err = self.r["uv_repair"]
+            self.assertEqual(repaired, 1)
+            self.assertLess(worst, 1.01)
+            self.assertLess(err, 1e-5)
 
         def test_drop_wire(self) -> None:   # r12 Q: the weld's faceless leftovers by the welded points only
             self.assertEqual(self.r["wire"], [1, 4, 4, 1])

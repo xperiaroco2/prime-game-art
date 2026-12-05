@@ -212,5 +212,36 @@ class BackFill(unittest.TestCase):
         self.assertEqual(S.back_fill_dy(0.0, 0.10, 1.2, k, 0.02, 1.5), 0.0)    # over the knots
 
 
+class BandLevel(unittest.TestCase):
+    """art #199 r12 AC: the band's centre back laid on the curve its flanks give."""
+
+    def band(self):
+        pts, lo, up, k = {}, set(), set(), 0
+        for xi in range(-20, 21):
+            x = xi * 0.005
+            bump = max(0.0, 1 - abs(x) / 0.03)
+            for r in range(5):
+                z = 1.0 + 0.01 * r + 0.008 * bump * (1 - r / 4)
+                pts[k] = (x, 0.1 - 2 * x * x + 0.02 * bump, z)
+                (lo if r == 0 else up if r == 4 else set()).add(k)
+                k += 1
+        return pts, lo, up
+
+    def test_the_v_and_the_ridge_go(self):
+        pts, lo, up = self.band()
+        m = S.band_level_moves(pts, lo, up, 0.035, 0.09)
+        for i, (x, y, z) in pts.items():
+            dy, dz = m.get(i, (0.0, 0.0))
+            self.assertAlmostEqual(y + dy, 0.1 - 2 * x * x, places=6)
+            self.assertAlmostEqual(z + dz, 1.0 + 0.01 * round((z + dz - 1.0) / 0.01), places=6)
+
+    def test_flanks_untouched_and_one_sided_refused(self):
+        pts, lo, up = self.band()
+        m = S.band_level_moves(pts, lo, up, 0.035, 0.09)
+        self.assertTrue(all(abs(pts[i][0]) < 0.05 for i in m))
+        right = {i: p for i, p in pts.items() if p[0] >= 0}
+        self.assertEqual(S.band_level_moves(right, lo & set(right), up & set(right), 0.035, 0.09), {})
+
+
 if __name__ == "__main__":
     unittest.main()
