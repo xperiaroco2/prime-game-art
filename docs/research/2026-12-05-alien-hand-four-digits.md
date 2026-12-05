@@ -79,3 +79,29 @@ Pages read for this note:
 - **The build.** The hand is grafted onto each package's own mesh, and the four digits' joints move to the design's
   joints. Each joint keeps its rest rotation, so every clip's keys turn the new fingers about the axes they turned the
   old ones (`tools/runner/commands/_alien_hand4.py`).
+
+## The second round: the centred layout (2026-12-05)
+The engineer saw the first build (c1) and said it "looks as if we simply removed the little finger" and asked to
+centre the fingers. He then drew what he wants in Paint, beside how it is now: the fingers centred like an ordinary
+hand's, an alien one with four digits, organic, "so that at first a person might not even notice the missing finger".
+The sketch is kept in the side-session notes (`hand-sketch/engineer-sketch-2026-12-05.png`), not in git.
+
+What the sketch shows, and what the drawing guides say about stylised hands:
+- **The middle finger is the hand's axis.** Construction guides start from the palm's block with the middle finger
+  the tallest, and the knuckle line peaks at it. Cartoon hands with three fingers keep it so; the count is a known
+  stylisation, as long as the middle stays the tallest.
+- **The palm is built for the fingers it carries.** c1 kept a five-digit palm: its knuckle row's middle sat 18 mm
+  toward the little side, with the little side's mound and 10 mm of palm past the ring. That empty shoulder is what
+  read as a missing finger. In the sketch the palm flares from the wrist and the outer finger's edge runs on from the
+  wrist's line.
+- **The outer fingers fan out.** The ring leans out more than the index, because the thumb crowds the index's side.
+- **The fingers are fuller,** narrower at the root and round at the tip, so three of them fill the hand.
+- **The thumb sits low on the side and angles out.**
+
+Pages read for this round:
+- https://design.tutsplus.com/articles/cartoon-fundamentals-how-to-draw-cartoon-hands--vector-21315
+- https://design.tutsplus.com/tutorials/human-anatomy-fundamentals-how-to-draw-hands--cms-21440
+- https://sketchfab.com/3d-models/stylished-alien-creature-hand-96bd5806fea649a68b35d3a91430ff39
+
+The concepts, the critic's scores and the chosen `sketch_1r` are in `docs/animations.md`, "The centred layout", and
+`specs/alien_hand_dims.toml`.
