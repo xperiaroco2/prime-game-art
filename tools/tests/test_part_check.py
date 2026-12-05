@@ -185,10 +185,6 @@ class Digits(unittest.TestCase):
         self.assertEqual(list(D.digits(rig, "Right")), ["Index", "IndexMetacarpal"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CapsuleSkip(unittest.TestCase):
     """art#431: the capsule test leaves out the index's tip in the thumb's metacarpal, on both sides, and nothing else."""
 
@@ -207,3 +203,6 @@ class CapsuleSkip(unittest.TestCase):
             self.assertEqual(D.capsule_bones(self.BONES, side, "Middle", "Index"), index)
             self.assertTrue(all(b.startswith(side) for b in D.capsule_bones(self.BONES, side, "Index", "Thumb")))
 
+
+if __name__ == "__main__":
+    unittest.main()
