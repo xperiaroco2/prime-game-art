@@ -2170,6 +2170,24 @@ one cycle of Jog_Fwd, Sprint_Fwd and Crouch_Fwd at game distance (an orthographi
 75-degree lens at 4.5 m on a 1080p screen showing 2.56 m) from the front, the right side and three-quarters, and the
 right hand's close-up, each decoded from the Godot MP4s.
 
+**The thumb across, in the crouch** (art#431's round 4b, tried and not taken). In Crouch_Fwd frames 7-12, seen from
+the thumb's side as the crouching arm hangs, the fist's thumb runs down the fist's side and its tip reaches the
+fingertips' level: a long fifth finger beside the fist. The tucked check passes, for the distal phalanx lies across, but
+the proximal runs along the hand (0.71 of it along the wrist-to-knuckles line) and the tip sits 20 mm (A) and 15 mm (B)
+below the fist's bottom (the index and middle fingers' lowest point along that line). The grip search (on the rest
+skeleton, part-check's measures) shows the trade: with the tip not past the index's outer side and at most 1 mm into a
+finger, the best tip is still 16 mm (A) and 7 mm (B) below the fist's bottom, its proximal 0.70 (A) and 0.44 (B) along
+the hand; a tip inside the fist's outline either reaches 10-17 mm past the index's outer side (part-check's `out_mm`
+fails in every closed frame on A: the thumb [-12, 50, 44] turned [-27, 42] on fingers [63, 39, 9]) or needs the
+fingers' middle joints opened to 5 degrees (a hooked claw, the thumb still down the side). The thumb is too long and
+thick for this fist to hold it across and short. The across thumb also thickens the fist toward the thigh: the
+crouches' right arm would turn out 9.5-11.0 degrees on A, and on B, whose raised right thigh comes up in front of the
+hanging fist in Crouch_Run (the source clip's open hand is 5 cm in it already), out would take 43 degrees, bending the
+wrist would not clear it at all, and the arm had to swing 28.5 degrees forward about the shoulders' line (a fallback
+of `thighs_clear` tried and not kept). So `four_fist` stays as in round 4. The dark speckles between the fingers in the review's High-look close-ups are the
+soft shadows' sampling (`frames --look-off soft_shadows` takes them away; SSAO off leaves them), not the mesh
+(docs/godot.md).
+
 `--shots` shoots the result in headless Blender (Workbench clay): per pose the hand from six sides (back, palm,
 thumb, outer, tips, wrist; the tips and wrist views' open ring is the camera's near plane cutting the arm, not a
 hole), the
