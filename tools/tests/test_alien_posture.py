@@ -26,6 +26,8 @@ SRC = common.raw_dir() / C.SOURCE  # the package's GLB before the edit (version 
 HAVE_SRC = SRC.is_file()
 CROUCH = ("Crouch_Fwd_Loop", "Crouch_Idle_Loop", "Crouch_Run_Loop")
 FINGER = re.compile(r"(Thumb|Index|Middle|Ring|Little)(Metacarpal|Proximal|Intermediate|Distal)$")
+THIGH_TURN_DEG = 6.1  # art#431 round 4: the crouches' fist clears the thigh by turning the upper arm out
+# (`thighs_clear`; the chameleon's thigh_turn 6.0 degrees on the right, the rebake's noise 0.05 on the rest)
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_posture.toml"
 
 
@@ -290,8 +292,15 @@ class Guards(unittest.TestCase):
                     continue  # art#431: the four-digit hand's grips and joints (alien-hand4) rewrite the finger keys,
                     # LINEAR where the old ones held STEP
                 self.assertEqual(s1.get("interpolation"), s2.get("interpolation"), name)
-                for k in ("input", "output"):
-                    self.assertEqual(A.R.accessor(g1, b1, s1[k]), A.R.accessor(g2, b2, s2[k]), (name, k))
+                self.assertEqual(A.R.accessor(g1, b1, s1["input"]), A.R.accessor(g2, b2, s2["input"]), name)
+                o1, o2 = A.R.accessor(g1, b1, s1["output"]), A.R.accessor(g2, b2, s2["output"])
+                node = g2["nodes"][c2["target"]["node"]]["name"]
+                if node.endswith("UpperArm") and c2["target"]["path"] == "rotation":
+                    turn = max(2 * math.degrees(math.acos(min(1.0, abs(sum(x * y for x, y in zip(p, q))))))
+                               for p, q in zip(o1, o2))
+                    self.assertLessEqual(turn, THIGH_TURN_DEG, (name, node))
+                    continue
+                self.assertEqual(o1, o2, (name, "output"))
 
 
 @unittest.skipUnless(HAVE_SRC, "the chameleon GLB before the edit is not in the raw folder")
