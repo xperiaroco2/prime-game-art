@@ -303,18 +303,24 @@ note = "the concept's 63 px (13.6 cm) narrowed with the M8's back (20.4 wide at 
 [dims.back_side_top_z]
 what = "the back panel's side tops (where its sides meet the straps' outer edges)"
 between = ["waist", "bust"]
-ratio = 0.7996
-cm = 113.6
+ratio = 1.401
+cm = 119.5
 tol_cm = 1.0
-note = "the concept's 430 px. Measured since r12 AB (garment_drawing.measure_build)"
+note = """r12 AB (art #199), re-read when measure_build learned it (the old target, the concept's 430 px at +-59 px,
+113.6 and 22.5, was read on a navy stripe row, where the shirt's navy runs on into the denim). Read on the concept's
+back view (back_cx 1190) on white stripe rows only, the outer denim edge a side: +-48 px at 342, 46 at 354, 40 at
+366-369, 35 at 384-387, 32-34 at 399, 37 at 402-405, 40 at 417-420, 43-46 at 432-435, 52 at 447-450, 60 at 462-468.
+The straps' outer edges come in down to about 399 px and the panel's sides go out from there to the waist: that
+turn is the side top, 399 +- 5 px, on the spec's line from the waist (about 470 px) to the bust (420 px) ratio 1.40:
+119.5. Measured by Gate 2 as the panel piece's outline corners furthest up-and-out."""
 
 [dims.back_side_w]
 what = "the back panel's width at its side tops"
-of = "chest_w"
-ratio = 0.7791
-cm = 22.5
+cm = 14.4
 tol_cm = 1.0
-note = "the M8's back is 21.9 wide at 113.6; the panel wraps 0.3 cm past its sides. Measured since r12 AB (garment_drawing.measure_build)"
+note = """r12 AB, re-read with back_side_top_z (the old 22.5 was the navy row's +-59 px): the concept's width at the
+turn, 64-70 px (+-32 to +-35), 14.4 cm at the spec's px_per_cm 4.64, read directly as back_top_w (r12 F) is. Measured
+by Gate 2 as the panel piece's section 0.5 cm under its side tops."""
 
 [dims.back_bottom_w]
 what = "the back panel's width at the waistband (2.5 cm over it)"
