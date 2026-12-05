@@ -198,13 +198,14 @@ def smooth_panels(gar, comps, under, clear, rounds, xr, ztop) -> dict:
     return rep
 
 
-def tuck_legs(gar, legs, bands, depth, below, reach=0.008, local=False) -> dict:
+def tuck_legs(gar, legs, bands, depth, below, reach=0.008, local=False, above_only=False) -> dict:
     """The legs' vertices from `below` m under the band's lowest point up and within `reach` m of the band, pushed to
     `depth` m inside the band (along its nearest face's normal turned away from the trunk's axis; under the band's
     edge the push fades in over `below`). `local` (art #199 r12 AB, the retuck's 15 mm reach): the fade counts from
     the nearest band point's height, not the band's lowest point anywhere: the band's sides dip to 1.006 m, its centre
     back ends at 1.019 m, and the legs 1-2 cm under it there were pressed 8 mm in (the critic's shards under the
-    band)."""
+    band). `above_only` (art #199 r12 AF, --undertuck): only the vertices at or over their nearest band point's height,
+    the legs' top that the band covers, whatever their reach."""
     me = gar.data
     mw, mi = gar.matrix_world, gar.matrix_world.inverted()
     bm = bmesh.new()
@@ -225,6 +226,8 @@ def tuck_legs(gar, legs, bands, depth, below, reach=0.008, local=False) -> dict:
             continue
         loc, nor, _f, d = tree.find_nearest(p)
         if loc is None or d > reach:
+            continue
+        if above_only and p.z < loc.z - 0.001:
             continue
         out_ = Vector((p.x, p.y, 0.0))
         if nor.dot(out_) < 0:  # the band's inner lip: its outside is away from the trunk's axis
@@ -3322,6 +3325,10 @@ def main() -> int:
     ap.add_argument("--retuck", type=float, default=0.0,
                     help="art #199 r12 AB: reach (m): after --zip-back the legs' top tucked under the band again "
                          "(tuck_legs with --tuck's depth and fade); 0: off")
+    ap.add_argument("--undertuck", type=float, default=0.0,
+                    help="art #199 r12 AF: reach (m): after --retuck (and --centre-relax), the legs' vertices at or over "
+                         "their nearest band point's height pushed under the band from up to this distance "
+                         "(tuck_legs above_only); 0: off")
     ap.add_argument("--edge-relax", default="",
                     help="art #199 r12 AB: xmin,xmax,rounds: after --back-fill, the back panel's flanks (xmin <= |x| < "
                          "xmax, 0.98-1.30 m) relaxed with their edges, heights kept (smooth_box); needs --back-fill; '': off")
@@ -4007,6 +4014,22 @@ def main() -> int:
             xw, z0 = floats(args.centre_relax)
             rep["centre_relax"] = relax_centre(gar, ti, xw, z0, dep)
             say("centre relax", rep["centre_relax"])
+        if args.undertuck:
+            # art #199 r12 AF: on body version 8 the dress stage's cut kept one 30 mm2 face of the Meshy trousers' top
+            # at the centre back (5 sides, 1.6-2.2 cm up from the band's foot); the back fill carried it 4-5 cm out
+            # behind the band, past the retuck's 15 mm reach, and it drew a wedge through the band. The legs'
+            # vertices the band covers (at or over their nearest band point) go under it from any distance up to
+            # this reach (the islands again: the centre relax collapses edges)
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bm.faces.ensure_lookup_table()
+            isl = [[f.index for f in c] for c in islands(bm, ti)]
+            kinds = classify([[bm.faces[i] for i in c] for c in isl], gar.matrix_world)
+            bm.free()
+            bands = [fi for c, k in zip(isl, kinds) if k == "band" for fi in c]
+            rep["undertuck"] = tuck_legs(gar, isl[0], bands, dep, bel, reach=args.undertuck, local=True,
+                                         above_only=True)
+            say("undertuck", rep["undertuck"])
     if args.top_under:
         zmax, gap, skin, reach, *more = floats(args.top_under)
         rep["top_under"] = top_under(bpy.data.objects.get("top"), gar, body, arm, ti, zmax, gap, skin, reach,
