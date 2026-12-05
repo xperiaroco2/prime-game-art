@@ -1536,7 +1536,11 @@ sizes, never a part's shape. `tools/run.py part-check <glb> --out DIR [--frames 
   segment, its rest radius): the share at most 5% and the deepest at most 2 mm, absolute; the failure names the
   finger pair and the frame. Body A's (`alien_chameleon.glb`) numbers are measured and shown beside them, no longer
   a baseline: until 2026-12-04 the limits were over A's in the same clip, and A's own fists sink 12-14 mm (Jog_Fwd,
-  Strafe, Sprint, the crouches), so her fists passed with 6-8 mm and the engineer saw fingers inside fingers;
+  Strafe, Sprint, the crouches), so her fists passed with 6-8 mm and the engineer saw fingers inside fingers. One
+  pair is not tested: the index's tip in the thumb's metacarpal capsule (`part_digits.CAPSULE_SKIP`). On the
+  four-digit hand that capsule is 37 mm thick, the thumb's mound being weighted to it, so no fist with the thumb across
+  clears it (the index 20-28 mm "in" it), while the mesh test below finds the index at most 1.3 mm (A) and 0.2 mm (B)
+  in the hand. The engineer's yes, through the director on 2026-12-05 ("Так, пропусти", art#431);
 - per clip every digit's tip (its two outer phalanges: a finger's intermediate and distal, the thumb's proximal and
   distal) inside the rest of its hand's mesh (the palm and the thumb's base, the other digits, its own base, the
   forearm): the same limits, 5% and 2 mm, body A's beside them (prime-game#1782: the engineer saw a curled digit sink

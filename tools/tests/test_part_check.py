@@ -187,3 +187,23 @@ class Digits(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CapsuleSkip(unittest.TestCase):
+    """art#431: the capsule test leaves out the index's tip in the thumb's metacarpal, on both sides, and nothing else."""
+
+    BONES = sorted({b.replace("Right", side) for side in ("Left", "Right") for b in CONTRACT})
+
+    def test_only_the_index_in_the_thumb_metacarpal_is_skipped(self):
+        self.assertEqual(D.CAPSULE_SKIP, frozenset({("Index", "ThumbMetacarpal")}))
+        for side in ("Left", "Right"):
+            thumb = [b for b in self.BONES if b.startswith(side + "Thumb")]
+            self.assertEqual(D.capsule_bones(self.BONES, side, "Index", "Thumb"),
+                             [b for b in thumb if b != side + "ThumbMetacarpal"])
+            self.assertEqual(D.capsule_bones(self.BONES, side, "Middle", "Thumb"), thumb)  # no other tip skips it
+            index = [b for b in self.BONES if b.startswith(side + "Index")]
+            self.assertTrue(index)
+            self.assertEqual(D.capsule_bones(self.BONES, side, "Thumb", "Index"), index)  # the thumb's tip: all
+            self.assertEqual(D.capsule_bones(self.BONES, side, "Middle", "Index"), index)
+            self.assertTrue(all(b.startswith(side) for b in D.capsule_bones(self.BONES, side, "Index", "Thumb")))
+

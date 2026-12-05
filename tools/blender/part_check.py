@@ -15,7 +15,8 @@ Measures, written to --out (the command judges them):
   99th percentile and largest) on the character and on the source (the fit's fins at the wrist: 12-16 mm);
 - `hands.pen` per clip, on the character and on body A: the fingers' tips (their intermediate and distal vertices)
   inside a neighbouring finger (their distance to that finger's bone segment under its rest radius), as the share
-  of tip vertices and the deepest in mm, over the sampled frames;
+  of tip vertices and the deepest in mm, over the sampled frames; the index's tip is not tested against the thumb's
+  metacarpal (`part_digits.CAPSULE_SKIP`: the engineer's yes on art#431);
 - `hands.part_pen` per clip, on the character and on body A (prime-game#1782: a curled digit's tip sank into the palm,
   which `pen` does not test): every digit's tip (its last two bones: the thumb's proximal and distal) against the rest
   of its hand's mesh (the palm and the thumb's base, the other digits, its own base, the forearm), as the share of tip
@@ -207,7 +208,7 @@ def penetration(arm, char, dom: np.ndarray, n_frames: int) -> dict:
                         if not len(p):
                             continue
                         depth, deep_bone = np.zeros(len(p)), ""
-                        for gb in finger_bones(arm, side, g):
+                        for gb in part_digits.capsule_bones([x.name for x in arm.data.bones], side, f, g):
                             if gb in radius:
                                 d = radius[gb] - segment_dist(p, *seg[gb])
                                 if float(d.max()) > float(depth.max()):
