@@ -2383,16 +2383,17 @@ def back_pockets(gar, char, args) -> dict:
 
 def side_close(gar, char, args, over=None) -> dict:
     """art #199 r12 AB, the closed sides (the director's decision: "the bib joins the back under the arm, as in the
-    concept's side view"): the concept's bib and back panel meet at her side seam just over the band, with the shirt
-    showing in a V between them above; the built panels' bottom corners stood 3.3 cm apart round her flank there. Per
-    side a small panel bridges them: args.side_close "z_hi,tuck,off,cols" (m, m, m, columns) from under the band's top
-    (args.waist - 0.008, the panels' own first row) up to z_hi, each row a straight run from the front bib's side edge
-    to the back panel's (_bib_panel's panel_edges at that height), both ends tuck m in under the panel along its row and
-    1.5 mm inward, its inner columns at least off clear of the top (rays in toward her axis at y = 0.02). Its top row of
-    faces is a stitched border like the panels' (bib_kind 'top'); its own island, which the denim stage classes as
-    'side' (clothes_stiff_geom.island_part) and weights like the plates."""
-    z_hi, tuck, off, cols = floats(args.side_close)
+    concept's side view"): the concept's side is denim from the band up under the arm; the built panels' side edges
+    stood apart round her flank. Per side a panel bridges them: args.side_close "z_hi,tuck,off,cols[,smooth]" (m, m,
+    m, columns, rounds) from under the band's top (args.waist - 0.008, the panels' own first row) up to z_hi, each row
+    a run from the front bib's side edge to the back panel's (_bib_panel's panel_edges at that height), both ends tuck
+    m in under the panel along its row and 1.5 mm inward, its inner columns at least off clear of the top (rays in
+    toward her axis at y = 0.02), then relaxed `smooth` rounds toward their neighbours and lifted clear again. Its top
+    row of faces is a stitched border like the panels' (bib_kind 'top'); its own island, which the denim stage classes
+    as 'side' (clothes_stiff_geom.island_part) and weights like the back panel."""
+    z_hi, tuck, off, cols, *more = floats(args.side_close)
     cols = int(cols)
+    smooth = int(more[0]) if more else 0
     pe = getattr(args, "panel_edges", {}) or {}
     if "front bib" not in pe or "back bib" not in pe or cols < 2:
         return {"skipped": "needs both built bibs and 2 columns"}
@@ -2444,24 +2445,41 @@ def side_close(gar, char, args, over=None) -> dict:
         if not fch or not bch:
             rep[key] = "no edge"
             continue
-        grid = []
+        def lift(p, count=True):
+            d = radial(p)
+            o = Vector((0.0, axis_y, p.z))
+            hit = tree.ray_cast(o + d * 0.5, -d, 0.5)[0]
+            if hit is not None:
+                need = (hit - o).length + off
+                if (p - o).length < need:
+                    if count:
+                        rep["lifted"] += 1
+                    return o + d * need
+            return p
+
+        pts = []
         for z in zs:
             fe, fi = at(fch, z)
             be, bi = at(bch, z)
             a, b = tucked(fe, fi, z), tucked(be, bi, z)
             rep["gap_mm"].append(round(1000 * (Vector((fe.x, fe.y)) - Vector((be.x, be.y))).length, 1))
+            pts.append([a.lerp(b, c / cols) if c in (0, cols) else lift(a.lerp(b, c / cols)) for c in range(cols + 1)])
+        # r12 AB (the critic on ab10d: a faceted, stair-stepped patch where only some inner columns were lifted): the
+        # inner points relaxed toward their four neighbours, then lifted clear of the top again; the ends stay tucked
+        for _r in range(smooth):
+            nxt = [row[:] for row in pts]
+            for r in range(nrow):
+                for c in range(1, cols):
+                    nb = [pts[r][c - 1], pts[r][c + 1]] + ([pts[r - 1][c]] if r > 0 else []) \
+                        + ([pts[r + 1][c]] if r < nrow - 1 else [])
+                    m = sum(nb, Vector()) / len(nb)
+                    nxt[r][c] = lift(pts[r][c].lerp(Vector((m.x, m.y, pts[r][c].z)), 0.5), count=False)
+            pts = nxt
+        grid = []
+        for r in range(nrow):
             row = []
             for c in range(cols + 1):
-                p = a.lerp(b, c / cols)
-                if 0 < c < cols:
-                    d = radial(p)
-                    o = Vector((0.0, axis_y, z))
-                    hit = tree.ray_cast(o + d * 0.5, -d, 0.5)[0]
-                    if hit is not None:
-                        need = (hit - o).length + off
-                        if (p - o).length < need:
-                            p = o + d * need
-                            rep["lifted"] += 1
+                p = pts[r][c]
                 v = bm.verts.new(inv @ p)
                 for bname, wt in weight_row(body, p).items():
                     if bname not in gi:

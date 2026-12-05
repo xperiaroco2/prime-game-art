@@ -35,6 +35,16 @@ class Recipe(unittest.TestCase):
         # the zipped back slit relaxed and tucked under the band again
         self.assertIn("--zip-back", C.flags(den))
         self.assertGreater(float(den[den.index("--retuck") + 1]), 0)
+        # the band's centre back (its slit welded, its pleat relaxed) and the back panel's flank edges, after the fill
+        bx, rounds = den[den.index("--band-smooth") + 1].split(",")
+        self.assertGreater(float(bx), 0)
+        self.assertGreater(int(rounds), 0)
+        self.assertLess(den.index("--back-fill"), den.index("--edge-relax"))
+        xmin, xmax, _r = (float(x) for x in den[den.index("--edge-relax") + 1].split(","))
+        self.assertLess(xmin, xmax)
+        # the side close's grid relaxed (its fifth value)
+        dress = self.recipe["dress"]["args"]
+        self.assertEqual(len(dress[dress.index("--side-close") + 1].split(",")), 5)
 
     def test_lines_fill_inputs_and_out(self):
         lines = C.command_lines(self.recipe, Path("C:/o"), Path("C:/raw"))
