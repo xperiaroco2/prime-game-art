@@ -234,10 +234,13 @@ Meshy cloth's 10 cm gap. (C) the concept's ratio, 27.3: baggy, the step-1 proble
 [dims.band_d]
 what = "the waistband's depth (front to back) at its top"
 of = "bust_d"
-ratio = 0.8441
-cm = 17.0
+ratio = 1.0179
+cm = 20.5
 tol_cm = 1.0
-note = "the M8's 14.2 + the shirt (0.5 a side) + 0.3 in front (the bib's line) + 1.5 behind; the step-1 cloth was 25.1 deep here, its back 10 cm behind the M8's. Measured since r12 AB (garment_drawing.measure_build)"
+note = """r12 AB, re-read on the concept's side view (the old 17.0, the M8's 14.2 + ease, was not read on the concept):
+the concept's back at the band's top is at 827-828 px (13.2-13.4 cm), straight down from the shoulder blades; the
+front stays on the bib's line (bib_standoff_bust, D1), 1.6 cm behind the concept's front there, the Idle's hunch
+(see D2 in [gate2]). Measured since r12 AB (garment_drawing.measure_build)"""
 
 [dims.side_button_z]
 what = "the side buttons' centres, on the band at its ends"
@@ -330,9 +333,13 @@ cm = 23.0
 tol_cm = 1.0
 
 [dims.back_standoff]
-what = "the back panel's gap to the shirt (flat across, one bend down the back over the M8's shoulder blades)"
-cm = 0.5
-tol_cm = 0.5
+what = "the back panel's largest gap to the shirt (flat across, straight down the back from the shoulder blades)"
+cm = 2.2
+tol_cm = 0.6
+note = """r12 AB, re-read: the concept's back runs straight at 826-828 px from the shoulder blades to the band and on to
+the seat (838 px), so the panel stands off her lumbar hollow; the old 0.5 laid the panel on the shirt, 2-4.5 cm in
+front of the concept's back. The panel follows the concept's line (the denim stage's --back-fill); this gap is
+what her back leaves under it at rest."""
 
 # --- the seat and the legs (front view, each leg) -----------------------------------------------------------
 [dims.seat_w]
@@ -346,10 +353,12 @@ note = "1 cm of ease a side; the step-1 cloth was 34.5 at 88.8. Measured since r
 [dims.seat_d]
 what = "the trousers' depth 6.5 cm over the crotch (z 87.9; the M8 19.4 there, y -7.0 to 12.4)"
 of = "bust_d"
-ratio = 1.0626
-cm = 21.4
+ratio = 1.1917
+cm = 24.0
 tol_cm = 1.0
-note = "1 cm of ease front and back: the seat follows the M8's, not the concept body's deeper one (the concept's side view is 7 cm deeper at the seat). Measured since r12 AB (garment_drawing.measure_build)"
+note = """r12 AB, re-read on the concept's side view (the old 21.4, the M8's seat + 1 cm, did not follow it): the back at
+838 px (15.6 cm), the front at the 90.4 row's 724 px (-9.0; the striding front leg hides z 87.9), 24.6 in the stand;
+the build is 0.4 cm shallower at rest than in the stand. Measured since r12 AB (garment_drawing.measure_build)"""
 
 [dims.leg_thigh_w]
 what = "a leg's width 3 cm under the crotch"
@@ -535,8 +544,6 @@ reference_clip = "Idle_Loop"
 # in front of the concept down the bib and short of it at the seat, the concept's standing pose against the build's
 # T-pose rest. The engineer chose option (a) on 2026-12-05 (art#199#issuecomment-7436219020): the side view and
 # bib_lean_deg (D1) are measured in the stand, reference_clip's first frame, with the same targets and tolerances.
-# the side view's overlap is lower than the front's: the concept's trunk is 7 cm deeper at the seat than the M8's
-# slim seat (seat_d), by choice
 overlap_min = { front = 0.8, side = 0.7, back = 0.8 }
 # the side view's overlap over the trunk only: the concept's side legs stride, the M8's stand straight
 overlap_z = { side = ["crotch", "shoulder_top+8"] }
@@ -549,11 +556,17 @@ stand = { dims = ["bib_lean_deg"], views = [], align = "Hips" }
 # down in the side plane, + to her front. The near (left) leg steps back, the far one forward, the near arm swings
 # forward. Fitted to the concept side mask's legs (centre lines at rows 700-850 within 1-3 px): the front leg's
 # thigh 17 deg forward and its shin about plumb (centre 110 px at 700 to 113 at 850), the back leg's shin 16 deg
-# back (188 to 237 px); the arm from the concept's sleeve and hand (upper arm nearly plumb, forearm about 20 deg
-# forward, the hand 35). The threshold stays 0.7.
-stride = { views = ["side"], align = "Hips", aim = { LeftUpperLeg = -12, LeftLowerLeg = -16, RightUpperLeg = 17, RightLowerLeg = -1, LeftUpperArm = 3, LeftLowerArm = 20, LeftHand = 35 } }
-# r12 AB: the concept's straps over the shoulder in the side view, traced (concept px, convex polygons): the colour
-# rule and its 6-row opening drop them (thin, edge-on, in shadow), so the build's straps there read as build-only
+# back (188 to 237 px). The near arm fitted to the concept's arm (sleeve and hand traced as one outline, 697-818 px,
+# rows 312-618): its side silhouette's overlap with the outline 0.62 at best (her arm is thicker and her forearm
+# longer at the concept's scale), the upper arm plumb, the forearm 18 deg forward, the hand 29 (r12 AB: the
+# dump's arm turned rigidly per bone, a coordinate search). The concept shows no far arm behind her back: the Idle's
+# far arm hangs 21 deg back, so it takes the near arm's angles and stays behind her trunk. The threshold stays 0.7.
+stride = { views = ["side"], align = "Hips", aim = { LeftUpperLeg = -12, LeftLowerLeg = -16, RightUpperLeg = 17, RightLowerLeg = -1, LeftUpperArm = 1, LeftLowerArm = 18, LeftHand = 29, RightUpperArm = 1, RightLowerArm = 18, RightHand = 29 } }
+# r12 AB: denim the concept shows in its side view that the colour rule and its 6-row opening drop, traced (concept
+# px, convex polygons): the straps over the shoulder (thin, edge-on, in shadow; the first six), and three dark areas
+# behind the arm: the back strap's and panel's edge down to the band (818-834 px, rows 420-470), the band behind the
+# forearm (rows 481-506, from the forearm's back edge to the trunk's) and the seat's back edge over the pocket (rows
+# 506-530, out to 836-838 px), so the build's denim there read as build-only
 concept_add = { side = [
   [[740, 373], [749, 373], [759, 333], [751, 329]],
   [[751, 329], [774, 320], [778, 326], [759, 334]],
@@ -561,6 +574,9 @@ concept_add = { side = [
   [[800, 316], [820, 320], [818, 327], [800, 324]],
   [[820, 320], [830, 328], [824, 333], [818, 327]],
   [[822, 328], [834, 328], [834, 420], [822, 420]],
+  [[818, 420], [834, 420], [834, 470], [816, 470]],
+  [[796, 481], [834, 481], [836, 506], [792, 506]],
+  [[822, 506], [836, 506], [838, 530], [822, 530]],
 ] }
 # the concept's denim: blue over red and green, no bright grey; an opening of 6 rows drops the shirt's navy stripes
 # (4-5 px here, up to 8 in shadow); the holes inside (stitching, the pocket's seams, highlights) filled
