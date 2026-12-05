@@ -77,6 +77,8 @@ func _run(scene_path: String, out_dir: String, spec: Dictionary) -> void:
 	else:
 		_stage()
 	_rig.rotation.y = deg_to_rad(float(spec.get("light_turn_deg", 0.0)))
+	for d: Variant in spec.get("diag", []):
+		_diag(str(d))
 	await process_frame
 	var size: Vector2i = root.get_visible_rect().size
 	var cell: Vector2i = Vector2i(int(spec["cell"][0]), int(spec["cell"][1]))
@@ -214,6 +216,42 @@ func _stage() -> void:
 	_label.add_theme_color_override("font_color", INK)
 	_label.position = Vector2(12, 8)
 	layer.add_child(_label)
+
+
+## A diagnosis switch (frames --diag): noshadow every light's shadow off, nossao the environment's SSAO off, nonormal
+## every material's normal map off, aniso anisotropic filtering, nomip no mipmaps, hide=NAME the meshes whose node name
+## holds NAME hidden, shadow_opacity=X and light_size=DEG every shadowed directional light's. For finding what draws an artefact, never in a review picture.
+func _diag(d: String) -> void:
+	print("FRAMES diag ", d)
+	if d == "noshadow":
+		for light: Node in Character.nodes_of(root, "Light3D"):
+			(light as Light3D).shadow_enabled = false
+	elif d == "nossao":
+		for w: Node in Character.nodes_of(root, "WorldEnvironment"):
+			(w as WorldEnvironment).environment.ssao_enabled = false
+	elif d.begins_with("shadow_opacity=") or d.begins_with("light_size="):
+		for light: Node in Character.nodes_of(root, "DirectionalLight3D"):
+			var l: DirectionalLight3D = light as DirectionalLight3D
+			if l.shadow_enabled and d.begins_with("shadow_opacity="):
+				l.shadow_opacity = float(d.get_slice("=", 1))
+			elif l.shadow_enabled:
+				l.light_angular_distance = float(d.get_slice("=", 1))
+	elif d.begins_with("hide="):
+		for m: MeshInstance3D in Character.meshes(_scene):
+			if d.substr(5) in str(m.name):
+				m.visible = false
+	else:
+		for m: MeshInstance3D in Character.meshes(_scene):
+			for s: int in m.mesh.get_surface_count():
+				var mat: BaseMaterial3D = m.get_active_material(s) as BaseMaterial3D
+				if mat == null:
+					continue
+				if d == "nonormal":
+					mat.normal_enabled = false
+				elif d == "aniso":
+					mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				elif d == "nomip":
+					mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 
 
 ## The game's look (art #196, E1b): look_presets.json's High preset (approved 2026-10-13, lights D since 10-19): AgX at

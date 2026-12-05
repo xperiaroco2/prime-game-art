@@ -11,14 +11,26 @@ plain Python, with headless Blender for the build's rest dump and its motion num
    from rest), the stretch of edges, and the pokes from clothes_proof.py's poke.json, each against its tolerance;
 4. the review page: index.html with concept | drawing | build at one scale per view (garment_drawing.view_sheet on the
    build), the overlays, the tables, and the close-up Walk and Jog videos (`frames --video-camera`, copied in);
-   gate2.json and gate2.md; the verdict: PASS only when every number is measured and within its tolerance.
+   gate2.json and gate2.md; the verdict: PASS only when every number is measured and within its tolerance, or
+   covered by one of [gate2]'s named deviations (below).
+
+Every number is measured on the build's rest dump, except those [gate2] stand names (art #199, the engineer's
+option (a) for D1/D2, 2026-12-05): its `dims` and `views` are measured on a second dump of the build in the stand,
+reference_clip's first frame (garment_spec_probe.py --clip; --probe-stand), with the same targets and tolerances.
+The stand dump is first moved so that its `align` bone's head (default Hips) sits where it sits at rest: the concept
+is placed on her rest's landmarks, and the stand stands about 4 cm further back and 3 cm lower (her knees bend).
+The views [gate2] stride names (art #199 r12 AB, the director's D2 decision) are drawn from a third dump: the stand
+with the bones of its `aim` turned to the concept's stride (garment_spec_probe.py --clip --aim; --probe-stride), a
+measurement-only pose matched to the concept's side view, aligned the same way.
 
     tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <char probe.json> --blend <dressed .blend>
-        [--dress <dress.json>] --poke <poke.json> --out DIR [--probe P] [--motion M] [--video DIR] [--tag d79]
+        [--dress <dress.json>] --poke <poke.json> --out DIR [--probe P] [--probe-stand PS] [--motion M] [--video DIR]
+        [--tag d79]
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -36,10 +48,85 @@ OK_C, BAD_C, NA_C = (40, 130, 60), (200, 30, 30), (120, 120, 120)
 
 # --- 1. the spec numbers -----------------------------------------------------------------------------------------
 
-def spec_numbers(spec, build_probe, sec) -> tuple[dict, list]:
+def spec_numbers(spec, build_probe, sec, stand_probe=None) -> tuple[dict, list]:
+    """Every spec size measured on the build's rest dump, those [gate2] stand dims on stand_probe instead."""
     meas = GD.measure_build(spec, build_probe, sec)
+    if stand_cfg(spec)["dims"]:
+        if stand_probe is None:
+            raise SystemExit("[gate2] stand names dims to measure in the stand: give --probe-stand")
+        meas = apply_stand(spec, meas, GD.measure_build(spec, stand_probe, sec), stand_probe.get("pose", "?"))
     _md, rows = GD.table(spec, meas, "build")
     return meas, rows
+
+
+def stand_cfg(spec) -> dict:
+    """[gate2] stand: the spec sizes (dims) and silhouette views (views) measured in the stand, not at rest."""
+    st = spec.get("gate2", {}).get("stand") or {}
+    return {"dims": list(st.get("dims", [])), "views": list(st.get("views", [])), "align": st.get("align", "Hips")}
+
+
+def align_stand(stand: dict, rest: dict, bone: str) -> tuple[dict, list[float]]:
+    """The stand dump moved (its meshes and bones) so that bone's head is where the rest dump has it, and the move
+    (m). Refused when either dump lacks the bone."""
+    if bone not in stand.get("bones", {}) or bone not in rest.get("bones", {}):
+        raise SystemExit(f"[gate2] stand.align: no bone {bone!r} in both dumps")
+    d = [r - s for r, s in zip(rest["bones"][bone]["head"], stand["bones"][bone]["head"])]
+    move = lambda v: [c + dc for c, dc in zip(v, d)]
+    out = dict(stand)
+    out["meshes"] = [dict(m, vertices=[move(v) for v in m["vertices"]]) for m in stand["meshes"]]
+    out["bones"] = {n: {"head": move(b["head"]), "tail": move(b["tail"])} for n, b in stand["bones"].items()}
+    out["aligned"] = {"bone": bone, "move_m": [round(c, 4) for c in d]}
+    return out, d
+
+
+def apply_stand(spec, meas: dict, meas_stand: dict, pose: str) -> dict:
+    """meas with the stand dims' rows taken from meas_stand, each one's how prefixed with the pose and its rest value
+    kept as rest_cm (shown, not judged)."""
+    out = dict(meas)
+    for k in stand_cfg(spec)["dims"]:
+        m = dict(meas_stand.get(k, {"cm": None, "how": "not measured"}))
+        m["how"] = f"in the stand ({pose}): {m['how']}"
+        m["rest_cm"] = meas.get(k, {}).get("cm")
+        out[k] = m
+    return out
+
+
+def check_stand_probe(spec, probe: dict) -> None:
+    """A stand dump must be of reference_clip's first frame (garment_spec_probe.py --clip), not turned by --aim:
+    refused otherwise."""
+    rc = spec["gate2"].get("reference_clip")
+    pose = probe.get("pose")
+    stem = (lambda n: n.split("|")[-1].split("_Loop")[0])
+    if not pose:
+        raise SystemExit("--probe-stand is a rest dump (no pose): make it with garment_spec_probe.py --clip")
+    if stem(pose.split(" frame ")[0]) != stem(rc):
+        raise SystemExit(f"--probe-stand is of {pose!r}, not the reference clip {rc!r}")
+    if " aim " in pose:
+        raise SystemExit(f"--probe-stand is turned ({pose!r}): the stand is the clip's frame as it is")
+
+
+def stride_cfg(spec) -> dict:
+    """[gate2] stride: the silhouette views drawn in the concept's stride (reference_clip's first frame with the
+    bones of `aim`, {bone: degrees from straight down in the side plane, + to her front}, turned in order)."""
+    st = spec.get("gate2", {}).get("stride") or {}
+    return {"views": list(st.get("views", [])), "aim": dict(st.get("aim", {})), "align": st.get("align", "Hips")}
+
+
+def aim_arg(cfg: dict) -> str:
+    """The stride's aim as garment_spec_probe.py's --aim text: 'Bone=deg,...' in the spec's order."""
+    return ",".join(f"{b}={d:g}" for b, d in cfg["aim"].items())
+
+
+def check_stride_probe(spec, probe: dict) -> None:
+    """A stride dump must be of reference_clip's first frame turned by exactly the spec's aim: refused otherwise."""
+    rc = spec["gate2"].get("reference_clip")
+    pose = probe.get("pose") or ""
+    stem = (lambda n: n.split("|")[-1].split("_Loop")[0])
+    want = aim_arg(stride_cfg(spec))
+    head, _, aim = pose.partition(" aim ")
+    if not pose or stem(head.split(" frame ")[0]) != stem(rc) or aim != want:
+        raise SystemExit(f"--probe-stride is of {pose or 'the rest'!r}, not {rc!r} turned by {want!r} "
+                         "(garment_spec_probe.py --clip --aim)")
 
 
 # --- 2. the silhouettes ------------------------------------------------------------------------------------------
@@ -83,14 +170,30 @@ def build_mask(spec, probe, sec, view: str):
     tf, shift = GD.concept_map(spec, view), leg_shift(spec, sec, view)
     depth, owner = [1e9] * (w * h), bytearray(w * h)
     for m in probe["meshes"]:
-        pts = []
-        for v in m["vertices"]:
-            u, z, d = GD.project(v, view)
-            col, row = tf(u + shift(u, z), z)
-            pts.append((col - box[0], row - box[1], d))
-        G.raster([(pts[t[0]], pts[t[1]], pts[t[2]]) for t in m["tris"]], w, h, depth, owner,
-                 1 if m["name"] == BUILD_MESH else 2)
+        uzd = [GD.project(v, view) for v in m["vertices"]]
+        G.raster(side_tris(uzd, m["tris"], shift, tf, box), w, h, depth, owner, 1 if m["name"] == BUILD_MESH else 2)
     return w, h, bytearray(1 if o == 1 else 0 for o in owner)
+
+
+def side_tris(uzd, tris, shift, tf, box) -> list:
+    """The triangles in the view's box pixels, each shifted onto the concept's leg line by its own side: the sign of
+    its centroid's u (art #199 r12 I). Shifted per vertex, a triangle across the inseam (the trouser legs touch at
+    x = 0 under the crotch) had its corners moved apart and filled the gap between the shifted legs: the left thigh
+    station then read from u 0.5 to the leg's outside, 19.8 cm, where the section split at x = 0 reads 17.3."""
+    memo = {}
+
+    def px(i, side):
+        if (i, side) not in memo:
+            u, z, d = uzd[i]
+            col, row = tf(u + shift(side, z), z)
+            memo[i, side] = (col - box[0], row - box[1], d)
+        return memo[i, side]
+    out = []
+    for t in tris:
+        c = uzd[t[0]][0] + uzd[t[1]][0] + uzd[t[2]][0]
+        side = 1.0 if c > 0 else -1.0 if c < 0 else 0.0
+        out.append((px(t[0], side), px(t[1], side), px(t[2], side)))
+    return out
 
 
 def concept_garment(spec, rows, view: str, out: Path, base: Path = Path(".")):
@@ -106,12 +209,39 @@ def concept_garment(spec, rows, view: str, out: Path, base: Path = Path(".")):
             raise SystemExit(f"gate2.mask_{view}: {w} x {h} px, but the {view} box is {box[2] - box[0]} x {box[3] - box[1]}")
         return w, h, bytearray(1 if sum(p[:3]) > 0 else 0 for r in mrows for p in r)
     w, h, m = G.concept_mask(rows, box, g2["concept_mask"])
+    m = add_polys(m, w, h, box, g2.get("concept_add", {}).get(view, []))
     cv = D.Canvas(w, h, bg=(0, 0, 0))
     for i, v in enumerate(m):
         if v:
             cv.px[3 * i:3 * i + 3] = b"\xff\xff\xff"
     cv.save(out / f"concept_mask_{view}.png")
     return w, h, m
+
+
+def convex(poly) -> bool:
+    """Every turn of the closed polygon the same way (collinear points allowed)."""
+    n, sgn = len(poly), 0
+    for i in range(n):
+        (ax, ay), (bx, by), (cx, cy) = poly[i], poly[(i + 1) % n], poly[(i + 2) % n]
+        cr = (bx - ax) * (cy - by) - (by - ay) * (cx - bx)
+        if cr:
+            if sgn and (cr > 0) != (sgn > 0):
+                return False
+            sgn = cr
+    return True
+
+
+def add_polys(m: bytearray, w: int, h: int, box, polys) -> bytearray:
+    """art #199 r12 AB: the concept's garment the colour rule drops (the straps over the shoulder, thin and in
+    shadow, under the opening), traced as convex polygons in the concept's pixels ([gate2] concept_add.<view>), added
+    to the view's mask."""
+    tris = []
+    for poly in polys:
+        pts = [(x - box[0], y - box[1]) for x, y in poly]
+        tris += [(pts[0], pts[i], pts[i + 1]) for i in range(1, len(pts) - 1)]
+    if tris:
+        G.raster(tris, w, h, owner=m)
+    return m
 
 
 def check_gate2(spec) -> list[str]:
@@ -129,6 +259,8 @@ def check_gate2(spec) -> list[str]:
         for key in ("x_abs", "y", "z"):
             for e in p[key]:
                 expr(f"parts.{name}.{key}", e)
+        if p.get("select_in", "rest") not in ("rest", "reference"):
+            bad.append(f"parts.{name}.select_in: {p['select_in']!r} is neither 'rest' nor 'reference'")
     expr("classify.over_z", g2["classify"]["over_z"])
     for v, zs in g2.get("overlap_z", {}).items():
         for e in zs:
@@ -156,7 +288,139 @@ def check_gate2(spec) -> list[str]:
         for f in g2.get(key, []):
             if f["part"] not in g2["parts"]:
                 bad.append(f"{key}: {f['part']!r} is no part")
+    st = g2.get("stand")
+    if st is not None:
+        for k in set(st) - {"dims", "views", "align"}:
+            bad.append(f"stand: unknown key {k!r}")
+        for k in st.get("dims", []):
+            if k not in dims:
+                bad.append(f"stand.dims: {k!r} is no spec size")
+        for v in st.get("views", []):
+            if v not in VIEWS:
+                bad.append(f"stand.views: no view {v!r}")
+        if not g2.get("reference_clip"):
+            bad.append("stand: needs reference_clip (the stand is its first frame)")
+    for v, polys in g2.get("concept_add", {}).items():
+        if v not in VIEWS:
+            bad.append(f"concept_add: no view {v!r}")
+        for i, poly in enumerate(polys):
+            if len(poly) < 3 or any(len(q) != 2 for q in poly):
+                bad.append(f"concept_add.{v}[{i}]: a polygon needs 3 or more [x, y] points")
+            elif not convex(poly):
+                bad.append(f"concept_add.{v}[{i}]: not convex (split it)")
+    sd = g2.get("stride")
+    if sd is not None:
+        for k in set(sd) - {"views", "aim", "align"}:
+            bad.append(f"stride: unknown key {k!r}")
+        for v in sd.get("views", []):
+            if v not in VIEWS:
+                bad.append(f"stride.views: no view {v!r}")
+            if v in (st or {}).get("views", []):
+                bad.append(f"stride.views: {v!r} is in stand.views too")
+        if sd.get("views") and not sd.get("aim"):
+            bad.append("stride: names views but no aim")
+        for b, d in sd.get("aim", {}).items():
+            if not isinstance(d, (int, float)) or not -90 <= d <= 90:
+                bad.append(f"stride.aim.{b}: {d!r} is no angle in -90..90 degrees")
+        if not g2.get("reference_clip"):
+            bad.append("stride: needs reference_clip (the stride turns its first frame)")
     return bad
+
+
+DEV_KEYS = {"id", "check", "min_iou", "max_mm", "body_mesh", "body_above", "body_print", "approved", "reason"}
+
+
+def body_print(probe: dict, mesh: str, zmin: float) -> str:
+    """The body's fingerprint in a dump: SHA-256 (16 hex) of its `mesh`'s vertices at or over zmin m, each to 0.1 mm,
+    in the dump's own frame (before any alignment). It is the body's shape and its pose there (the stand or the stride
+    from reference_clip): the same across garment builds (art #199 r12 AB: ab10d, ab11e, ab11i), and it changes with
+    the body or its clip. Under zmin left out: the feet, which the dressing moves under the shoes in each build."""
+    m = next((m for m in probe["meshes"] if m["name"] == mesh), None)
+    if m is None:
+        raise SystemExit(f"body_print: the dump has no mesh {mesh!r} ({[m['name'] for m in probe['meshes']]})")
+    h, floor = hashlib.sha256(), round(zmin * 1e4)  # compared in the hashed units: 81.4 / 100 is 0.8140000000000001
+    for v in m["vertices"]:
+        q = tuple(round(c * 1e4) for c in v)
+        if q[2] >= floor:
+            h.update(("%d,%d,%d;" % q).encode())
+    return h.hexdigest()[:16]
+
+
+def check_deviations(spec) -> list[str]:
+    """[[gate2.deviations]]'s entries that cannot apply (empty when sound): each a named, approved exception to one
+    check for one body; the check's own threshold stays in the spec."""
+    g2, lm = spec["gate2"], spec["body"]["landmarks_cm"]
+    bad, seen = [], set()
+    stations = [(st.get("view"), st.get("name")) for st in g2.get("stations", [])]
+    names, dims = set(stations), spec.get("dims", {})
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)  # noqa: E731
+    for i, d in enumerate(g2.get("deviations", [])):
+        where = f"deviations[{i}] {d.get('id')!r}"
+        for k in set(d) - DEV_KEYS:
+            bad.append(f"{where}: unknown key {k!r}")
+        for k in ("id", "check", "body_mesh", "body_above", "body_print", "approved", "reason"):
+            if not str(d.get(k, "")).strip():
+                bad.append(f"{where}: needs {k}")
+        if d.get("id") in seen:
+            bad.append(f"{where}: the id is used twice")
+        seen.add(d.get("id"))
+        parts = str(d.get("check", "")).split(":", 2)
+        if parts[0] == "overlap" and len(parts) == 2 and parts[1] in VIEWS:
+            mn = g2.get("overlap_min", {}).get(parts[1])
+            if not num(d.get("min_iou")) or "max_mm" in d:
+                bad.append(f"{where}: an overlap deviation gives min_iou (and no max_mm)")
+            elif not 0 < d["min_iou"] < (mn if num(mn) else 1):
+                bad.append(f"{where}: min_iou {d['min_iou']} is not between 0 and the view's overlap_min {mn}")
+        elif parts[0] == "station" and len(parts) == 3 and (parts[1], parts[2]) in names:
+            st = next(x for x in g2["stations"] if (x.get("view"), x.get("name")) == (parts[1], parts[2]))
+            dm = dims.get(st.get("dim", ""))
+            tol_mm = 10 * (dm["tol_cm"] if dm else st.get("concept_tol_cm", 1.0))
+            if not num(d.get("max_mm")) or "min_iou" in d:
+                bad.append(f"{where}: a station deviation gives max_mm (and no min_iou)")
+            elif not d["max_mm"] > tol_mm:
+                bad.append(f"{where}: max_mm {d['max_mm']} is not over the station's tolerance {tol_mm:g} mm")
+            if stations.count((parts[1], parts[2])) > 1:
+                bad.append(f"{where}: two stations in view {parts[1]!r} are named {parts[2]!r}")
+        else:
+            bad.append(f"{where}: check {d.get('check')!r} is neither 'overlap:<view>' nor 'station:<view>:<a station's "
+                       "name>'")
+        if d.get("body_above") is not None and d["body_above"] not in lm:
+            bad.append(f"{where}: body_above {d['body_above']!r} is no landmark")
+        bp = str(d.get("body_print", ""))
+        if len(bp) != 16 or any(c not in "0123456789abcdef" for c in bp):
+            bad.append(f"{where}: body_print {bp!r} is not 16 hex digits (garment_gate2.body_print)")
+    return bad
+
+
+def apply_deviations(spec, sil: dict, prints: dict) -> list[dict]:
+    """Each [[gate2.deviations]] entry on its check in sil (in place): it covers the check only when the check fails
+    its own threshold, the body's print in that view's dump (prints[(view, mesh, above)]) equals the recorded one,
+    and the value is no worse than the recorded bound (min_iou, max_mm). A covered check gets pass True and
+    'deviation': its id; one not covered keeps its fail. Returns per entry what happened and why."""
+    out = []
+    for d in spec["gate2"].get("deviations", []):
+        kind, view, *rest = d["check"].split(":", 2)
+        if kind == "overlap":
+            tgt, val, ok = sil[view], sil[view]["overlap"]["iou"], sil[view]["overlap"]["iou"] >= d["min_iou"]
+            bound = f"IoU {val:.3f} against the deviation's floor {d['min_iou']}"
+        else:
+            tgt = next(s for s in sil[view]["stations"] if s["name"] == rest[0])
+            val = tgt["err_mm"]
+            ok = val is not None and abs(val) <= d["max_mm"]
+            bound = f"{val} mm against the deviation's ceiling {d['max_mm']} mm"
+        have = prints.get((view, d["body_mesh"], d["body_above"]))
+        rec = {"id": d["id"], "check": d["check"], "approved": d["approved"], "body_print": have, "applied": False}
+        if tgt["pass"] is not False:
+            rec["why"] = "the check passes on its own" if tgt["pass"] else "the check is unmeasured"
+        elif have != d["body_print"]:
+            rec["why"] = f"another body or pose: its print {have}, the deviation's {d['body_print']}"
+        elif not ok:
+            rec["why"] = f"worse than approved: {bound}"
+        else:
+            tgt["pass"], tgt["deviation"] = True, d["id"]
+            rec["applied"], rec["why"] = True, bound
+        out.append(rec)
+    return out
 
 
 def build_of(path, sha: str | None, what: str) -> None:
@@ -279,11 +543,22 @@ def motion_config(spec, meas, blend: str) -> dict:
     parts = {}
     for name, p in g2["parts"].items():
         parts[name] = {"classes": p["classes"], "x_abs": [r(v) for v in p["x_abs"]], "y": [r(v) for v in p["y"]],
-                       "z": [r(v) for v in p["z"]]}
+                       "z": [r(v) for v in p["z"]], "select_in": p.get("select_in", "rest")}
     return {"blend": blend, "clips": g2["clips"], "parts": parts, "reference_clip": g2.get("reference_clip"),
-            "classify": {"over_z": r(g2["classify"]["over_z"]), "hardware_max_verts": g2["classify"]["hardware_max_verts"]},
+            "classify": {"over_z": r(g2["classify"]["over_z"]), "hardware_max_verts": g2["classify"]["hardware_max_verts"],
+                         "hardware_material": g2["classify"].get("hardware_material")},
             "joins": [{**j, "reach_m": j["reach_mm"] / 1000} for j in g2["joins"]],
             "flat": g2["flat"], "stretch": g2["stretch"]}
+
+
+def poke_clip(poke: dict, clip: str) -> dict | None:
+    """poke.json's clip by its name, else by its stem: the spec names the M8's clips `Walk_Loop`, clothes_proof.py
+    takes and writes them as `Walk` (r7: 16 clips' pokes read unmeasured)."""
+    clips = poke.get("clips") or {}
+    if clip in clips:
+        return clips[clip]
+    stem = clip.split("|")[-1].split("_Loop")[0]
+    return clips.get(stem)
 
 
 def motion_rows(spec, motion: dict, poke: dict | None) -> list[dict]:
@@ -309,7 +584,7 @@ def motion_rows(spec, motion: dict, poke: dict | None) -> list[dict]:
             v = None if m is None else m["stretch_p95_pct"].get(s["part"])   # judged: one torn edge shows in the max
             rows.append({"clip": clip, "check": f"stretch p95: {s['part']} (max {mx})", "value": v, "unit": "%",
                          "tol": s["tol_pct"], "pass": G.verdict(v, s["tol_pct"])})
-        pk = None if poke is None else (poke.get("clips") or {}).get(clip)
+        pk = None if poke is None else poke_clip(poke, clip)
         v = None if pk is None else pk.get("max_count")
         depth = None if pk is None else round(1000 * pk.get("max_depth_m", 0.0), 1)
         rows.append({"clip": clip, "check": f"pokes (deepest {depth} mm)", "value": v, "unit": "verts",
@@ -323,7 +598,9 @@ def _cell(v):
     return "-" if v is None else (f"{v:.2f}" if isinstance(v, float) else str(v))
 
 
-def _pass(p):
+def _pass(p, dev=None):
+    if dev:
+        return f'<td class="ok">deviation {dev}</td>'
     return '<td class="na">unmeasured</td>' if p is None else ('<td class="ok">yes</td>' if p else '<td class="bad">NO</td>')
 
 
@@ -336,7 +613,8 @@ def page(tag, spec, nums, sil, mrows, videos, verdict, out: Path) -> Path:
          f"<h1>Gate 2: {spec['garment']['id']} - build {tag} - {'PASS' if verdict['pass'] else 'NOT PASSED'}</h1>",
          f"<p>{verdict['summary']}</p>", "<h2>Concept | drawing over the concept | build with the spec's lines, one scale</h2>"]
     for v in VIEWS:
-        h.append(f"<h3>{v}</h3><div class=row><img src='sheet_{v}.png' style='max-width:75%'>"
+        ps = sil[v].get("pose", "rest")
+        h.append(f"<h3>{v}{' (in ' + ('the stride' if ' aim ' in ps else 'the stand') + ': ' + ps + ')' if ps != 'rest' else ''}</h3><div class=row><img src='sheet_{v}.png' style='max-width:75%'>"
                  f"<img src='overlay_{v}.png' style='max-width:24%'></div>")
     h.append("<h2>Close-up in motion (front, the torso, carried with the Chest)</h2><div class=row>")
     for name in ("Walk", "Jog_Fwd"):
@@ -347,16 +625,23 @@ def page(tag, spec, nums, sil, mrows, videos, verdict, out: Path) -> Path:
              "<th>build only</th><th>concept only</th><th>pass</th></tr>")
     for v in VIEWS:
         o = sil[v]["overlap"]
-        h.append(f"<tr><td>{v}</td><td>{o['iou']:.3f}</td><td>{sil[v]['min']}</td><td>{o['b_only']:.3f}</td>"
-                 f"<td>{o['a_only']:.3f}</td>{_pass(sil[v]['pass'])}</tr>")
+        ps = sil[v].get("pose", "rest")
+        vl = v if ps == "rest" else f"{v} ({'stride' if ' aim ' in ps else 'stand'})"
+        h.append(f"<tr><td>{vl}</td><td>{o['iou']:.3f}</td><td>{sil[v]['min']}</td><td>{o['b_only']:.3f}</td>"
+                 f"<td>{o['a_only']:.3f}</td>{_pass(sil[v]['pass'], sil[v].get('deviation'))}</tr>")
     h.append("</table><table><tr><th>station</th><th>view</th><th>concept cm</th><th>spec cm</th><th>build cm</th>"
              "<th>error mm (vs)</th><th>tol mm</th><th>build - concept mm</th><th>pass</th></tr>")
     for v in VIEWS:
         for s in sil[v]["stations"]:
             h.append(f"<tr><td>{s['name']}</td><td>{v}</td><td>{_cell(s['concept_cm'])}</td><td>{_cell(s['spec_cm'])}"
                      f"</td><td>{_cell(s['build_cm'])}</td><td>{_cell(s['err_mm'])} ({s['against']})</td>"
-                     f"<td>{s['tol_mm']}</td><td>{_cell(s['build_vs_concept_mm'])}</td>{_pass(s['pass'])}</tr>")
-    h.append("</table><h2>Spec numbers on the build</h2><table><tr><th>size</th><th>spec cm</th><th>tol</th>"
+                     f"<td>{s['tol_mm']}</td><td>{_cell(s['build_vs_concept_mm'])}</td>"
+                     f"{_pass(s['pass'], s.get('deviation'))}</tr>")
+    h.append("</table>")
+    for r in verdict.get("deviations", []):
+        h.append(f"<p><b>Deviation {r['id']}</b> ({r['check']}): {'applied' if r['applied'] else 'not applied'} - "
+                 f"{r['why']}. Approved: {r['approved']}</p>")
+    h.append("<h2>Spec numbers on the build</h2><table><tr><th>size</th><th>spec cm</th><th>tol</th>"
              "<th>build cm</th><th>diff</th><th>pass</th><th>how</th></tr>")
     for k, sc, t, m, df, ok, how in nums:
         h.append(f"<tr><td>{k}</td><td>{sc}</td><td>{t}</td><td>{_cell(m)}</td><td>{_cell(df)}</td>{_pass(ok)}"
@@ -375,10 +660,14 @@ def page(tag, spec, nums, sil, mrows, videos, verdict, out: Path) -> Path:
 def numbers_sheet(tag, nums, sil, mrows, out: Path) -> Path:
     """One PNG of the failing and unmeasured numbers (for agents without a browser)."""
     lines = [("SPEC NUMBERS", None)] + [(f"{k}: spec {s} tol {t} build {_cell(m)}", ok) for k, s, t, m, _d, ok, _h in nums]
-    lines += [("SILHOUETTES", None)] + [(f"{v}: IOU {sil[v]['overlap']['iou']:.3f} (min {sil[v]['min']})", sil[v]['pass'])
+    lines += [("SILHOUETTES", None)] + [(f"{v}: IOU {sil[v]['overlap']['iou']:.3f} (min {sil[v]['min']})"
+                                         + (f" deviation {sil[v]['deviation']}" if sil[v].get("deviation") else ""),
+                                         sil[v]['pass'])
                                         for v in VIEWS]
     lines += [(f"{s['view']} {s['name']}: concept {_cell(s['concept_cm'])} spec {_cell(s['spec_cm'])} build "
-               f"{_cell(s['build_cm'])} err {_cell(s['err_mm'])} mm", s["pass"]) for v in VIEWS for s in sil[v]["stations"]]
+               f"{_cell(s['build_cm'])} err {_cell(s['err_mm'])} mm"
+               + (f" deviation {s['deviation']}" if s.get("deviation") else ""), s["pass"])
+              for v in VIEWS for s in sil[v]["stations"]]
     lines += [("MOTION (FAILED OR UNMEASURED)", None)] + [
         (f"{r['clip']} {r['check']}: {_cell(r['value'])} {r['unit']} (tol {r['tol']})", r["pass"]) for r in mrows
         if r["pass"] is not True]
@@ -397,7 +686,7 @@ def run(a) -> int:
         raise SystemExit("spec: " + "; ".join(bad))
     if "gate2" not in spec:
         raise SystemExit(f"{a.spec} has no [gate2] section")
-    bad = check_gate2(spec)
+    bad = check_gate2(spec) + check_deviations(spec)
     if bad:
         raise SystemExit("spec [gate2]: " + "; ".join(bad))
     blend = Path(a.blend) if a.blend else None
@@ -410,14 +699,40 @@ def run(a) -> int:
     body = S.load_probe(a.body)
     sec = S.Sections(body, [spec["body"]["mesh"]])
     build = S.load_probe(a.probe)
-    meas, nums = spec_numbers(spec, build, sec)
+    st = stand_cfg(spec)
+    raw = {"rest": build}
+    stand = None
+    if st["dims"] or st["views"]:
+        if not a.probe_stand:
+            raise SystemExit("[gate2] stand: give --probe-stand (garment_spec_probe.py --clip <reference_clip>)")
+        build_of(a.probe_stand, sha, "--probe-stand")
+        stand = S.load_probe(a.probe_stand)
+        check_stand_probe(spec, stand)
+        raw["stand"] = stand
+        stand, mv = align_stand(stand, build, st["align"])
+        print(f"the stand: {stand['pose']} for dims {st['dims']} and views {st['views']}, moved "
+              f"{[round(c * 100, 2) for c in mv]} cm onto the rest's {st['align']}")
+    sd = stride_cfg(spec)
+    stride = None
+    if sd["views"]:
+        if not a.probe_stride:
+            raise SystemExit("[gate2] stride: give --probe-stride (garment_spec_probe.py --clip <reference_clip> --aim)")
+        build_of(a.probe_stride, sha, "--probe-stride")
+        stride = S.load_probe(a.probe_stride)
+        check_stride_probe(spec, stride)
+        raw["stride"] = stride
+        stride, mv = align_stand(stride, build, sd["align"])
+        print(f"the stride: {stride['pose']} for views {sd['views']}, moved {[round(c * 100, 2) for c in mv]} cm onto "
+              f"the rest's {sd['align']}")
+    meas, nums = spec_numbers(spec, build, sec, stand)
     print("spec numbers:", sum(1 for r in nums if r[5]), "within,", sum(1 for r in nums if r[5] is False), "off,",
           sum(1 for r in nums if r[5] is None), "unmeasured")
     _, _, crow = BG.read_png(spec["garment"]["concept"])
     sil = {}
     for v in VIEWS:
         w, h, cm = concept_garment(spec, crow, v, out, Path(a.spec).parent)
-        _, _, bm = build_mask(spec, build, sec, v)
+        src = stride if v in sd["views"] else stand if v in st["views"] else build
+        _, _, bm = build_mask(spec, src, sec, v)
         oz = spec["gate2"].get("overlap_z", {}).get(v)
         lim = None
         if oz:
@@ -429,9 +744,22 @@ def run(a) -> int:
         o["rows"] = list(lim) if lim else None
         sts = stations(spec, v, cm, bm, w, h, meas)
         mn = spec["gate2"]["overlap_min"][v]
-        sil[v] = {"overlap": o, "min": mn, "pass": o["iou"] >= mn, "stations": sts}
+        sil[v] = {"overlap": o, "min": mn, "pass": o["iou"] >= mn, "stations": sts,
+                  "pose": src.get("pose", "rest")}
         print(f"overlay {v}: IoU {o['iou']:.3f} ->", overlay(spec, crow, v, cm, bm, w, h, sts, o, out / f"overlay_{v}.png"))
-        print("sheet:", GD.view_sheet(spec, build, sec, crow, v, out / f"sheet_{v}.png", f"the build {a.tag}"))
+        print("sheet:", GD.view_sheet(spec, src, sec, crow, v, out / f"sheet_{v}.png",
+                                      f"the build {a.tag}" + (" in the stride" if v in sd["views"] else
+                                                               " in the stand" if v in st["views"] else "")))
+    lm = spec["body"]["landmarks_cm"]
+    prints = {}
+    for d in spec["gate2"].get("deviations", []):
+        view = d["check"].split(":")[1]
+        pose = "stride" if view in sd["views"] else "stand" if view in st["views"] else "rest"
+        prints[(view, d["body_mesh"], d["body_above"])] = body_print(raw[pose], d["body_mesh"],
+                                                                     lm[d["body_above"]] / 100)
+    devs = apply_deviations(spec, sil, prints)
+    for r in devs:
+        print(f"deviation {r['id']} ({r['check']}): {'APPLIED' if r['applied'] else 'not applied'} - {r['why']}")
     motion = json.loads(Path(a.motion).read_text(encoding="utf-8")) if a.motion else {"clips": {}}
     poke = json.loads(Path(a.poke).read_text(encoding="utf-8")) if a.poke else None
     mrows = motion_rows(spec, motion, poke)
@@ -446,13 +774,22 @@ def run(a) -> int:
             if src.is_file():
                 shutil.copyfile(src, out / f"closeup_{name}.mp4")
                 videos[name] = f"closeup_{name}.mp4"
-    checks = [r[5] for r in nums] + [sil[v]["pass"] for v in VIEWS] + [s["pass"] for v in VIEWS for s in sil[v]["stations"]]
+    def eff(c):
+        return "dev" if c.get("deviation") else c["pass"]
+    checks = [r[5] for r in nums] + [eff(sil[v]) for v in VIEWS] + [eff(s) for v in VIEWS for s in sil[v]["stations"]]
     checks += [r["pass"] for r in mrows]
-    n_ok, n_bad, n_na = checks.count(True), checks.count(False), checks.count(None)
+    n_ok, n_bad, n_na, n_dev = checks.count(True), checks.count(False), checks.count(None), checks.count("dev")
+    dev_ids = [r["id"] for r in devs if r["applied"]]
     verdict = {"pass": n_bad == 0 and n_na == 0 and len(videos) == 2,
-               "summary": f"{n_ok} checks within tolerance, {n_bad} off, {n_na} unmeasured; videos {len(videos)}/2 ({vwhy}). "
-                          "Gate 2 passes only with every check measured and within tolerance."}
-    rep = {"tag": a.tag, "spec": a.spec, "build_probe": a.probe, "dress": a.dress, "verdict": verdict,
+               "summary": f"{n_ok} checks within tolerance, {n_dev} under a named deviation"
+                          f"{' (' + ', '.join(dev_ids) + ')' if dev_ids else ''}, {n_bad} off, {n_na} unmeasured; "
+                          f"videos {len(videos)}/2 ({vwhy}). Gate 2 passes only with every check measured and within "
+                          "tolerance or under an approved deviation for this body.",
+               "deviations": devs}
+    rep = {"tag": a.tag, "spec": a.spec, "build_probe": a.probe, "stand_probe": a.probe_stand, "stand": st,
+           "stand_aligned": stand.get("aligned") if stand else None, "stride_probe": a.probe_stride, "stride": sd,
+           "stride_aligned": stride.get("aligned") if stride else None,
+           "dress": a.dress, "verdict": verdict,
            "blend": a.blend, "blend_sha256": sha, "spec_numbers": meas, "silhouettes": sil, "motion": mrows, "motion_raw": motion, "videos": videos}
     (out / "gate2.json").write_text(json.dumps(rep, indent=1), encoding="utf-8", newline="\n")
     print("numbers:", numbers_sheet(a.tag, nums, sil, mrows, out / "numbers.png"))
@@ -466,6 +803,10 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--spec", required=True)
     ap.add_argument("--body", required=True, help="garment_spec_probe.py's dump of the undressed character")
     ap.add_argument("--probe", required=True, help="garment_spec_probe.py's dump of the dressed build")
+    ap.add_argument("--probe-stand", help="its dump in the stand (garment_spec_probe.py --clip <reference_clip>), for "
+                                          "[gate2] stand's dims and views")
+    ap.add_argument("--probe-stride", help="its dump in the concept's stride (garment_spec_probe.py --clip "
+                                           "<reference_clip> --aim <[gate2] stride's aim>), for [gate2] stride's views")
     ap.add_argument("--dress", help="the build's dress.json (recorded only: every size is measured on the mesh)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--motion", help="garment_motion.py's result")

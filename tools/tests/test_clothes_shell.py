@@ -143,6 +143,62 @@ class Finish(unittest.TestCase):
         self.assertAlmostEqual(vs[-1][1], -0.004)
         self.assertEqual(sum(len(f) - 2 for f in fs), 30)
 
+    def test_button_rings_from_shuffled_faces(self):  # art #199 r12 O: the side buttons rebuilt in place
+        t, s, n = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
+        vs, fs = H.button((0.0, 0.0, 0.0), t, s, n, 0.0065, 0.0005, 0.002, 0.0028, 24, 3)
+        perm = list(range(len(vs)))
+        perm = perm[37:] + perm[:37]  # the indices moved, as the denim stage's deletes move them
+        top, rings = H.button_rings([[perm[i] for i in f] for f in fs])
+        self.assertEqual(top, perm[len(vs) - 1])
+        self.assertEqual([len(r) for r in rings], [24] * 5)
+        back = {p: i for i, p in enumerate(perm)}
+        for k, ring in enumerate(rings):  # ring k from the base up, its vertices in turning order, one start for all
+            self.assertEqual({back[v] // 24 for v in ring}, {k})
+            steps = {(back[b] - back[a]) % 24 for a, b in zip(ring, ring[1:] + ring[:1])}
+            self.assertEqual(len(steps), 1)
+            self.assertIn(steps.pop(), (1, 23))
+        self.assertEqual(len({back[r[0]] % 24 for r in rings}), 1)
+        self.assertIsNone(H.button_rings([[0, 1, 2], [2, 3, 0]]))
+
+    def test_button_round_dome(self):  # art #199 r12 N: more sides and a round cap, the top still at z1 + dome
+        t, s, n = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
+        vs, fs = H.button((0.0, 0.0, 0.0), t, s, n, 0.0065, 0.0005, 0.002, 0.0028, 24, 3)
+        self.assertEqual((len(vs), len(fs)), (24 * 5 + 1, 24 * 5))
+        self.assertAlmostEqual(min(v[1] for v in vs), -0.0048)
+        # each ring of the cap lies on the quarter ellipse (radius 0.85 r, height dome) over z1
+        for k in range(2, 5):
+            ring = vs[k * 24:(k + 1) * 24]
+            rr, z = math.hypot(ring[0][0], ring[0][2]), -ring[0][1] - 0.002
+            self.assertAlmostEqual((rr / (0.85 * 0.0065)) ** 2 + (z / 0.0028) ** 2, 1.0)
+        edges = {}
+        for f in fs:
+            for a, b in zip(f, f[1:] + f[:1]):
+                edges[frozenset((a, b))] = edges.get(frozenset((a, b)), 0) + 1
+        self.assertEqual(sorted(set(edges.values())), [1, 2])  # open only underneath
+        self.assertEqual(sum(1 for c in edges.values() if c == 1), 24)
+
+    def test_round_rect_corners(self):
+        pts = H.round_rect(0.02, 0.01, 0.002, 4)
+        self.assertEqual(len(pts), 16)
+        self.assertAlmostEqual(max(p[0] for p in pts), 0.02)
+        self.assertAlmostEqual(max(p[1] for p in pts), 0.01)
+        self.assertAlmostEqual(min(p[0] for p in pts), -0.02)
+
+    def test_buckle_wire_closed_tube(self):  # art #199 r12 N: the slider a round steel wire
+        t, s, n = (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
+        vs, qs = H.buckle_wire((0.1, -0.05, 1.16), t, s, n, 0.0215, 0.011, 0.0035, 0.0005, 0.0035, 8, 4)
+        self.assertEqual((len(vs), len(qs)), (8 * 16, 8 * 16))
+        xs = [v[0] for v in vs]
+        self.assertAlmostEqual(max(xs) - min(xs), 0.043)
+        ys = [v[1] for v in vs]
+        self.assertAlmostEqual(min(ys), -0.05 - 0.0035)
+        self.assertAlmostEqual(max(ys), -0.05 - 0.0005)
+        edges = {}
+        for q in qs:
+            for a, b in zip(q, q[1:] + q[:1]):
+                edges[frozenset((a, b))] = edges.get(frozenset((a, b)), 0) + 1
+        self.assertEqual(set(edges.values()), {2})  # closed: each edge in two quads
+
 
 
 class Openings(unittest.TestCase):
@@ -315,6 +371,116 @@ class EdgePeel(unittest.TestCase):
         self.assertFalse(H.opening_dist(None) < 0.04)
         self.assertEqual(H.opening_dist(0.02), 0.02)
 
+    def test_point_at_z_on_the_band_column(self):
+        col = [(0.1, 0.0, 1.00), (0.11, 0.0, 1.02), (0.12, 0.01, 1.04)]
+        x, y, z = H.point_at_z(col, 1.03)
+        self.assertAlmostEqual(x, 0.115)
+        self.assertAlmostEqual(y, 0.005)
+        self.assertAlmostEqual(z, 1.03)
+        self.assertEqual(H.point_at_z(col, 0.9), col[0])
+        self.assertEqual(H.point_at_z(col, 1.1), col[-1])
+
+    def test_band_bridge_lifts_the_groove_only(self):
+        # r12 P: a row round the back, r = 0.10 - 0.5 x^2, with a 13 mm groove at the centre line
+        xs = [0.0, 0.004, 0.008, 0.012, 0.016, 0.020, 0.024, 0.028, 0.032]
+        rs = [0.10 - 0.5 * x * x for x in xs]
+        dented = [r - (0.013 if x < 0.006 else 0.0) for x, r in zip(xs, rs)]
+        out = H.band_bridge(xs, dented, 0.012)
+        for x, r, o in zip(xs, rs, out):
+            self.assertAlmostEqual(o, r, places=6, msg=x)
+        bulged = [r + 0.002 if x < 0.006 else r for x, r in zip(xs, rs)]
+        for b, o in zip(bulged, H.band_bridge(xs, bulged, 0.012)):    # never in
+            self.assertAlmostEqual(o, b, places=9)
+        self.assertEqual(H.band_bridge(xs, dented, 0.0), dented)        # off
+        self.assertEqual(H.band_bridge(xs[:2], dented[:2], 0.012), dented[:2])   # nothing to fit
+
+    def test_rib_weight(self):
+        # r12 Q: the collar rib: full near the rim, a ramp at its lower edge, nothing past it or when off
+        self.assertEqual(H.rib_weight(0.0, 0.012, 0.004), 1.0)
+        self.assertEqual(H.rib_weight(0.008, 0.012, 0.004), 1.0)
+        self.assertAlmostEqual(H.rib_weight(0.010, 0.012, 0.004), 0.5)
+        self.assertEqual(H.rib_weight(0.012, 0.012, 0.004), 0.0)
+        self.assertEqual(H.rib_weight(0.0, 0.0, 0.004), 0.0)
+
+    def test_band_weight(self):
+        # r12 X: the collar's and cuffs' bands: full raise in the band, a ramp under its edge, nothing past it or off
+        self.assertEqual(H.band_weight(0.0, 0.016, 0.003), 1.0)
+        self.assertEqual(H.band_weight(-0.016, 0.016, 0.003), 1.0)
+        self.assertAlmostEqual(H.band_weight(-0.0175, 0.016, 0.003), 0.5)
+        self.assertEqual(H.band_weight(-0.020, 0.016, 0.003), 0.0)
+        self.assertEqual(H.band_weight(-0.017, 0.016, 0.0), 0.0)
+        self.assertEqual(H.band_weight(0.0, 0.0, 0.003), 0.0)
+
+    def test_band_v(self):
+        # the rim at the patch's start, the band's edge at its end, the lip (inside the rim) and beyond clamped
+        lo, hi = H.COLLAR_V
+        self.assertAlmostEqual(H.band_v(0.0, 0.016, lo, hi), lo)
+        self.assertAlmostEqual(H.band_v(-0.008, 0.016, lo, hi), (lo + hi) / 2)
+        self.assertAlmostEqual(H.band_v(-0.03, 0.016, lo, hi), hi)
+        self.assertAlmostEqual(H.band_v(0.002, 0.016, lo, hi), lo)
+
+    def test_band_face(self):
+        # art #199 r12 AB: inside one band, the face takes it as is
+        w = {1: 0.016, 2: 0.025}
+        self.assertEqual(H.band_face([2, 2, 2], [0.0, 0.01, 0.02], w), (2, [0.0, 0.01, 0.02]))
+        # ab7's pentagon on the right cuff: three vertices on the 2.5 cm line, one 1.25 cm in, one 2.81 cm out
+        # (unlabelled): the cuff's patch, the outer vertex at the band's edge
+        self.assertEqual(H.band_face([2, 2, 0, 2, 2], [0.0125, 0.025, -1.0, 0.025, 0.025], w),
+                         (2, [0.0125, 0.025, 0.025, 0.025, 0.025]))
+        # a face just outside the band touches its edge only with vertices on the line: it keeps the stripes
+        self.assertIsNone(H.band_face([2, 2, 0], [0.025, 0.0245, -1.0], w))
+        # the collar's narrower band uses its own width
+        self.assertIsNone(H.band_face([1, 1, 0], [0.016, 0.0135, -1.0], w))
+        self.assertEqual(H.band_face([1, 0, 0], [0.004, -1.0, -1.0], w), (1, [0.004, 0.016, 0.016]))
+        # no band, two bands, or a vertex with no distance: the stripes
+        self.assertIsNone(H.band_face([0, 0, 0], [-1.0, -1.0, -1.0], w))
+        self.assertIsNone(H.band_face([1, 2, 2], [0.01, 0.01, 0.01], w))
+        self.assertIsNone(H.band_face([2, 2, 2], [0.01, -1.0, 0.01], w))
+
+    def test_band_patches_clear_of_the_stripes(self):
+        # the collar's patch lies under the torso's first stripe row (v0 0.06), the cuffs' over a sleeve's shoulder
+        # end (0.01 + ~0.45 m * 1.29 per m)
+        self.assertLess(H.COLLAR_V[1] + 0.008, 0.06)
+        self.assertGreater(H.CUFF_V[0] - 0.008, 0.01 + 0.5 * 1.29)
+
+    def test_navy_start(self):
+        # period 22 mm, 45.5 % navy: white 12 mm, then navy; the next navy start at or after d
+        self.assertAlmostEqual(H.navy_start(0.0, 0.022, 0.455), 0.01199, places=4)
+        self.assertAlmostEqual(H.navy_start(0.0119, 0.022, 0.455), 0.01199, places=4)
+        self.assertAlmostEqual(H.navy_start(0.0125, 0.022, 0.455), 0.03399, places=4)
+        self.assertGreater(H.stripe_cover(H.navy_start(0.02, 0.022, 0.455) + 1e-4,
+                                          H.navy_start(0.02, 0.022, 0.455) + 2e-4, 0.022, 0.455), 0.99)
+
+    def test_rib_shade(self):
+        self.assertAlmostEqual(H.rib_shade(0, 4, 0.08), 1.0)
+        self.assertAlmostEqual(H.rib_shade(2, 4, 0.08), 0.92)
+        self.assertEqual(H.rib_shade(3, 0, 0.08), 1.0)
+        self.assertEqual(H.rib_shade(3, 4, 0.0), 1.0)
+
+    def test_band_lows_smooth_and_stay_out(self):
+        # r12 Q: a wavy lower edge (wrinkles under it): the envelope then the rounds; the old setting kept
+        wavy = [0.010 + (0.003 if i % 3 == 0 else 0.0) for i in range(30)]
+        out = H.band_lows(wavy, "12,2")
+        mid = out[4:-4]
+        self.assertLess(max(mid) - min(mid), 0.0002)                       # smooth: no more station waves
+        self.assertGreaterEqual(min(mid), 0.013 - 1e-9)                   # out: never under a bump
+        import clothes_strap as S
+        self.assertEqual(H.band_lows(wavy, "3,0"), S.smooth_open(wavy, 3))   # the old rounds
+        self.assertEqual(len(out), 30)
+        self.assertAlmostEqual(out[0], 0.013, places=9)                      # ends: the envelope's, kept
+        self.assertAlmostEqual(out[-1], 0.013, places=9)
+
+    def test_band_widen_reaches_the_width_on_its_sides(self):
+        xs, nxs = [0.02, 0.06, 0.09, 0.105, 0.09], [0.05, 0.3, 0.8, 1.0, 0.8]
+        out = H.band_widen(xs, nxs, 0.12)
+        self.assertAlmostEqual(max(out), 0.12, places=6)
+        self.assertAlmostEqual(out[3], 0.12, places=6)        # the side-facing point takes it
+        self.assertLess(out[0] - xs[0], 0.0003)               # the front-facing one barely moves
+        self.assertTrue(all(o >= x for o, x in zip(out, xs)))
+        self.assertEqual(H.band_widen(xs, nxs, 0.10), xs)     # already that wide: unchanged
+        self.assertEqual(H.band_widen([], [], 0.12), [])
+        self.assertGreater(H.band_widen([-0.105], [-1.0], 0.12)[0], 0.1199)  # |x| on the other side
+
     def test_band_end_stays_inside_the_panel(self):
         self.assertEqual(H.band_end(0.01, None), (0.01, False))
         off, on = H.band_end(0.01, 0.006)
@@ -430,6 +596,45 @@ class CuffRing(unittest.TestCase):
             H.cuff_profile(0.05, 0.055, 0.03, 0.165, 0.12)
         with self.assertRaises(ValueError):
             H.cuff_profile(0.06, 0.04, 0.03, 0.165, 0.155)
+
+    def test_profile_soft_roll(self):
+        """art #199 r12 W: the outer wall's bulge and crease: two more points, the ends kept."""
+        flat = H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118)
+        got = H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118, folds=(0.002, 0.001))
+        self.assertEqual(len(got), 12)
+        self.assertEqual(got[:4], flat[:4])
+        self.assertEqual(got[6:], flat[4:])
+        self.assertAlmostEqual(got[4][0], 0.062)  # the bulge out, a third of the way down
+        self.assertAlmostEqual(got[5][0], 0.059)  # the crease in, two thirds down
+        self.assertTrue(got[3][1] > got[4][1] > got[5][1] > got[6][1])
+        self.assertEqual(H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118, folds=(0.0, 0.0)), flat)
+
+    def test_two_rolls(self):
+        """art #199 r12 Z: folds (bulge, crease, bulge2): 13 points, out, in, out down the outer wall."""
+        got = H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118, folds=(0.003, 0.0025, 0.002))
+        self.assertEqual(len(got), 13)
+        r = [p[0] for p in got[4:7]]
+        self.assertAlmostEqual(r[0], 0.063)
+        self.assertAlmostEqual(r[1], 0.0575)
+        self.assertAlmostEqual(r[2], 0.062)
+        z = [p[1] for p in got[3:8]]
+        self.assertEqual(z, sorted(z, reverse=True))  # going down
+        self.assertEqual(len(H.cuff_profile(0.060, 0.046, 0.035, 0.165, 0.118, folds=(0.003, 0.0025, 0.0))), 13)
+
+    def test_fold_wave_floor(self):
+        import math as m_
+        ws = [H.fold_wave(2 * m_.pi * k / 96, 1.0, 0.2) for k in range(96)]
+        self.assertGreaterEqual(min(ws), 0.2 - 1e-9)
+        self.assertLessEqual(max(ws), 1.0 + 1e-9)
+        self.assertLess(min(ws), 0.3)
+        self.assertAlmostEqual(H.fold_wave(1.1), H.fold_wave(1.1, 1.0, 0.45))  # the old default
+
+    def test_fold_wave_bounds_and_mirror(self):
+        import math as m_
+        ws = [H.fold_wave(2 * m_.pi * k / 48) for k in range(48)]
+        self.assertTrue(all(0.45 - 1e-9 <= w <= 1.0 + 1e-9 for w in ws))
+        self.assertGreater(max(ws) - min(ws), 0.2)  # it varies round the leg
+        self.assertAlmostEqual(H.fold_wave(0.7, -1.0), H.fold_wave(-0.7, 1.0))  # the right leg mirrors the left
 
     def test_circ_smooth_wraps_and_keeps_a_constant(self):
         self.assertEqual(H.circ_smooth([0.05] * 6), [0.05] * 6)
@@ -605,6 +810,65 @@ class BackBib(unittest.TestCase):  # M2f: her back bib's grid
             H.back_bib_grid(0.92, 1.05, 1.10, 0.075, 0.10, 0.06, 0.012)
 
 
+
+class CrossBack(unittest.TestCase):  # art #199: the back bib's peak under the crossing straps
+    def grid(self, **kw):
+        return H.back_bib_grid(0.95, 1.136, 1.262, 0.115, 0.1125, 0.1125, 0.012, cols=6, rows=4,
+                               border_top=0.04, **kw)
+
+    def test_outline_is_a_peak(self):
+        g = self.grid()
+        nc, nr, pts = g["cols"], g["rows"], g["points"]
+        top = pts[(nr - 1) * nc:]
+        mid = top[nc // 2]
+        self.assertAlmostEqual(mid[0], 0.0, places=9)
+        self.assertAlmostEqual(mid[1], 1.262, places=9)
+        self.assertAlmostEqual(top[0][1], 1.136, places=9)  # the corners
+        zs = [z for _x, z in top[: nc // 2 + 1]]
+        self.assertEqual(zs, sorted(zs))  # rising to the peak
+
+    def test_top_border_is_its_width_across_the_slope(self):
+        g = self.grid()
+        nc, nr, pts = g["cols"], g["rows"], g["points"]
+        slope = math.hypot(0.1125, 0.126) / 0.1125
+        c = nc // 2
+        self.assertAlmostEqual(pts[(nr - 1) * nc + c][1] - pts[(nr - 2) * nc + c][1], 0.04 * slope, places=9)
+        tops = [u for u, k in zip(g["border_uv"], g["kind"]) if k == "top"]
+        self.assertEqual(sorted({a for q in tops for a, _s in q}), [0.0, 0.04])
+        # along is the length along the slope: the peak's two sides meet at 0, the corner's |along| is the edge's
+        alongs = [s for q in tops for _a, s in q]
+        self.assertLessEqual(max(abs(s) for s in alongs), 0.1125 * slope + 1e-9)
+
+    def test_refuses_a_peak_under_the_corners(self):
+        with self.assertRaises(ValueError):
+            H.back_bib_grid(0.95, 1.136, 1.10, 0.115, 0.1125, 0.1125, 0.012, border_top=0.04)
+
+    def test_the_v_is_unchanged_without_border_top(self):
+        a = H.back_bib_grid(0.92, 1.15, 1.10, 0.075, 0.10, 0.06, 0.012, cols=6, rows=4)
+        b = H.back_bib_grid(0.92, 1.15, 1.10, 0.075, 0.10, 0.06, 0.012, cols=6, rows=4, border_top=0.0)
+        self.assertEqual(a, b)
+
+
+class Widen(unittest.TestCase):  # art #199: the bib and legs to the spec's widths
+    def test_factor_is_piecewise_linear_and_held(self):
+        ks = [(0.17, 1.27), (0.53, 1.14), (0.78, 1.0)]
+        self.assertAlmostEqual(H.widen_factor(0.0, ks), 1.27)
+        self.assertAlmostEqual(H.widen_factor(0.9, ks), 1.0)
+        self.assertAlmostEqual(H.widen_factor(0.35, ks), 1.205)
+        self.assertAlmostEqual(H.widen_factor(0.53, list(reversed(ks))), 1.14)
+        self.assertEqual(H.widen_factor(0.5, []), 1.0)
+
+    def test_point_moves_out_from_the_axis(self):
+        self.assertEqual(H.widen_point((0.2, 0.1), (0.1, 0.0), 1.5), (0.25, 0.15000000000000002))
+        self.assertEqual(H.widen_point((0.1, 0.0), (0.1, 0.0), 2.0), (0.1, 0.0))
+
+
+class FillRowMisses(unittest.TestCase):  # art #199: the back bib's rays past a narrow waist
+    def test_a_miss_takes_its_rows_nearest_hit(self):
+        ys = [None, 0.08, 0.07, 0.09, None, None, None, None, None, None]
+        self.assertEqual(H.fill_row_misses(ys, 5, 0.2), [0.08, 0.08, 0.07, 0.09, 0.09] + [0.2] * 5)
+
+
 class SeamUnwrap(unittest.TestCase):  # M2l: a cuff laid on its leg's own axis
     def test_a_face_off_the_seam_kept(self):
         self.assertEqual(H.seam_unwrap([-0.01, 0.0, 0.01], 0.06), [-0.01, 0.0, 0.01])
@@ -624,5 +888,236 @@ class SeamUnwrap(unittest.TestCase):  # M2l: a cuff laid on its leg's own axis
         self.assertAlmostEqual(s, -math.pi * r / 2)
 
 
+class ElbowFill(unittest.TestCase):
+    """art #199 r12 Y: the sleeve's hollow at the elbow filled toward the profile's upper hull."""
+
+    def test_hull_bridges_the_hollow(self):
+        pts = [(0.0, 0.05), (0.1, 0.04), (0.2, 0.06), (0.1, 0.035)]
+        self.assertEqual(H.upper_hull(pts), [(0.0, 0.05), (0.2, 0.06)])
+        self.assertAlmostEqual(H.hull_at(H.upper_hull(pts), 0.1), 0.055)
+
+    def test_hull_keeps_a_bulge(self):
+        pts = [(0.0, 0.04), (0.1, 0.06), (0.2, 0.04)]
+        self.assertEqual(H.upper_hull(pts), pts)
+        self.assertAlmostEqual(H.hull_at(H.upper_hull(pts), 0.05), 0.05)
+
+    def test_hull_at_ends_and_empty(self):
+        hull = [(0.0, 0.05), (0.2, 0.06)]
+        self.assertEqual(H.hull_at(hull, -1.0), 0.05)
+        self.assertEqual(H.hull_at(hull, 1.0), 0.06)
+        self.assertEqual(H.hull_at([], 0.1), 0.0)
+
+    def test_zone_weight(self):
+        self.assertEqual(H.zone_weight(0.05, 0.08, 0.04), 1.0)
+        self.assertAlmostEqual(H.zone_weight(-0.10, 0.08, 0.04), 0.5)
+        self.assertEqual(H.zone_weight(0.2, 0.08, 0.04), 0.0)
+        self.assertEqual(H.zone_weight(0.09, 0.08, 0.0), 0.0)
+
+    def test_fill_step_outward_capped(self):
+        self.assertAlmostEqual(H.fill_step(0.040, 0.050, 0.5, 0.008, 1.0), 0.005)
+        self.assertAlmostEqual(H.fill_step(0.030, 0.060, 0.5, 0.008, 1.0), 0.008)
+        self.assertAlmostEqual(H.fill_step(0.030, 0.060, 0.5, 0.008, 0.5), 0.004)
+        self.assertEqual(H.fill_step(0.060, 0.050, 0.5, 0.008, 1.0), 0.0)
+
+    def test_tab_half_rounds_the_end(self):
+        self.assertAlmostEqual(H.tab_half(0.0, 0.02, 0.012), 0.008)
+        self.assertAlmostEqual(H.tab_half(0.012, 0.02, 0.012), 0.02)
+        self.assertAlmostEqual(H.tab_half(0.006, 0.02, 0.012), 0.008 + (0.012 ** 2 - 0.006 ** 2) ** 0.5)
+        self.assertEqual(H.tab_half(0.0, 0.02, 0.0), 0.02)
+        self.assertAlmostEqual(H.tab_half(0.0, 0.02, 0.05), 0.0)  # clamped to a half round end
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class SlotNames(unittest.TestCase):
+    """art #199: the dressed build's material slots (top, trousers, shoes, hardware)."""
+    SLOTS = {"garment": "trousers", "top": "top", "shoes": "shoes", "hardware": "hardware"}
+
+    def test_each_piece_its_slot_and_the_metal_hardware(self):
+        got = H.slot_names({"garment": ["Material_0", "buckle_bronze"], "top": ["top_cotton"],
+                            "shoes": ["sneaker_canvas"]}, self.SLOTS)
+        self.assertEqual(got, {"Material_0": "trousers", "buckle_bronze": "hardware", "top_cotton": "top",
+                               "sneaker_canvas": "shoes"})
+
+    def test_refuses_a_piece_with_two_cloth_materials(self):
+        with self.assertRaises(ValueError):
+            H.slot_names({"garment": ["a", "b"]}, self.SLOTS)
+
+    def test_refuses_a_piece_without_a_slot(self):
+        with self.assertRaises(ValueError):
+            H.slot_names({"belt": ["a"]}, self.SLOTS)
+
+    def test_refuses_two_materials_to_one_slot(self):
+        with self.assertRaises(ValueError):
+            H.slot_names({"garment": ["a"], "top": ["b"]}, {"garment": "x", "top": "x"})
+
+    def test_metal_without_a_hardware_slot_refused(self):
+        with self.assertRaises(ValueError):
+            H.slot_names({"garment": ["a", "buckle_steel"]}, {"garment": "trousers"})
+
+    def test_two_metals_merge_into_hardware(self):
+        got = H.slot_names({"garment": ["d", "buckle_bronze", "buckle_bronze.001"]}, self.SLOTS)
+        self.assertEqual(set(got.values()), {"trousers", "hardware"})
+
+
+class BuiltBibs(unittest.TestCase):
+    """art #199 r3: the front bib, the diamond patch's seam, the straps' crossing."""
+
+    def test_panel_depth_is_outward_both_sides(self):
+        self.assertAlmostEqual(H.panel_depth(1, 0.12), 0.12)
+        self.assertAlmostEqual(H.panel_depth(-1, -0.12), 0.12)
+
+    def test_v_seam_meets_the_legs_inner_edge(self):
+        # bottom 1.156, corner (0.055, 1.199): k = 0.782; legs' inner edge from 1.1825 down at 0.889 per m
+        x = H.v_seam_end(1.156, 1.199, 0.055, 1.1825, 0.889)
+        self.assertAlmostEqual(1.156 + 0.043 / 0.055 * x, 1.1825 - 0.889 * x, places=6)
+        self.assertLess(x, 0.055)
+
+    def test_v_seam_stops_at_its_corner(self):
+        self.assertAlmostEqual(H.v_seam_end(1.10, 1.12, 0.05, 1.30, 0.1), 0.05)
+
+    def test_v_seam_under_the_legs_is_empty(self):
+        self.assertEqual(H.v_seam_end(1.20, 1.25, 0.05, 1.18, 0.9), 0.0)
+
+    def test_v_seam_refuses_a_flat_diamond(self):
+        with self.assertRaises(ValueError):
+            H.v_seam_end(1.2, 1.2, 0.05, 1.3, 0.9)
+
+    def test_cross_weight(self):
+        self.assertEqual(H.cross_weight(0.01, 0.03, 0.04), 1.0)
+        self.assertEqual(H.cross_weight(-0.08, 0.03, 0.04), 0.0)
+        self.assertAlmostEqual(H.cross_weight(0.05, 0.03, 0.04), 0.5)
+        self.assertEqual(H.cross_weight(0.05, 0.03, 0.0), 0.0)
+
+    def test_strip_grid_quads_and_stitch_uv(self):
+        g = H.strip_grid([(-0.02, 1.18), (0.0, 1.16), (0.02, 1.18)], 0.01)
+        self.assertEqual(len(g["points"]), 9)
+        self.assertEqual(len(g["faces"]), 4)
+        self.assertAlmostEqual(g["border_uv"][0][0], 1e-4)
+        self.assertAlmostEqual(g["border_uv"][2][0], 0.01)
+        self.assertAlmostEqual(g["border_uv"][-1][1], 2 * math.hypot(0.02, 0.02))
+        # at the V's bottom point the strip's across runs vertically, centred on the path
+        mid = g["points"][3:6]
+        self.assertAlmostEqual(mid[1][0], 0.0)
+        self.assertAlmostEqual(mid[0][1] + mid[2][1], 2 * 1.16)
+        # r12 A5: mitred: the tip's side points lie on both arms' side lines (half a width off each), so the inner
+        # line does not cross itself at the tip (the dark notch under the back patch's V)
+        self.assertAlmostEqual(mid[2][1] - 1.16, 0.005 * math.sqrt(2))
+        for (px, pz) in (g["points"][2], mid[2], g["points"][8]):
+            self.assertAlmostEqual(abs(pz - 1.16 - abs(px)) / math.sqrt(2), 0.005)
+
+    def test_v_seam_path_along_the_patch_edges(self):
+        path = H.v_seam_path(1.156, 1.199, 0.055, 0.03, 0.006)
+        self.assertEqual(len(path), 13)
+        self.assertEqual(path[6], (0.0, 1.156))
+        self.assertAlmostEqual(path[0][0], -0.03)
+        self.assertAlmostEqual(path[-1][1], 1.156 + 0.043 / 0.055 * 0.03)
+
+    def test_v_seam_path_none_when_its_arms_are_short(self):
+        # r12a6: arms of 6.8 mm under a 6 mm strip folded into a dark mark at the tip
+        self.assertEqual(H.v_seam_path(1.156, 1.199, 0.055, 0.0068, 0.006), [])
+        self.assertTrue(H.v_seam_path(1.156, 1.199, 0.055, 0.0121, 0.006))
+
+    def test_strip_grid_straight_path_is_unchanged(self):
+        g = H.strip_grid([(0.0, 1.0), (0.01, 1.0), (0.02, 1.0)], 0.01)
+        self.assertEqual([round(z, 6) for _x, z in g["points"][3:6]], [0.995, 1.0, 1.005])
+
+    def test_strip_grid_tip_quads_do_not_fold(self):
+        # the back patch's V as the M8 builds it: 6.8 mm arms under a 10 mm strip; unclamped, the left arm's inner
+        # side line ran past the centre (x +1.9 mm) and the tip's quads folded over (the dark notch)
+        k, xe = 0.78, 0.0068
+        g = H.strip_grid([(x, 1.156 + k * abs(x)) for x in (-xe + xe * i / 6 for i in range(13))], 0.010)
+        P = g["points"]
+        for j in range(6):  # the left arm's points stay left of the centre, the right arm's right of it
+            for k_ in range(3):
+                self.assertLessEqual(P[j * 3 + k_][0], 1e-12)
+                self.assertGreaterEqual(P[(12 - j) * 3 + k_][0], -1e-12)
+        for q in g["faces"]:
+            p = [P[j] for j in q]
+            cr = [(p[(i + 1) % 4][0] - p[i][0]) * (p[(i + 2) % 4][1] - p[(i + 1) % 4][1])
+                  - (p[(i + 1) % 4][1] - p[i][1]) * (p[(i + 2) % 4][0] - p[(i + 1) % 4][0]) for i in range(4)]
+            self.assertTrue(all(c > -1e-12 for c in cr) or all(c < 1e-12 for c in cr), (q, cr))
+
+    def test_strip_grid_refuses_a_point(self):
+        with self.assertRaises(ValueError):
+            H.strip_grid([(0.0, 1.0)], 0.01)
+
+    def test_front_bib_outline_is_a_flat_topped_trapezoid(self):
+        g = H.back_bib_grid(1.045, 1.241, 1.241, 0.1075, 0.12, 0.12, 0.012)
+        top = [p for p, e in zip(g["points"], g["edge"]) if abs(p[1] - 1.241) < 1e-9]
+        self.assertEqual(len(top), g["cols"])
+        self.assertAlmostEqual(max(abs(p[0]) for p in top), 0.12)
+        bottom = g["points"][:g["cols"]]
+        self.assertAlmostEqual(max(abs(p[0]) for p in bottom), 0.1075)
+
+
+class BodyTop(unittest.TestCase):
+    """art #199 r11: the body-top's offset directions, relax, cover rule and lip."""
+
+    def test_smooth_dirs_closes_a_crease(self):
+        a, b = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+        out = H.smooth_dirs([a, b], [[1], [0]], 3)
+        self.assertGreater(sum(x * y for x, y in zip(out[0], out[1])), 0.99)
+        for d in out:
+            self.assertAlmostEqual(math.sqrt(sum(x * x for x in d)), 1.0)
+
+    def test_smooth_dirs_keeps_a_lone_vertex(self):
+        self.assertEqual(H.smooth_dirs([(0.0, 0.0, 1.0)], [[]], 4), [(0.0, 0.0, 1.0)])
+
+    def test_relax_moves_the_free_point_only(self):
+        pts = [(0.0, 0.0, 0.0), (1.0, 1.0, 0.0), (2.0, 0.0, 0.0)]
+        out = H.relax_points(pts, [[1], [0, 2], [1]], {0, 2}, 1, 0.5)
+        self.assertEqual(out[0], pts[0])
+        self.assertEqual(out[2], pts[2])
+        self.assertAlmostEqual(out[1][1], 0.5)
+
+    def test_under_top(self):
+        self.assertTrue(H.under_top(0.0, 0.03, 1e-4, 0.02))
+        self.assertFalse(H.under_top(0.0, 0.01, 1e-4, 0.02))   # near an opening: the skin stays
+        self.assertFalse(H.under_top(0.002, 0.05, 1e-4, 0.02))  # not of the top's region
+
+    def test_lip_depth(self):
+        self.assertAlmostEqual(H.lip_depth(0.006, 0.0012), 0.0048)
+        self.assertEqual(H.lip_depth(0.001, 0.0012), 0.0)
+
+
+class StrapFlare(unittest.TestCase):
+    def test_widens_linearly_past_t0(self):
+        # r12 G: 4 cm up to t0, then linearly to the back end's 7.5 cm; off without a flare
+        t_end = math.radians(100)
+        self.assertEqual(H.strap_flare_half(math.radians(20), t_end, 0.02, (40, 0.075)), 0.02)
+        self.assertAlmostEqual(H.strap_flare_half(math.radians(70), t_end, 0.02, (40, 0.075)), 0.02 + 0.0175 / 2)
+        self.assertAlmostEqual(H.strap_flare_half(t_end, t_end, 0.02, (40, 0.075)), 0.0375)
+        self.assertEqual(H.strap_flare_half(t_end, t_end, 0.02, None), 0.02)
+        self.assertEqual(H.strap_flare_half(t_end, math.radians(30), 0.02, (40, 0.075)), 0.02)
+
+
+class StrapCut(unittest.TestCase):
+    def test_peak_line(self):
+        # r12 H: the back panel's peaked top: z_v at the centre, z_c from x_v out
+        self.assertAlmostEqual(H.peak_line_z(0.0, 1.20, 1.243, 0.082), 1.243)
+        self.assertAlmostEqual(H.peak_line_z(-0.041, 1.20, 1.243, 0.082), 1.2215)
+        self.assertAlmostEqual(H.peak_line_z(0.1, 1.20, 1.243, 0.082), 1.20)
+
+    def test_columns_cut_along_a_slanted_line(self):
+        # two columns running straight down z from 1.0 to 0.0 in 5 rows at x 0 and 1; the line z = 0.5 - 0.25 x:
+        # column 0 ends at z 0.5, column 1 at 0.25, each re-spread evenly from row 1
+        rows, cols = 5, 2
+        grid = [(float(c), 0.0, 1.0 - 0.25 * r) for r in range(rows) for c in range(cols)]
+        uvs = [(float(c), 1.0 - 0.25 * r) for r in range(rows) for c in range(cols)]
+        g, u, n = H.cut_columns(grid, uvs, rows, cols, lambda p: (0.5 - 0.25 * p[0]) - p[2], 1)
+        self.assertEqual(n, 2)
+        self.assertEqual(g[0], grid[0])   # the rows before `first` stay
+        self.assertEqual(g[2], grid[2])   # row `first` stays
+        self.assertAlmostEqual(g[8][2], 0.5)
+        self.assertAlmostEqual(g[9][2], 0.25)
+        self.assertAlmostEqual(g[4][2], 0.75 - 0.25 / 3)   # evenly from 0.75 to 0.5
+        self.assertAlmostEqual(u[9][1], 0.25)              # the UVs with them
+
+    def test_a_column_that_never_crosses_stays(self):
+        grid = [(0.0, 0.0, 1.0 - 0.1 * r) for r in range(4)]
+        uvs = [(0.0, float(r)) for r in range(4)]
+        g, u, n = H.cut_columns(grid, uvs, 4, 1, lambda p: -1.0, 0)
+        self.assertEqual((g, u, n), (grid, uvs, 0))

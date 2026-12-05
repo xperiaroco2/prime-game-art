@@ -101,6 +101,19 @@ class Covered(unittest.TestCase):
         cov[0] = False
         self.assertEqual(F.covered_faces(faces, cov, nbrs, erode=1), [False, False, True])
 
+    def test_fill_pinholes(self):
+        # a strip 0-1-2-3-4-5: vertex 2 uncovered between covered ones is a pinhole; 4 beside the uncovered 5 is
+        # the cover's rim, not a hole
+        nbrs = [[1], [0, 2], [1, 3], [2, 4], [3, 5], [4]]
+        cov = [True, True, False, True, False, False]
+        self.assertEqual(F.fill_pinholes(cov, [True] * 6, nbrs), [True, True, True, True, False, False])
+        # outside the zone a pinhole stays; a vertex without neighbours stays
+        self.assertEqual(F.fill_pinholes(cov, [True, True, False, True, True, True], nbrs), cov)
+        self.assertEqual(F.fill_pinholes([False], [True], [[]]), [False])
+        # two adjacent holes: neither has all neighbours covered, so both stay
+        self.assertEqual(F.fill_pinholes([True, False, False, True], [True] * 4, [[1], [0, 2], [1, 3], [2]]),
+                         [True, False, False, True])
+
     def test_frame_max(self):
         r = F.frame_max([(0, 0.0), (5, 0.002), (3, 0.004)])
         self.assertEqual((r["max_count"], r["max_depth_m"], r["worst_frame"]), (5, 0.004, 1))
@@ -213,6 +226,26 @@ class Shoe(unittest.TestCase):
         self.assertFalse(F.through_shoe(0.0005, 0.03))  # within the tolerance
         self.assertFalse(F.through_shoe(0.008, 0.005))  # by the rim: the ankle over the opening
         self.assertFalse(F.through_shoe(0.05, 0.03))    # far off the shoe: no foot of this shoe
+
+    def test_zip_targets(self):  # r12 O: the back's V slit, its sides not mirrored
+        a = [(0.0065, 0.105, 0.999), (0.0062, 0.099, 1.022)]
+        b = [(0.0065, 0.105, 0.999), (0.0, 0.095, 1.010), (-0.002, 0.091, 1.020)]
+        ta, tb = F.zip_targets(a, b)
+        self.assertEqual(ta[0], (0.0065, 0.105, 0.999))   # the apex stays
+        self.assertAlmostEqual(tb[1][0], 0.5 * (0.0 + (0.0065 + (0.0062 - 0.0065) * 11 / 23)))
+        self.assertAlmostEqual(ta[1][0], 0.5 * (0.0062 - 0.002))  # over the other side's top: its end
+        self.assertEqual([p[2] for p in tb], [q[2] for q in b])  # heights kept
+        with self.assertRaises(ValueError):
+            F.zip_targets([], b)
+
+    def test_beside_shoe(self):
+        self.assertTrue(F.beside_shoe(0.045, 0.06, 0.041, 0.07))    # r12 n2: the splayed forefoot 45 mm out
+        self.assertTrue(F.beside_shoe(0.016, 0.03, 0.04, 0.07))     # what through_shoe cuts too
+        self.assertFalse(F.beside_shoe(-0.004, 0.03, 0.04, 0.07))   # inside the shoe
+        self.assertFalse(F.beside_shoe(0.0015, 0.03, 0.04, 0.07))   # within the tolerance
+        self.assertFalse(F.beside_shoe(0.02, 0.005, 0.04, 0.07))    # by the rim: the ankle over the opening
+        self.assertFalse(F.beside_shoe(0.02, 0.03, 0.068, 0.07))    # within margin under the rim: the collar's
+        self.assertFalse(F.beside_shoe(0.02, 0.03, 0.09, 0.07))     # over the rim: the ankle shows
 
     def test_local_rim(self):
         self.assertAlmostEqual(F.local_rim([0.13, 0.125, 0.14], 0.004), 0.121)
@@ -516,6 +549,46 @@ class SkinFollow(unittest.TestCase):  # M2d: the skin under the garment moves wi
         self.assertEqual(F.blend_rows([{"a": 1.0}], [0.0]), {})
         with self.assertRaises(ValueError):
             F.blend_rows([{"a": 1.0}], [1.0, 2.0])
+
+
+
+class BeyondEdge(unittest.TestCase):
+    """art #199 r4: a body vertex past the cloth's border is no hidden skin (the neck above the straps)."""
+
+    def test_under_the_face(self):
+        self.assertFalse(F.beyond_edge((0.0, 0.0, -0.004), (0.0, 0.0, 1.0), 0.02))  # 4 mm under, straight below
+
+    def test_past_the_edge(self):
+        # r3's worst neck vertex: 62 mm from the strap's top edge, 41 mm of it across the face's normal
+        self.assertTrue(F.beyond_edge((0.041, -0.007, 0.050), (0.0, 0.0, 1.0), 0.02))
+
+    def test_unnormalised_normal_and_off(self):
+        self.assertFalse(F.beyond_edge((0.01, 0.0, 0.0), (0.0, 0.0, 2.0), 0.02))
+        self.assertFalse(F.beyond_edge((0.05, 0.0, 0.0), (0.0, 0.0, 0.0), 0.02))
+
+
+class ZipStripAndTuck(unittest.TestCase):
+    """art #199 r12 AA: the zipped slit's closing strip and the tucked top's depth."""
+
+    def test_strip_uses_every_point_once_as_a_rung(self):
+        tris = F.zip_strip([0.0, 0.01, 0.02, 0.027], [0.0, 0.026])
+        self.assertEqual(len(tris), 3)  # the apex triangle, then one per rung left on the long side
+        used = {c for t in tris for c in t}
+        self.assertEqual(used, {("a", 0), ("a", 1), ("a", 2), ("a", 3), ("b", 1)})
+
+    def test_strip_alternates_by_height(self):
+        tris = F.zip_strip([0.0, 0.01, 0.03], [0.0, 0.02, 0.04])
+        self.assertEqual(tris, [(("a", 0), ("a", 1), ("b", 1)), (("a", 1), ("a", 2), ("b", 1)),
+                                (("a", 2), ("b", 2), ("b", 1))])
+
+    def test_strip_needs_two_points_a_side(self):
+        self.assertEqual(F.zip_strip([0.0], [0.0, 0.01]), [])
+
+    def test_tuck(self):
+        self.assertIsNone(F.tuck_depth(0.004, 0.008, 0.003, 0.0015))  # 4 mm under: fine
+        self.assertAlmostEqual(F.tuck_depth(0.0078, 0.008, 0.003, 0.0015), 0.005)
+        self.assertAlmostEqual(F.tuck_depth(0.0030, 0.0035, 0.003, 0.0015), 0.0015)  # the skin's floor
+        self.assertAlmostEqual(F.tuck_depth(0.0010, 0.0012, 0.003, 0.0015), 0.0010)  # never nearer than it was
 
 
 if __name__ == "__main__":

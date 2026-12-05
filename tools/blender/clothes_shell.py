@@ -123,6 +123,62 @@ def strap_x(t: float, ts: list[float], xs: list[float]) -> float:
     return xs[-1]
 
 
+def strap_flare_half(t: float, t_end: float, half: float, flare) -> float:
+    """art #199 r12 G, the concept's back straps that widen toward their meeting point: a strap's half width at angle t
+    (radians) round the shoulder axis. flare (t0 in degrees, the full width at the back end in m): half up to t0, then
+    growing linearly to flare[1] / 2 at t_end (the strap's back end); half everywhere without a flare or when the end
+    is not past t0."""
+    if not flare:
+        return half
+    t0 = math.radians(flare[0])
+    if t <= t0 or t_end <= t0:
+        return half
+    return half + (flare[1] / 2 - half) * min(1.0, (t - t0) / (t_end - t0))
+
+
+def peak_line_z(x: float, z_c: float, z_v: float, x_v: float) -> float:
+    """The back panel's peaked top edge (back_bib_grid with border_top) at x: z_v at x = 0 falling linearly to z_c
+    at |x| = x_v, flat beyond."""
+    return z_v + (z_c - z_v) * min(1.0, abs(x) / x_v)
+
+
+def cut_columns(grid: list, uvs: list, rows: int, cols: int, past, first: int) -> tuple[list, list, int]:
+    """art #199 r12 H: a strap's back end cut along a line instead of square across it. grid (row-major, rows x cols
+    points) runs from the strap's front end to its back end; past(p) is > 0 once a point is past the cut. Each column
+    is cut where its polyline first crosses the line after row `first` (linear between the two rows), and its rows
+    `first`..last re-spread evenly by arc length between row `first` and that crossing, the UVs with them; a column
+    that never crosses keeps its rows. Returns the new grid, UVs and the number of columns cut."""
+    grid, uvs, n = list(grid), list(uvs), 0
+    first = max(0, min(first, rows - 2))
+
+    def lerp(p, q, s):
+        return tuple(pi + (qi - pi) * s for pi, qi in zip(p, q))
+    for c in range(cols):
+        ids = [r * cols + c for r in range(first, rows)]
+        pts, uv = [tuple(grid[i]) for i in ids], [tuple(uvs[i]) for i in ids]
+        cut = None
+        for k in range(1, len(pts)):
+            a, b = past(pts[k - 1]), past(pts[k])
+            if a <= 0 < b:
+                cut = (k, a / (a - b))
+                break
+        if cut is None:
+            continue
+        k, t = cut
+        line = pts[:k] + [lerp(pts[k - 1], pts[k], t)]
+        uvl = uv[:k] + [lerp(uv[k - 1], uv[k], t)]
+        arc = [0.0]
+        for p, q in zip(line, line[1:]):
+            arc.append(arc[-1] + math.dist(p, q))
+        for j, i in enumerate(ids):
+            s = arc[-1] * j / (len(ids) - 1)
+            m = next((m for m in range(1, len(arc)) if arc[m] >= s - 1e-12), len(arc) - 1)
+            w = 0.0 if arc[m] - arc[m - 1] <= 1e-12 else min(1.0, (s - arc[m - 1]) / (arc[m] - arc[m - 1]))
+            grid[i], uvs[i] = lerp(line[m - 1], line[m], w), lerp(uvl[m - 1], uvl[m], w)
+        n += 1
+    return grid, uvs, n
+
+
 def plane_side(p: tuple[float, float, float], co: tuple[float, float, float], no: tuple[float, float, float]) -> float:
     """The signed distance of p from the plane through co with the unit normal no."""
     return sum((a - b) * n for a, b, n in zip(p, co, no))
@@ -189,18 +245,118 @@ def buckle_ring(c, t, s, n, half_w: float, half_l: float, bar: float, z0: float,
     return verts, quads
 
 
-def button(c, t, s, n, r: float, z0: float, z1: float, dome: float, seg: int):
+def button(c, t, s, n, r: float, z0: float, z1: float, dome: float, seg: int, rings: int = 0):
     """A domed button on c in the frame (t, s, n): a ring of seg at z0 (radius r), one at z1 (0.85 r) and the dome's
-    top at z1 + dome. Returns (vertices, faces): seg side quads and seg top triangles, open underneath."""
+    top at z1 + dome. Returns (vertices, faces): seg side quads and seg top triangles, open underneath. rings > 0
+    (art #199 r12 N: the 10-sided cone read as a faceted ball): the dome a round cap, `rings` more rings between
+    the z1 ring and the top on a quarter ellipse (radius 0.85 r, height dome), quads up to the top's triangles."""
     verts = []
-    for rr, z in ((r, z0), (0.85 * r, z1)):
+    prof = [(r, z0), (0.85 * r, z1)]
+    for k in range(1, rings + 1):
+        a = 0.5 * math.pi * k / (rings + 1)
+        prof.append((0.85 * r * math.cos(a), z1 + dome * math.sin(a)))
+    for rr, z in prof:
         for i in range(seg):
             ang = 2 * math.pi * i / seg
             verts.append(_frame_add(c, t, s, n, rr * math.cos(ang), rr * math.sin(ang), z))
+    top = len(verts)
     verts.append(_frame_add(c, t, s, n, 0.0, 0.0, z1 + dome))
-    faces = [[i, (i + 1) % seg, seg + (i + 1) % seg, seg + i] for i in range(seg)]
-    faces += [[seg + i, seg + (i + 1) % seg, 2 * seg] for i in range(seg)]
+    faces = [[k * seg + i, k * seg + (i + 1) % seg, (k + 1) * seg + (i + 1) % seg, (k + 1) * seg + i]
+             for k in range(len(prof) - 1) for i in range(seg)]
+    last = (len(prof) - 1) * seg
+    faces += [[last + i, last + (i + 1) % seg, top] for i in range(seg)]
     return verts, faces
+
+
+def button_rings(faces: list[list[int]]) -> tuple[int, list[list[int]]] | None:
+    """A built button's (button()'s) vertices back in its own layout from its faces alone, whatever their indices
+    became (art #199 r12 O: the denim stage's moves left the band's side buttons crushed to 19 x 8 mm, a white
+    crescent, so they are rebuilt in place): (the dome's top, the rings from the base up), each ring in one turning
+    order with its i-th vertex on the i-th of every other (the side quads' radial edges). The top is the vertex with
+    the most neighbours. None when the faces are no such button."""
+    nb: dict[int, set[int]] = {}
+    for f in faces:
+        for a, b in zip(f, f[1:] + f[:1]):
+            nb.setdefault(a, set()).add(b)
+            nb.setdefault(b, set()).add(a)
+    if not nb:
+        return None
+    top = max(nb, key=lambda v: len(nb[v]))
+    depth, front = {top: 0}, [top]
+    while front:
+        nxt = []
+        for v in front:
+            for w in nb[v]:
+                if w not in depth:
+                    depth[w] = depth[v] + 1
+                    nxt.append(w)
+        front = nxt
+    n_rings = max(depth.values())
+    rings_v = [[v for v, d in depth.items() if d == k] for k in range(1, n_rings + 1)]
+    seg = len(rings_v[0])
+    if seg < 3 or any(len(r) != seg for r in rings_v):
+        return None
+
+    def walk(first: int, second: int, ring: set[int]) -> list[int] | None:
+        out = [first, second]
+        while len(out) < seg:
+            nxt = [w for w in nb[out[-1]] if w in ring and w != out[-2]]
+            if len(nxt) != 1:
+                return None
+            out.append(nxt[0])
+        return out if out[0] in nb[out[-1]] else None
+
+    r0 = set(rings_v[0])
+    first = rings_v[0][0]
+    second = min(w for w in nb[first] if w in r0)
+    ordered = [walk(first, second, r0)]
+    for k in range(1, n_rings):
+        ring = set(rings_v[k])
+        prev = ordered[-1]
+        down = [[w for w in nb[v] if w in ring] for v in prev[:2]]
+        if ordered[0] is None or len(down[0]) != 1 or len(down[1]) != 1:
+            return None
+        ordered.append(walk(down[0][0], down[1][0], ring))
+    if any(r is None for r in ordered):
+        return None
+    return top, ordered[::-1]
+
+
+def round_rect(a: float, b: float, rad: float, per: int) -> list[tuple[float, float]]:
+    """A rectangle's outline (half sizes a x b) with round corners of radius rad, per points a corner (4 * per
+    points, counter-clockwise from the +a side's low end), so that loops of one per line up point by point."""
+    rad = max(1e-6, min(rad, a, b))
+    out = []
+    for cx, cy, a0 in ((a - rad, b - rad, 0.0), (-a + rad, b - rad, 0.5 * math.pi), (-a + rad, -b + rad, math.pi),
+                       (a - rad, -b + rad, 1.5 * math.pi)):
+        for k in range(per):
+            ang = a0 + 0.5 * math.pi * k / max(1, per - 1)
+            out.append((cx + rad * math.cos(ang), cy + rad * math.sin(ang)))
+    return out
+
+
+def buckle_wire(c, t, s, n, half_w: float, half_l: float, bar: float, z0: float, z1: float, sec: int = 8,
+                per: int = 4):
+    """art #199 r12 N: the slider as a steel wire frame (the flat chamfered ring read as faceted plastic): a round
+    rectangle (outer half sizes half_w x half_l, the wire's centre line bar/2 inside, corners of radius bar) swept by
+    an elliptic section (bar wide, z1 - z0 high, `sec` points). Returns (vertices, quads), a closed tube for smooth
+    shading."""
+    rx, rz = bar / 2, (z1 - z0) / 2
+    zc = z0 + rz
+    verts = []
+    for k in range(sec):
+        ang = 2 * math.pi * k / sec
+        d, z = rx * math.cos(ang), zc + rz * math.sin(ang)
+        a, b = half_w - rx + d, half_l - rx + d
+        verts += [_frame_add(c, t, s, n, x, y, z) for x, y in round_rect(a, b, max(rx + d, 1e-5), per)]
+    m = 4 * per
+    quads = []
+    for k in range(sec):
+        k2 = (k + 1) % sec
+        for i in range(m):
+            i2 = (i + 1) % m
+            quads.append([k * m + i, k * m + i2, k2 * m + i2, k2 * m + i])
+    return verts, quads
 
 
 # the cloth's real openings (C1h): per piece the joints it opens at; the garment takes the top's when no top is made
@@ -402,12 +558,16 @@ def outward_only(r_new: float, r_old: float) -> float:
 
 
 def cuff_profile(r_out: float, r_in_top: float, r_in_bot: float, z_top: float, z_bot: float,
-                 r_bot: float = 0.004) -> list[tuple[float, float]]:
+                 r_bot: float = 0.004, folds: tuple[float, ...] = (0.0, 0.0)) -> list[tuple[float, float]]:
     """M2j: the built cuff's cross-section at one angle round the leg, a closed loop of (radius, height) points: a
     rolled top (a half round from the inner wall over to the outer), the outer wall straight down, its lower edge
     rounded by r_bot, a flat bottom in to the inner wall (narrowed to r_in_bot, the ankle's opening), its edge
     rounded too, and the inner wall back up: 10 points (M2j's d69 had 13 at 32 stations, 60,672 triangles). The leg's cut edge sits between the walls under the roll. Refuses an
-    inner wall outside the outer or a cuff lower than its rounds."""
+    inner wall outside the outer or a cuff lower than its rounds. art #199 r12 W: folds (bulge, crease) > 0: the
+    outer wall's soft roll, two more points on it, a bulge out by bulge a third of the way down and a crease in by
+    crease two thirds down (12 points). r12 Z: folds (bulge, crease, bulge2): two rolls, a bulge a
+    quarter of the way down, the crease in the middle, the second bulge three quarters down (13 points): the
+    turn-up reads as rolled cloth, not one tall band."""
     if not (0.0 < r_in_top < r_out and 0.0 < r_in_bot < r_out):
         raise ValueError("the cuff's inner wall must lie inside its outer wall")
     rt = (r_out - r_in_top) / 2
@@ -417,9 +577,26 @@ def cuff_profile(r_out: float, r_in_top: float, r_in_bot: float, z_top: float, z
     c = math.cos(math.radians(45))
     cr, cz = r_in_top + rt, z_top - rt
     pts = [(cr - rt * math.cos(math.radians(a)), cz + rt * math.sin(math.radians(a))) for a in (0, 60, 120, 180)]
+    bulge, crease = folds[0], folds[1]
+    bulge2 = folds[2] if len(folds) > 2 else 0.0
+    za, zb = pts[-1][1], z_bot + rb
+    cin = max(r_in_top + 0.001, r_out - crease)
+    if len(folds) > 2:  # the two-roll shape whatever bulge2's size (a fixed point count round the leg)
+        pts += [(r_out + bulge, za + (zb - za) * 0.25), (cin, za + (zb - za) * 0.5),
+                (r_out + bulge2, za + (zb - za) * 0.75)]
+    elif bulge > 0 or crease > 0:
+        pts += [(r_out + bulge, za + (zb - za) * 0.35), (cin, za + (zb - za) * 0.7)]
     pts += [(r_out, z_bot + rb), (r_out - rb + rb * c, z_bot + rb - rb * c), (r_out - rb, z_bot)]
     pts += [(r_in_bot + rb, z_bot), (r_in_bot + rb - rb * c, z_bot + rb - rb * c), (r_in_bot, z_bot + rb)]
     return pts
+
+
+def fold_wave(a: float, sgn: float = 1.0, lo: float = 0.45) -> float:
+    """art #199 r12 W: the turn-up's soft roll's weight at the angle a round the leg (rad): between 0.45 and 1.0, two
+    slow waves and a third, the legs mirrored by sgn, so the roll swells and eases as cloth does (no even ring, no
+    lumps). r12 Z: lo the weight's floor (0.45 before): lower, the roll deepens and eases more round the leg."""
+    w = 0.5 * math.sin(2 * a * sgn + 0.9) + 0.25 * math.sin(3 * a * sgn + 2.1)  # in -0.75..0.75
+    return 0.5 * (1 + lo) + 0.5 * (1 - lo) * w / 0.75
 
 
 def circ_smooth(xs: list[float], rounds: int = 2) -> list[float]:
@@ -444,6 +621,78 @@ def band_end(off: float, hit: float | None, gap: float = 0.002, floor: float = 0
         return off, False
     cap = hit - gap
     return max(floor, min(off, cap)), cap < floor
+
+
+def point_at_z(col: list, z: float) -> tuple[float, float, float]:
+    """art #199 r12 F: the point at height z on a column of points (x, y, z) ordered bottom to top, linear between
+    the two rows around z; clamped to the column's ends."""
+    pts = [tuple(q) for q in col]
+    if z <= pts[0][2]:
+        return pts[0]
+    for a, b in zip(pts, pts[1:]):
+        if z <= b[2]:
+            f = (z - a[2]) / (b[2] - a[2]) if b[2] > a[2] else 0.0
+            return tuple(a[i] + f * (b[i] - a[i]) for i in range(3))
+    return pts[-1]
+
+
+def band_widen(xs: list[float], nxs: list[float], half_w: float, iters: int = 40) -> list[float]:
+    """art #199 r12 F: one side's waistband row (x of its points and the x share of their outward normals, m) made
+    at least half_w wide in front view: each point moves out in x by t * |x| * |nx|, one t for the row, found by
+    bisection so the row's widest point reaches half_w. The side-facing points (|nx| near 1) take it, the front- and
+    back-facing ones (|nx| near 0: under the bib's and back panel's edges) barely move, so the band's sides run
+    straight down from the bib as the concept's do instead of following her waist in. A row already that wide, or
+    an empty one, stays. Returns the new |x| per point."""
+    xs = [abs(x) for x in xs]
+    if not xs or max(xs) >= half_w:
+        return xs
+
+    def widest(t: float) -> float:
+        return max(x * (1 + t * abs(n)) for x, n in zip(xs, nxs))
+    lo, hi = 0.0, 1.0
+    while widest(hi) < half_w and hi < 1e3:
+        hi *= 2
+    for _ in range(iters):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if widest(mid) < half_w else (lo, mid)
+    return [x * (1 + hi * abs(n)) for x, n in zip(xs, nxs)]
+
+
+def band_bridge(xs: list[float], rs: list[float], reach: float) -> list[float]:
+    """art #199 r12 P: one waistband row's points near the centre line (|x| under reach, m) lifted out over the
+    body's groove there (the spine's valley at the back: the band's two halves ended 13 mm in at x = 0, a vertical
+    pleat with a pinched lower edge). rs: each point's distance from the waist's axis; the points at reach..2 reach
+    fit r = c0 + c2 x^2 (least squares; the row's cross-section, symmetric about the centre line), and a point
+    inside reach takes max(r, the fit): only out, never in. Fewer than two points to fit, or reach 0: unchanged."""
+    if reach <= 0:
+        return list(rs)
+    fit = [(x * x, r) for x, r in zip(xs, rs) if reach <= abs(x) <= 2 * reach]
+    if len(fit) < 2:
+        return list(rs)
+    n = len(fit)
+    su, sr = sum(u for u, _ in fit), sum(r for _, r in fit)
+    suu, sur = sum(u * u for u, _ in fit), sum(u * r for u, r in fit)
+    det = n * suu - su * su
+    if abs(det) < 1e-18:
+        c0, c2 = sr / n, 0.0
+    else:
+        c2 = (n * sur - su * sr) / det
+        c0 = (sr - c2 * su) / n
+    return [max(r, c0 + c2 * x * x) if abs(x) < reach else r for x, r in zip(xs, rs)]
+
+
+def band_lows(lows: list[float], spec: str) -> list[float]:
+    """art #199 r12 Q (--band-low-smooth rounds,reach): one band half's lower-edge offsets (m, per station from the
+    front's centre round to the back's) made smooth. Each is first the most within `reach` stations either side (an
+    envelope: smoothing alone sank the edge into the trousers' bumps), then `rounds` rounds of open Laplacian
+    smoothing, its ends kept (clothes_strap.smooth_open). p5's 3 rounds and no envelope left the lower edge wavy
+    with the trousers' wrinkles under it, station to station."""
+    import clothes_strap as S
+    rounds, reach = (int(float(x)) for x in spec.split(","))
+    v = list(lows)
+    if reach > 0:
+        v = [max(v[max(0, i - reach):i + reach + 1]) for i in range(len(v))]
+    return S.smooth_open(v, rounds)
 
 
 def shirt_texel(r: float, g: float, b: float, lum: float = 0.55, sat: float = 0.3) -> bool:
@@ -668,16 +917,24 @@ def join_rows(hits: list[float | None], along: list[float], blend: float) -> lis
 
 
 def back_bib_grid(z0: float, z_c: float, z_v: float, hw_b: float, hw_t: float, x_v: float, border: float,
-                  cols: int = 14, rows: int = 14) -> dict:
+                  cols: int = 14, rows: int = 14, border_top: float = 0.0) -> dict:
     """M2f, her back bib (the turnaround's back view): the panel's grid in the back view (x, z), row-major from the
     bottom. Its outline: the sides straight from half width hw_b at z0 to hw_t at the top corners' height z_c, the
     top flat at z_c out from |x| = x_v and a V down to z_v at x = 0 between. cols (even, so a column runs up the V's
     tip) interior divisions across inside a border of width border along each side, rows divisions up to border
     under the top edge, then the top edge itself. Per vertex: x, z, whether it is on the outline's sides or top (the
     lip), and per face whether it is in the side or top border (the stitched edge) with each corner's (across,
-    along): across 0 at the outline growing inward to border, along in metres up a side or across the top."""
-    if cols % 2 or cols < 2 or rows < 1 or not (z0 < z_v <= z_c) or border <= 0 or not (0 < x_v <= hw_t):
+    along): across 0 at the outline growing inward to border, along in metres up a side or across the top.
+
+    art #199, the cross-back: with border_top > 0 the top is a peak instead (z_v over z_c: a Λ from the top corners
+    up to z_v at x = 0, rising from |x| = x_v inward), its top border border_top wide across the slope (the straps'
+    lower legs, crossing over the peak), its along the distance along the slope."""
+    peak = border_top > 0
+    ok_top = (z0 < z_c < z_v) if peak else (z0 < z_v <= z_c)
+    if cols % 2 or cols < 2 or rows < 1 or not ok_top or border <= 0 or not (0 < x_v <= hw_t):
         raise ValueError("bad back bib")
+    slope = math.hypot(x_v, z_v - z_c) / x_v  # the top edge's length per metre across (1 when flat)
+    bt = border_top * slope if peak else border  # the top border's height: its width across the slope
 
     def hw(z):
         return hw_b + (hw_t - hw_b) * (z - z0) / (z_c - z0)
@@ -694,7 +951,7 @@ def back_bib_grid(z0: float, z_c: float, z_v: float, hw_b: float, hw_t: float, x
             gi = max(-1.0, min(1.0, g))
             x_top = math.copysign(hw(z_c), g) if side else (hw(z_c) - border) * gi
             zt = top(x_top)
-            z = zt if r == nr - 1 else z0 + (zt - border - z0) * r / rows
+            z = zt if r == nr - 1 else z0 + (zt - bt - z0) * r / rows
             x = math.copysign(hw(z), g) if side else (hw(z) - border) * gi
             pts.append((x, z))
             edge.append(side or r == nr - 1)
@@ -708,8 +965,360 @@ def back_bib_grid(z0: float, z_c: float, z_v: float, hw_b: float, hw_t: float, x
                 uvs.append([(border if abs(gs[k % nc]) <= 1.0 else 0.0, pts[k][1] - z0) for k in q])
             elif r == nr - 2:
                 kind.append("top")
-                uvs.append([(0.0 if k // nc == nr - 1 else border, pts[k][0]) for k in q])
+                if peak:
+                    uvs.append([(0.0 if k // nc == nr - 1 else border_top,
+                                 math.copysign(min(abs(pts[k][0]), x_v) * slope + max(0.0, abs(pts[k][0]) - x_v),
+                                               pts[k][0])) for k in q])
+                else:
+                    uvs.append([(0.0 if k // nc == nr - 1 else border, pts[k][0]) for k in q])
             else:
                 kind.append("inner")
                 uvs.append(None)
     return {"points": pts, "edge": edge, "rows": nr, "cols": nc, "faces": faces, "kind": kind, "border_uv": uvs}
+
+
+def slot_names(pieces: dict[str, list[str]], slots: dict[str, str]) -> dict[str, str]:
+    """art #199: the dressed build's material slots by name, so a player colour can tint each apart. pieces: per cloth
+    object its materials' names; slots: per object name its slot (`garment` -> `trousers`, ...) and `hardware` -> the
+    slot of the buckles' and buttons' metal (every material named buckle_*, merged into one). Returns old -> new
+    material names; refuses (ValueError) a piece with more than one cloth material, a piece with no slot, or two cloth
+    materials to one name."""
+    out: dict[str, str] = {}
+    for obj, mats in pieces.items():
+        if obj not in slots:
+            raise ValueError(f"no slot for the cloth piece {obj}")
+        metal = [m for m in mats if m.startswith("buckle_")]
+        cloth = [m for m in mats if m not in metal]
+        if len(cloth) > 1:
+            raise ValueError(f"{obj} has {len(cloth)} cloth materials {cloth}: one slot each piece")
+        if metal and "hardware" not in slots:
+            raise ValueError(f"{obj} has the metal {metal} and no hardware slot")
+        for m in cloth:
+            out[m] = slots[obj]
+        for m in metal:
+            out[m] = slots["hardware"]
+    hw = slots.get("hardware")
+    news = [n for n in out.values() if n != hw]  # several metals (buckle_bronze.001) merge into one hardware slot
+    dup = sorted({n for n in news if news.count(n) > 1})
+    if dup:
+        raise ValueError(f"two materials to one slot: {dup}")
+    return out
+
+
+def widen_factor(z: float, knots: list[tuple[float, float]]) -> float:
+    """art #199: a garment part's width factor at height z, piecewise linear through knots (z, factor) sorted by z,
+    held at the ends (the bib's or the legs' widening to the spec's sizes)."""
+    ks = sorted(knots)
+    if not ks:
+        return 1.0
+    if z <= ks[0][0]:
+        return ks[0][1]
+    for (za, fa), (zb, fb) in zip(ks, ks[1:]):
+        if z <= zb:
+            return fa + (fb - fa) * (z - za) / (zb - za) if zb > za else fb
+    return ks[-1][1]
+
+
+def widen_point(p: tuple[float, float], axis: tuple[float, float], f: float) -> tuple[float, float]:
+    """A point (x, y) moved f times its distance from axis (x, y) (f > 1 widens)."""
+    return (axis[0] + (p[0] - axis[0]) * f, axis[1] + (p[1] - axis[1]) * f)
+
+
+def fill_row_misses(ys: list, cols: int, default: float) -> list[float]:
+    """art #199: a back bib grid's body depths (row-major, None where the ray missed the body): a miss takes its row's
+    nearest hit (the panel goes on straight past a narrow body's sides; the M8's waist is 18 cm under a 23 cm panel),
+    default when the row has none. The old fill, the whole panel's deepest hit, stood the M8's waist rows 13 cm off."""
+    out = []
+    for r in range(0, len(ys), cols):
+        row = ys[r:r + cols]
+        hits = [(c, y) for c, y in enumerate(row) if y is not None]
+        for c, y in enumerate(row):
+            out.append(y if y is not None else (min(hits, key=lambda h: abs(h[0] - c))[1] if hits else default))
+    return out
+
+
+def panel_depth(side: int, y: float) -> float:
+    """art #199 r3: a built panel's depth outward from the body, front (side -1, -y) or back (side +1, +y)."""
+    return side * y
+
+
+def v_seam_end(z_bot: float, z_side: float, hw: float, z_inner: float, inner_slope: float) -> float:
+    """art #199 r3, the cross-back's diamond patch: the |x| where its lower edge, a straight line up from the bottom
+    point (0, z_bot) toward its side corner (hw, z_side), meets the straps' lower legs' inner edge, the line down from
+    (0, z_inner) with inner_slope metres of height per metre across; hw when they do not meet before the corner."""
+    if hw <= 0 or z_side <= z_bot:
+        raise ValueError("bad diamond patch")
+    k = (z_side - z_bot) / hw
+    if z_inner <= z_bot:
+        return 0.0
+    x = (z_inner - z_bot) / (k + inner_slope)
+    return min(hw, x)
+
+
+def cross_weight(x: float, inner: float, ramp: float) -> float:
+    """art #199 r3: the share of the upper strap's extra lift where the two back straps cross: 1 within |x| inner of
+    the centre line, falling to 0 over ramp beyond it (smooth), so the strap over lies clear of the strap under,
+    lips and all, and nowhere else stands off more."""
+    a = abs(x)
+    if a <= inner:
+        return 1.0
+    if ramp <= 0 or a >= inner + ramp:
+        return 0.0
+    t = (a - inner) / ramp
+    return 1.0 - t * t * (3 - 2 * t)
+
+
+def v_seam_path(z_bot: float, z_side: float, hw: float, x_end: float, width: float,
+                n: int = 6) -> list[tuple[float, float]]:
+    """art #199: the back patch's stitched lower V in the panel's (x, z) view, from x_end left down to its bottom
+    point (0, z_bot) and up to x_end right along the patch's edges (rising (z_side - z_bot) / hw per m), 2n + 1
+    points; [] when its arms are shorter than two strip widths: r12a6's M8 patch, its arms 6.8 mm under a 6 mm
+    strip, folded into a dark mark at the tip under the straps' legs, which reach its tip anyway."""
+    if x_end < 2 * width:
+        return []
+    k = (z_side - z_bot) / hw
+    return [(x, z_bot + k * abs(x)) for x in (-x_end + x_end * i / n for i in range(2 * n + 1))]
+
+
+def strip_grid(path: list[tuple[float, float]], width: float, n_across: int = 3) -> dict:
+    """art #199 r3: a narrow stitched strip in a panel's (x, z) plane along a polyline (the diamond patch's seam):
+    per path point n_across points across, row-major along the path; quads between them; each corner's (across,
+    along) for the stitched patch (across from 1e-4 at one edge to width, along the distance on the path)."""
+    if len(path) < 2 or n_across < 2 or width <= 0:
+        raise ValueError("bad strip")
+    pts, uvs, along = [], [], 0.0
+    def seg_n(i: int) -> tuple[float, float]:
+        (ax, az), (bx, bz) = path[i], path[i + 1]
+        ln = math.hypot(bx - ax, bz - az)
+        return -(bz - az) / ln, (bx - ax) / ln
+
+    for i, (x, z) in enumerate(path):
+        # r12 A5: a mitred offset (each side line keeps its distance from both segments at a corner): offset along the
+        # plain central difference's normal, the V's bottom point's across stood half a width up and down while the
+        # arms' inner lines met higher, so the tip's quads folded over (the dark notch under the back patch's V)
+        n0, n1 = seg_n(max(0, i - 1)), seg_n(min(len(path) - 2, i))
+        mx, mz = n0[0] + n1[0], n0[1] + n1[1]
+        ml = math.hypot(mx, mz)
+        if ml < 1e-9:
+            raise ValueError("bad strip: the path turns back on itself")
+        nx, nz = mx / ml, mz / ml
+        scale = 1.0 / max(0.25, nx * n1[0] + nz * n1[1])
+        nx, nz = nx * scale, nz * scale
+        if i:
+            along += math.hypot(x - path[i - 1][0], z - path[i - 1][1])
+        for k in range(n_across):
+            s = -width / 2 + width * k / (n_across - 1)
+            pts.append((x + nx * s, z + nz * s))
+            uvs.append((max(1e-4, width * k / (n_across - 1)), along))
+    # a short V (the M8's back patch: 6.8 mm arms under a 10 mm strip) offsets its inner side past the corner, the
+    # arms' inner lines crossing: a point beyond a corner's bisector goes back onto its own side line, near the mitre
+    n_p = len(path)
+    for i in range(1, n_p - 1):
+        (ax, az), (cx, cz), (bx, bz) = path[i - 1], path[i], path[i + 1]
+        l0, l1 = math.hypot(cx - ax, cz - az), math.hypot(bx - cx, bz - cz)
+        tx, tz = (cx - ax) / l0 + (bx - cx) / l1, (cz - az) / l0 + (bz - cz) / l1
+        if abs(((cx - ax) * (bz - cz) - (cz - az) * (bx - cx)) / (l0 * l1)) < 1e-3 or math.hypot(tx, tz) < 1e-9:
+            continue  # straight on: nothing to cross
+        for k in range(n_across):
+            mx, mz = pts[i * n_across + k]
+            for sj in (-1, 1):
+                past = [j for j in range(n_p) if (j - i) * sj > 0
+                        and sj * ((pts[j * n_across + k][0] - cx) * tx + (pts[j * n_across + k][1] - cz) * tz) < 0]
+                if not past:
+                    continue
+                m = max(abs(j - i) for j in past)  # rows i+sj .. i+sj*m spread evenly from the mitre to the next row
+                u = i + sj * (m + 1)
+                ux, uz = pts[u * n_across + k] if 0 <= u < n_p else (mx + (path[i + sj * m][0] - cx),
+                                                                      mz + (path[i + sj * m][1] - cz))
+                for d in range(1, m + 1):
+                    f = d / (m + 1)
+                    pts[(i + sj * d) * n_across + k] = (mx + f * (ux - mx), mz + f * (uz - mz))
+    faces = []
+    for i in range(len(path) - 1):
+        for k in range(n_across - 1):
+            r0, r1 = i * n_across, (i + 1) * n_across
+            faces.append([r0 + k, r0 + k + 1, r1 + k + 1, r1 + k])
+    return {"points": pts, "faces": faces, "border_uv": uvs, "cols": n_across, "rows": len(path)}
+
+
+def smooth_dirs(dirs: list[tuple[float, float, float]], nbrs: list[list[int]], rounds: int,
+                own: float = 0.5) -> list[tuple[float, float, float]]:
+    """art #199 r11: unit directions each averaged with its neighbours' mean (its own share `own`) `rounds` times and
+    normalised: the body-top's offset directions, so a crease's two sides (the armpit) do not fan apart or cross."""
+    cur = [tuple(d) for d in dirs]
+    for _ in range(rounds):
+        nxt = []
+        for i, d in enumerate(cur):
+            ns = nbrs[i]
+            if not ns:
+                nxt.append(d)
+                continue
+            m = [sum(cur[j][k] for j in ns) / len(ns) for k in range(3)]
+            v = [own * d[k] + (1 - own) * m[k] for k in range(3)]
+            ln = math.sqrt(sum(x * x for x in v))
+            nxt.append(tuple(x / ln for x in v) if ln > 1e-12 else d)
+        cur = nxt
+    return cur
+
+
+def relax_points(pts: list[tuple[float, float, float]], nbrs: list[list[int]], fixed: set[int], rounds: int,
+                 k: float) -> list[tuple[float, float, float]]:
+    """art #199 r11: a light Laplacian relax: each free point moves k of the way to its neighbours' mean, `rounds`
+    times; the fixed ones (the openings' rims) stay."""
+    cur = [tuple(p) for p in pts]
+    for _ in range(rounds):
+        nxt = list(cur)
+        for i, p in enumerate(cur):
+            if i in fixed or not nbrs[i]:
+                continue
+            ns = nbrs[i]
+            m = [sum(cur[j][c] for j in ns) / len(ns) for c in range(3)]
+            nxt[i] = tuple(p[c] + k * (m[c] - p[c]) for c in range(3))
+        cur = nxt
+    return cur
+
+
+def under_top(src_dist: float, rim_dist: float, tol: float, margin: float) -> bool:
+    """art #199 r11: whether a body vertex lies under the body-top: the top was made of the body's own faces, so a
+    vertex of its region has a top source within tol, and it lies at least margin from the top's openings (the skin
+    goes on under the collar's, cuffs' and hem's edge)."""
+    return src_dist <= tol and rim_dist >= margin
+
+
+def rib_weight(d: float, width: float, ramp: float) -> float:
+    """art #199 r12 Q: how much of the collar rib's raise a top vertex takes at distance d (m) from the collar's rim:
+    1 within width - ramp, 0 from width, linear between; width 0: none."""
+    if width <= 0 or d >= width:
+        return 0.0
+    ramp = min(ramp, width)
+    return 1.0 if ramp <= 0 or d <= width - ramp else (width - d) / ramp
+
+
+# art #199 r12 X: the bands' own patches in the top's stripe image (v ranges no stripe face uses): the collar's rib in
+# the white above the torso's first stripe (the torso's v starts at 0.06), the cuffs' in the rows over the sleeves'
+# shoulder end (a sleeve's v runs from 0.01 at the cuff to about 0.6 at the seam)
+COLLAR_V = (0.010, 0.050)
+CUFF_V = (0.880, 0.960)
+
+
+def band_weight(side: float, width: float, ramp: float) -> float:
+    """art #199 r12 X: how much of a band's raise a top vertex takes by its signed distance `side` (m) from the band's
+    rim plane (0 at the rim, negative into the garment): 1 within the band (side >= -width), falling linearly to 0
+    over `ramp` under its edge; width 0: none."""
+    if width <= 0:
+        return 0.0
+    if side >= -width:
+        return 1.0
+    if ramp <= 0:
+        return 0.0
+    return max(0.0, 1.0 - (-width - side) / ramp)
+
+
+def band_v(side: float, width: float, v_lo: float, v_hi: float) -> float:
+    """art #199 r12 X: a band face's v in its patch: v_lo at the rim (side 0), v_hi at the band's edge (side -width),
+    clamped (the lip inside the rim takes v_lo)."""
+    t = min(1.0, max(0.0, -side / width)) if width > 0 else 0.0
+    return v_lo + (v_hi - v_lo) * t
+
+
+
+def band_face(ids: list[int], ds: list[float], widths: dict[int, float], inner: float = 0.8
+              ) -> tuple[int, list[float]] | None:
+    """art #199 r12 AB: which band patch a top face takes, from its vertices' band ids (0: none) and distances from
+    the rim (m), the bands' widths by id: (band, distances) or None (it keeps the stripes). A face inside one band
+    takes it (r12 X). A face of one band and none, with a vertex deeper in the band than `inner` of its width,
+    straddles the band's edge, which the cut left unsplit (a pentagon with three vertices on the line;
+    `connect_verts` joins only two): its outer vertices take the edge's distance, so the patch reaches a few mm past
+    the edge instead of a stripe's white showing inside the band. A face outside the band touches its edge only with
+    vertices on the line (at the width) and keeps the stripes."""
+    named = {i for i in ids if i}
+    if len(named) != 1:
+        return None
+    k = next(iter(named))
+    inside = [d for i, d in zip(ids, ds) if i]
+    if any(d < 0 for d in inside):
+        return None
+    if len(inside) == len(ids):
+        return k, list(ds)
+    w = widths[k]
+    if min(inside) >= inner * w:
+        return None
+    return k, [d if i else w for i, d in zip(ids, ds)]
+
+
+def navy_start(d: float, period: float, duty: float) -> float:
+    """art #199 r12 X: the first navy row's start at or after d (m from the stripes' edge; stripe_cover's phase: each
+    period white for period * (1 - duty), then navy)."""
+    white = period * (1 - duty)
+    k = math.floor((d - white) / period)
+    s = k * period + white
+    return s if s >= d - 1e-9 else s + period
+
+
+def rib_shade(col: int, period_px: float, amp: float) -> float:
+    """art #199 r12 X: the knit rib's shade at an image column: 1 on a rib's crest, 1 - amp in its groove."""
+    if period_px <= 0 or amp <= 0:
+        return 1.0
+    return 1.0 - amp * (0.5 - 0.5 * math.cos(2 * math.pi * col / period_px))
+
+
+def lip_depth(offset: float, clear: float) -> float:
+    """art #199 r11: how far a rim vertex's lip reaches in toward the body: down to `clear` over the skin (never
+    outward)."""
+    return max(0.0, offset - clear)
+
+
+def upper_hull(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """art #199 r12 Y: the upper hull of (t, r) points (t along the arm, r the sleeve's radius): the string pulled
+    taut over the profile's bulges, sorted by t (one point per t: the largest r)."""
+    best: dict[float, float] = {}
+    for t, r in pts:
+        best[t] = max(r, best.get(t, r))
+    hull: list[tuple[float, float]] = []
+    for p in sorted(best.items()):
+        while len(hull) >= 2:
+            (t0, r0), (t1, r1) = hull[-2], hull[-1]
+            if (t1 - t0) * (p[1] - r0) - (r1 - r0) * (p[0] - t0) >= 0:  # hull[-1] on or under the chord: drop it
+                hull.pop()
+            else:
+                break
+        hull.append(p)
+    return hull
+
+
+def hull_at(hull: list[tuple[float, float]], t: float) -> float:
+    """The hull's r at t (linear between its points; its end values outside); an empty hull 0."""
+    if not hull:
+        return 0.0
+    if t <= hull[0][0]:
+        return hull[0][1]
+    for (t0, r0), (t1, r1) in zip(hull, hull[1:]):
+        if t <= t1:
+            return r0 + (r1 - r0) * (t - t0) / (t1 - t0) if t1 > t0 else max(r0, r1)
+    return hull[-1][1]
+
+
+def zone_weight(d: float, half: float, ramp: float) -> float:
+    """1 within |d| <= half of a zone's centre, falling linearly to 0 over `ramp` beyond it."""
+    a = abs(d)
+    if a <= half:
+        return 1.0
+    if ramp <= 0:
+        return 0.0
+    return max(0.0, 1.0 - (a - half) / ramp)
+
+
+def fill_step(r: float, r_hull: float, k: float, cap: float, w: float) -> float:
+    """art #199 r12 Y: how far (m) a sleeve vertex at radius r moves out toward the hull's r_hull: the share k of the
+    hollow, at most cap, times the zone weight w; never inward."""
+    return w * min(cap, k * max(0.0, r_hull - r))
+
+
+def tab_half(a: float, half: float, rad: float) -> float:
+    """art #199 r12 Y: a strap's half width at distance `a` (m) from its front end with the end's corners rounded by
+    `rad` (clamped to half): half - rad + sqrt(rad^2 - (rad - a)^2) within rad of the end, half beyond (rad 0: square)."""
+    rad = min(rad, half)
+    if rad <= 0 or a >= rad:
+        return half
+    a = max(0.0, a)
+    return half - rad + math.sqrt(max(0.0, rad * rad - (rad - a) ** 2))

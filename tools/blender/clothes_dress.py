@@ -216,6 +216,29 @@ def follow_garment(char, cloth, ekd, args, weights: bool = True) -> dict:
             "tie_flips": gside.flips if gside else None}
 
 
+def slot_materials(cloth, spec: str) -> dict:
+    """art #199: renames the cloth's materials to their slots (clothes_shell.slot_names), every metal into one
+    `hardware` material; refuses (ValueError) a slot name another material already holds."""
+    slots = dict(kv.split("=", 1) for kv in spec.split(","))
+    ren = H.slot_names({o.name: [m.name for m in o.data.materials if m] for o in cloth}, slots)
+    hw_slot, hw = slots.get("hardware"), None
+    for o in cloth:
+        for i, m in enumerate(o.data.materials):
+            if m is not None and ren[m.name] == hw_slot:
+                hw = hw or m
+                o.data.materials[i] = hw
+    done = {}
+    for old, new in ren.items():
+        mat = bpy.data.materials.get(old)
+        if mat is None or (new == hw_slot and mat != hw):
+            continue
+        mat.name = new
+        if mat.name != new:
+            raise ValueError(f"the slot name {new} is taken (got {mat.name})")
+        done[old] = new
+    return {"renamed": done, "per_piece": {o.name: [m.name for m in o.data.materials if m] for o in cloth}}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--char", required=True)
@@ -252,6 +275,10 @@ def main() -> int:
     ap.add_argument("--strap-uv", default="0.4725,0.4935,0.784,0.829",
                     help="the plain denim rectangle the straps' patch copies: u0,u1,v0,v1")
     ap.add_argument("--strap-texels", type=float, default=0.743, help="the strips' UV units per metre along")
+    ap.add_argument("--sneaker", default="",
+                    help="art #199 r12 J, with the sneakers: key=value,... over sneaker_geom.Params (a tuple's parts "
+                         "joined by '/') and the paint's sRGB colours by their lower-case names in sneaker_build "
+                         "(canvas, rubber, stripe, edge, edge_top, stitch, lace, eyelet, tread; r/g/b); '': the defaults")
     ap.add_argument("--sneakers", choices=("auto", "on", "off"), default="auto",
                     help="our code-built canvas sneakers (sneaker_build.py) in place of the fit's Meshy shoes; auto: "
                          "on with --shell (the dungarees)")
@@ -284,7 +311,8 @@ def main() -> int:
                          "share of its five rays meeting them (m; 0: off; C1i)")
     ap.add_argument("--waistband", default="0.038,0.006",
                     help="the built waistband beside the bib (C1i): its height, and how far its lower edge laps over "
-                         "the trousers below the Meshy band it replaces (m; 0,0: off)")
+                         "the trousers below the Meshy band it replaces (m; 0,0: off); an optional third value: every row of "
+                         "it at least this wide in front view, its sides out in x (m; r12 F; clothes_shell.band_widen)")
     ap.add_argument("--band-axis-y", type=float, default=0.015, help="the waist's centre in y, for the band's rays (m)")
     ap.add_argument("--band-lip", type=float, default=0.003, help="the band's lower lip toward the body (m)")
     ap.add_argument("--band-cinch", type=float, default=0.006,
@@ -292,6 +320,13 @@ def main() -> int:
     ap.add_argument("--band-over", type=float, default=0.03,
                     help="the band's ends run this far under the bib's and the back panel's edges (m)")
     ap.add_argument("--band-step", type=float, default=3.0, help="degrees between the band's stations")
+    ap.add_argument("--band-bridge", type=float, default=0.0,
+                    help="r12 P: the band's back rows bridge the spine's groove within this far of the centre line, "
+                         "lifted out to the row's fitted curve, never in (m; clothes_shell.band_bridge; 0: off)")
+    ap.add_argument("--band-low-smooth", default="3,0",
+                    help="r12 Q: the band's lower-edge offsets per half: smoothing rounds, then an envelope's reach in "
+                         "stations (each offset first the most within that many stations either side, so the "
+                         "smoothed edge stays out of the trousers; clothes_shell.band_lows; '3,0': the old rounds)")
     ap.add_argument("--seat-wrap", type=float, default=0.24,
                     help="E1f: the cloth over the seat, from under the waist down this far, re-laid on the body "
                          "(clothes_top.seat_wrap; 0: off)")
@@ -341,6 +376,8 @@ def main() -> int:
                          "(the striped side walls beside the buckle; 0: the old rule, nearly all of 4 or 5 samples)")
     ap.add_argument("--band-button", type=float, default=0.012,
                     help="the band's side button this far beyond the bib's edge in |x| (m; 0: none)")
+    ap.add_argument("--band-button-z", type=float, default=0.0,
+                    help="r12 F: the side button's centre this far under the band's top (m; 0: on its middle row)")
     ap.add_argument("--shell-decimate", default="0.32,0.22",
                     help="the top's faces kept away from its openings: arms, torso (share; 1,1: no decimation)")
     ap.add_argument("--shell-protect", default="0.035,0.03,0.02",
@@ -351,7 +388,8 @@ def main() -> int:
     ap.add_argument("--shell-ao-dist", type=float, default=0.06)
     ap.add_argument("--shell-ao-samples", type=int, default=24)
     ap.add_argument("--stripe", default="0.032,0.5",
-                    help="the stripes' period (m) and navy share (the chameleon's; the axolotl's 0.026,0.5)")
+                    help="the stripes' period (m) and navy share (the chameleon's; the axolotl's 0.026,0.5)[, the sleeves' "
+                         "own period (m)]")
     ap.add_argument("--planes", choices=("fixed", "bones"), default="fixed",
                     help="bones: the cuff, seam, arm, neck, waist, bib and back planes from the character's own bones "
                          "(clothes_shell.body_planes; E1b, D3's bodies), over the flags below; fixed: the flags")
@@ -363,6 +401,9 @@ def main() -> int:
     ap.add_argument("--ankle-ride", default="0.005,0.03",
                     help="the ankle skin's LowerLeg weight goes to the Foot from this far under the shoe opening's rim "
                          "down, easing out over the band above (m: below,band; E1b; 0,0: off)")
+    ap.add_argument("--shoe-out", type=float, default=0.0,
+                    help="r12 O: after the collar's cuts, every body face with a Foot/Toes vertex this far outside a "
+                         "shoe below the rim where it stands goes (beside_shoe; m, 0: off)")
     ap.add_argument("--collar-cut", type=float, default=0.012,
                     help="E1e: each foot's skin is bisected on one plane through the shoe opening's rim, this far "
                          "under its lowest point; everything under it goes, no face over it is deleted (m, 0: off)")
@@ -410,8 +451,14 @@ def main() -> int:
                     help="M2c: the waist plane at this height over --planes bones' (m; a garment whose own band sits "
                          "lower than the bones' waist: the band's edge, so no shirt texels stay over it; default: off)")
     ap.add_argument("--bib", default="0.105,1.166", help="the bib's half width and top (m)")
+    ap.add_argument("--bib-fix", default="",
+                    help="art #199: with --planes bones, the bib's half width and top as given (m), not mapped from "
+                         "the reference torso (the M8's Meshy bib reaches its spec's top, 1.24 m; mapped: 1.19)")
     ap.add_argument("--back", default="0.03,1.12,0.12,0.03",
                     help="the back panel: least y, apex z, half width at the waist and at the apex (m)")
+    ap.add_argument("--back-fix", default="",
+                    help="art #199 r3: with --planes bones, the back panel as given (--back's four values; a built back "
+                         "bib with half widths near 0: no Meshy back panel or band kept)")
     ap.add_argument("--shell-strap-t", default="-118,20,134",
                     help="the new straps' angles round the shoulder axis: front, shoulder, back (degrees)")
     ap.add_argument("--shell-strap-x", default="0.078,0.10,0.015", help="the new straps' |x| at those angles (m)")
@@ -430,6 +477,9 @@ def main() -> int:
     ap.add_argument("--buckle-size", default="0.004,0.011,0.004,0.0035",
                     help="the ring's margin past the strap, half length, bar width, height; m")
     ap.add_argument("--button-size", default="0.0065,0.003,0.001", help="the button's radius, height, dome (m)")
+    ap.add_argument("--hw-round", default="",
+                    help="art #199 r12 N: SEG,RINGS,SEC,PER: round buttons (sides, dome rings) and the buckle as a "
+                         "steel wire (section points, points a corner); '': the old faceted pieces")
     ap.add_argument("--strap-front", type=float, default=0.09,
                     help="the Meshy bib under this much of each strap's front goes (m)")
     ap.add_argument("--stitch-colour", default="0.78,0.48,0.22", help="the straps' stitching, the sketch's orange (sRGB)")
@@ -478,6 +528,36 @@ def main() -> int:
                          "height, the V's tip, half widths at the waist and the top, the V's half width, clearance off "
                          "the body, the stitched border; clothes_top.back_bib; empty: off). The straps' back ends then "
                          "reach --strap-back-below under z_c")
+    ap.add_argument("--front-bib", default="",
+                    help="art #199 r3: the front bib built from code (Meshy's goes): z_top,hw_b,hw_t,off,border (m; its "
+                         "straight top edge, half widths at the waist and the top, clearance off the top, the stitched "
+                         "border); the top is then built first and both bibs clear it (clothes_top.front_bib; '': off)")
+    ap.add_argument("--side-close", default="",
+                    help="art #199 r12 AB: z_hi,tuck,off,cols (m, m, m, columns): a small panel a side bridging the "
+                         "built bibs' bottom corners round her flank from under the band up to z_hi (the concept's "
+                         "closed sides; clothes_top.side_close; '': off)")
+    ap.add_argument("--front-pocket", default="",
+                    help="art #199 r3: the bib pocket on the built front bib: z0,z1,hw,lift,border (m; '': none)")
+    ap.add_argument("--back-patch", default="",
+                    help="art #199 r3: the cross-back's diamond patch, its stitched lower V: z_bot,z_side,hw,width (m; "
+                         "bottom point, side corners' height and half width, the seam strip's width; '': none)")
+    ap.add_argument("--strap-flare", default="",
+                    help="art #199 r12 G: t0,width (degrees, m): the straps widen linearly from their width at angle t0 "
+                         "round the shoulder axis to width at their back ends (the concept's broad back V; '': off)")
+    ap.add_argument("--back-pockets", default="",
+                    help="art #199 r12 G: z_top,z_corner,z_point,hw,cx,lift,border (m): the seat's two stitched patch "
+                         "pockets at |x| cx, pointed at the bottom, lift over the trousers (clothes_top.back_pockets; "
+                         "'': none)")
+    ap.add_argument("--strap-tab-round", default="",
+                    help="art #199 r12 Y: rad,n: the straps' front tabs' corners rounded by rad (m), the first station "
+                         "interval split into n for the curve (clothes_shell.tab_half; '': square ends)")
+    ap.add_argument("--strap-cut", type=float, default=None,
+                    help="art #199 r12 H: dz (m): with a peaked --back-bib the straps' back ends are cut along the "
+                         "panel's peaked top edge, dz under it, instead of square (set --strap-back-below so they "
+                         "reach past it; unset: square ends)")
+    ap.add_argument("--strap-over", default="",
+                    help="art #199 r3: lift,inner,ramp (m): the left back strap lifted this much more within |x| inner "
+                         "of the centre line, eased out over ramp, so it crosses over the right one cleanly ('': off)")
     ap.add_argument("--band-follow", type=float, default=None,
                     help="M2e: after the waistband is built, the top's vertices up to this far over the waist take "
                          "the garment's weights again by their rays' share (clothes_top.follow_panels; unset: off)")
@@ -487,6 +567,15 @@ def main() -> int:
                          "it, none within lo of an opening, all from hi on (the turn-up's ankle, the crotch); '': off")
     ap.add_argument("--bronze", default="0.60,0.42,0.20,0.85,0.38",
                     help="the buckles' metal: sRGB R,G,B, metallic, roughness")
+    ap.add_argument("--bib-widen", default="",
+                    help="art #199: the Meshy bib's front widened, x times a factor by height: z:f knots, comma "
+                         "separated (clothes_top.widen; '': off)")
+    ap.add_argument("--leg-widen", default="",
+                    help="art #199: the legs under the highest knot moved out from their bones' axis by a factor by "
+                         "height: z:f knots (clothes_top.widen; '': off)")
+    ap.add_argument("--slots", default="",
+                    help="art #199: the material slots by cloth piece, e.g. garment=trousers,top=top,shoes=shoes,"
+                         "hardware=hardware (the buckles' and buttons' metal); '': the materials keep their names")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     out = Path(args.out)
     glb = out / f"{args.name}_char.glb"
@@ -578,8 +667,10 @@ def main() -> int:
         args.cuff_x, args.seam_x, args.arm_z = pl["cuff_x"], pl["seam_x"], pl["arm_z"]
         args.waist = pl["waist"]
         args.arm_axis = ",".join(f"{v:.4f}" for v in pl["arm_axis"])
-        args.bib = ",".join(f"{v:.4f}" for v in pl["bib"])
-        args.back = ",".join(f"{v:.4f}" for v in pl["back"])
+        args.bib = args.bib_fix or ",".join(f"{v:.4f}" for v in pl["bib"])
+        pl["bib"] = tuple(float(v) for v in args.bib.split(","))
+        args.back = args.back_fix or ",".join(f"{v:.4f}" for v in pl["back"])  # art #199 r3: or as given
+        pl["back"] = tuple(float(v) for v in args.back.split(","))
         # E1d: the straps' back ends reach strap_back_below under the back panel's apex on every body (the shorter
         # body's straps met over it: a flat bar of shirt and panel under their V)
         args.strap_back_z = pl["back"][1] - args.strap_back_below
@@ -587,7 +678,9 @@ def main() -> int:
         rep["planes"] = {k: (round(v, 4) if isinstance(v, float) else [round(x, 4) for x in v]) for k, v in pl.items()}
         say("planes from the bones", rep["planes"])
     if args.back_bib:  # M2f: the straps end on the built back bib's top corners, with either kind of planes
-        args.strap_back_z = float(args.back_bib.split(",")[0]) - args.strap_back_below
+        bb = [float(v) for v in args.back_bib.split(",")]
+        # art #199: a cross-back (8 values, a peak) has the straps cross over its peak z_v
+        args.strap_back_z = (bb[1] if len(bb) > 7 else bb[0]) - args.strap_back_below
     if args.sneakers == "on" or (args.sneakers == "auto" and args.shell):
         import sneaker_build as SB
         old = next((o for o in cloth if o.name == "shoes"), None)
@@ -595,7 +688,7 @@ def main() -> int:
             cloth.remove(old)
             bpy.data.objects.remove(old)
         try:
-            new, rep["sneakers"] = SB.shoes(char, arm)
+            new, rep["sneakers"] = SB.shoes(char, arm, SB.configure(args.sneaker))
         except ValueError as e:
             say("REFUSED the sneakers:", e)
             return 3
@@ -687,13 +780,23 @@ def main() -> int:
             say("REFUSED", e)
             return 3
         rep["garment_cut"] = TOP.cut_garment(garment, args)
+        if args.bib_widen or args.leg_widen:
+            rep["widen"] = TOP.widen(garment, arm, args)
         if args.flat_bib:  # E1i: her bib a flat, stiff panel over the chest (the concept), before the top and straps
             rep["flat_bib"] = TOP.flat_bib(garment, char, args)
         if args.flat_back:  # M2d: the back panel's top one stiff panel (no apex fold), before the top and straps
             rep["flat_back"] = TOP.flat_back(garment, char, args)
-        if args.back_bib:  # M2f: the back bib to the turnaround, before the top (hidden under it) and straps
+        if args.back_bib and not args.front_bib:  # M2f: the back bib, before the top (hidden under it) and straps
             rep["back_bib"] = TOP.back_bib(garment, char, args)
         top, rep["shell"] = TOP.shell(char, arm, garment, args)
+        if args.front_bib:  # art #199 r3: both bibs built over the finished top, clear of it
+            rep["front_bib"] = TOP.front_bib(garment, char, args, over=top)
+            if args.back_bib:
+                rep["back_bib"] = TOP.back_bib(garment, char, args, over=top)
+                if args.side_close:  # r12 AB: the bibs' bottom corners bridged round her flanks
+                    rep["side_close"] = TOP.side_close(garment, char, args, over=top)
+        if args.back_pockets:  # r12 G: the seat's patch pockets, on the trousers before the straps and band
+            rep["back_pockets"] = TOP.back_pockets(garment, char, args)
         rep["straps"] = TOP.straps(garment, char, [garment, top], args)
         if args.back_bib:
             rep["back_bib_uv"] = TOP.back_bib_uv(garment, args)
@@ -707,6 +810,8 @@ def main() -> int:
             rep["cuff_ring"] = TOP.cuff_ring(garment, char, shoe_ob, args)
         if args.plain:  # E1h: plain denim texels over the areas whose own texels are wrong
             rep["plain_denim"] = TOP.plain_denim(garment, args)
+        rep["shirt_left"] = TOP.shirt_left(garment)
+        say("shirt texels left", rep["shirt_left"])
         cloth.append(top)
     gname = {g.index: g.name for g in char.vertex_groups}
     # the covered faces
@@ -760,6 +865,9 @@ def main() -> int:
             if len(isl) >= 100:
                 big.update(isl)
         bz = [shoe.matrix_world @ v.co for v in bm.verts if v.is_boundary and v.index in big]
+        if "rim_world" in shoe.keys():  # art #199 r12 V: the parts build names its opening's rim
+            rw = list(shoe["rim_world"])
+            bz = [Vector(rw[i:i + 3]) for i in range(0, len(rw), 3)]
         bm.free()
         main_rim = [q for q in bz if q.z > 0.05]
         for sgn in top_z:
@@ -1117,6 +1225,30 @@ def main() -> int:
                 took += 1
         rep["collar"]["shoe_weights"] = took
         say("collar", rep["collar"])
+        if args.shoe_out > 0:  # r12 O: the foot's skin still beside a shoe after every cut above goes (beside_shoe)
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bm.verts.ensure_lookup_table()
+            out_v = set()
+            for v in bm.verts:
+                p = mw @ v.co
+                dv = me.vertices[v.index]
+                if sum(g.weight for g in dv.groups if gname.get(g.group, "").endswith(("Foot", "Toes"))) < 0.5:
+                    continue
+                sloc, snor, _sf, _sd = stree.find_nearest(p)
+                if sloc is None:
+                    continue
+                _c, j, _dxy = rim_kd.find((p.x, p.y, 0.0))
+                if F.beside_shoe((p - sloc).dot(snor), rim_kd3.find(sloc)[2], p.z, rim_pts[j].z, tol=args.shoe_out):
+                    out_v.add(v.index)
+            fs = [f for f in bm.faces if any(x.index in out_v for x in f.verts)]
+            bmesh.ops.delete(bm, geom=fs, context="FACES")
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+            bm.to_mesh(me)
+            bm.free()
+            me.update()
+            rep["shoe_out"] = {"verts": len(out_v), "faces_cut": len(fs)}
+            say("shoe out", rep["shoe_out"])
     rep["covered_vertices"] = sum(cov)
     rep["faces_removed"] = sum(gone)
     below, band = (float(v) for v in args.ankle_ride.split(","))
@@ -1201,6 +1333,13 @@ def main() -> int:
                                v["hips_fallback_cm"], v["floated_frames"], v.get("max_lower_cm", 0.0),
                                v.get("floated_after", 0)) for k, v in rep["sole_floor"].items()})
     rep["maps"] = maps(cloth, not args.no_fill, tuple(float(v) for v in args.denim_gain.split(",")))
+    if args.slots:
+        try:
+            rep["slots"] = slot_materials(cloth, args.slots)
+        except ValueError as e:
+            say("REFUSED --slots", e)
+            return 3
+        say("slots", rep["slots"])
     blend = out / f"{args.name}_char.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)
     import alien_loco

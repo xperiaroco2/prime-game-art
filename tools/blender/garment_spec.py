@@ -63,6 +63,16 @@ def ratio_of(lm: dict, d: dict, value: float) -> float:
     return value / d["cm"]
 
 
+def all_dims(spec: dict) -> list[tuple[str, dict]]:
+    """Every dimension of the spec: [dims] (the garment Gate 2 measures) by its own names, then each [dims_<part>]
+    table (another garment of the outfit, such as the top or the shoes: same format and checks, not measured by
+    garment_drawing.measure_build) as '<part>.<name>'."""
+    out = list(spec["dims"].items())
+    for key in sorted(k for k in spec if k.startswith("dims_")):
+        out += [(f"{key[5:]}.{n}", d) for n, d in spec[key].items()]
+    return out
+
+
 def load_spec(path) -> dict:
     """The spec file, validated: every dimension has cm and tol_cm, a known landmark and a ratio unless fixed."""
     spec = tomllib.loads(Path(path).read_text(encoding="utf-8"))
@@ -73,7 +83,7 @@ def load_spec(path) -> dict:
     for name in HEIGHTS + SIZES:
         if name not in lm:
             raise SpecError(f"{path}: body.landmarks_cm has no {name}")
-    for name, d in spec["dims"].items():
+    for name, d in all_dims(spec):
         for f in ("what", "cm", "tol_cm"):
             if f not in d:
                 raise SpecError(f"{path}: dims.{name} has no {f}")
@@ -94,7 +104,7 @@ def check_spec(spec: dict) -> list[str]:
     """Dimensions whose cm and ratio disagree on the spec's own body (empty when the file is consistent)."""
     lm = spec["body"]["landmarks_cm"]
     bad = []
-    for name, d in spec["dims"].items():
+    for name, d in all_dims(spec):
         v = at_ratio(lm, d)
         if abs(v - d["cm"]) > AGREE_CM:
             bad.append(f"{name}: cm {d['cm']} but ratio {d.get('ratio')} gives {v:.2f}")
@@ -138,6 +148,7 @@ class Sections:
     def __init__(self, probe: dict, names=None) -> None:
         self.buckets: dict[int, list] = {}
         self.pts = []
+        self.tris: list = []
         for m in probe["meshes"]:
             if names is not None and m["name"] not in names:
                 continue
@@ -145,12 +156,29 @@ class Sections:
             self.pts.extend(tuple(v) for v in vs)
             for t in m["tris"]:
                 tri = (vs[t[0]], vs[t[1]], vs[t[2]])
+                self.tris.append(tri)
                 lo, hi = min(v[2] for v in tri), max(v[2] for v in tri)
                 for k in range(int(math.floor(lo * 100)), int(math.floor(hi * 100)) + 1):
                     self.buckets.setdefault(k, []).append(tri)
 
     def at(self, z: float) -> list[tuple[float, float, float]]:
         return [q for piece in self.pieces(z) for q in piece]
+
+    def top_on_x(self, x: float, y_min: float, z_lo: float, z_hi: float) -> float | None:
+        """The highest point where the meshes cross the plane x = x (triangle edges crossing it, interpolated) with
+        y over y_min and z_lo < z < z_hi; None when nothing does. r12 A7: the back's top on the centre line, where the
+        straps cross; the highest vertex within 1 cm of the centre read a strap's inner edge, which climbs 1 cm off
+        the centre (r12a6's back_top_z 129.3 for the crossing's 124)."""
+        x += 1.2e-5  # off the probe's 0.1 mm grid, as pieces() does
+        best = None
+        for tri in self.tris:
+            for a, b in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])):
+                if (a[0] - x) * (b[0] - x) < 0:
+                    t = (x - a[0]) / (b[0] - a[0])
+                    y, z = a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])
+                    if y > y_min and z_lo < z < z_hi and (best is None or z > best):
+                        best = z
+        return best
 
     def pieces(self, z: float) -> list[list[tuple[float, float, float]]]:
         """The section's connected pieces: each crossed triangle joins its two crossing points. The plane is moved
@@ -236,18 +264,34 @@ def _pieces(pts, z: float):
     return pts.pieces(z) if isinstance(pts, Sections) else [slab(pts, z)]
 
 
-def trunk_x(pts, z: float):
-    """The x range of the section's piece that spans x = 0 (the trunk), or None (between the legs)."""
+def trunk_x(pts, z: float, outer: bool = False, reach: float = 0.03, min_len: float = 0.03):
+    """The x range of the section's piece that spans x = 0 (the trunk), or None (between the legs). outer (art #199
+    r12 F, a width "in front view"): the silhouette's, the trunk piece's range grown by every other piece of the
+    section within reach of it in x and at least min_len long in x or y (a waistband built as two side strips over
+    the trousers' top, which spans x = 0 under them); smaller pieces (buttons on it) are left out."""
+    cs = [(c, min(q[0] for q in c), max(q[0] for q in c)) for c in _pieces(pts, z)]
+    t = next(((lo, hi) for _c, lo, hi in cs if lo < -0.01 and hi > 0.01), None)
+    if t is None or not outer:
+        return t
+    lo, hi = t
+    for c, a, b in cs:
+        big = b - a >= min_len or max(q[1] for q in c) - min(q[1] for q in c) >= min_len
+        if big and a < t[1] + reach and b > t[0] - reach:
+            lo, hi = min(lo, a), max(hi, b)
+    return lo, hi
+
+
+def leg_x(pts, z: float, side: float = 1.0, split: bool = False):
+    """The x range of one leg's piece at z (side +1 her left, x > 0), or None. split (a garment under the crotch, r12 E):
+    a piece across x = 0 is the two legs touching at the inseam (the trouser legs 1.1 cm off her thighs meet there):
+    its own side's half is the leg."""
+    cs = []
     for c in _pieces(pts, z):
         lo, hi = min(q[0] for q in c), max(q[0] for q in c)
-        if lo < -0.01 and hi > 0.01:
-            return lo, hi
-    return None
-
-
-def leg_x(pts, z: float, side: float = 1.0):
-    """The x range of one leg's piece at z (side +1 her left, x > 0), or None."""
-    cs = [(min(q[0] for q in c), max(q[0] for q in c)) for c in _pieces(pts, z)]
+        if split and lo < -0.01 and hi > 0.01:
+            h = [q[0] for q in c if q[0] * side >= 0]
+            lo, hi = min(h), max(h)
+        cs.append((lo, hi))
     cs = [r for r in cs if (r[0] + r[1]) / 2 * side > 0.02 and r[1] - r[0] > 0.03]
     return min(cs, key=lambda r: abs((r[0] + r[1]) / 2 - side * 0.11)) if cs else None
 
@@ -343,8 +387,15 @@ def mesh_pieces(mesh: dict) -> list[dict]:
         lo = tuple(min(p[k] for p in pts) for k in range(3))
         hi = tuple(max(p[k] for p in pts) for k in range(3))
         out.append({"verts": len(ids), "pts": pts, "materials": sorted(mats.get(root, ())), "lo": lo, "hi": hi,
-                    "centre": tuple((a + b) / 2 for a, b in zip(lo, hi))})
+                    "centre": tuple((a + b) / 2 for a, b in zip(lo, hi)), "ids": ids})
     return sorted(out, key=lambda p: -p["verts"])
+
+
+def piece_sections(mesh: dict, piece: dict) -> Sections:
+    """Sections of one of mesh_pieces(mesh)'s pieces alone (its triangles)."""
+    ids = set(piece["ids"])
+    return Sections({"meshes": [{"name": "piece", "vertices": mesh["vertices"],
+                                 "tris": [t for t in mesh["tris"] if t[0] in ids]}]})
 
 
 def _width(pts, d) -> float:
