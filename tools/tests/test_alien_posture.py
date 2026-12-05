@@ -286,9 +286,9 @@ class Guards(unittest.TestCase):
             for c1, c2 in zip(a1["channels"], a2["channels"]):
                 s1, s2 = a1["samplers"][c1["sampler"]], a2["samplers"][c2["sampler"]]
                 self.assertEqual(c1["target"], c2["target"], name)
-                if FINGER.search(g2["nodes"][c2["target"]["node"]]["name"]):
-                    continue  # art#431: the four-digit hand's grips and joints (alien-hand4)
                 self.assertEqual(s1.get("interpolation"), s2.get("interpolation"), name)
+                if FINGER.search(g2["nodes"][c2["target"]["node"]]["name"]):
+                    continue  # art#431: the four-digit hand's grips and joints (alien-hand4) change the finger keys
                 for k in ("input", "output"):
                     self.assertEqual(A.R.accessor(g1, b1, s1[k]), A.R.accessor(g2, b2, s2[k]), (name, k))
 

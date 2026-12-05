@@ -68,6 +68,8 @@ def run(args: argparse.Namespace) -> int:
     report["check"] = H.check(glb, spliced)
     (out / "splice.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps({k: report[k] for k in ("body", "translation_channels_moved", "check")}, indent=1))
+    if not report["check"]["ok"]:
+        raise common.Failure(f"the splice's check failed (no grips, no output): {report['check']['fails']}")
     if args.no_grips:
         dst.write_bytes(spliced.read_bytes())
     else:
@@ -77,7 +79,7 @@ def run(args: argparse.Namespace) -> int:
     if args.shots:
         shoot(dst, out / "clips", args.shots, args.side)
     print(f"alien-hand4: {dst.as_posix()} ({dst.stat().st_size} bytes)")
-    return 0 if report["check"]["ok"] else 1
+    return 0
 
 
 def shoot(glb: Path, out: Path, shots: str, side: str) -> None:

@@ -153,6 +153,11 @@ class Splice(unittest.TestCase):
         vals = [list(v) for v in R.accessor(g, bytes(blob), out)]
         vals[0][0] += 0.01
         anim["samplers"][ch["sampler"]]["output"] = H._append(g, blob, [tuple(v) for v in vals], "VEC4", 5126)
+        tch = next(c for c in anim["channels"] if c["target"]["path"] == "translation")
+        tout = anim["samplers"][tch["sampler"]]["output"]
+        tvals = [list(v) for v in R.accessor(g, bytes(blob), tout)]
+        tvals[0][1] += 0.01
+        anim["samplers"][tch["sampler"]]["output"] = H._append(g, blob, [tuple(v) for v in tvals], "VEC3", 5126)
         mi, pi = H.body_primitive(g)
         prim = g["meshes"][mi]["primitives"][pi]
         names = [g["nodes"][j]["name"] for j in g["skins"][0]["joints"]]
@@ -174,6 +179,7 @@ class Splice(unittest.TestCase):
         self.assertFalse(res["ok"])
         text = " ".join(res["fails"])
         self.assertIn("rotation keys changed", text)
+        self.assertIn("translation keys changed", text)
         self.assertIn("weights on the Little chain", text)
         self.assertIn("body vertex away from the hands moved", text)
 
