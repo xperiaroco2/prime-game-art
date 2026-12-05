@@ -507,6 +507,43 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
     put("back_standoff", max(gaps) if gaps else None,
         f"{ref_how} back to the garment's back at the centre: the most of 5 heights, band + 3 to back top - 1")
 
+    # art #199 (the rows Gate 2 left unmeasured until r12 AB): the band's depth, the back panel's side tops, the
+    # diamond patch and the seat, each by its spec definition
+    bsec = None if bp is None or gm is None else S.piece_sections(gm, bp)
+    put("band_d", None if bsec is None else centre_depth(bsec.at((band - 0.5) / 100)),
+        "the waistband's own piece, its section 0.5 cm under its top: back - front at the centre (|x| < 5 cm)"
+        if bsec is not None else "absent: the band's top is on no separate piece", absent=bsec is None)
+    panel = back_panel_piece(pieces, band, zc)
+    if panel is None:
+        for k in ("back_side_top_z", "back_side_w"):
+            put(k, None, "absent: no back panel (a piece wholly behind, over the band, under her collarbone)",
+                absent=True)
+    else:
+        corners = side_tops(panel["pts"])
+        zs = sum(c[2] for c in corners) / 2 * 100
+        put("back_side_top_z", zs, "the back panel's piece: its two outline corners furthest up-and-out "
+            "(the most |x| + z a side), their mean height")
+        r = S.trunk_x(S.piece_sections(gm, panel), (zs - 0.5) / 100)
+        put("back_side_w", None if r is None else (r[1] - r[0]) * 100,
+            "the back panel's piece, its section 0.5 cm under its side tops: the x span")
+    pt = patch_piece(pieces, panel, band, kt)
+    if pt is None:
+        for k in ("patch_bottom_z", "patch_w"):
+            put(k, None, "absent: no diamond patch seam (a V-shaped piece behind, its lowest point at the centre, "
+                "between the band and the back's top)", absent=True)
+    else:
+        put("patch_bottom_z", patch_bottom(pt["pts"]) * 100, "the patch's V seam piece: the middle of the strip "
+            "at the centre (|x| < 0.5 cm)")
+        put("patch_w", (pt["hi"][0] - pt["lo"][0]) * 100, "the patch's V seam piece: its x span (the arms end at "
+            "the patch's side corners, under the straps' legs)")
+    zs6 = lm["crotch"] + 6.5
+    r = S.trunk_x(g, zs6 / 100, outer=True)
+    put("seat_w", None if r is None else (r[1] - r[0]) * 100,
+        f"garment section 6.5 cm over her crotch ({zs6:.1f}): its outer span in front view")
+    sp = [q for q in g.at(zs6 / 100) if abs(q[0]) < 0.2]
+    put("seat_d", (max(q[1] for q in sp) - min(q[1] for q in sp)) * 100 if sp else None,
+        "the same section: its depth, back - front (side view)")
+
     def leg_w(z):
         r = S.leg_x(g, z / 100, split=True)
         return (r[1] - r[0]) * 100 if r else None
@@ -530,6 +567,57 @@ def measure_build(spec: dict, probe: dict, body: S.Sections, shirt: float = 0.5,
         f"the hem - her left '{shoes}' mesh's highest point (the bare ankle seen)" if rim is not None else f"absent: no '{shoes}' mesh",
         absent=rim is None)
     return res
+
+
+def centre_depth(pts, half: float = 0.05) -> float | None:
+    """A section's depth at the centre (cm): the most y less the least y of its points within |x| < half."""
+    c = [q for q in pts if abs(q[0]) < half]
+    return (max(q[1] for q in c) - min(q[1] for q in c)) * 100 if c else None
+
+
+def back_panel_piece(pieces: list[dict], band_cm: float, collar_cm: float) -> dict | None:
+    """The back panel: the largest piece wholly behind her centre (its least y over 0), rising from under the band's
+    top + 5 cm to over it, its top under her collarbone (the straps go over the shoulder), at least 10 cm across."""
+    for p in pieces:  # largest first
+        if (p["lo"][1] > 0.0 and p["lo"][2] * 100 < band_cm + 5 < p["hi"][2] * 100 < collar_cm
+                and p["hi"][0] - p["lo"][0] > 0.10):
+            return p
+    return None
+
+
+def side_tops(pts) -> list[tuple]:
+    """A panel's two top side corners from its points: per side the point furthest up-and-out (the most |x| + z):
+    a side steeper than 45 degrees rises to it and a top edge flatter than 45 degrees falls away from it."""
+    out = []
+    for sgn in (1, -1):
+        side = [q for q in pts if q[0] * sgn > 0]
+        out.append(max(side, key=lambda q: abs(q[0]) + q[2]))
+    return out
+
+
+def patch_piece(pieces: list[dict], panel: dict | None, band_cm: float, top_cm: float | None) -> dict | None:
+    """The diamond patch's V seam: a piece wholly behind her centre, not the panel, between the band's top + 5 cm and
+    the back's top + 1 cm, 3 to 25 cm across and under 12 cm tall, whose lowest point lies at the centre (a V)."""
+    top = (top_cm if top_cm is not None else 200.0) + 1
+    for p in pieces:
+        if p is panel or p["lo"][1] <= 0.0:
+            continue
+        if not (band_cm + 5 < p["lo"][2] * 100 and p["hi"][2] * 100 < top):
+            continue
+        w, h = p["hi"][0] - p["lo"][0], p["hi"][2] - p["lo"][2]
+        if not (0.03 <= w <= 0.25 and h < 0.12):
+            continue
+        low = min(p["pts"], key=lambda q: q[2])
+        if abs(low[0]) < 0.015:
+            return p
+    return None
+
+
+def patch_bottom(pts, half: float = 0.005) -> float:
+    """A V seam strip's bottom point (m): the middle of the strip at the centre, its lowest and highest points
+    within |x| < half."""
+    c = [q[2] for q in pts if abs(q[0]) < half] or [min(q[2] for q in pts)]
+    return (min(c) + max(c)) / 2
 
 
 BUTTON_MAX_CM = 3.0   # a hardware piece no larger than this (box) is a button; buckle rings are larger
