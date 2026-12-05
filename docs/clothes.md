@@ -1668,8 +1668,8 @@ lower no threshold, and follow the concept on what remains.
 - **The critic's majors**:
   - The crease at the back waistband's centre: close_centre and zip_back move the slit's sides onto their middle line
     after the tuck, and the legs' top then stood 4-8 mm out behind the band. `--retuck 0.015` first relaxes the
-    zipped slit's box (clothes_denim.smooth_box, the legs' vertices only: twice zip_back's x window, from 1 cm under it to its top, 4
-    rounds), then runs the tuck again with a 15 mm reach.
+    zipped slit's box (clothes_denim.smooth_box, the legs' vertices only: twice zip_back's x window, from 1 cm
+    under it to its top, 4 rounds), then runs the tuck again with a 15 mm reach.
   - The grey fold on the collar's rib: a facet and a diagonal step across the raised band. `collar_smooth=3` (the
     top's config, clothes_denim.smooth_band) relaxes the band and its ramp ring, not the rim.
   - The black strip on the right thigh is the hanging right hand's cast shadow (r12 U), so it waits for the hand
