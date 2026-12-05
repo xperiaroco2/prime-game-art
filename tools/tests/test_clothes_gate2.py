@@ -623,3 +623,104 @@ class CentreGapTest(unittest.TestCase):
     def test_measured_to_the_top_mesh(self):
         src = (Path(__file__).resolve().parents[1] / "blender" / "garment_drawing.py").read_text(encoding="utf-8")
         self.assertIn('S.Sections(probe, [top]) if any(m["name"] == top', src)
+
+
+class DeviationTest(unittest.TestCase):
+    """art #199 r12 AB: named deviations, an approved exception to one check for one body (the engineer accepted D2 as
+    the body's and its Idle's, 2026-12-05); the threshold itself stays."""
+
+    def setUp(self):
+        self.spec = S.load_spec(M8_SPEC)
+        self.dev = {d["id"]: d for d in self.spec["gate2"]["deviations"]}
+
+    def sil(self, iou=0.545, err=17.2):
+        st = {"name": "bib front at the bust", "err_mm": err, "pass": abs(err) <= 15.0}
+        side = {"overlap": {"iou": iou}, "min": 0.7, "pass": iou >= 0.7, "stations": [st]}
+        return {"front": {"overlap": {"iou": 0.81}, "pass": True, "stations": []}, "side": side,
+                "back": {"overlap": {"iou": 0.82}, "pass": True, "stations": []}}
+
+    def prints(self, bp="8be31ad2c93ab833"):
+        return {("side", "chameleon_char", "crotch"): bp}
+
+    def test_the_m8_spec_keeps_its_threshold_and_is_sound(self):
+        self.assertEqual(self.spec["gate2"]["overlap_min"]["side"], 0.7)
+        self.assertEqual(GG.check_deviations(self.spec), [])
+        self.assertEqual(set(self.dev), {"D2-m8-idle-side", "D2-m8-idle-bib-front"})
+        for d in self.dev.values():
+            self.assertIn("Так, приймаємо", d["approved"])
+
+    def test_applied_on_this_body(self):
+        sil = self.sil()
+        rec = GG.apply_deviations(self.spec, sil, self.prints())
+        self.assertTrue(all(r["applied"] for r in rec))
+        self.assertEqual(sil["side"]["deviation"], "D2-m8-idle-side")
+        self.assertTrue(sil["side"]["pass"])
+        self.assertEqual(sil["side"]["stations"][0]["deviation"], "D2-m8-idle-bib-front")
+
+    def test_another_body_is_gated(self):
+        sil = self.sil()
+        rec = GG.apply_deviations(self.spec, sil, self.prints("0123456789abcdef"))
+        self.assertFalse(any(r["applied"] for r in rec))
+        self.assertFalse(sil["side"]["pass"])
+        self.assertNotIn("deviation", sil["side"])
+        self.assertIn("another body", rec[0]["why"])
+
+    def test_worse_than_approved_fails(self):
+        sil = self.sil(iou=0.52, err=19.0)
+        rec = GG.apply_deviations(self.spec, sil, self.prints())
+        self.assertFalse(any(r["applied"] for r in rec))
+        self.assertFalse(sil["side"]["pass"])
+        self.assertFalse(sil["side"]["stations"][0]["pass"])
+
+    def test_not_used_when_the_check_passes(self):
+        sil = self.sil(iou=0.75, err=10.0)
+        rec = GG.apply_deviations(self.spec, sil, self.prints())
+        self.assertFalse(any(r["applied"] for r in rec))
+        self.assertNotIn("deviation", sil["side"])
+
+    def test_bad_entries_refused(self):
+        spec = S.load_spec(M8_SPEC)
+        d = spec["gate2"]["deviations"]
+        d[0]["check"] = "overlap:top"
+        d[1]["min_iou"] = 0.5
+        d.append(dict(d[1], body_print="xyz", approved=""))
+        bad = GG.check_deviations(spec)
+        self.assertTrue(any("neither 'overlap:<view>'" in b for b in bad), bad)
+        self.assertTrue(any("gives max_mm" in b for b in bad), bad)
+        self.assertTrue(any("16 hex" in b for b in bad), bad)
+        self.assertTrue(any("needs approved" in b for b in bad), bad)
+        self.assertTrue(any("used twice" in b for b in bad), bad)
+
+    def test_bounds_names_and_keys_refused(self):
+        spec = S.load_spec(M8_SPEC)
+        g2 = spec["gate2"]
+        side, bib = (dict(x) for x in g2["deviations"])
+        cases = [
+            (dict(side, min_iou=0.0), "not between 0"),
+            (dict(side, min_iou=0.7), "not between 0"),
+            (dict(side, min_iou=True), "gives min_iou"),
+            (dict(bib, max_mm=15.0), "not over the station's tolerance 15 mm"),
+            (dict(bib, check="station:side:wrong"), "neither 'overlap:<view>'"),
+            (dict(bib, check="station:front:bib front at the bust"), "neither 'overlap:<view>'"),
+            (dict(bib, body_above="knee_cap"), "no landmark"),
+            (dict(bib, colour="red"), "unknown key"),
+        ]
+        for d, msg in cases:
+            g2["deviations"] = [d]
+            bad = GG.check_deviations(spec)
+            self.assertTrue(any(msg in b for b in bad), (msg, bad))
+        twin = next(x for x in g2["stations"] if x["name"] == "bib front at the bust")
+        g2["stations"].append(dict(twin))
+        g2["deviations"] = [bib]
+        self.assertTrue(any("two stations" in b for b in GG.check_deviations(spec)))
+
+    def test_body_print_skips_the_feet_and_sees_the_pose(self):
+        a = {"meshes": [{"name": "b", "vertices": [[0.0, 0.0, 0.1], [0.1, 0.2, 1.0]]}]}
+        b = {"meshes": [{"name": "b", "vertices": [[0.3, 0.0, 0.1], [0.1, 0.2, 1.0]]}]}
+        c = {"meshes": [{"name": "b", "vertices": [[0.0, 0.0, 0.1], [0.1, 0.2, 1.001]]}]}
+        self.assertEqual(GG.body_print(a, "b", 0.8), GG.body_print(b, "b", 0.8))
+        self.assertNotEqual(GG.body_print(a, "b", 0.8), GG.body_print(c, "b", 0.8))
+        # a vertex on the floor counts however the floor was computed: 81.4 / 100 is 0.8140000000000001
+        d = {"meshes": [{"name": "b", "vertices": [[0.0, 0.0, 0.814], [0.1, 0.2, 1.0]]}]}
+        self.assertEqual(GG.body_print(d, "b", 81.4 / 100), GG.body_print(d, "b", 0.814))
+        self.assertNotEqual(GG.body_print(d, "b", 0.814), GG.body_print(a, "b", 0.8))

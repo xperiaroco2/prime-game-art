@@ -11,7 +11,8 @@ plain Python, with headless Blender for the build's rest dump and its motion num
    from rest), the stretch of edges, and the pokes from clothes_proof.py's poke.json, each against its tolerance;
 4. the review page: index.html with concept | drawing | build at one scale per view (garment_drawing.view_sheet on the
    build), the overlays, the tables, and the close-up Walk and Jog videos (`frames --video-camera`, copied in);
-   gate2.json and gate2.md; the verdict: PASS only when every number is measured and within its tolerance.
+   gate2.json and gate2.md; the verdict: PASS only when every number is measured and within its tolerance, or
+   covered by one of [gate2]'s named deviations (below).
 
 Every number is measured on the build's rest dump, except those [gate2] stand names (art #199, the engineer's
 option (a) for D1/D2, 2026-12-05): its `dims` and `views` are measured on a second dump of the build in the stand,
@@ -29,6 +30,7 @@ measurement-only pose matched to the concept's side view, aligned the same way.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -325,6 +327,102 @@ def check_gate2(spec) -> list[str]:
     return bad
 
 
+DEV_KEYS = {"id", "check", "min_iou", "max_mm", "body_mesh", "body_above", "body_print", "approved", "reason"}
+
+
+def body_print(probe: dict, mesh: str, zmin: float) -> str:
+    """The body's fingerprint in a dump: SHA-256 (16 hex) of its `mesh`'s vertices at or over zmin m, each to 0.1 mm,
+    in the dump's own frame (before any alignment). It is the body's shape and its pose there (the stand or the stride
+    from reference_clip): the same across garment builds (art #199 r12 AB: ab10d, ab11e, ab11i), and it changes with
+    the body or its clip. Under zmin left out: the feet, which the dressing moves under the shoes in each build."""
+    m = next((m for m in probe["meshes"] if m["name"] == mesh), None)
+    if m is None:
+        raise SystemExit(f"body_print: the dump has no mesh {mesh!r} ({[m['name'] for m in probe['meshes']]})")
+    h, floor = hashlib.sha256(), round(zmin * 1e4)  # compared in the hashed units: 81.4 / 100 is 0.8140000000000001
+    for v in m["vertices"]:
+        q = tuple(round(c * 1e4) for c in v)
+        if q[2] >= floor:
+            h.update(("%d,%d,%d;" % q).encode())
+    return h.hexdigest()[:16]
+
+
+def check_deviations(spec) -> list[str]:
+    """[[gate2.deviations]]'s entries that cannot apply (empty when sound): each a named, approved exception to one
+    check for one body; the check's own threshold stays in the spec."""
+    g2, lm = spec["gate2"], spec["body"]["landmarks_cm"]
+    bad, seen = [], set()
+    stations = [(st.get("view"), st.get("name")) for st in g2.get("stations", [])]
+    names, dims = set(stations), spec.get("dims", {})
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)  # noqa: E731
+    for i, d in enumerate(g2.get("deviations", [])):
+        where = f"deviations[{i}] {d.get('id')!r}"
+        for k in set(d) - DEV_KEYS:
+            bad.append(f"{where}: unknown key {k!r}")
+        for k in ("id", "check", "body_mesh", "body_above", "body_print", "approved", "reason"):
+            if not str(d.get(k, "")).strip():
+                bad.append(f"{where}: needs {k}")
+        if d.get("id") in seen:
+            bad.append(f"{where}: the id is used twice")
+        seen.add(d.get("id"))
+        parts = str(d.get("check", "")).split(":", 2)
+        if parts[0] == "overlap" and len(parts) == 2 and parts[1] in VIEWS:
+            mn = g2.get("overlap_min", {}).get(parts[1])
+            if not num(d.get("min_iou")) or "max_mm" in d:
+                bad.append(f"{where}: an overlap deviation gives min_iou (and no max_mm)")
+            elif not 0 < d["min_iou"] < (mn if num(mn) else 1):
+                bad.append(f"{where}: min_iou {d['min_iou']} is not between 0 and the view's overlap_min {mn}")
+        elif parts[0] == "station" and len(parts) == 3 and (parts[1], parts[2]) in names:
+            st = next(x for x in g2["stations"] if (x.get("view"), x.get("name")) == (parts[1], parts[2]))
+            dm = dims.get(st.get("dim", ""))
+            tol_mm = 10 * (dm["tol_cm"] if dm else st.get("concept_tol_cm", 1.0))
+            if not num(d.get("max_mm")) or "min_iou" in d:
+                bad.append(f"{where}: a station deviation gives max_mm (and no min_iou)")
+            elif not d["max_mm"] > tol_mm:
+                bad.append(f"{where}: max_mm {d['max_mm']} is not over the station's tolerance {tol_mm:g} mm")
+            if stations.count((parts[1], parts[2])) > 1:
+                bad.append(f"{where}: two stations in view {parts[1]!r} are named {parts[2]!r}")
+        else:
+            bad.append(f"{where}: check {d.get('check')!r} is neither 'overlap:<view>' nor 'station:<view>:<a station's "
+                       "name>'")
+        if d.get("body_above") is not None and d["body_above"] not in lm:
+            bad.append(f"{where}: body_above {d['body_above']!r} is no landmark")
+        bp = str(d.get("body_print", ""))
+        if len(bp) != 16 or any(c not in "0123456789abcdef" for c in bp):
+            bad.append(f"{where}: body_print {bp!r} is not 16 hex digits (garment_gate2.body_print)")
+    return bad
+
+
+def apply_deviations(spec, sil: dict, prints: dict) -> list[dict]:
+    """Each [[gate2.deviations]] entry on its check in sil (in place): it covers the check only when the check fails
+    its own threshold, the body's print in that view's dump (prints[(view, mesh, above)]) equals the recorded one,
+    and the value is no worse than the recorded bound (min_iou, max_mm). A covered check gets pass True and
+    'deviation': its id; one not covered keeps its fail. Returns per entry what happened and why."""
+    out = []
+    for d in spec["gate2"].get("deviations", []):
+        kind, view, *rest = d["check"].split(":", 2)
+        if kind == "overlap":
+            tgt, val, ok = sil[view], sil[view]["overlap"]["iou"], sil[view]["overlap"]["iou"] >= d["min_iou"]
+            bound = f"IoU {val:.3f} against the deviation's floor {d['min_iou']}"
+        else:
+            tgt = next(s for s in sil[view]["stations"] if s["name"] == rest[0])
+            val = tgt["err_mm"]
+            ok = val is not None and abs(val) <= d["max_mm"]
+            bound = f"{val} mm against the deviation's ceiling {d['max_mm']} mm"
+        have = prints.get((view, d["body_mesh"], d["body_above"]))
+        rec = {"id": d["id"], "check": d["check"], "approved": d["approved"], "body_print": have, "applied": False}
+        if tgt["pass"] is not False:
+            rec["why"] = "the check passes on its own" if tgt["pass"] else "the check is unmeasured"
+        elif have != d["body_print"]:
+            rec["why"] = f"another body or pose: its print {have}, the deviation's {d['body_print']}"
+        elif not ok:
+            rec["why"] = f"worse than approved: {bound}"
+        else:
+            tgt["pass"], tgt["deviation"] = True, d["id"]
+            rec["applied"], rec["why"] = True, bound
+        out.append(rec)
+    return out
+
+
 def build_of(path, sha: str | None, what: str) -> None:
     """Refuse a dump or a motion result made from another build than the --blend (its blend_sha256)."""
     if sha is None:
@@ -500,7 +598,9 @@ def _cell(v):
     return "-" if v is None else (f"{v:.2f}" if isinstance(v, float) else str(v))
 
 
-def _pass(p):
+def _pass(p, dev=None):
+    if dev:
+        return f'<td class="ok">deviation {dev}</td>'
     return '<td class="na">unmeasured</td>' if p is None else ('<td class="ok">yes</td>' if p else '<td class="bad">NO</td>')
 
 
@@ -528,15 +628,20 @@ def page(tag, spec, nums, sil, mrows, videos, verdict, out: Path) -> Path:
         ps = sil[v].get("pose", "rest")
         vl = v if ps == "rest" else f"{v} ({'stride' if ' aim ' in ps else 'stand'})"
         h.append(f"<tr><td>{vl}</td><td>{o['iou']:.3f}</td><td>{sil[v]['min']}</td><td>{o['b_only']:.3f}</td>"
-                 f"<td>{o['a_only']:.3f}</td>{_pass(sil[v]['pass'])}</tr>")
+                 f"<td>{o['a_only']:.3f}</td>{_pass(sil[v]['pass'], sil[v].get('deviation'))}</tr>")
     h.append("</table><table><tr><th>station</th><th>view</th><th>concept cm</th><th>spec cm</th><th>build cm</th>"
              "<th>error mm (vs)</th><th>tol mm</th><th>build - concept mm</th><th>pass</th></tr>")
     for v in VIEWS:
         for s in sil[v]["stations"]:
             h.append(f"<tr><td>{s['name']}</td><td>{v}</td><td>{_cell(s['concept_cm'])}</td><td>{_cell(s['spec_cm'])}"
                      f"</td><td>{_cell(s['build_cm'])}</td><td>{_cell(s['err_mm'])} ({s['against']})</td>"
-                     f"<td>{s['tol_mm']}</td><td>{_cell(s['build_vs_concept_mm'])}</td>{_pass(s['pass'])}</tr>")
-    h.append("</table><h2>Spec numbers on the build</h2><table><tr><th>size</th><th>spec cm</th><th>tol</th>"
+                     f"<td>{s['tol_mm']}</td><td>{_cell(s['build_vs_concept_mm'])}</td>"
+                     f"{_pass(s['pass'], s.get('deviation'))}</tr>")
+    h.append("</table>")
+    for r in verdict.get("deviations", []):
+        h.append(f"<p><b>Deviation {r['id']}</b> ({r['check']}): {'applied' if r['applied'] else 'not applied'} - "
+                 f"{r['why']}. Approved: {r['approved']}</p>")
+    h.append("<h2>Spec numbers on the build</h2><table><tr><th>size</th><th>spec cm</th><th>tol</th>"
              "<th>build cm</th><th>diff</th><th>pass</th><th>how</th></tr>")
     for k, sc, t, m, df, ok, how in nums:
         h.append(f"<tr><td>{k}</td><td>{sc}</td><td>{t}</td><td>{_cell(m)}</td><td>{_cell(df)}</td>{_pass(ok)}"
@@ -555,10 +660,14 @@ def page(tag, spec, nums, sil, mrows, videos, verdict, out: Path) -> Path:
 def numbers_sheet(tag, nums, sil, mrows, out: Path) -> Path:
     """One PNG of the failing and unmeasured numbers (for agents without a browser)."""
     lines = [("SPEC NUMBERS", None)] + [(f"{k}: spec {s} tol {t} build {_cell(m)}", ok) for k, s, t, m, _d, ok, _h in nums]
-    lines += [("SILHOUETTES", None)] + [(f"{v}: IOU {sil[v]['overlap']['iou']:.3f} (min {sil[v]['min']})", sil[v]['pass'])
+    lines += [("SILHOUETTES", None)] + [(f"{v}: IOU {sil[v]['overlap']['iou']:.3f} (min {sil[v]['min']})"
+                                         + (f" deviation {sil[v]['deviation']}" if sil[v].get("deviation") else ""),
+                                         sil[v]['pass'])
                                         for v in VIEWS]
     lines += [(f"{s['view']} {s['name']}: concept {_cell(s['concept_cm'])} spec {_cell(s['spec_cm'])} build "
-               f"{_cell(s['build_cm'])} err {_cell(s['err_mm'])} mm", s["pass"]) for v in VIEWS for s in sil[v]["stations"]]
+               f"{_cell(s['build_cm'])} err {_cell(s['err_mm'])} mm"
+               + (f" deviation {s['deviation']}" if s.get("deviation") else ""), s["pass"])
+              for v in VIEWS for s in sil[v]["stations"]]
     lines += [("MOTION (FAILED OR UNMEASURED)", None)] + [
         (f"{r['clip']} {r['check']}: {_cell(r['value'])} {r['unit']} (tol {r['tol']})", r["pass"]) for r in mrows
         if r["pass"] is not True]
@@ -577,7 +686,7 @@ def run(a) -> int:
         raise SystemExit("spec: " + "; ".join(bad))
     if "gate2" not in spec:
         raise SystemExit(f"{a.spec} has no [gate2] section")
-    bad = check_gate2(spec)
+    bad = check_gate2(spec) + check_deviations(spec)
     if bad:
         raise SystemExit("spec [gate2]: " + "; ".join(bad))
     blend = Path(a.blend) if a.blend else None
@@ -591,6 +700,7 @@ def run(a) -> int:
     sec = S.Sections(body, [spec["body"]["mesh"]])
     build = S.load_probe(a.probe)
     st = stand_cfg(spec)
+    raw = {"rest": build}
     stand = None
     if st["dims"] or st["views"]:
         if not a.probe_stand:
@@ -598,6 +708,7 @@ def run(a) -> int:
         build_of(a.probe_stand, sha, "--probe-stand")
         stand = S.load_probe(a.probe_stand)
         check_stand_probe(spec, stand)
+        raw["stand"] = stand
         stand, mv = align_stand(stand, build, st["align"])
         print(f"the stand: {stand['pose']} for dims {st['dims']} and views {st['views']}, moved "
               f"{[round(c * 100, 2) for c in mv]} cm onto the rest's {st['align']}")
@@ -609,6 +720,7 @@ def run(a) -> int:
         build_of(a.probe_stride, sha, "--probe-stride")
         stride = S.load_probe(a.probe_stride)
         check_stride_probe(spec, stride)
+        raw["stride"] = stride
         stride, mv = align_stand(stride, build, sd["align"])
         print(f"the stride: {stride['pose']} for views {sd['views']}, moved {[round(c * 100, 2) for c in mv]} cm onto "
               f"the rest's {sd['align']}")
@@ -638,6 +750,16 @@ def run(a) -> int:
         print("sheet:", GD.view_sheet(spec, src, sec, crow, v, out / f"sheet_{v}.png",
                                       f"the build {a.tag}" + (" in the stride" if v in sd["views"] else
                                                                " in the stand" if v in st["views"] else "")))
+    lm = spec["body"]["landmarks_cm"]
+    prints = {}
+    for d in spec["gate2"].get("deviations", []):
+        view = d["check"].split(":")[1]
+        pose = "stride" if view in sd["views"] else "stand" if view in st["views"] else "rest"
+        prints[(view, d["body_mesh"], d["body_above"])] = body_print(raw[pose], d["body_mesh"],
+                                                                     lm[d["body_above"]] / 100)
+    devs = apply_deviations(spec, sil, prints)
+    for r in devs:
+        print(f"deviation {r['id']} ({r['check']}): {'APPLIED' if r['applied'] else 'not applied'} - {r['why']}")
     motion = json.loads(Path(a.motion).read_text(encoding="utf-8")) if a.motion else {"clips": {}}
     poke = json.loads(Path(a.poke).read_text(encoding="utf-8")) if a.poke else None
     mrows = motion_rows(spec, motion, poke)
@@ -652,12 +774,18 @@ def run(a) -> int:
             if src.is_file():
                 shutil.copyfile(src, out / f"closeup_{name}.mp4")
                 videos[name] = f"closeup_{name}.mp4"
-    checks = [r[5] for r in nums] + [sil[v]["pass"] for v in VIEWS] + [s["pass"] for v in VIEWS for s in sil[v]["stations"]]
+    def eff(c):
+        return "dev" if c.get("deviation") else c["pass"]
+    checks = [r[5] for r in nums] + [eff(sil[v]) for v in VIEWS] + [eff(s) for v in VIEWS for s in sil[v]["stations"]]
     checks += [r["pass"] for r in mrows]
-    n_ok, n_bad, n_na = checks.count(True), checks.count(False), checks.count(None)
+    n_ok, n_bad, n_na, n_dev = checks.count(True), checks.count(False), checks.count(None), checks.count("dev")
+    dev_ids = [r["id"] for r in devs if r["applied"]]
     verdict = {"pass": n_bad == 0 and n_na == 0 and len(videos) == 2,
-               "summary": f"{n_ok} checks within tolerance, {n_bad} off, {n_na} unmeasured; videos {len(videos)}/2 ({vwhy}). "
-                          "Gate 2 passes only with every check measured and within tolerance."}
+               "summary": f"{n_ok} checks within tolerance, {n_dev} under a named deviation"
+                          f"{' (' + ', '.join(dev_ids) + ')' if dev_ids else ''}, {n_bad} off, {n_na} unmeasured; "
+                          f"videos {len(videos)}/2 ({vwhy}). Gate 2 passes only with every check measured and within "
+                          "tolerance or under an approved deviation for this body.",
+               "deviations": devs}
     rep = {"tag": a.tag, "spec": a.spec, "build_probe": a.probe, "stand_probe": a.probe_stand, "stand": st,
            "stand_aligned": stand.get("aligned") if stand else None, "stride_probe": a.probe_stride, "stride": sd,
            "stride_aligned": stride.get("aligned") if stride else None,
