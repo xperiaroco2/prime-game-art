@@ -2053,16 +2053,17 @@ already the rule (a thumb and three fingers, 2026-11-20; the contract's `fingers
 packages were recovered after the D: loss with five slim digits, and their fists sank digits into each other and the
 palm (art#416, #430). Their build inputs are lost, so the hand is rebuilt on each package's own GLB:
 
-    tools/run.py alien-hand4 <package glb> --body A|B --out DIR [--variant sketch_1r] [--shots default|label:clip:share,...]
-        [--grips TOML] [--hands TOML] [--no-grips] [--shots-only]
+    tools/run.py alien-hand4 <package glb> --body A|B --out DIR [--variant sketch_1r]
+        [--shots default|label:clip:share,...] [--grips TOML] [--hands TOML] [--no-grips] [--shots-only]
 
 (`tools/runner/commands/alien_hand4.py`, `_alien_hand4.py`, `tools/blender/alien_hand4.py`; settings
 `specs/alien_hand_dims.toml`; tests `tools/tests/test_alien_hand4.py`, `test_alien_hand4_blender.py`). In order:
 1. **The hand** (headless Blender): the approved first-person hand's design (`specs/fp_hand_dims.toml`, built by
    `fp_hand_model.Hand` as a signed distance field in its own mm: u along the forearm, v toward the thumb, w the back)
    with the centred layout's sizes over it (the variant `sketch_1r`, the spec's `[blueprint] variant` and the default:
-   a variant's `design` table replaces any of the design's sizes; see "The centred layout" below) at the body's scale k (the package's old hand length, wrist to the middle finger's tip, over the design's 208.4 mm:
-   A 1.269, B 0.875), meshed by surface nets, remeshed (a 1.2 mm voxel remesh, then QuadriFlow to about 2,300 quads a
+   a variant's `design` table replaces any of the design's sizes; see "The centred layout" below) at the body's scale
+   k (the package's old hand length, wrist to the middle finger's tip, over the design's 208.4 mm: A 1.269, B 0.875),
+   meshed by surface nets, remeshed (a 1.2 mm voxel remesh, then QuadriFlow to about 2,300 quads a
    hand) and projected back onto the field, cut across the forearm at u -70.
 2. **The graft:** each old hand past the same cut is deleted (the arm's UV-seam duplicates welded first), the new
    hand's end ring fitted radially to the body's cut ring and eased over 50 mm, the two rings zipped by a triangle
@@ -2089,11 +2090,12 @@ palm (art#416, #430). Their build inputs are lost, so the hand is rebuilt on eac
    grip (`tools/blender/anim_sets/alien_hand4_hands.toml`) through alien-grips' edit (`_alien_grips.run`, per clip from
    `alien_hand4_grips.toml`): the runs the first-person hand's approved fist, the crouches a half-closed hand, Idle,
    Walk and Talk H1's relaxed hand, the jumps relaxed into `flat`; Talk keeps the hands apart and the jumps keep the
-   fingers out of the thighs. The thumb keeps the package's frames, and they curl it into the index's side: at the
-   fists' first turn (-45 degrees about its length) any curl sank 9-23 mm into the index, and a straight thumb along
-   it read as a thumbs-up. Turned -105 to -150 degrees its curl goes in front of the index, so c1's fist and half fist
-   took the thumb [0, 40, 55] turned [-120, 0] (0 mm on both tests; the centred layout's grips are below). The grips were tuned on variant grids: one
-   GLB whose clips are copies of a host clip, each with one grip, measured by one `part-check --frames 3`.
+   fingers out of the thighs. The thumb keeps the package's frames. The shipped fist and half fist are the centred
+   layout's (below: the thumb hooked [0, 30, 15], swung 15 degrees off the palm). On the first round's c1 hand the
+   frames curled the thumb into the index's side: at -45 degrees about its length any curl sank 9-23 mm into the
+   index and a straight thumb read as a thumbs-up, so c1 took the thumb [0, 40, 55] turned [-120, 0], in front of the
+   index. The grips were tuned on variant grids: one GLB whose clips are copies of a host clip, each with one grip,
+   measured by one `part-check --frames 3`.
    After the grips every channel but the fingers' is put back from the spliced GLB key for key (`keep_body`:
    alien-grips closes each loop on its first key, which moved the Idle's hips and legs by up to 0.1 mm and 0.1
    degrees), except the upper arms of the clips whose settings turn them (`hands_gap_cm`, `thighs_clear`): Talk's
@@ -2108,7 +2110,8 @@ finger, with the little side's mound and 10 mm of palm past the ring. The centre
 forearm's axis (v 0), the index 12 degrees and the ring 19 degrees out from knuckles 40 mm either side, the fingers
 fuller teardrops (45 / 48 / 45 mm, their roots 0.76 of that), the palm shorter (the knuckles at u 72 against 97: the
 fingers 133 mm knuckle to tip against 110, the hand's length kept) and flaring from the wrist so the ring's outer edge
-runs on from it, no little side's mound, and the thumb lower and 34 degrees out on a fuller mound. Three concepts
+runs on from it, no little side's mound, and the thumb lower and 34 degrees out on a fuller mound (its line from the
+root to the tip's centre, `tip_u` less half its width). Three concepts
 (`sketch_1` moderate, `sketch_2` the sketch as drawn, `sketch_3` symmetric) were built on body A and scored by a fresh
 critic against the sketch and his words: sketch_1 8/7/8/8/7 (not removed, sketch, organic, kept, fist), sketch_2
 8/8/6/5/6 (a splayed claw; its Idle also sank 10 mm), sketch_3 7/6/8/8/7, c1 3/2; `sketch_1r` is sketch_1 with the

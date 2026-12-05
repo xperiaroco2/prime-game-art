@@ -86,7 +86,8 @@ thumb = { base_u = 12.0, apart_u = 55.0, tip_u = 118.0, centre_v = [40.0, 93.0],
                        # sketch_2 8/8/6/5/6, a splayed claw; sketch_3 7/6/8/8/7; c1 3/2): the index and ring fuller
                        # teardrops (45 wide, the root narrower), the middle 48; index 12 deg out, ring 19; the side
                        # fingers' knuckles 40 out so the palm's outer side widens and the ring's edge runs on to the
-                       # wrist; the thumb 34 deg out, its root blended further into a fuller mound (no elbow, no ridge)
+                       # wrist; the thumb 34 deg out (its line from the root to the tip's centre: tip_u less half its width), its root
+                       # blended further into a fuller mound (no elbow, no ridge)
 [variants.sketch_1r.design.palm]
 u = [0.0, 18.0, 36.0, 56.0, 72.0]
 profile_v_max = [40.0, 46.0, 51.0, 56.0, 60.0]

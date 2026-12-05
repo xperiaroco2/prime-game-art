@@ -441,7 +441,9 @@ def quadriflow(v: np.ndarray, f: np.ndarray, fn, target_faces: int, u_cut: float
         if "FINISHED" in r:
             break
         log(f"quadriflow {r} at voxel {voxel} mm, seed {seed}: the next")
+        me = ob.data
         bpy.data.objects.remove(ob, do_unlink=True)
+        bpy.data.meshes.remove(me)
     if "FINISHED" not in r:
         raise SystemExit(f"quadriflow: {r} at every voxel size and seed tried")
     me = ob.data
