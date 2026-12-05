@@ -1659,9 +1659,11 @@ lower no threshold, and follow the concept on what remains.
 - **The closed sides** (`--side-close z_hi,tuck,off,cols[,smooth]`, clothes_top.side_close): the concept's side
   view is denim from the band up under the arm. Per flank, a panel of rows about 6 mm apart runs from the front bib's
   side edge to the back panel's (`_bib_panel` records both edges per row) from under the band's top up to 1.17 m.
-  Each row has its ends tucked 10 mm under the panels and its inner columns (12 across) lifted at least 3 mm clear of
-  the top; the inner points are then relaxed 6 rounds toward their four neighbours (heights kept) and lifted clear
-  again, so the patch is one smooth surface, not facets where only some columns were lifted. Its top row is a
+  Each row has its ends tucked 10 mm under the panels and its inner columns (12 across) on the arc between them
+  round her axis (angle and distance from the axis interpolated, so the panel runs flush with both edges; the
+  straight chord cut into her and lay in a trench under the back panel's edge), kept at least 3 mm clear of the
+  top by a smooth max (k = 6 mm: a hard max creased the panel where the lift began). The inner points are then
+  relaxed 6 rounds toward their four neighbours (heights kept) and lifted clear again. Its top row is a
   stitched border. The denim stage classes it `side` (by place: one flank, across y = 0, top under 1.22 m), weights
   it like the back panel and refuses a build with any number of `side` islands other than 0 or 2. A first try to
   1.07 m was covered by the band and the bibs' corners and did not read; 1.19 m left a 20 cm gap between the edges at
@@ -1688,8 +1690,14 @@ lower no threshold, and follow the concept on what remains.
     stitch lines, and the move fades to 0 at xmax).
   - The back panel's edges beside the side panels: `--edge-relax xmin,xmax,rounds` relaxes the back panel's
     vertices at |x| from xmin to xmax (both sides, 0.98-1.30 m, heights kept, faded to 0 at both ends) after the
-    back fill, whose fade to the sides is steepest there. The stair-steps the critic saw on the right flank in the
-    game's look are the arm's cast shadow (they are gone under the studio light); they wait for the hand.
+    back fill, whose fade to the sides is steepest there.
+  - The stair-steps on the right flank in the game's look were not a shadow: they stayed with `frames --diag
+    noshadow` and with the top or the body hidden. `--panel-normal` (clothes_denim.panel_normals) turned the back's
+    custom normals per face by its centre (y over 0.05), and where that line crossed the flank's grid the faces
+    either side shaded apart along a zigzag of edges. The turn is now weighted by each corner's vertex position (a
+    smoothstep 3 cm either side of ymin in y, and 3 cm inside the z range's ends), so a vertex's corners turn alike.
+    `frames --diag` (noshadow, nossao, nonormal, hide=NAME) is the quick way to tell a shading artefact from a
+    shadow.
   - The collar's rib: `collar_smooth=6` (the top's config, clothes_denim.smooth_band) relaxes the band and its ramp
     ring, then smooths the rim along itself (Taubin: k, then -1.06 k, so it straightens without shrinking): the grey
     fold, the diagonal step and the crumpled top edge.
