@@ -62,7 +62,8 @@ def run(args: argparse.Namespace) -> int:
         build = S.load_probe(probe)
         body = S.load_probe(args.body)
         sec = S.Sections(body, [spec["body"]["mesh"]])
-        meas, _ = GG.spec_numbers(spec, build, sec)
+        sp = GG.align_stand(S.load_probe(stand), build, GG.stand_cfg(spec)["align"])[0] if stand is not None else None
+        meas, _ = GG.spec_numbers(spec, build, sec, sp)
         cfg = out / "motion_config.json"
         cfg.write_text(json.dumps(GG.motion_config(spec, meas, blend.as_posix()), indent=1), encoding="utf-8")
         common.say(f"gate2: the motion numbers in headless Blender -> {motion.as_posix()}")

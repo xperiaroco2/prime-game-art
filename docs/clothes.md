@@ -1668,7 +1668,9 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   [...] }` names, which are measured on a second dump of the build in the stand, `reference_clip`'s first frame
   (`garment_spec_probe.py --clip <clip>`: the armature takes that action, the meshes and bones are dumped posed and
   the dump records `"pose"`; `gate2` makes it as `OUT/probe_stand.json`, or takes `--probe-stand`), with the same
-  targets and tolerances. The M8's `bib_lean_deg` and side silhouette are measured so: at rest her T-pose chest
+  targets and tolerances. The stand dump is first moved so that the stand's `align` bone's head (default `Hips`)
+  sits where the rest has it: the concept is placed on her rest's landmarks, and the M8's stand is 3.7 cm further back
+  and 2.9 cm lower at the hips (unaligned, the side view read 0.12). The M8's `bib_lean_deg` and side silhouette are measured so: at rest her T-pose chest
   recedes 1.7 cm toward the collarbone and the concept stands, so neither could pass on her rest (-7.2 deg, IoU
   0.43). A stand row's `how` names the pose and keeps the rest value as `rest_cm`; a stand view's sheet and overlay
   are drawn from the stand dump. `check_gate2` refuses a stand that names no spec size or view, or has no

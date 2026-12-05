@@ -541,7 +541,9 @@ overlap_min = { front = 0.8, side = 0.7, back = 0.8 }
 # the side view's overlap over the trunk only: the concept's side legs stride, the M8's stand straight
 overlap_z = { side = ["crotch", "shoulder_top+8"] }
 # measured in the stand (reference_clip's first frame, garment_spec_probe.py --clip), not the rest: D1 and D2
-stand = { dims = ["bib_lean_deg"], views = ["side"] }
+# the stand dump is moved first so her Hips head sits where it does at rest (the stand is 3.7 cm further back and 2.9 cm
+# lower: the concept is placed on her rest's landmarks)
+stand = { dims = ["bib_lean_deg"], views = ["side"], align = "Hips" }
 # the concept's denim: blue over red and green, no bright grey; an opening of 6 rows drops the shirt's navy stripes
 # (4-5 px here, up to 8 in shadow); the holes inside (stitching, the pocket's seams, highlights) filled
 concept_mask = { b_minus_r = 15, b_minus_g = 6, max = 215, open_ry = 6, close_r = 3, keep_share = 0.02 }

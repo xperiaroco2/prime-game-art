@@ -16,6 +16,8 @@ plain Python, with headless Blender for the build's rest dump and its motion num
 Every number is measured on the build's rest dump, except those [gate2] stand names (art #199, the engineer's
 option (a) for D1/D2, 2026-12-05): its `dims` and `views` are measured on a second dump of the build in the stand,
 reference_clip's first frame (garment_spec_probe.py --clip; --probe-stand), with the same targets and tolerances.
+The stand dump is first moved so that its `align` bone's head (default Hips) sits where it sits at rest: the concept
+is placed on her rest's landmarks, and the stand stands about 4 cm further back and 3 cm lower (her knees bend).
 
     tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <char probe.json> --blend <dressed .blend>
         [--dress <dress.json>] --poke <poke.json> --out DIR [--probe P] [--probe-stand PS] [--motion M] [--video DIR]
@@ -55,7 +57,21 @@ def spec_numbers(spec, build_probe, sec, stand_probe=None) -> tuple[dict, list]:
 def stand_cfg(spec) -> dict:
     """[gate2] stand: the spec sizes (dims) and silhouette views (views) measured in the stand, not at rest."""
     st = spec.get("gate2", {}).get("stand") or {}
-    return {"dims": list(st.get("dims", [])), "views": list(st.get("views", []))}
+    return {"dims": list(st.get("dims", [])), "views": list(st.get("views", [])), "align": st.get("align", "Hips")}
+
+
+def align_stand(stand: dict, rest: dict, bone: str) -> tuple[dict, list[float]]:
+    """The stand dump moved (its meshes and bones) so that bone's head is where the rest dump has it, and the move
+    (m). Refused when either dump lacks the bone."""
+    if bone not in stand.get("bones", {}) or bone not in rest.get("bones", {}):
+        raise SystemExit(f"[gate2] stand.align: no bone {bone!r} in both dumps")
+    d = [r - s for r, s in zip(rest["bones"][bone]["head"], stand["bones"][bone]["head"])]
+    move = lambda v: [c + dc for c, dc in zip(v, d)]
+    out = dict(stand)
+    out["meshes"] = [dict(m, vertices=[move(v) for v in m["vertices"]]) for m in stand["meshes"]]
+    out["bones"] = {n: {"head": move(b["head"]), "tail": move(b["tail"])} for n, b in stand["bones"].items()}
+    out["aligned"] = {"bone": bone, "move_m": [round(c, 4) for c in d]}
+    return out, d
 
 
 def apply_stand(spec, meas: dict, meas_stand: dict, pose: str) -> dict:
@@ -215,7 +231,7 @@ def check_gate2(spec) -> list[str]:
                 bad.append(f"{key}: {f['part']!r} is no part")
     st = g2.get("stand")
     if st is not None:
-        for k in set(st) - {"dims", "views"}:
+        for k in set(st) - {"dims", "views", "align"}:
             bad.append(f"stand: unknown key {k!r}")
         for k in st.get("dims", []):
             if k not in dims:
@@ -499,7 +515,9 @@ def run(a) -> int:
         build_of(a.probe_stand, sha, "--probe-stand")
         stand = S.load_probe(a.probe_stand)
         check_stand_probe(spec, stand)
-        print(f"the stand: {stand['pose']} for dims {st['dims']} and views {st['views']}")
+        stand, mv = align_stand(stand, build, st["align"])
+        print(f"the stand: {stand['pose']} for dims {st['dims']} and views {st['views']}, moved "
+              f"{[round(c * 100, 2) for c in mv]} cm onto the rest's {st['align']}")
     meas, nums = spec_numbers(spec, build, sec, stand)
     print("spec numbers:", sum(1 for r in nums if r[5]), "within,", sum(1 for r in nums if r[5] is False), "off,",
           sum(1 for r in nums if r[5] is None), "unmeasured")
@@ -546,6 +564,7 @@ def run(a) -> int:
                "summary": f"{n_ok} checks within tolerance, {n_bad} off, {n_na} unmeasured; videos {len(videos)}/2 ({vwhy}). "
                           "Gate 2 passes only with every check measured and within tolerance."}
     rep = {"tag": a.tag, "spec": a.spec, "build_probe": a.probe, "stand_probe": a.probe_stand, "stand": st,
+           "stand_aligned": stand.get("aligned") if stand else None,
            "dress": a.dress, "verdict": verdict,
            "blend": a.blend, "blend_sha256": sha, "spec_numbers": meas, "silhouettes": sil, "motion": mrows, "motion_raw": motion, "videos": videos}
     (out / "gate2.json").write_text(json.dumps(rep, indent=1), encoding="utf-8", newline="\n")
