@@ -20,26 +20,27 @@ spread = 4
 Thumb = [2, 8, 6]
 ThumbTurn = [4, -6]
 
-[grips.four_loose]  # the crouches: a half-closed hand; the thumb lies along the index's side (art#431 grid 5 C02:
-# a thumb turned more across the index sank into it)
+[grips.four_loose]  # the crouches: a half-closed hand, the thumb curled in front of the index as in four_fist
+# (art#431 grid 8: 0 mm on both tests)
 Index = [40, 45, 25]
 Middle = [42, 45, 25]
 Ring = [45, 45, 25]
 Little = [0, 0, 0]
 mirror = true
-Thumb = [0, 5, 10]
-ThumbTurn = [-45, 10]
+Thumb = [0, 40, 55]
+ThumbTurn = [-120, 0]
 
 [grips.four_fist]  # the runs: the first-person hand's fist (specs/fp_hand_dims.toml [fist]) on three fingers, the
-# thumb lying along the index's side instead of across it (art#431 grid 5 K09: every thumb turned across the index sank
-# 4-18 mm into it on the package's rig; part-check 0 mm on both tests)
+# thumb curled in front of the index (art#431 grids 5-7: the package's thumb frames curl the thumb into the index's side
+# unless its base is turned -105 to -150 degrees about its length; at -45 any curl sank 9-23 mm into the index, and a
+# straight thumb read as a thumbs-up; part-check 0 mm on both tests)
 Index = [60, 65, 60]
 Middle = [62, 65, 60]
 Ring = [65, 65, 60]
 Little = [0, 0, 0]
 mirror = true
-Thumb = [0, 5, 10]
-ThumbTurn = [-45, 10]
+Thumb = [0, 40, 55]
+ThumbTurn = [-120, 0]
 
 [clips."Jog_*"]
 grip = "four_fist"
