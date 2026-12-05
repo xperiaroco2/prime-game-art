@@ -633,7 +633,7 @@ class DeviationTest(unittest.TestCase):
         self.spec = S.load_spec(M8_SPEC)
         self.dev = {d["id"]: d for d in self.spec["gate2"]["deviations"]}
 
-    def sil(self, iou=0.545, err=17.2):
+    def sil(self, iou=0.547, err=17.2):
         st = {"name": "bib front at the bust", "err_mm": err, "pass": abs(err) <= 15.0}
         side = {"overlap": {"iou": iou}, "min": 0.7, "pass": iou >= 0.7, "stations": [st]}
         return {"front": {"overlap": {"iou": 0.81}, "pass": True, "stations": []}, "side": side,
@@ -671,6 +671,17 @@ class DeviationTest(unittest.TestCase):
         self.assertFalse(any(r["applied"] for r in rec))
         self.assertFalse(sil["side"]["pass"])
         self.assertFalse(sil["side"]["stations"][0]["pass"])
+
+    def test_bounds_are_what_he_saw(self):
+        # the director, 2026-12-05: the floor and ceiling exactly the engineer's numbers; ab11i's 0.545 falls short
+        d = {x["id"]: x for x in self.spec["gate2"]["deviations"]}
+        self.assertEqual(d["D2-m8-idle-side"]["min_iou"], 0.547)
+        self.assertEqual(d["D2-m8-idle-bib-front"]["max_mm"], 17.2)
+        sil = self.sil(iou=0.545)
+        rec = GG.apply_deviations(self.spec, sil, self.prints())
+        self.assertFalse(sil["side"]["pass"])
+        self.assertTrue(sil["side"]["stations"][0]["pass"])
+        self.assertEqual([r["applied"] for r in rec], [False, True])
 
     def test_not_used_when_the_check_passes(self):
         sil = self.sil(iou=0.75, err=10.0)
