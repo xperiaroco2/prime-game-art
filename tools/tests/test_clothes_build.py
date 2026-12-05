@@ -25,6 +25,17 @@ class Recipe(unittest.TestCase):
         den = self.recipe["denim"]["args"]
         self.assertEqual(den[den.index("--pull-in") + 1], "min_back=0.0005")
 
+    def test_side_close_and_back_fill(self):
+        # art #199 r12 AB (the director's follow-the-concept round): the bib joins the back under the arm, and the back
+        # panel follows the concept's straight back line
+        self.assertIn("--side-close", C.flags(self.recipe["dress"]["args"]))
+        den = self.recipe["denim"]["args"]
+        self.assertIn("--back-fill", C.flags(den))
+        self.assertLess(den.index("--pull-in"), den.index("--back-fill"))
+        # the zipped back slit relaxed and tucked under the band again
+        self.assertIn("--zip-back", C.flags(den))
+        self.assertGreater(float(den[den.index("--retuck") + 1]), 0)
+
     def test_lines_fill_inputs_and_out(self):
         lines = C.command_lines(self.recipe, Path("C:/o"), Path("C:/raw"))
         dress, den = lines["dress"], lines["denim"]

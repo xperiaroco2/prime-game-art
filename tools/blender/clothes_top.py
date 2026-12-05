@@ -2381,6 +2381,124 @@ def back_pockets(gar, char, args) -> dict:
     return rep
 
 
+def side_close(gar, char, args, over=None) -> dict:
+    """art #199 r12 AB, the closed sides (the director's decision: "the bib joins the back under the arm, as in the
+    concept's side view"): the concept's bib and back panel meet at her side seam just over the band, with the shirt
+    showing in a V between them above; the built panels' bottom corners stood 3.3 cm apart round her flank there. Per
+    side a small panel bridges them: args.side_close "z_hi,tuck,off,cols" (m, m, m, columns) from under the band's top
+    (args.waist - 0.008, the panels' own first row) up to z_hi, each row a straight run from the front bib's side edge
+    to the back panel's (_bib_panel's panel_edges at that height), both ends tuck m in under the panel along its row and
+    1.5 mm inward, its inner columns at least off clear of the top (rays in toward her axis at y = 0.02). Its top row of
+    faces is a stitched border like the panels' (bib_kind 'top'); its own island, which the denim stage classes as
+    'side' (clothes_stiff_geom.island_part) and weights like the plates."""
+    z_hi, tuck, off, cols = floats(args.side_close)
+    cols = int(cols)
+    pe = getattr(args, "panel_edges", {}) or {}
+    if "front bib" not in pe or "back bib" not in pe or cols < 2:
+        return {"skipped": "needs both built bibs and 2 columns"}
+    z_lo = args.waist - 0.008
+    border = floats(args.back_bib)[6]
+    nrow = max(2, int(round((z_hi - z_lo) / 0.006))) + 1
+    zs = [z_lo + (z_hi - z_lo) * k / (nrow - 1) for k in range(nrow)]
+    mw = gar.matrix_world
+    inv = mw.inverted()
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    tree = tree_of([over]) if over is not None else body_weights(char)["tree"]
+    body = body_weights(char)
+    dl = bm.verts.layers.deform.verify()
+    gi = {gg.name: gg.index for gg in gar.vertex_groups}
+    uv = bm.loops.layers.uv.active
+    if uv is not None and uv.name == "bib_border":
+        uv = next(lay for lay in bm.loops.layers.uv.values() if lay.name != "bib_border")
+    bord = bm.loops.layers.uv.get("bib_border") or bm.loops.layers.uv.new("bib_border")
+    kind = bm.faces.layers.int.get("bib_kind") or bm.faces.layers.int.new("bib_kind")
+    pu0, pu1, pv0, pv1 = floats(args.strap_uv)
+    centre = ((pu0 + pu1) / 2, (pv0 + pv1) / 2)
+    mat = next((i for i, m in enumerate(me.materials) if m and m.name == "trousers"), 0)
+    axis_y = 0.02
+
+    def at(chain, z):
+        if z <= chain[0][0][2]:
+            return Vector(chain[0][0]), Vector(chain[0][1])
+        for (a0, a1), (b0, b1) in zip(chain, chain[1:]):
+            if z <= b0[2]:
+                t = (z - a0[2]) / max(1e-9, b0[2] - a0[2])
+                return Vector(a0).lerp(Vector(b0), t), Vector(a1).lerp(Vector(b1), t)
+        return Vector(chain[-1][0]), Vector(chain[-1][1])
+
+    def radial(p):
+        d = Vector((p.x, p.y - axis_y, 0.0))
+        return d.normalized() if d.length > 1e-9 else Vector((1.0, 0.0, 0.0))
+
+    def tucked(edge, inner, z):
+        e = Vector((edge.x, edge.y, z))
+        step = Vector((inner.x - edge.x, inner.y - edge.y, 0.0))
+        p = e + (step.normalized() * tuck if step.length > 1e-9 else Vector())
+        return p - radial(p) * 0.0015
+
+    rep = {"rows": nrow, "cols": cols, "lifted": 0, "gap_mm": []}
+    for key in ("left", "right"):
+        fch, bch = pe["front bib"].get(key), pe["back bib"].get(key)
+        if not fch or not bch:
+            rep[key] = "no edge"
+            continue
+        grid = []
+        for z in zs:
+            fe, fi = at(fch, z)
+            be, bi = at(bch, z)
+            a, b = tucked(fe, fi, z), tucked(be, bi, z)
+            rep["gap_mm"].append(round(1000 * (Vector((fe.x, fe.y)) - Vector((be.x, be.y))).length, 1))
+            row = []
+            for c in range(cols + 1):
+                p = a.lerp(b, c / cols)
+                if 0 < c < cols:
+                    d = radial(p)
+                    o = Vector((0.0, axis_y, z))
+                    hit = tree.ray_cast(o + d * 0.5, -d, 0.5)[0]
+                    if hit is not None:
+                        need = (hit - o).length + off
+                        if (p - o).length < need:
+                            p = o + d * need
+                            rep["lifted"] += 1
+                v = bm.verts.new(inv @ p)
+                for bname, wt in weight_row(body, p).items():
+                    if bname not in gi:
+                        gi[bname] = gar.vertex_groups.new(name=bname).index
+                    v[dl][gi[bname]] = wt
+                row.append((v, p))
+            grid.append(row)
+        length = [0.0]
+        for c in range(cols):
+            length.append(length[-1] + (grid[-1][c + 1][1] - grid[-1][c][1]).length)
+        for r in range(nrow - 1):
+            for c in range(cols):
+                q = [grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c]]
+                f = bm.faces.new([v for v, _p in q])
+                f.smooth = True
+                f.material_index = mat
+                top_row = r == nrow - 2
+                f[kind] = 2 if top_row else 0
+                cs = [c, c + 1, c + 1, c]
+                rs = [r, r, r + 1, r + 1]
+                for loop, cc, rr in zip(f.loops, cs, rs):
+                    loop[uv].uv = centre
+                    loop[bord].uv = ((0.0 if rr == nrow - 1 else border), length[cc]) if top_row else (0.0, 0.0)
+                n = mw.to_3x3() @ f.normal
+                mid = sum((p for _v, p in q), Vector()) / 4
+                if n.dot(radial(mid)) < 0:
+                    f.normal_flip()
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    g = rep.pop("gap_mm")
+    rep["corner_gap_mm_min_max"] = [min(g), max(g)] if g else None
+    say("side close", rep)
+    return rep
+
+
 def _bib_panel(gar, char, args, g, off, side, over=None, seams=(), onto=False, name="panel",
                garment_weights=False) -> dict:
     """One built panel (M2f's back bib, art #199 r3's front bib and pocket) on the garment: the grid g
@@ -2534,6 +2652,16 @@ def _bib_panel(gar, char, args, g, off, side, over=None, seams=(), onto=False, n
     for f in faces:
         if (mw.to_3x3() @ f.normal).y * side < 0:
             f.normal_flip()
+    if not onto:  # r12 AB: each side's outline points and their inner neighbours by row, for side_close
+        edges = {}
+        for key, c_out, c_in in (("left", nc - 1, nc - 2), ("right", 0, 1)):
+            rows_e = []
+            for r in range(nr):
+                a, b = r * nc + c_out, r * nc + c_in
+                if pts[a][0] * (1 if key == "left" else -1) > 0:
+                    rows_e.append((tuple(mw @ vs[a].co), tuple(mw @ vs[b].co)))
+            edges[key] = sorted(rows_e, key=lambda e: e[0][2])
+        args.panel_edges = dict(getattr(args, "panel_edges", {}) or {}, **{name: edges})
     bm.to_mesh(me)
     bm.free()
     me.update()

@@ -25,6 +25,15 @@ class Islands(unittest.TestCase):
         self.assertEqual(S.island_part(5, (0.04, 0.08, 0.835), (0.13, 0.12, 0.955), 0.012), "seat_pocket")
         self.assertEqual(S.island_part(5, (0.02, 0.01, 1.01), (0.13, 0.12, 1.06), 0.012), "band")
 
+    def test_side_close(self):
+        # r12 AB: the small panel bridging the bibs round a flank, either side; the band's side piece and a patch are not
+        self.assertEqual(S.island_part(6, (0.10, -0.03, 1.045), (0.13, 0.02, 1.07), 0.0011), "side")
+        self.assertEqual(S.island_part(6, (-0.13, -0.03, 1.045), (-0.10, 0.02, 1.07), 0.0011), "side")
+        # up under the arm, to the back panel's side tops (the concept's side view: denim to the armpit behind the arm)
+        self.assertEqual(S.island_part(6, (0.10, -0.04, 1.045), (0.14, 0.04, 1.18), 0.004), "side")
+        self.assertEqual(S.island_part(6, (0.10, -0.03, 1.01), (0.13, 0.02, 1.06), 0.02), "band")
+        self.assertEqual(S.island_part(6, (0.02, 0.05, 1.12), (0.06, 0.10, 1.2), 0.0011), "patch")
+
     def test_pocket_by_height_or_area(self):
         # r3-r11's pocket (top 1.184) and r12's re-read one (top 1.219, 0.16 x 0.14 m): both the pocket
         self.assertEqual(S.island_part(4, (-0.075, -0.1, 1.073), (0.075, -0.08, 1.184), 0.0165), "pocket")
@@ -164,6 +173,32 @@ class PosedFix(unittest.TestCase):
         self.assertEqual(out[2], (2.0, 0.5, 0.0))  # halfway to its neighbours' mean (2, 0, 0)
         self.assertEqual(out[:2] + out[3:], pts[:2] + pts[3:])
         self.assertEqual(S.relax_moving(pts, nbrs, {2}, 1.0)[2], (2.0, 0.0, 0.0))
+
+
+class BackFill(unittest.TestCase):
+    """r12 AB: the back fill's knots and its fade around the trunk."""
+
+    def test_parse_knots(self):
+        self.assertEqual(S.parse_knots("1.1:0.02, 0.9:0,1.0:0.03"), [(0.9, 0.0), (1.0, 0.03), (1.1, 0.02)])
+        for bad in ("", "1.0:-0.01", "1.0:0.01,1.0:0.02"):
+            with self.assertRaises(ValueError):
+                S.parse_knots(bad)
+
+    def test_knot_value_is_zero_outside(self):
+        k = [(0.9, 0.0), (1.0, 0.04), (1.1, 0.0)]
+        self.assertEqual(S.knot_value(0.85, k), 0.0)
+        self.assertEqual(S.knot_value(1.15, k), 0.0)
+        self.assertAlmostEqual(S.knot_value(0.95, k), 0.02)
+        self.assertAlmostEqual(S.knot_value(1.0, k), 0.04)
+
+    def test_full_at_the_back_none_at_the_sides_or_front(self):
+        k = [(0.9, 0.0), (1.0, 0.04), (1.1, 0.0)]
+        self.assertAlmostEqual(S.back_fill_dy(0.0, 0.10, 1.0, k, 0.02, 1.5), 0.04)
+        self.assertEqual(S.back_fill_dy(0.12, 0.02, 1.0, k, 0.02, 1.5), 0.0)   # the side seam
+        self.assertEqual(S.back_fill_dy(0.0, -0.08, 1.0, k, 0.02, 1.5), 0.0)   # the front
+        # 45 degrees round: sin^1.5
+        self.assertAlmostEqual(S.back_fill_dy(0.05, 0.07, 1.0, k, 0.02, 1.5), 0.04 * (0.5 ** 0.5) ** 1.5)
+        self.assertEqual(S.back_fill_dy(0.0, 0.10, 1.2, k, 0.02, 1.5), 0.0)    # over the knots
 
 
 if __name__ == "__main__":
