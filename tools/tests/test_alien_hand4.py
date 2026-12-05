@@ -40,7 +40,8 @@ class NewRest(unittest.TestCase):
         rig = FakeRig()
         w = rig.fk(rig.rest)
         self.assertAlmostEqual(w["b"][0][0], -1.0)  # b sits along a's turned Y
-        t = H.new_rest(rig, {"a": (0.5, 1.0, 0.0)})
+        t, r, g = H.new_rest(rig, {"a": (0.5, 1.0, 0.0)})
+        self.assertEqual((r, g), ({}, {}))  # nothing aligned: every rotation kept
         self.assertEqual(sorted(t), ["a", "b"])
         frame = {n: list(v) for n, v in rig.rest.items()}
         for n, v in t.items():
@@ -54,10 +55,26 @@ class NewRest(unittest.TestCase):
 
     def test_moved_child_only(self):
         rig = FakeRig()
-        t = H.new_rest(rig, {"b": (-2.0, 1.0, 0.0)})
+        t, _, _ = H.new_rest(rig, {"b": (-2.0, 1.0, 0.0)})
         self.assertEqual(list(t), ["b"])
         for got, want in zip(t["b"], (0.0, 2.0, 0.0)):  # in a's frame: along its Y
             self.assertAlmostEqual(got, want)
+
+    def test_aligned_frame_runs_along_the_new_bone(self):
+        rig = FakeRig()
+        t, r, g = H.new_rest(rig, {"a": (0.0, 1.0, 0.0), "b": (-1.0, 2.0, 0.0)}, align=("a",))
+        frame = {n: list(v) for n, v in rig.rest.items()}
+        for n, v in t.items():
+            frame[n][0] = v
+        for n, q in r.items():
+            frame[n][1] = q
+        w = rig.fk(frame)
+        y = A.q_rot(w["a"][1], (0.0, 1.0, 0.0))
+        for got, want in zip(y, A.unit((-1.0, 1.0, 0.0))):
+            self.assertAlmostEqual(got, want)
+        for i, x in enumerate((-1.0, 2.0, 0.0)):  # b where it was asked, in a's turned frame
+            self.assertAlmostEqual(w["b"][0][i], x)
+        self.assertAlmostEqual(abs(A.q_mul(A.q_inv(w["a"][1]), rig.fk(rig.rest)["a"][1])[2]), math.sin(math.radians(22.5)))
 
 
 def four_digit_mesh(dst: Path) -> Path:
@@ -104,7 +121,7 @@ class Splice(unittest.TestCase):
 
     def test_check_passes(self):
         self.assertTrue(self.check["ok"], self.check["fails"])
-        self.assertEqual(self.check["rotation_key_change"], 0.0)
+        self.assertLess(self.check["rotation_key_change"], 1e-5)  # float32 keys carried over the turned frames
         self.assertEqual(self.check["weights_on_little"], 0)
 
     def test_translation_keys_moved_by_the_rest_step(self):

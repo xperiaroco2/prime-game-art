@@ -253,6 +253,29 @@ def crop(v: np.ndarray, f: np.ndarray, u_cut: float) -> tuple[np.ndarray, np.nda
     return v, f, loops[0] if loops else []
 
 
+def cut_loops(bm, in_cut) -> list:
+    """The open edges of every connected open boundary most of whose vertices pass `in_cut` (the arm's cut): whole
+    loops, so a vertex the test drops at a loop's edge does not leave the ring open."""
+    seen, out = set(), []
+    for e0 in bm.edges:
+        if not e0.is_boundary or e0 in seen:
+            continue
+        comp, stack = [], [e0]
+        seen.add(e0)
+        while stack:
+            e = stack.pop()
+            comp.append(e)
+            for v in e.verts:
+                for f in v.link_edges:
+                    if f.is_boundary and f not in seen:
+                        seen.add(f)
+                        stack.append(f)
+        verts = {v for e in comp for v in e.verts}
+        if sum(1 for v in verts if in_cut(v)) > 0.5 * len(verts):
+            out += comp
+    return out
+
+
 def loop_order(ring: list) -> list:
     """A ring's vertices in their order round its open boundary (each one's two boundary edges to ring vertices)."""
     rs = set(ring)
@@ -525,8 +548,36 @@ def build(args, design: dict, cfg: dict) -> dict:
         world = co @ np.array(body.matrix_world)[:3, :3].T + np.array(body.matrix_world)[:3, 3]
         P = fr.to_hand(world)
         share = arm_share(bm, deform, groups)
-        bedges = [e for e in bm.edges if e.is_boundary and all(share[v.index] > 0.3 and P[v.index, 0] > u_cut - 40.0
-                                                                for v in e.verts)]
+        # the cut cleaned into one simple loop: a vertex the cut pinches (two loops touching, 4 open edges) or a face
+        # hanging on two open edges goes with its faces on the hand's side (body B's cut left two pinches)
+        cleaned = 0
+        for _ in range(20):
+            bedges = cut_loops(bm, lambda v: share[v.index] > 0.3 and P[v.index, 0] > u_cut - 40.0)
+            deg: dict = {}
+            for e in bedges:
+                for v in e.verts:
+                    deg[v] = deg.get(v, 0) + 1
+            pinch = [v for v, d in deg.items() if d != 2]
+            ears = {f for e in bedges for f in e.link_faces if sum(x.is_boundary for x in f.edges) >= 2}
+            if not pinch and not ears:
+                break
+            kill = set(ears)
+            for v in pinch:
+                kill |= {f for f in v.link_faces
+                         if np.mean([P[x.index, 0] for x in f.verts]) >= P[v.index, 0] - 1.0}
+            if not kill:
+                raise SystemExit(f"{side}: the cut ring has {len(pinch)} pinched vertices that no face can free")
+            bmesh.ops.delete(bm, geom=list(kill), context="FACES_ONLY")
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+            cleaned += len(kill)
+            bm.verts.ensure_lookup_table()
+            bm.verts.index_update()
+            co = np.array([tuple(v.co) for v in bm.verts])
+            world = co @ np.array(body.matrix_world)[:3, :3].T + np.array(body.matrix_world)[:3, 3]
+            P = fr.to_hand(world)
+            share = arm_share(bm, deform, groups)
+        else:
+            raise SystemExit(f"{side}: the cut ring is still pinched after 20 rounds")
         bverts = sorted({v.index for e in bedges for v in e.verts})
         if not bverts:
             raise SystemExit(f"{side}: no cut ring on the body")
@@ -625,7 +676,8 @@ def build(args, design: dict, cfg: dict) -> dict:
                                  "centre_shift_mm": round(float(np.linalg.norm(c_b - c_h)), 2),
                                  "ring_gap_mm": round(gap, 2), "bridge_faces": bridged, "seam_open_edges": seam[0],
                                  "seam_flipped_edges": seam[1],
-                                 "new_verts": len(new), "removed_faces": len(dead)}
+                                 "new_verts": len(new), "removed_faces": len(dead) + cleaned,
+                                 "cut_cleaned_faces": cleaned}
         log(f"{side}: k {k:.3f}, old hand {old_len:.0f} mm, ring {len(bverts)} / {len(hloop)}, bridged {bridged}")
     bm.to_mesh(me)
     bm.free()

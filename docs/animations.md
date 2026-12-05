@@ -2065,18 +2065,25 @@ palm (art#416, #430). Their build inputs are lost, so the hand is rebuilt on eac
    hand) and projected back onto the field, cut across the forearm at u -70.
 2. **The graft:** each old hand past the same cut is deleted (the arm's UV-seam duplicates welded first), the new
    hand's end ring fitted radially to the body's cut ring and eased over 50 mm, the two rings zipped by a triangle
-   strip (the zipper walks both rings by arc length) and a 14 mm band either side smoothed. The new faces take the
+   strip and a 14 mm band either side smoothed. The cut is cleaned into one loop first (a vertex it pinches, or a
+   face hanging on two open edges, goes); the zipper follows both rings' open boundaries, walks them together by arc
+   length and winds every triangle the way that runs the body's ring edge against its face (the build reports the
+   seam's open and flipped edges: 0 and 0 on both bodies). The new faces take the
    first-person hand's weights (its `weights`, `smooth_thumb`, top four), with nothing on the Little chain, and planar
    UVs inside a plain corner of the body's atlas (`uv_rect`; both bodies' albedo is one teal there and the normal map
    flat). Custom normals are kept on the old body and recomputed on the new skin.
 3. **The joints:** Blender's glTF importer turns the bones' frames, so no bone is exported from Blender. The splice
    (`_alien_hand4.splice`, plain Python) writes the package's own GLB with the Index, Middle, Ring and Thumb joints
-   moved onto the design's joints: each keeps its rest rotation (every rotation key turns the new finger about the
-   same axes as the old one), only its translation changes, each clip's translation keys on it move by the same step,
-   and its inverse bind matrix is the new rest's inverse. The body's primitive is replaced; the head, materials,
-   images and every rotation key stay byte for byte. `check` proves it (the same joints and channels, rest rotations
-   and rotation keys unchanged, every inverse bind matrix the rest's inverse, no weight on Little, the body away from
-   the hands unmoved).
+   moved onto the design's joints. The three fingers' rest frames turn by the least angle that lays each bone's Y
+   along its new bone (24-31 degrees on body A): kept as they were, the old five-finger frames left each new finger's
+   curl axis 6-7 degrees off square, so a curl swept its tip on a cone into the middle finger (part-check: 9-14 mm in
+   every fist tried). Each clip's keys on those joints are carried over the turn (k' = Gp^-1 k Gn, G the frame's turn:
+   every bone moves in the world as it did), the translation keys move with the joints, and the inverse bind matrices
+   are the new rest's inverse; the thumb keeps its frames (its grips are tuned to them). The body's primitive is
+   replaced; the head, materials, images and every other key stay byte for byte. `check` proves it (the same joints
+   and channels, only the three fingers' frames turned and each along its bone, every rotation key the old one
+   carried over, every inverse bind matrix the rest's inverse, no weight on Little, the body away from the hands
+   unmoved).
 4. **The grips:** the packages' finger keys were made for five slim digits, so every clip's fingers take a four-digit
    grip (`tools/blender/anim_sets/alien_hand4_hands.toml`) through alien-grips' edit (`_alien_grips.run`, per clip from
    `alien_hand4_grips.toml`): the runs the first-person hand's approved fist, the crouches a half-closed hand, Idle,
