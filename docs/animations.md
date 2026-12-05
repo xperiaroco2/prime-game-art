@@ -2093,6 +2093,10 @@ palm (art#416, #430). Their build inputs are lost, so the hand is rebuilt on eac
    it read as a thumbs-up. Turned -105 to -150 degrees its curl goes in front of the index, so the fist and the half
    fist take the thumb [0, 40, 55] turned [-120, 0] (0 mm on both tests). The grips were tuned on variant grids: one
    GLB whose clips are copies of a host clip, each with one grip, measured by one `part-check --frames 3`.
+   After the grips every channel but the fingers' is put back from the spliced GLB key for key (`keep_body`:
+   alien-grips closes each loop on its first key, which moved the Idle's hips and legs by up to 0.1 mm and 0.1
+   degrees), except the upper arms of the clips whose settings turn them (`hands_gap_cm`, `thighs_clear`): Talk's
+   arms turn 1.5 (A) and 2.5 (B) degrees further out so the larger hands stay 5 cm apart.
 
 `--shots` shoots the result in headless Blender (Workbench clay): per pose the hand from six sides (back, palm,
 thumb, outer, tips, wrist; the tips and wrist views' open ring is the camera's near plane cutting the arm, not a
