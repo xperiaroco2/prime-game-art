@@ -36,6 +36,10 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--look", choices=("studio", "high"), default="studio",
                         help="studio: the linear review light; high: the game's look, look_presets.json's High preset "
                              "with the approved lights and the studio sky (art #196, E1b)")
+    parser.add_argument("--look-off", default="",
+                        help="with --look high, a diagnosis: these parts of the look switched off, comma-separated from "
+                             "ssao, soft_shadows (hard shadow edges), shadows, msaa (art#431: the dotted dark between the "
+                             "curled fingers)")
     parser.add_argument("--lod", choices=("auto", "off"), default="auto",
                         help="auto: the importer's mesh LODs as the game draws them; off: always the full mesh (the "
                              "viewport's mesh_lod_threshold 0; art #196 H1g, the fingers' facets)")
@@ -81,6 +85,12 @@ def run(args: argparse.Namespace) -> int:
         from . import _showroom
         spec["look"] = "high"
         spec["hdri"] = (common.raw_dir() / _showroom.HDRI).as_posix()
+    off = [o for o in args.look_off.split(",") if o]
+    if off:
+        bad = sorted(set(off) - {"ssao", "soft_shadows", "shadows", "msaa"})
+        if bad or args.look != "high":
+            raise common.Failure(f"--look-off takes ssao, soft_shadows, shadows, msaa with --look high; got {off}")
+        spec["look_off"] = off
     if args.lod == "off":
         spec["lod"] = "off"
     if args.face:

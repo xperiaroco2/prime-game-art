@@ -11,7 +11,7 @@ tools/run.py godot-check <glb> [...] [--out DIR] [--strict-contract] [--humanoid
 tools/run.py frames <glb> [--clips A,B] [--compare all|A,B|''] [--video A,B] [--blend FILE] [--out DIR]
                   [--face CLIP [--face-beside PNG --face-rects 'x,y,w,h;...']] [--yaw DEG]
                   [--closeups 'label@x,y,z[~Bone]/size/yaw[/pitch];...' [--closeup-clip Idle] [--closeup-time S]]
-                  [--look studio|high]
+                  [--look studio|high [--look-off ssao,soft_shadows,shadows,msaa]]
                                                                   Godot-rendered frame sheets (off-screen window);
                                                                   --closeups: targeted orthographic close-ups, two
                                                                   per row, sheets/closeups.png (y up, facing +z);
@@ -284,6 +284,11 @@ Godot's look is lit as the three-quarter view is (art #196: the clothes beside t
 `--look high` (art #196, E1b) shoots in the game's look instead of the studio light: the High preset of
 `godot/showroom/look_presets.json` with the approved lights and the studio sky; `--look studio` (the default) is the
 linear review light above.
+`--look-off` (with `--look high`, a diagnosis) switches parts of that look off: `ssao`, `soft_shadows` (hard shadow
+edges: the hard filter, the key's angular distance 0), `shadows` (none), `msaa`. Art#431 found with it that the dotted
+dark in the gaps between curled fingers in the close-ups is the High look's soft shadows (`SHADOW_QUALITY_SOFT_ULTRA`
+with an angular distance of 1.5: their sampling noise in the narrow penumbras), not the mesh: the same Crouch_Fwd
+frame of the chameleon shows it with SSAO off and loses it with soft shadows off.
 
 **Measured** on whole frames (2026-10-03, every clip of m1_rex and w1_ivy, 62 joints and 124 axis points): Godot and
 Blender agree within 0.017 mm everywhere. Before the optimizer was turned off they differed by up to 16.7 mm (m1_rex
