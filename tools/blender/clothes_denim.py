@@ -47,7 +47,8 @@ import clothes_denim_tex as D  # noqa: E402
 import clothes_stiff_geom as S  # noqa: E402
 import clothes_texture as T  # noqa: E402
 
-PARTS = ("legs", "cuff_out", "cuff_in", "band", "strap", "pocket", "patch", "bib_front", "bib_back", "seat_pocket")
+PARTS = ("legs", "cuff_out", "cuff_in", "band", "strap", "pocket", "patch", "bib_front", "bib_back", "seat_pocket",
+         "side")
 
 
 def say(*a) -> None:
@@ -325,6 +326,29 @@ def lift_onto(gar, faces_on, faces_up, lift) -> dict:
     return {"moved": moved, "most_mm": round(most * 1000, 1)}
 
 
+def back_fill(gar, spec: str) -> dict:
+    """r12 AB (--back-fill 'knots;yc;power'): the garment's back moved out to the concept's side line, every vertex of
+    it (the panel, the band, the seat, their pockets, seams and hardware alike) by clothes_stiff_geom.back_fill_dy:
+    the knots 'z:d,...' (m) its depth by height at the back's centre, fading to the sides by its backness around the
+    trunk's axis at y = yc, to the power. After the pull-in (which holds the panels to the shirt) and before the stiff
+    weights and pose_rest, so the stand carries it."""
+    parts = spec.split(";")
+    if len(parts) != 3:
+        raise SystemExit(f"--back-fill: 'knots;yc;power', got {spec!r}")
+    knots, yc, power = S.parse_knots(parts[0]), float(parts[1]), float(parts[2])
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+    moved, most = 0, 0.0
+    for v in gar.data.vertices:
+        p = mw @ v.co
+        dy = S.back_fill_dy(p.x, p.y, p.z, knots, yc, power)
+        if dy > 0:
+            v.co = mi @ Vector((p.x, p.y + dy, p.z))
+            moved += 1
+            most = max(most, dy)
+    gar.data.update()
+    return {"moved": moved, "most_mm": round(1000 * most, 1), "knots": knots, "yc": yc, "power": power}
+
+
 def pull_in(gar, kinds, body, top, cfg) -> dict:
     """r12 A4 (--pull-in): the bib and the back panel brought in to the spec's standoff from the body (the skin and the
     body_removed faces under the top; clothes_stiff_geom.PULL_IN), each as a whole (pull_amounts: the inward amounts
@@ -413,7 +437,8 @@ def pull_in(gar, kinds, body, top, cfg) -> dict:
 
 
 STIFF_KIND = {"bib_front": "bib", "pocket": "bib", "bib_back": "back", "patch": "back", "band": "band",
-              "legs": "legs", "strap": "strap", "seat_pocket": "legs"}  # r12 G: the seat pockets ride the seat
+              "legs": "legs", "strap": "strap", "seat_pocket": "legs",  # r12 G: the seat pockets ride the seat
+              "side": "back"}  # r12 AB: the side closes ride the plates (UpperChest over the hinge, like both bibs)
 
 
 def stiff_weights(gar, isl, kinds, hw_islands, cfg) -> dict:
@@ -1228,7 +1253,7 @@ BODY_TOP = {"off": 0.006, "hem_off": 0.002, "full": 1.02, "hem": 0.96, "gap": 0.
             "idle_v": 1, "ao": 0.0, "restore_z": 0.0, "vf_front": 0.0, "vf_back": 0.06,
             "vsmooth": 0, "rib_w": 0.0, "rib_h": 0.0015, "rib_ramp": 0.004,
             "collar_w": 0.0, "collar_h": 0.0015, "collar_ramp": 0.003, "cuff_w": 0.0, "cuff_h": 0.001,
-            "cuff_ramp": 0.003, "rib_px": 4.0, "rib_amp": 0.08, "collar_phase": 0,
+            "cuff_ramp": 0.003, "rib_px": 4.0, "rib_amp": 0.08, "collar_phase": 0, "collar_smooth": 0,
             "elbow_fill": 0.0, "elbow_half": 0.06, "elbow_ramp": 0.04, "elbow_cap": 0.008, "elbow_sectors": 12}
 
 
@@ -1375,6 +1400,8 @@ def top_bands(bm, c: dict, dirs: list, hem: float, seam_x: float) -> dict:
                 v.co = v.co + Vector(dirs[j]) * h * wt
                 raised += 1
         out[name] = {"rim_edges": len(segs), "cuts": cuts, "raised": raised}
+        if neck and c["collar_smooth"] > 0:
+            out[name]["smoothed"] = smooth_band(bm, lid, BAND_IDS[name], int(c["collar_smooth"]))
     # the ops' re-indexing fills the deleted vertices' slots with the new ones: the originals take their own index
     # back (the caller's per-vertex lists), the new ones follow them
     k = n_orig
@@ -1386,6 +1413,26 @@ def top_bands(bm, c: dict, dirs: list, hem: float, seam_x: float) -> dict:
             k += 1
     out["new_verts"] = k - n_orig
     return out
+
+
+def smooth_band(bm, lid, band: int, rounds: int, k: float = 0.5) -> int:
+    """art #199 r12 AB (`collar_smooth` rounds): the critic's grey fold on the collar's rib was a facet and a
+    diagonal step across the raised band (the iso-line cut's snapped vertices and the raise's ramp on the coarse
+    rows): the band's vertices and their one ring (the ramp), not the rim, which the lip extrudes from, moved k of the way to their
+    neighbours' mean, `rounds` times; about 1 mm of shrink over the neck's curve, inside the top's 6 mm clearance."""
+    core = {v for v in bm.verts if v[lid] == band}
+    ring = core | {e.other_vert(v) for v in core for e in v.link_edges}  # and the raise's ramp just under it
+    vs = [v for v in ring if not any(e.is_boundary for e in v.link_edges)]
+    for _r in range(rounds):
+        new = {}
+        for v in vs:
+            nb = [e.other_vert(v).co for e in v.link_edges]
+            if nb:
+                m = sum(nb, Vector()) / len(nb)
+                new[v] = v.co.lerp(m, k)
+        for v, co in new.items():
+            v.co = co
+    return len(vs)
 
 
 def band_uvs(top, c: dict, mat0: dict, seam: tuple[float, float] = (0.0, 0.0)) -> dict:
@@ -2230,6 +2277,36 @@ def zip_back(gar, ti: int, xmax: float, zr: tuple[float, float], fill: bool = Fa
             "top_z": [round(a[-1][2], 4), round(b[-1][2], 4)], "welded": welded, "filled": filled}
 
 
+def smooth_box(gar, ti: int, xmax: float, zr: tuple[float, float], rounds: int, k: float = 0.5) -> dict:
+    """art #199 r12 AB (with --retuck): the zipped back slit's fold (its sides were not mirrored, the fill strip's
+    triangles stood out as a dark V under the band's centre): the trousers' inner (non-boundary) vertices on the back
+    (y > 0) within xmax of x = 0 and in zr moved k of the way to their neighbours' mean, `rounds` times."""
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    mw = gar.matrix_world
+
+    def inside(v) -> bool:
+        p = mw @ v.co
+        return p.y > 0 and abs(p.x) < xmax and zr[0] < p.z < zr[1]
+
+    vs = [v for v in bm.verts if inside(v) and v.link_faces and all(f.material_index == ti for f in v.link_faces)
+          and not any(e.is_boundary for e in v.link_edges)]
+    most = 0.0
+    start = {v: v.co.copy() for v in vs}
+    for _r in range(rounds):
+        new = {v: v.co.lerp(sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges), k)
+               for v in vs if v.link_edges}
+        for v, co in new.items():
+            v.co = co
+    for v in vs:
+        most = max(most, (mw.to_3x3() @ (v.co - start[v])).length)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return {"verts": len(vs), "most_mm": round(most * 1000, 1)}
+
+
 def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float, reach: float,
               clips: list[str], per_clip: int = 4, cap: float = 0.006) -> dict:
     """art #199 r12 AA (--top-under): z1's white slivers under the bib: in Idle the tucked top lay 0.2 mm under the
@@ -2575,6 +2652,9 @@ def main() -> int:
     ap.add_argument("--close-centre", default="",
                     help="art #199 r12 N: xmax,zlo,zhi (m): the trousers' centre seam's open pairs at the band welded "
                          "on x = 0 (close_centre); '': off")
+    ap.add_argument("--retuck", type=float, default=0.0,
+                    help="art #199 r12 AB: reach (m): after --zip-back the legs' top tucked under the band again "
+                         "(tuck_legs with --tuck's depth and fade); 0: off")
     ap.add_argument("--zip-back", default="",
                     help="art #199 r12 O: xmax,zlo,zhi[,fill] (m): the centre back's V slit under the band (its sides not "
                          "mirrored) zipped shut onto its middle line and welded (zip_back); fill 1 (r12 AA): the two "
@@ -2622,6 +2702,9 @@ def main() -> int:
                          "depth under the panel (m), optionally how far the followed top sinks inward (m); empty: off")
     ap.add_argument("--patch-lift", type=float, default=0.0,
                     help="the back's patch kept this far (m) outside the back panel; 0: off")
+    ap.add_argument("--back-fill", default="",
+                    help="r12 AB: the garment's back moved out to the concept's side line: 'z:d,...;yc;power' (m; "
+                         "clothes_stiff_geom.back_fill_dy); empty: off")
     ap.add_argument("--stiff", default="",
                     help="the stiff parts' weight sets (clothes_stiff_geom.parse_config); empty: the body's weights")
     ap.add_argument("--pose-rest", default="",
@@ -2759,6 +2842,9 @@ def main() -> int:
         up = [fi for c, k in zip(isl, kinds) if k == "patch" for fi in c]
         rep["patch_lift"] = lift_onto(gar, on, up, args.patch_lift)
         say("patch lift", rep["patch_lift"])
+    if args.back_fill:
+        rep["back_fill"] = back_fill(gar, args.back_fill)
+        say("back fill", rep["back_fill"])
     before = {}
     if args.pose_rest:
         before = {o.name: weights_of(o) for o in (gar, bpy.data.objects.get("top")) if o is not None}
@@ -3116,6 +3202,24 @@ def main() -> int:
         xm, zlo, zhi, *fl = floats(args.zip_back)
         rep["zip_back"] = zip_back(gar, ti, xm, (zlo, zhi), fill=bool(fl and fl[0]))
         say("zip back", rep["zip_back"])
+    if args.retuck and args.tuck:
+        # art #199 r12 AB: close_centre and zip_back move the slit's sides onto their middle line after the tuck, and at
+        # the centre back the legs' top then stood 4-8 mm out behind the band (the critic's crease at the back
+        # waistband's centre): the tuck again, with a longer reach
+        dep, bel = floats(args.tuck)
+        if args.zip_back:
+            xm, zlo, zhi, *_fl = floats(args.zip_back)
+            rep["slit_smooth"] = smooth_box(gar, ti, 2 * xm, (zlo - 0.01, zhi), 4)
+            say("slit smooth", rep["slit_smooth"])
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        isl = [[f.index for f in c] for c in islands(bm, ti)]
+        kinds = classify([[bm.faces[i] for i in c] for c in isl], gar.matrix_world)
+        bm.free()
+        bands = [fi for c, k in zip(isl, kinds) if k == "band" for fi in c]
+        rep["retuck"] = tuck_legs(gar, isl[0], bands, dep, bel, reach=args.retuck)
+        say("retuck", rep["retuck"])
     if args.top_under:
         zmax, gap, skin, reach, *more = floats(args.top_under)
         rep["top_under"] = top_under(bpy.data.objects.get("top"), gar, body, arm, ti, zmax, gap, skin, reach,

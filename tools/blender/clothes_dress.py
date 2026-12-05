@@ -532,6 +532,10 @@ def main() -> int:
                     help="art #199 r3: the front bib built from code (Meshy's goes): z_top,hw_b,hw_t,off,border (m; its "
                          "straight top edge, half widths at the waist and the top, clearance off the top, the stitched "
                          "border); the top is then built first and both bibs clear it (clothes_top.front_bib; '': off)")
+    ap.add_argument("--side-close", default="",
+                    help="art #199 r12 AB: z_hi,tuck,off,cols (m, m, m, columns): a small panel a side bridging the "
+                         "built bibs' bottom corners round her flank from under the band up to z_hi (the concept's "
+                         "closed sides; clothes_top.side_close; '': off)")
     ap.add_argument("--front-pocket", default="",
                     help="art #199 r3: the bib pocket on the built front bib: z0,z1,hw,lift,border (m; '': none)")
     ap.add_argument("--back-patch", default="",
@@ -789,6 +793,8 @@ def main() -> int:
             rep["front_bib"] = TOP.front_bib(garment, char, args, over=top)
             if args.back_bib:
                 rep["back_bib"] = TOP.back_bib(garment, char, args, over=top)
+                if args.side_close:  # r12 AB: the bibs' bottom corners bridged round her flanks
+                    rep["side_close"] = TOP.side_close(garment, char, args, over=top)
         if args.back_pockets:  # r12 G: the seat's patch pockets, on the trousers before the straps and band
             rep["back_pockets"] = TOP.back_pockets(garment, char, args)
         rep["straps"] = TOP.straps(garment, char, [garment, top], args)

@@ -31,11 +31,15 @@ POCKET_AREA = 0.035  # m2: a front island under this is the bib pocket whatever 
 def island_part(k: int, lo, hi, area: float) -> str:
     """A dressed build's garment island's part by its place (clothes_denim.classify): k its index (0: the legs),
     lo/hi its bounds (x, y, z; m, -y the front), area in m2. art #199 r12: the bib pocket, re-read on the concept, rises
-    over 1.2 m; it is told from the bib by its area."""
+    over 1.2 m; it is told from the bib by its area. r12 AB: a side close (clothes_top.side_close) is told by its place,
+    on one flank (all of it one side of x = 0, past 7 cm), across y = 0, from under the band's top to under 1.22 m (under the arm)."""
     if k == 0:
         return "legs"
     if hi[2] < 0.3:
         return "cuff"
+    if lo[2] > 1.035 and 1.06 < hi[2] < 1.22 and lo[0] * hi[0] > 0 and min(abs(lo[0]), abs(hi[0])) > 0.07 \
+            and lo[1] < 0.0 < hi[1]:  # r12 AB: a side close, the small panel bridging the bibs round a flank
+        return "side"
     if area < 0.003:
         return "patch"
     if lo[2] > 1.15:
@@ -316,3 +320,43 @@ def carry_weight(d: float, r0: float, r1: float) -> float:
     """How much of its nearest plate vertex's move a vertex off the plate takes (the pocket, the buttons, the buckles,
     the straps' ends), by its distance d (m) to that vertex: 1 within r0, 0 from r1, smooth between."""
     return 1.0 - smoothstep((d - r0) / (r1 - r0)) if r1 > r0 else float(d <= r0)
+
+
+# r12 AB (art #199, the director's "follow the concept"): the concept's side view runs straight down her back from the
+# shoulder blades to a seat 2-4 cm deeper than the M8's (her lower back curves in; the concept's body did not). The
+# back fill moves the garment's back out to that line.
+
+def parse_knots(text: str) -> list[tuple[float, float]]:
+    """'z:d,z:d,...' (m) -> sorted (z, d) pairs; refused when empty, unsorted heights repeat or a d is negative."""
+    out = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        z, _, d = part.partition(":")
+        out.append((float(z), float(d)))
+    out.sort()
+    if not out or any(d < 0 for _z, d in out) or len({z for z, _d in out}) != len(out):
+        raise ValueError(f"bad knots {text!r}")
+    return out
+
+
+def knot_value(z: float, knots: list[tuple[float, float]]) -> float:
+    """Piecewise linear through the sorted knots, 0 outside them (unlike widen_factor, which holds its ends)."""
+    if not knots or z < knots[0][0] or z > knots[-1][0]:
+        return 0.0
+    for (za, da), (zb, db) in zip(knots, knots[1:]):
+        if z <= zb:
+            return da + (db - da) * (z - za) / (zb - za)
+    return knots[-1][1]
+
+
+def back_fill_dy(x: float, y: float, z: float, knots: list[tuple[float, float]], yc: float, power: float) -> float:
+    """How far (m, +y: backward) the back fill moves a garment point at (x, y, z), rest pose, -y the front: the knots'
+    depth at z times the point's backness around the trunk's axis at y = yc, sin(angle)^power (1 at the back's centre,
+    0 at the sides and in front), so the side seams and the front stay."""
+    d = knot_value(z, knots)
+    r = math.hypot(x, y - yc)
+    if d <= 0 or r < 1e-9 or y <= yc:
+        return 0.0
+    return d * ((y - yc) / r) ** power
