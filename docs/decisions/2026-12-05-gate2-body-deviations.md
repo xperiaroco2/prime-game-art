@@ -28,8 +28,8 @@ Both come from the body and its Idle, not from the garment:
   the bound.
 
 ## Consequences
-- The M8 dungarees record `D2-m8-idle-side` (floor 0.54) and `D2-m8-idle-bib-front` (ceiling 18 mm). The floor
-  and ceiling leave a build a little room under the numbers he saw; a worse build fails.
+- The M8 dungarees record `D2-m8-idle-side` (floor 0.547) and `D2-m8-idle-bib-front` (ceiling 17.2 mm): exactly
+  the numbers he saw (the director, 2026-12-05). A build any worse fails; ab11i's 0.545 already would.
 - A new body or a changed Idle changes the print, and the checks are gated in full again.
 - The next garment's spec has no deviation, so it is gated in full.
 - A deviation is a decision. Only the engineer approves one, and the entry quotes him.

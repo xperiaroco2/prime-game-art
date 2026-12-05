@@ -740,12 +740,12 @@ dim = "hem_z"
 # for one body. The check's threshold stays above (overlap_min.side 0.7, the station's 1.5 cm), so another body, another
 # Idle or another garment is gated in full. body_print is garment_gate2.body_print of the body mesh over the crotch in
 # that view's dump (the stride from Idle_Loop's first frame), the same for every build on this body; a new body or Idle
-# changes it, and the deviation then no longer applies. The floor and ceiling leave the builds a little room under the
-# numbers the engineer saw (IoU 0.547, 17.2 mm); a worse build fails.
+# changes it, and the deviation then no longer applies. The floor and ceiling are exactly the numbers the engineer saw
+# (IoU 0.547, 17.2 mm; the director, 2026-12-05); a build any worse fails.
 [[gate2.deviations]]
 id = "D2-m8-idle-side"
 check = "overlap:side"
-min_iou = 0.54
+min_iou = 0.547
 body_mesh = "chameleon_char"
 body_above = "crotch"
 body_print = "8be31ad2c93ab833"
@@ -759,7 +759,7 @@ front is 1-3.7 cm behind the concept at 100-116 cm (the Idle's stoop). The overl
 [[gate2.deviations]]
 id = "D2-m8-idle-bib-front"
 check = "station:side:bib front at the bust"
-max_mm = 18.0
+max_mm = 17.2
 body_mesh = "chameleon_char"
 body_above = "crotch"
 body_print = "8be31ad2c93ab833"
