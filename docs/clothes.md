@@ -1739,7 +1739,9 @@ lower no threshold, and follow the concept on what remains.
     stripe (a plane's cut of a faceted surface) kinks at every edge, and seen at a slant the kinks read as steps (a
     Blender render without the game's look showed the same; one subdivision removed them). `--top-subdiv` cuts the
     faces seen at a slant there once with smooth 1 (the top's 9439 triangles to 17817), and `--restripe` makes the
-    sleeves' v again from the final stand.
+    sleeves' v again from the final stand. Not yet on the torso's sides at the back (the jB close-ups, ad15, as on
+    ab11i): there the torso keeps the rest's v (the stand's v left the upper back ragged, r11/e), the rest's level
+    planes bend with the skinning, and the cut's new vertices take the old faces' UVs, so the steps stay.
   - The denim's moire (curved ripple bands in close-ups): beats baked into the albedo where an island's texels are
     1-1.5 mm and the 3 mm twill gets 2-3 texels a period; not visible at game distance nor in the jog video.
     `--twill-limit full,none` (clothes_denim_tex.twill_reach) fades the twill's swing where a texel's phase step to
