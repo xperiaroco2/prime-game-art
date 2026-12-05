@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import struct
 from pathlib import Path
 from typing import Any
@@ -265,6 +266,56 @@ def splice(src: Path, mesh_glb: Path, joints_json: Path, dst: Path, align: tuple
     dst.write_bytes(P.glb_bytes(g, b))
     report["glb"] = dst.as_posix()
     report["bytes"] = dst.stat().st_size
+    return report
+
+
+FINGER = re.compile(r"(Thumb|Index|Middle|Ring|Little)(Metacarpal|Proximal|Intermediate|Distal)$")
+ARMS = ("LeftUpperArm", "RightUpperArm")
+
+
+def keep_body(src: Path, graded: Path, dst: Path, arm_clips: tuple[str, ...] = ()) -> dict[str, Any]:
+    """The grips' GLB with every channel but the fingers' put back from src, the spliced GLB, key for key: alien-grips
+    closes each loop on its first key, which moved the Idle's legs and hips by up to 0.1 mm and 0.1 degrees where its
+    last key was not quite its first. The upper arms stay as the grips left them in arm_clips (Talk's hands kept apart,
+    the jumps' fingers out of the thighs). Writes dst; returns per clip the channels put back and their largest
+    change (a quaternion's or a translation's component)."""
+    g0, b0 = R.read_glb(src)
+    g1, b1 = R.read_glb(graded)
+    out = bytearray(b1)
+    before = {a["name"]: a for a in g0.get("animations", [])}
+    report: dict[str, Any] = {}
+    for anim in g1.get("animations", []):
+        a0 = before.get(anim["name"])
+        if a0 is None:
+            raise ValueError(f"{anim['name']}: not in {src.name}")
+        old = {(g0["nodes"][c["target"]["node"]]["name"], c["target"]["path"]): a0["samplers"][c["sampler"]]
+               for c in a0["channels"]}
+        put, worst = 0, 0.0
+        for ch in anim["channels"]:
+            name, path = g1["nodes"][ch["target"]["node"]]["name"], ch["target"]["path"]
+            if FINGER.search(name) or (anim["name"] in arm_clips and name in ARMS):
+                continue
+            s0 = old.get((name, path))
+            if s0 is None:
+                raise ValueError(f"{anim['name']}: {name}'s {path} is not in {src.name}")
+            s1 = anim["samplers"][ch["sampler"]]
+            t0, v0 = R.accessor(g0, b0, s0["input"]), R.accessor(g0, b0, s0["output"])
+            t1, v1 = R.accessor(g1, b1, s1["input"]), R.accessor(g1, b1, s1["output"])
+            if t0 == t1 and v0 == v1 and s0.get("interpolation") == s1.get("interpolation"):
+                continue
+            if len(v0) == len(v1):
+                worst = max(worst, max((abs(x - y) for p, q in zip(v0, v1) for x, y in zip(p, q)), default=0.0))
+            kind = {3: "VEC3", 4: "VEC4"}[len(v0[0])]
+            anim["samplers"].append({"input": _append(g1, out, t0, "SCALAR", 5126, minmax=True),
+                                     "output": _append(g1, out, v0, kind, 5126),
+                                     "interpolation": s0.get("interpolation", "LINEAR")})
+            ch["sampler"] = len(anim["samplers"]) - 1
+            put += 1
+        if put:
+            report[anim["name"]] = {"channels_put_back": put, "largest_change": round(worst, 7)}
+    g, b, _ = P.clean(g1, bytes(out))
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes(P.glb_bytes(g, b))
     return report
 
 

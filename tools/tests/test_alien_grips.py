@@ -1,5 +1,5 @@
 """The H1 grips on the package's baked keys (art #419, M8; tools/runner/commands/_alien_grips.py, alien_grips.py): the
-settings, the keyed grips' turn between keys, and on the chameleon package's GLB that its finger bones bend about
+settings, the keyed grips' turn between keys, and on the chameleon package's version 7 GLB (raw) that its finger bones bend about
 their own X as H1's grips assume, that `Talk_Upper` holds H1's relaxed grip facing forward with the hands apart, that
 a turned trunk, a hooked finger and touching hands put back into the clip are edited away with the feet kept, and that
 the run changes no other clip. No Godot or Blender needed."""
@@ -16,8 +16,11 @@ from runner import common  # noqa: E402
 from runner.commands import _alien_grips as G  # noqa: E402
 
 A, HM = G.A, G.HM
-GLB = common.ROOT / "assets" / "character" / "alien_chameleon" / "export" / "alien_chameleon.glb"
-HAVE_GLB = GLB.is_file() and GLB.stat().st_size > 100_000  # not a Git LFS pointer
+# The chameleon package's version 7 (sha256 9dce14ae...): the five-digit hand alien-grips was made for. Version 8
+# (art#431) rebuilt the hands with four digits and turned the fingers' frames; its grips are proven by test_alien_hand4
+# and part-check.
+GLB = common.raw_dir() / "feet-422r2" / "alien_chameleon.glb"
+HAVE_GLB = GLB.is_file()
 SETTINGS = common.ROOT / "tools" / "blender" / "anim_sets" / "alien_grips.toml"
 TALK = "Talk_Upper_Loop"
 JUMPS = ("Jump_Start", "Jump_Air_Loop", "Jump_Land")
@@ -128,7 +131,7 @@ class Geometry(unittest.TestCase):
         self.assertEqual(G._at(rows, 12), (x30[1], x30[2], x30[3], x30[0]))  # held after the last key
 
 
-@unittest.skipUnless(HAVE_GLB, "the package GLB (Git LFS) is missing")
+@unittest.skipUnless(HAVE_GLB, "the chameleon's version 7 GLB is not in the raw folder")
 class OnTheChameleon(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
