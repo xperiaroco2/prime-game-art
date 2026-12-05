@@ -88,8 +88,10 @@ def run(args: argparse.Namespace) -> int:
     off = [o for o in args.look_off.split(",") if o]
     if off:
         bad = sorted(set(off) - {"ssao", "soft_shadows", "shadows", "msaa"})
-        if bad or args.look != "high":
-            raise common.Failure(f"--look-off takes ssao, soft_shadows, shadows, msaa with --look high; got {off}")
+        if bad:
+            raise common.Failure(f"--look-off takes ssao, soft_shadows, shadows, msaa; unknown: {', '.join(bad)}")
+        if args.look != "high":
+            raise common.Failure(f"--look-off needs --look high (got --look {args.look})")
         spec["look_off"] = off
     if args.lod == "off":
         spec["lod"] = "off"

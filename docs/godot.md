@@ -284,8 +284,8 @@ Godot's look is lit as the three-quarter view is (art #196: the clothes beside t
 `--look high` (art #196, E1b) shoots in the game's look instead of the studio light: the High preset of
 `godot/showroom/look_presets.json` with the approved lights and the studio sky; `--look studio` (the default) is the
 linear review light above.
-`--look-off` (with `--look high`, a diagnosis) switches parts of that look off: `ssao`, `soft_shadows` (hard shadow
-edges: the hard filter, the key's angular distance 0), `shadows` (none), `msaa`. Art#431 found with it that the dotted
+`--look-off` (with `--look high`, a diagnosis) switches parts of that look off: `ssao`, `soft_shadows` (the hard
+filter and the key's angular distance 0; the light's shadow blur stays 1.0), `shadows` (none), `msaa`. Art#431 found with it that the dotted
 dark in the gaps between curled fingers in the close-ups is the High look's soft shadows (`SHADOW_QUALITY_SOFT_ULTRA`
 with an angular distance of 1.5: their sampling noise in the narrow penumbras), not the mesh: the same Crouch_Fwd
 frame of the chameleon shows it with SSAO off and loses it with soft shadows off.

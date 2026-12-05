@@ -101,6 +101,21 @@ class TimesTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("unknown clips Moonwalk", out)
 
+    def test_look_off_is_refused_before_godot_starts(self) -> None:
+        # art#431: --look-off names parts of the High look; an unknown name, or the flag without --look high, stops
+        folder = fx.OUT / "refusal"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "x.glb").write_bytes(b"glTF")
+        info = {"parts": {}, "bones": [], "actions": {"CharacterArmature|Idle": [0, 40]}, "fps": 24}
+        (folder / "x.export.json").write_text(json.dumps(info), encoding="utf-8")
+        code, out = fx.run_cli("frames", str(folder / "x.glb"), "--out", str(folder / "o"), "--look", "high",
+                               "--look-off", "ssao,fog")
+        self.assertEqual(code, 1)
+        self.assertIn("unknown: fog", out)
+        code, out = fx.run_cli("frames", str(folder / "x.glb"), "--out", str(folder / "o"), "--look-off", "ssao")
+        self.assertEqual(code, 1)
+        self.assertIn("--look-off needs --look high (got --look studio)", out)
+
 
 @unittest.skipUnless(fx.CAN_EXPORT and fx.HAVE_GODOT and HAVE_DISPLAY and not IN_CI,
                      fx.SKIP_EXPORT + ", Godot (GODOT_BIN) and a desktop session (the frames need a real window)")

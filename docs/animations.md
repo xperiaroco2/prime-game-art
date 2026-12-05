@@ -2184,9 +2184,9 @@ thick for this fist to hold it across and short. The across thumb also thickens 
 crouches' right arm would turn out 9.5-11.0 degrees on A, and on B, whose raised right thigh comes up in front of the
 hanging fist in Crouch_Run (the source clip's open hand is 5 cm in it already), out would take 43 degrees, bending the
 wrist would not clear it at all, and the arm had to swing 28.5 degrees forward about the shoulders' line (a fallback
-of `thighs_clear` tried and not kept). So `four_fist` stays as in round 4. The dark speckles between the fingers in the review's High-look close-ups are the
-soft shadows' sampling (`frames --look-off soft_shadows` takes them away; SSAO off leaves them), not the mesh
-(docs/godot.md).
+of `thighs_clear` tried and not kept). So `four_fist` stays as in round 4. The dark speckles between the fingers in
+the review's High-look close-ups are the soft shadows' sampling (`frames --look-off soft_shadows` takes them away; SSAO
+off leaves them), not the mesh (docs/godot.md).
 
 `--shots` shoots the result in headless Blender (Workbench clay): per pose the hand from six sides (back, palm,
 thumb, outer, tips, wrist; the tips and wrist views' open ring is the camera's near plane cutting the arm, not a
