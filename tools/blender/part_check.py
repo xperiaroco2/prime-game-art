@@ -15,8 +15,9 @@ Measures, written to --out (the command judges them):
   99th percentile and largest) on the character and on the source (the fit's fins at the wrist: 12-16 mm);
 - `hands.pen` per clip, on the character and on body A: the fingers' tips (their intermediate and distal vertices)
   inside a neighbouring finger (their distance to that finger's bone segment under its rest radius), as the share
-  of tip vertices and the deepest in mm, over the sampled frames; the index's tip is not tested against the thumb's
-  metacarpal (`part_digits.CAPSULE_SKIP`: the engineer's yes on art#431);
+  of tip vertices and the deepest in mm, over the sampled frames; the thumb is left out both ways
+  (`part_digits.CAPSULE_SKIP`: its capsules are as thick as the thumb; the engineer on art#431, "Так, винось
+  палець"), to `hands.part_pen` and the thumb-tucked check;
 - `hands.part_pen` per clip, on the character and on body A (prime-game#1782: a curled digit's tip sank into the palm,
   which `pen` does not test): every digit's tip (its last two bones: the thumb's proximal and distal) against the rest
   of its hand's mesh (the palm and the thumb's base, the other digits, its own base, the forearm), as the share of tip
@@ -185,6 +186,7 @@ def penetration(arm, char, dom: np.ndarray, n_frames: int) -> dict:
     co0 = coords(char)
     seg0 = segments(arm, False)
     radius, tips = {}, {}
+    names = [b.name for b in arm.data.bones]
     for side in ("Left", "Right"):
         for f in FINGERS:
             for b in finger_bones(arm, side, f):
@@ -205,10 +207,11 @@ def penetration(arm, char, dom: np.ndarray, n_frames: int) -> dict:
                 for a, b in NEIGHBOURS:
                     for f, g in ((a, b), (b, a)):
                         p = co[tips[side + f]]
-                        if not len(p):
+                        bones = part_digits.capsule_bones(names, side, f, g)
+                        if not len(p) or not bones:  # no tips, or a pair left out (CAPSULE_SKIP): not counted
                             continue
                         depth, deep_bone = np.zeros(len(p)), ""
-                        for gb in part_digits.capsule_bones([x.name for x in arm.data.bones], side, f, g):
+                        for gb in bones:
                             if gb in radius:
                                 d = radius[gb] - segment_dist(p, *seg[gb])
                                 if float(d.max()) > float(depth.max()):

@@ -186,22 +186,25 @@ class Digits(unittest.TestCase):
 
 
 class CapsuleSkip(unittest.TestCase):
-    """art#431: the capsule test leaves out the index's tip in the thumb's metacarpal, on both sides, and nothing else."""
+    """art#431: the capsule test leaves the thumb out both ways ("Так, винось палець"), on both sides, and keeps every
+    finger-against-finger pair."""
 
     BONES = sorted({b.replace("Right", side) for side in ("Left", "Right") for b in CONTRACT})
+    FINGERS = ("Index", "Middle", "Ring", "Little")
 
-    def test_only_the_index_in_the_thumb_metacarpal_is_skipped(self):
-        self.assertEqual(D.CAPSULE_SKIP, frozenset({("Index", "ThumbMetacarpal")}))
+    def test_only_the_thumb_is_left_out(self):
+        self.assertEqual(D.CAPSULE_SKIP, frozenset({"Thumb"}))
         for side in ("Left", "Right"):
-            thumb = [b for b in self.BONES if b.startswith(side + "Thumb")]
-            self.assertEqual(D.capsule_bones(self.BONES, side, "Index", "Thumb"),
-                             [b for b in thumb if b != side + "ThumbMetacarpal"])
-            self.assertEqual(D.capsule_bones(self.BONES, side, "Middle", "Thumb"), thumb)  # no other tip skips it
-            index = [b for b in self.BONES if b.startswith(side + "Index")]
-            self.assertTrue(index)
-            self.assertEqual(D.capsule_bones(self.BONES, side, "Thumb", "Index"), index)  # the thumb's tip: all
-            self.assertEqual(D.capsule_bones(self.BONES, side, "Middle", "Index"), index)
-            self.assertTrue(all(b.startswith(side) for b in D.capsule_bones(self.BONES, side, "Index", "Thumb")))
+            for f in self.FINGERS:
+                self.assertEqual(D.capsule_bones(self.BONES, side, f, "Thumb"), [], (side, f))  # no tip in the thumb
+                self.assertEqual(D.capsule_bones(self.BONES, side, "Thumb", f), [], (side, f))  # nor the thumb's tip
+            for f in self.FINGERS:
+                for g in self.FINGERS:
+                    if f == g:
+                        continue
+                    want = [b for b in self.BONES if b.startswith(side + g)]
+                    self.assertTrue(want, (side, g))
+                    self.assertEqual(D.capsule_bones(self.BONES, side, f, g), want, (side, f, g))
 
 
 if __name__ == "__main__":
