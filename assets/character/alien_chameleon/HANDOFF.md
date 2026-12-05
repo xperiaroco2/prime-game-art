@@ -21,8 +21,10 @@ of the index, the crouches a half fist, Idle, Walk and Talk a relaxed hand, the 
 
 **What the game takes:** `export/alien_chameleon.glb` (the body mesh's hands, the finger joints' rest, the finger keys),
 `export/alien_chameleon.ragdoll.json` (the hands' and forearms' bodies re-measured) and the `Hand` socket, moved with the
-middle finger's curl centre to `Vector3(-0.0177, 0.1659, -0.0173)` (the table below). The head, materials, images, every other bone's keys, the
-clip names, lengths, loops and speeds are unchanged. The crouch clips' finger bones change too; the rest of the
+middle finger's curl centre to `Vector3(-0.0177, 0.1659, -0.0173)` (the table below). `Talk_Upper`'s upper arms turn up to 1.5 degrees further out
+(at 29 of its keys) so the larger hands stay 5 cm apart. The head, materials, images, every other bone's keys, the
+clip names, lengths, loops and speeds are unchanged (every channel but the fingers' and Talk's upper arms byte for
+byte). The crouch clips' finger bones change too; the rest of the
 crouch is byte for byte.
 
 ## Version 7: the backpedal's feet (art #422)
