@@ -1644,21 +1644,28 @@ lower no threshold, and follow the concept on what remains.
   shoulder line. What is left belongs to the body and its Idle, not the garment:
   - the straps over the shoulder stand 4-7 cm higher, because the Idle raises her shoulders 2 cm over the rest and
     the shirt there is 3.6 cm over `shoulder_top`;
-  - the bib's front is 1-2.4 cm behind the concept at 100-116 cm, because of the Idle's hunch. At rest the bib's front
-    at the bust matches the concept (-8.1 against -8.4 cm). Moving it would break D1 and the bib's standoffs.
+  - the bib's front is 1-3.7 cm behind the concept at 100-116 cm, because of the Idle's hunch; this is also the
+    failing side station "bib front at the bust" (17.2 mm against 15). At rest the bib's front is within 0.1 cm of
+    the concept at 98-103 and 116 cm (-8.4 against -8.4 at the bust). In the stand her shirt at the bust moves back 1.6
+    cm and the bib 1.1 cm (its stand-off from the shirt 2 mm at rest, 7 mm in the stand): the body moves, not the
+    garment. Moving the
+    bib forward would break D1 and the bib's standoffs.
 - **The back's line** (`--back-fill`, clothes_stiff_geom.back_fill_dy): the concept's back runs straight from the
   shoulder blades to the seat (826-838 px). The built panel and seat lay on her back, 2-4.5 cm in front of that line.
   The denim stage now moves the garment back along +y before the pose rest. The amount is a piecewise-linear profile
   in z (0 at 83 and 116 cm, up to 4.6 cm at 95.5) times ((y - yc) / r)^1.5 round an axis at y 0.022, so the sides
   fade out and the front stays. In the stride the build's centre back is within 0.5 cm of the concept from 84 to
   116 cm.
-- **The closed sides** (`--side-close z_hi,tuck,off,cols`, clothes_top.side_close): the concept's side view is denim
-  from the band up under the arm. Per flank, a panel of rows about 6 mm apart runs from the front bib's side edge to
-  the back panel's (`_bib_panel` records both edges per row) from under the band's top up to 1.17 m. Each row is
-  straight with its ends tucked 10 mm under the panels. Its inner columns are lifted at least 3 mm clear of the top,
-  and its top row is a stitched border. The denim stage classes it `side` (by place: one flank, across y = 0, top
-  under 1.22 m) and weights it like the back panel. A first try to 1.07 m was covered by the band and the bibs'
-  corners and did not read.
+- **The closed sides** (`--side-close z_hi,tuck,off,cols[,smooth]`, clothes_top.side_close): the concept's side
+  view is denim from the band up under the arm. Per flank, a panel of rows about 6 mm apart runs from the front bib's
+  side edge to the back panel's (`_bib_panel` records both edges per row) from under the band's top up to 1.17 m.
+  Each row has its ends tucked 10 mm under the panels and its inner columns (12 across) lifted at least 3 mm clear of
+  the top; the inner points are then relaxed 6 rounds toward their four neighbours (heights kept) and lifted clear
+  again, so the patch is one smooth surface, not facets where only some columns were lifted. Its top row is a
+  stitched border. The denim stage classes it `side` (by place: one flank, across y = 0, top under 1.22 m), weights
+  it like the back panel and refuses a build with any number of `side` islands other than 0 or 2. A first try to
+  1.07 m was covered by the band and the bibs' corners and did not read; 1.19 m left a 20 cm gap between the edges at
+  its top, with holes.
 - **The legs' volume** (`--leg-widen` knots): the front view's widths, read on the concept every 15 px, are within
   0.5 cm from the thigh to the hem. One row at 73.5 cm is 1.7 cm narrower, and the turn-up's top at 19 cm is 1.2 cm
   wider.
@@ -1669,9 +1676,23 @@ lower no threshold, and follow the concept on what remains.
   - The crease at the back waistband's centre: close_centre and zip_back move the slit's sides onto their middle line
     after the tuck, and the legs' top then stood 4-8 mm out behind the band. `--retuck 0.015` first relaxes the
     zipped slit's box (clothes_denim.smooth_box, the legs' vertices only: twice zip_back's x window, from 1 cm
-    under it to its top, 4 rounds), then runs the tuck again with a 15 mm reach.
-  - The grey fold on the collar's rib: a facet and a diagonal step across the raised band. `collar_smooth=3` (the
-    top's config, clothes_denim.smooth_band) relaxes the band and its ramp ring, not the rim.
+    under it to its top, 10 rounds), then runs the tuck again with a 15 mm reach. The retuck's fade counts from the
+    nearest band point's height (`tuck_legs(local=True)`): counted from the band's lowest point anywhere (1.006 m,
+    at its sides) it pressed the legs 1-2 cm under the centre back's lower edge (1.019 m) 8 mm in, the shards under
+    the band.
+  - The seam through the band's centre back (ab10d-ab11b): the halves, welded on x = 0, kept a sliver slit from the
+    band's lower edge 1.5 cm up, its sides 1-3 mm apart. `--band-smooth xmax,rounds` first welds it
+    (clothes_denim.close_band_slit: the band's rising boundary edges within 12 mm of x = 0 welded within 5 mm, a
+    hole of up to 4 sides left there filled), then relaxes the band within xmax of the centre back (smooth_box with
+    `edges`, `keep_z` and `fade`: the boundary straightens along itself, the rows keep their heights and so the
+    stitch lines, and the move fades to 0 at xmax).
+  - The back panel's edges beside the side panels: `--edge-relax xmin,xmax,rounds` relaxes the back panel's
+    vertices at |x| from xmin to xmax (both sides, 0.98-1.30 m, heights kept, faded to 0 at both ends) after the
+    back fill, whose fade to the sides is steepest there. The stair-steps the critic saw on the right flank in the
+    game's look are the arm's cast shadow (they are gone under the studio light); they wait for the hand.
+  - The collar's rib: `collar_smooth=6` (the top's config, clothes_denim.smooth_band) relaxes the band and its ramp
+    ring, then smooths the rim along itself (Taubin: k, then -1.06 k, so it straightens without shrinking): the grey
+    fold, the diagonal step and the crumpled top edge.
   - The black strip on the right thigh is the hanging right hand's cast shadow (r12 U), so it waits for the hand
     with the cuffs' jagged edge (art #433).
 
