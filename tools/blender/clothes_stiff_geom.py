@@ -327,14 +327,21 @@ def carry_weight(d: float, r0: float, r1: float) -> float:
 # back fill moves the garment's back out to that line.
 
 def parse_knots(text: str) -> list[tuple[float, float]]:
-    """'z:d,z:d,...' (m) -> sorted (z, d) pairs; refused when empty, unsorted heights repeat or a d is negative."""
+    """'z:d,z:d,...' (m) -> sorted (z, d) pairs; refused (ValueError naming the knot) when a knot is not 'z:d' or
+    not finite, and when empty, a height repeats or a d is negative."""
     out = []
     for part in text.split(","):
         part = part.strip()
         if not part:
             continue
-        z, _, d = part.partition(":")
-        out.append((float(z), float(d)))
+        z, sep, d = part.partition(":")
+        try:
+            zd = (float(z), float(d))
+        except ValueError:
+            zd = None
+        if not sep or zd is None or not all(math.isfinite(x) for x in zd):
+            raise ValueError(f"bad knot {part!r} in {text!r}")
+        out.append(zd)
     out.sort()
     if not out or any(d < 0 for _z, d in out) or len({z for z, _d in out}) != len(out):
         raise ValueError(f"bad knots {text!r}")
