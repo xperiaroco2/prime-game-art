@@ -4,8 +4,8 @@
  "files": [
   {
    "name": "alien_axolotl.glb",
-   "bytes": 13211160,
-   "sha256": "dca17d79db925e09b3eebfe92b59beb5bbf4219a27e32dc939d707378019379b"
+   "bytes": 13733028,
+   "sha256": "12dcb64109b3ae9398c181dbc71f37242ae2f878878a57594b6232981aaa2fd3"
   },
   {
    "name": "look/alien_axolotl_accent.png",
@@ -64,8 +64,8 @@
   },
   {
    "name": "alien_axolotl.ragdoll.json",
-   "bytes": 10603,
-   "sha256": "34b1cd76c9bf14597b274d506b8a73b4d76fcd11fde03407d3406d705d616ff4"
+   "bytes": 10604,
+   "sha256": "29d9b47a4ba0a7acf90b10371126b5238e5ea94a03c20c7f549be0fd73fd41aa"
   }
  ],
  "game": {
@@ -97,15 +97,15 @@
   "Hand": {
    "bone": "RightHand",
    "point": [
-    -0.0193,
-    0.118,
-    0.0083
+    -0.0146,
+    0.1143,
+    -0.0128
    ],
    "fitted_carrying": false,
    "rest_skeleton_m": [
-    -0.7379,
-    1.1416,
-    -0.0365
+    -0.7342,
+    1.1464,
+    -0.0576
    ],
    "slice_rest_skeleton_m": [
     -0.6525,
