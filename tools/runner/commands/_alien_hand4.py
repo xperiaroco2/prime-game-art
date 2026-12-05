@@ -91,7 +91,7 @@ def _from_col_major(v) -> list[list[float]]:
 
 def new_rest(rig: A.Rig, joints: dict[str, list[float]], align: tuple[str, ...] = ()) -> tuple[dict, dict, dict]:
     """The new rest: per moved joint (and any joint whose parent moved) its translation, its new position (or its old
-    one, carried with its parent) in its parent's new rest frame; per joint in `align` a rotation whose Y runs along
+    world position, kept) in its parent's new rest frame; per joint in `align` a rotation whose Y runs along
     its new bone (to its child joint; a Distal along its parent's bone), turned from the old by the least angle, so its
     curl axis (X) lies square to the new finger. Returns (translations, rotations, G): G per aligned joint the turn
     from its old rest frame to its new one in its own frame (world rest' = world rest * G)."""
@@ -173,6 +173,9 @@ def splice(src: Path, mesh_glb: Path, joints_json: Path, dst: Path, align: tuple
             if name not in changed or path not in ("translation", "rotation"):
                 continue
             gp = G.get(rig.parents[name], ident)
+            if anim["samplers"][ch["sampler"]].get("interpolation", "LINEAR") not in ("LINEAR", "STEP"):
+                raise ValueError(f"{anim['name']}: {name}'s {path} is not LINEAR or STEP (a cubic spline's tangents "
+                                 "cannot be carried over as keys)")
             if path == "translation":
                 t0 = rig.rest[name][0]
                 vals = [A.add(A.q_rot(A.q_inv(gp), A.sub(v, t0)), frame[name][0])
@@ -299,22 +302,40 @@ def check(src: Path, dst: Path, hand_radius_m: float = 0.32) -> dict[str, Any]:
     if c0 != c1:
         fails.append("the clips' channels differ")
     # rotation keys: the old ones, carried over a turned rest frame (k' = Gp^-1 k Gn: the bones move as they did)
-    rot_diff = 0.0
+    rot_diff = trans_diff = 0.0
     ident = (0.0, 0.0, 0.0, 1.0)
     for a0, a1 in zip(g0.get("animations", []), g1.get("animations", [])):
         for ch0, ch1 in zip(a0["channels"], a1["channels"]):
+            n = g1["nodes"][ch1["target"]["node"]]["name"]
+            if ch0["target"]["path"] == "translation":
+                # translation keys: the old ones moved with the joint, t' = Gp^-1 (t - t0) + t0' (rest t0, t0')
+                gp = G.get(r1.parents.get(n) or "", ident)
+                t0, t1 = r0.rest[n][0], r1.rest[n][0]
+                v0 = R.accessor(g0, b0, a0["samplers"][ch0["sampler"]]["output"])
+                v1 = R.accessor(g1, b1, a1["samplers"][ch1["sampler"]]["output"])
+                if len(v0) != len(v1):
+                    fails.append(f"{a1['name']}: {n}'s translation has {len(v1)} keys, was {len(v0)}")
+                    continue
+                for p, q in zip(v0, v1):
+                    want = A.add(A.q_rot(A.q_inv(gp), A.sub(p, t0)), t1)
+                    trans_diff = max(trans_diff, max(abs(x - y) for x, y in zip(want, q)))
+                continue
             if ch0["target"]["path"] != "rotation":
                 continue
-            n = g1["nodes"][ch1["target"]["node"]]["name"]
             gp, gn = G.get(r1.parents.get(n) or "", ident), G.get(n, ident)
             v0 = R.accessor(g0, b0, a0["samplers"][ch0["sampler"]]["output"])
             v1 = R.accessor(g1, b1, a1["samplers"][ch1["sampler"]]["output"])
+            if len(v0) != len(v1):
+                fails.append(f"{a1['name']}: {n}'s rotation has {len(v1)} keys, was {len(v0)}")
+                continue
             for p, q in zip(v0, v1):
                 want = A.q_mul(A.q_mul(A.q_inv(gp), tuple(p)), gn)
                 rot_diff = max(rot_diff, min(max(abs(x - y) for x, y in zip(want, q)),
                                              max(abs(x + y) for x, y in zip(want, q))))
     if rot_diff > 1e-5:
         fails.append(f"rotation keys changed ({rot_diff:.2e} off the old ones carried over, per component)")
+    if trans_diff > 1e-5:
+        fails.append(f"translation keys changed ({trans_diff * 1000:.3f} mm off the old ones moved with the joint)")
     # inverse bind matrices against the rest
     skin = g1["skins"][0]
     ibm = R.accessor(g1, b1, skin["inverseBindMatrices"])
@@ -358,7 +379,8 @@ def check(src: Path, dst: Path, hand_radius_m: float = 0.32) -> dict[str, Any]:
         counted += 1
     if far > 1e-4:
         fails.append(f"a body vertex away from the hands moved {far * 1000:.2f} mm")
-    return {"ok": not fails, "fails": fails, "rotation_key_change": rot_diff, "ibm_error": worst,
+    return {"ok": not fails, "fails": fails, "rotation_key_change": rot_diff, "translation_key_change": trans_diff,
+            "ibm_error": worst,
             "aligned_frames_off_deg": round(aligned_off, 4),
             "weights_on_little": on_little, "body_far_from_hands_moved_mm": round(far * 1000.0, 4),
             "body_vertices_checked": counted}
