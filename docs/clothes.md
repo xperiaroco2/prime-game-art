@@ -1216,7 +1216,8 @@ fit run on her own body, her head kept on it:
 
 ### The M8 dungarees' recipe (art #199 r12 I)
 The build is one committed recipe, `recipes/dungarees_m8.toml`: the inputs under the raw root (the M8 body
-`clothes-m8/body/m8_v2/chameleon_char.blend`, the package version 2's clips since r12 Y; the fit with the Meshy trousers
+`clothes-m8/body/m8_v7/chameleon_char.blend`, the package version 7's clips since r12 AB (version 2's since r12 Y);
+the fit with the Meshy trousers
 `clothes-m8/dress/r1/fit/fit_base.blend`) and each stage's flags, every flag once (the round scripts under the
 ignored `tools/out/s12/` layered environment overrides and repeated flags; both parsers keep a repeated flag's last
 value). One command rebuilds it from a clean checkout:
@@ -1227,16 +1228,19 @@ value). One command rebuilds it from a clean checkout:
 pictures after it are the usual commands on `<sub>/den/`: `godot-check`, `frames`, `garment_spec_probe.py` and
 `garment_drawing.py`, `clothes_proof.py` over the 18 clips, `gate2` (Gate 2 above). A try appends flags
 (`--denim-extra "--pull-in z0_bib=1.01"`) and may reuse a dress (`--from-dress <other sub>`).
-- The pull-in's settings are `clothes_stiff_geom.PULL_IN`'s defaults (`--pull-in on`): r12 H2's bust and back 2 mm
-  under the spec's standoff, the bib 4 mm past the top's surface (`--follow`'s 4 mm sink covers it), the back panel
-  1.5 mm clear of it, 4 rounds. The back panel fades its pull in over 1.01 to 1.055 (`z0`, `z1`; r12 J: over 1.06 to
+- The pull-in's settings are `clothes_stiff_geom.PULL_IN`'s defaults but `min_back` (`--pull-in min_back=0.0005`):
+  r12 H2's bust and back 2 mm under the spec's standoff, the bib 4 mm past the top's surface (`--follow`'s 4 mm
+  sink covers it), the back panel 0.5 mm clear of it (r12 AB; the default 1.5 mm held 265 of its 272 vertices by
+  their nearest distance to the top, so the flat panel stood 1.03 cm off the spine's groove at 112 cm, over
+  `back_standoff`'s 1.0), 4 rounds. The back panel fades its pull in over 1.01 to 1.055 (`z0`, `z1`; r12 J: over 1.06 to
   1.11 its lower corners stayed where the dress put them while the panel over them came in, so at the band's top
   they stood 3.7 cm off the band's surface, a dark wedge in back-side views; now its side's y runs 4.0 cm at 102
   to 9.6 at 108 without a kink). The bib fades its pull in over its own ramp, 1.01 to 1.055 (`z0_bib`,
   `z1_bib`), under the band's top (r12 I): over 1.06 to 1.11 the bib's wrapped sides, which take the largest pull,
   sheared, and the lower outer corners stood 1-2 cm forward of the side above (the section at Idle: the side's y
-  2.7 cm at 103 cm rising to 4.6 at 108, now 5.1 to 4.7), the "notch" just above the band with the shirt in it. `--back-patch` is gone (its V seam strip lay under the
-  tall back panel and showed through as dark marks, r12 H2).
+  2.7 cm at 103 cm rising to 4.6 at 108, now 5.1 to 4.7), the "notch" just above the band with the shirt in it.
+  `--back-patch` is gone (back since r12 AB, lifted over the panel by `--patch-lift`; its V seam strip lay under
+  the tall back panel and showed through as dark marks, r12 H2).
 - The proof (r12 I): the recipe's build against r12 H2's h6 (built by the round scripts): the same vertex and face
   counts in every mesh, positions equal in the body and shoes, at most 0.12 mm apart in the garment and 0.012 mm
   in the top; two builds of the recipe differ by up to 1.0 mm in the garment (the build is not bit-exact from run
@@ -1598,6 +1602,34 @@ stays valid; only the clips differ (the strafes and crouches by up to 16-23 cm a
 - **The grommets' map in Godot**: the GLB's shoe material carries the metallic-roughness texture (`sneaker_orm`), and
   `godot/check/inspect.gd` now reports per material `metallic_mapped`, `roughness_mapped` and their texture
   channels, so a godot-check shows whether the import kept it.
+
+### Version 7 of the body, the diamond patch's V, the back panel nearer; D1 and D2 in the stand (art #199 r12 AB)
+
+- **The body**: the chameleon package version 7 (`clothes-m8/body/m8_v7/chameleon_char.blend`, imported from the
+  package's GLB as is). Its rest skeleton, mesh, vertex groups and weights equal version 2's to 0.0 mm; only the
+  clips changed (art #417-#422). The 18-clip proof on it: 0 pokes, 0 exposed skin, 0 pieces inside another. The
+  shirt's cuffs and the wrists depend on the hands, which art #433 (the four-digit hand) reworks: they are refitted
+  after it merges.
+- **The diamond patch's V seam** (`--back-patch 1.167,1.2054,0.06,0.010`, `--patch-lift 0.003`, the back bib's
+  `border_top` 0.012): at 1.2 mm over the panel the strip was covered in Godot and showed only dark dots (ab1); at
+  3 mm under the 3 cm border its V was nearly flat (ab2). A 1.2 cm top border, a steeper V (its arms rise 3.8 cm from the
+  tip) and a 1 cm strip read as a stitched V in the back close-up (ab3).
+- **The back panel nearer the shirt**: `back_standoff` read 1.03 cm (tolerance 0.5 +- 0.5) at 112 cm, the spine's
+  groove under the flat panel; it was 1.04 at x = 0 since ab0 (ab2's 0.97 came from the measure's window around the
+  centre). The pull-in held 265 of the panel's 272 vertices at `min_back` (1.5 mm from the top by nearest distance,
+  the groove's walls), so a deeper `back` target changed nothing (ab5). `min_back` 0.5 mm: 0.92 (ab6); the dress
+  stage's clearance `off` 4 mm instead of 5 took 0.2 mm (ab4).
+- **D1 and D2 in the stand** (the engineer's option (a),
+  https://github.com/xperiaroco2/prime-game-art/issues/199#issuecomment-7436219020): `[gate2] stand` measures
+  `bib_lean_deg` and the side view's silhouette in `Idle_Loop`'s first frame, the stand's meshes moved onto the
+  rest's hips (Gate 2 above). D1 passes (-1.29 deg). D2 does not: the side IoU in the stand is 0.33 (0.41 at rest),
+  0.57 with both pictures' arms masked out. What is left between them is the concept's closed sides (the bib and the
+  back panel joined under the arm) and its seat about 7 cm deeper (the spec keeps the M8's seat plus 1 cm); both
+  are the engineer's to decide.
+- **The rows Gate 2 left unmeasured** are measured since this round (Gate 2 above): the band's depth, the back
+  panel's side tops and their width, the diamond patch's bottom and width, the seat's width and depth.
+  `back_side_top_z` and `back_side_w` were re-read on the concept's white rows (119.5 and 14.4 cm; the old 113.6 and
+  22.5 had been read on a navy stripe row, where the outline merges with the shirt).
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
