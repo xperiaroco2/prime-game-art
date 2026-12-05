@@ -1703,6 +1703,48 @@ lower no threshold, and follow the concept on what remains.
     fold, the diagonal step and the crumpled top edge.
   - The black strip on the right thigh is the hanging right hand's cast shadow (r12 U), so it waits for the hand
     with the cuffs' jagged edge (art #433).
+- **The director's ab11i review (r12 AC-AD)**, each cause measured before its fix:
+  - The back waistband's centre (a V in the lower stitch, an upright crease, a faceted wedge with a dark crack
+    under it). (1) Two faces there had UVs spanning the atlas (95 and 7 times the median UV size per metre:
+    close_band_slit's hole fill and zip_back's slit), each drawing a squeezed streak of the whole map. `--uv-repair
+    factor` (clothes_denim.uv_repair, at the end) maps such faces again from a sane neighbour's plane-to-UV map.
+    (2) The stitching is drawn when the texture is baked, and the band changes after it: its halves (islands of
+    their own until then) are welded at the slit, whose rims' last 1-2 cm flared 6-10 mm out, and pose_rest,
+    band_smooth and band_level move it, so rows a fixed distance from the baked rim ran into a V on the final band
+    whatever was done at the bake (rims run on to the seam, ac6-ac7; rows taken across at one height, ac9).
+    `--band-stitch-ends` draws the band's stitching again after its last move (clothes_denim.band_restitch): its
+    faces are rasterised in UV over the band's texels for their final rest positions, the rows lie a fixed height
+    over the final band's lowest edge and under its highest at each angle round the waist (2 degree bins), the
+    bake's margin texels take their nearest drawn texel's coverage, and the unstitched colour and roughness kept
+    from the bake go under the new coverage in the albedo and roughness images. Measured in 3D from the nearest edge
+    the rows ran from the lower lip's inner rim on the flanks (2-3 mm higher, just under the outer cloth) and from
+    the outer rim at the centre, where the lip was smoothed away: a step 2 cm either side of the seam (ad3-ad5).
+    (3) `--band-level xin,xout` lays the band's centre back on a curve fitted on its flanks
+    (clothes_stiff_geom.band_level_moves), and the moved band's corners get smooth custom normals again (their old
+    ones drew upright light and dark strips). (4) `--centre-relax xw,z0`
+    (clothes_denim.relax_centre, after the retuck): in the box |x| < xw from z0 to 12 mm over the band's lower edge,
+    sideways faces (|normal.x| over 0.8) lose their shortest edge, the legs are relaxed in x and z and laid on a
+    smooth surface fitted beside and under the box (no further out than the tuck's depth inside the band's lower
+    edge from 2 mm under it up), and the box's corners get smooth normals. Without the box's top it ran up the back
+    panel and drew light rectangles there (ac3).
+  - The side panel's join to the bib (a thin dark crack with a white sliver): rays in round the flanks in the stand
+    went between the bib's side rim (2.3 degrees round from +x) and the panel's foremost fold (2.7 degrees) to the
+    top. `--side-join reach` gives the side panel's ends the plates' weights (they swept 1-2 cm apart in motion) and
+    `--side-overlap reach,ext_bib,ext_side` runs the front bib's side rim on `ext_bib` along its surface over the
+    panel's front (and the panel's front rim `ext_side` under the bib). The bib's lap widens the bib by about twice
+    `ext_bib` (5 mm: bib_bottom_w 24.27 to 25.20 against 24.0 +- 0.8, ad8), so the recipe's is 2.5 mm (24.71,
+    ad15); the panel's lap poked through the bib in the stand at 10 mm (ad14) and is off. Two 0.5 degree slits at
+    z 1.06-1.065 on the left (gap.py's rays) do not show in the close-ups.
+  - The shirt's stripes stair-stepped beside the bib: ours. The top is the body's offset in 1-1.5 cm triangles, so a
+    stripe (a plane's cut of a faceted surface) kinks at every edge, and seen at a slant the kinks read as steps (a
+    Blender render without the game's look showed the same; one subdivision removed them). `--top-subdiv` cuts the
+    faces seen at a slant there once with smooth 1 (the top's 9439 triangles to 17817), and `--restripe` makes the
+    sleeves' v again from the final stand.
+  - The denim's moire (curved ripple bands in close-ups): beats baked into the albedo where an island's texels are
+    1-1.5 mm and the 3 mm twill gets 2-3 texels a period; not visible at game distance nor in the jog video.
+    `--twill-limit full,none` (clothes_denim_tex.twill_reach) fades the twill's swing where a texel's phase step to
+    its neighbours passes `full` periods (none of it from `none`). The recipe's 0.2,0.35 touches 4% of the texels; a
+    harder 0.12,0.2 (45%) drew flat rectangles on the back panel.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
@@ -1865,6 +1907,6 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   mark the check `deviation <id>`, and the summary counts them apart. The thresholds stay in the spec, so another
   body, another Idle (the print changes) or another garment's spec is gated in full. The print skips the feet: the
   dressing moves them under the shoes in each build; over the crotch it was the same for ab10d, ab11e and ab11i.
-  The M8 dungarees carry two: `D2-m8-idle-side` (the side IoU in the stride, floor 0.54; 0.547 when he decided) and
-  `D2-m8-idle-bib-front` (the bib front at the bust, ceiling 18 mm; 17.2 when he decided), both the body's and its
+  The M8 dungarees carry two: `D2-m8-idle-side` (the side IoU in the stride, floor 0.547, what he saw) and
+  `D2-m8-idle-bib-front` (the bib front at the bust, ceiling 17.2 mm, what he saw), both the body's and its
   Idle's (the section above, "D2 in the concept's stride").
