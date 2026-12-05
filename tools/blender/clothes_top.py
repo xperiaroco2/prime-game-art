@@ -2385,12 +2385,13 @@ def side_close(gar, char, args, over=None) -> dict:
     """art #199 r12 AB, the closed sides (the director's decision: "the bib joins the back under the arm, as in the
     concept's side view"): the concept's side is denim from the band up under the arm; the built panels' side edges
     stood apart round her flank. Per side a panel bridges them: args.side_close "z_hi,tuck,off,cols[,smooth]" (m, m,
-    m, columns, rounds) from under the band's top (args.waist - 0.008, the panels' own first row) up to z_hi, each row
-    a run from the front bib's side edge to the back panel's (_bib_panel's panel_edges at that height), both ends tuck
-    m in under the panel along its row and 1.5 mm inward, its inner columns at least off clear of the top (rays in
-    toward her axis at y = 0.02), then relaxed `smooth` rounds toward their neighbours and lifted clear again. Its top
-    row of faces is a stitched border like the panels' (bib_kind 'top'); its own island, which the denim stage classes
-    as 'side' (clothes_stiff_geom.island_part) and weights like the back panel."""
+    m, columns, rounds) from under the band's top (args.waist - 0.008, the panels' own first row) up to z_hi, each
+    row a run from the front bib's side edge to the back panel's (_bib_panel's panel_edges at that height), both
+    ends tuck m in under the panel along its row and 1.5 mm inward, its inner columns on the arc between them round
+    her axis (angle and distance from the axis interpolated) and at least off clear of the top (rays in toward her
+    axis at y = 0.02), then relaxed `smooth` rounds toward their neighbours and lifted clear again. Its top row of
+    faces is a stitched border like the panels' (bib_kind 'top'); its own island, which the denim stage classes as
+    'side' (clothes_stiff_geom.island_part) and weights like the back panel."""
     z_hi, tuck, off, cols, *more = floats(args.side_close)
     cols = int(cols)
     smooth = int(more[0]) if more else 0
@@ -2433,6 +2434,21 @@ def side_close(gar, char, args, over=None) -> dict:
         d = Vector((p.x, p.y - axis_y, 0.0))
         return d.normalized() if d.length > 1e-9 else Vector((1.0, 0.0, 0.0))
 
+    def arc(a, b, t):
+        """ab11e (the stair-stepped shadow across the side panel in the game's look): the point t of the way from a to
+        b round her axis, its angle and its distance from the axis each interpolated, so the panel runs flush with
+        both panels' edges round the flank instead of on the straight chord, which cut into her and was lifted to 3 mm
+        off the top, in a trench under the back panel's edge"""
+        ra, rb = Vector((a.x, a.y - axis_y)), Vector((b.x, b.y - axis_y))
+        aa, ab = math.atan2(ra.y, ra.x), math.atan2(rb.y, rb.x)
+        if ab - aa > math.pi:
+            ab -= 2 * math.pi
+        elif aa - ab > math.pi:
+            ab += 2 * math.pi
+        ang = aa + (ab - aa) * t
+        r = ra.length + (rb.length - ra.length) * t
+        return Vector((r * math.cos(ang), axis_y + r * math.sin(ang), a.z + (b.z - a.z) * t))
+
     def tucked(edge, inner, z):
         e = Vector((edge.x, edge.y, z))
         step = Vector((inner.x - edge.x, inner.y - edge.y, 0.0))
@@ -2451,10 +2467,14 @@ def side_close(gar, char, args, over=None) -> dict:
             hit = tree.ray_cast(o + d * 0.5, -d, 0.5)[0]
             if hit is not None:
                 need = (hit - o).length + off
-                if (p - o).length < need:
-                    if count:
-                        rep["lifted"] += 1
-                    return o + d * need
+                r = (p - o).length
+                if count and r < need:
+                    rep["lifted"] += 1
+                # ab11h (a stair-stepped light and dark edge across the panel in the game's look, with shadows off
+                # too): a hard max(r, need) creased the panel where the lift began, and the coarse grid drew the
+                # crease as a zigzag; a smooth max (never under either, k = 2 off) has no crease
+                k = 2 * off
+                return o + d * ((r + need + math.sqrt((r - need) ** 2 + k * k)) / 2)
             return p
 
         pts = []
@@ -2463,7 +2483,7 @@ def side_close(gar, char, args, over=None) -> dict:
             be, bi = at(bch, z)
             a, b = tucked(fe, fi, z), tucked(be, bi, z)
             rep["gap_mm"].append(round(1000 * (Vector((fe.x, fe.y)) - Vector((be.x, be.y))).length, 1))
-            pts.append([a.lerp(b, c / cols) if c in (0, cols) else lift(a.lerp(b, c / cols)) for c in range(cols + 1)])
+            pts.append([a.lerp(b, c / cols) if c in (0, cols) else lift(arc(a, b, c / cols)) for c in range(cols + 1)])
         # r12 AB (the critic on ab10d: a faceted, stair-stepped patch where only some inner columns were lifted): the
         # inner points relaxed toward their four neighbours, then lifted clear of the top again; the ends stay tucked
         for _r in range(smooth):

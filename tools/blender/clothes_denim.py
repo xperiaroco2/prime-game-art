@@ -1429,9 +1429,10 @@ def top_bands(bm, c: dict, dirs: list, hem: float, seam_x: float) -> dict:
 def smooth_band(bm, lid, band: int, rounds: int, k: float = 0.5) -> int:
     """art #199 r12 AB (`collar_smooth` rounds): the critic's grey fold on the collar's rib was a facet and a
     diagonal step across the raised band (the iso-line cut's snapped vertices and the raise's ramp on the coarse
-    rows): the band's vertices and their one ring (the ramp); the rim, which the lip extrudes from, along
-    itself (Taubin); moved k of the way to their
-    neighbours' mean, `rounds` times; about 1 mm of shrink over the neck's curve, inside the top's 6 mm clearance."""
+    rows): the band's inner vertices and their one ring (the ramp) moved k of the way to their neighbours' mean, and
+    then the rim (the boundary the lip extrudes from; ab10d's crumpled top edge) smoothed along itself (Taubin: k,
+    then -1.06 k), `rounds` times; about 1 mm of shrink over the neck's curve, inside the top's 6 mm clearance.
+    Returns the count of vertices moved (inner and rim)."""
     core = {v for v in bm.verts if v[lid] == band}
     ring = core | {e.other_vert(v) for v in core for e in v.link_edges}  # and the raise's ramp just under it
     vs = [v for v in ring if not any(e.is_boundary for e in v.link_edges)]
@@ -2338,6 +2339,11 @@ def close_band_slit(gar, ti: int, only, xmax: float = 0.012, dist: float = 0.005
     for f in new:
         f.material_index = ti
         f.smooth = True
+        # holes_fill does not check the winding: the new face faces the way its old neighbours across its edges do
+        f.normal_update()
+        nb = [g.normal for e in f.edges for g in e.link_faces if g is not f and g not in new]
+        if nb and f.normal.dot(sum(nb, Vector())) < 0:
+            f.normal_flip()
         for lp in f.loops:
             other = next((o for o in lp.vert.link_loops if o.face is not f and o.face not in new), None)
             if other is not None:
@@ -2501,11 +2507,16 @@ def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float
             "moved": moved, "most_mm": round(most * 1000, 2)}
 
 
-def panel_normals(gar, ti: int, zr: tuple[float, float], ymin: float, k: float) -> dict:
+def panel_normals(gar, ti: int, zr: tuple[float, float], ymin: float, k: float, fade: float = 0.03) -> dict:
     """art #199 r12 N (--panel-normal zlo,zhi,ymin,k): the back panel stands off the M8's hunched upper back and
     faces 40-50 degrees down (r12 n1: normals z -0.59 to -0.67 over 1.08-1.20 m), so under the High look's key it
     read near-black beside the straps and the seat. Its denim corners (z in zr, y over ymin) get custom normals
-    turned k of the way to the horizontal outward (back) direction; the shape stays."""
+    turned k of the way to the horizontal outward (back) direction; the shape stays.
+    r12 AB (ab11h: a stair-stepped light and dark edge across the flank, with the shadows off too): the turn was
+    chosen per face by its centre, so where y = ymin crossed the grid diagonally the faces either side of the line
+    shaded apart along a zigzag of edges. The turn is now weighted by each corner's vertex position, a smoothstep
+    from ymin - fade to ymin + fade in y and over `fade` inside zr's ends in z, so a vertex's corners turn alike and
+    the shading runs on without a step."""
     me = gar.data
     mw = gar.matrix_world
     n3, i3 = mw.to_3x3(), mw.to_3x3().inverted()
@@ -2514,22 +2525,32 @@ def panel_normals(gar, ti: int, zr: tuple[float, float], ymin: float, k: float) 
     except AttributeError:
         me.calc_normals_split()
         cur = [Vector(lp.normal) for lp in me.loops]
+
+    def step(t: float) -> float:
+        t = max(0.0, min(1.0, t))
+        return t * t * (3 - 2 * t)
+
+    def weight(q) -> float:
+        wy = step((q.y - (ymin - fade)) / (2 * fade))
+        wz = min(step((q.z - zr[0]) / fade), step((zr[1] - q.z) / fade))
+        return k * wy * wz
+
     n = 0
     for p in me.polygons:
         if p.material_index != ti:
             continue
-        c = mw @ p.center
-        if not (zr[0] < c.z < zr[1] and c.y > ymin):
-            continue
         for li in p.loop_indices:
+            kk = weight(mw @ me.vertices[me.loops[li].vertex_index].co)
+            if kk <= 0.0:
+                continue
             w = (n3 @ cur[li]).normalized()
             h = Vector((w.x, w.y, 0.0))
             if h.length < 1e-6:
                 continue
-            cur[li] = (i3 @ (w * (1 - k) + h.normalized() * k)).normalized()
+            cur[li] = (i3 @ (w * (1 - kk) + h.normalized() * kk)).normalized()
             n += 1
     me.normals_split_custom_set([tuple(v) for v in cur])
-    return {"corners": n, "k": k}
+    return {"corners": n, "k": k, "fade": fade}
 
 
 def seat_buttons(gar, hw: int, ti: int, zmax: float, lift: float, yc: float = 0.0, size=None) -> dict:
@@ -2757,10 +2778,11 @@ def main() -> int:
                          "(tuck_legs with --tuck's depth and fade); 0: off")
     ap.add_argument("--edge-relax", default="",
                     help="art #199 r12 AB: xmin,xmax,rounds: after --back-fill, the back panel's flanks (xmin <= |x| < "
-                         "xmax) relaxed with their edges, heights kept (smooth_box); '': off")
+                         "xmax, 0.98-1.30 m) relaxed with their edges, heights kept (smooth_box); needs --back-fill; '': off")
     ap.add_argument("--band-smooth", default="",
-                    help="art #199 r12 AB: xmax,rounds: with --retuck, the band's back centre within xmax of x = 0 "
-                         "relaxed (smooth_box with its edges); '': off")
+                    help="art #199 r12 AB: xmax,rounds: with --retuck, --tuck and --zip-back, the band's centre back slit "
+                         "welded (close_band_slit), then the band within xmax of x = 0 relaxed (smooth_box with its "
+                         "edges, heights kept); '': off")
     ap.add_argument("--zip-back", default="",
                     help="art #199 r12 O: xmax,zlo,zhi[,fill] (m): the centre back's V slit under the band (its sides not "
                          "mirrored) zipped shut onto its middle line and welded (zip_back); fill 1 (r12 AA): the two "
