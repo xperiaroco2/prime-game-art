@@ -2109,7 +2109,8 @@ ran from v 47.5 to -84: its middle 18 mm toward the little side, the forearm's a
 finger, with the little side's mound and 10 mm of palm past the ring. The centred layout puts the middle finger on the
 forearm's axis (v 0), the index 12 degrees and the ring 19 degrees out from knuckles 40 mm either side, the fingers
 fuller teardrops (45 / 48 / 45 mm, their roots 0.76 of that), the palm shorter (the knuckles at u 72 against 97: the
-fingers 133 mm knuckle to tip against 110, the hand's length kept) and flaring from the wrist so the ring's outer edge
+fingers 133 mm knuckle to tip against 110, the hand's length kept but for the middle tip's rounding: its tip radius,
+0.88 of the half width, ends the rest hand about 1.2% short, 3 mm on A) and flaring from the wrist so the ring's outer edge
 runs on from it, no little side's mound, and the thumb lower and 34 degrees out on a fuller mound (its line from the
 root to the tip's centre, `tip_u` less half its width). Three concepts
 (`sketch_1` moderate, `sketch_2` the sketch as drawn, `sketch_3` symmetric) were built on body A and scored by a fresh
