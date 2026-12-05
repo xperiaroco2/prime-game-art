@@ -8,12 +8,11 @@ the input."""
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
 from .. import common
-from . import _alien_posture as A
+from . import _alien_posture as A, _foot_contact as C
 
 NAME = "alien-posture"
 HELP = "a packaged alien's clips re-posed: a symmetric Idle, the trunk and neck of the motion clips turned back"
@@ -32,6 +31,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", type=Path, help="output folder (default <raw>/posture-m8); the GLB is named as the "
                         "input without a trailing _old, never the input itself")
     parser.add_argument("--measure", action="store_true", help="only measure the input's clips (JSON to stdout)")
+    parser.add_argument("--contact", action="store_true", help="only measure the foot contact (lowest toe, planted "
+                        "toes' slip) of the input and every --beside GLB")
+    parser.add_argument("--beside", type=Path, nargs="*", default=[], help="with --contact: more GLBs to measure")
 
 
 def run(args: argparse.Namespace) -> int:
@@ -39,6 +41,17 @@ def run(args: argparse.Namespace) -> int:
     glb = glb if glb.is_absolute() else common.ROOT / glb
     if not glb.is_file():
         raise common.Failure(f"no GLB {glb.as_posix()}")
+    if args.contact:
+        rows = {}
+        for path in [glb, *args.beside]:
+            path = path if path.is_absolute() else common.ROOT / path
+            rows[path.as_posix()] = C.glb_contact(path)
+        print(C.table({Path(k).parent.name + "/" + Path(k).name: v for k, v in rows.items()}))
+        if args.out:
+            args.out.mkdir(parents=True, exist_ok=True)
+            (args.out / "contact.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8",
+                                                    newline="\n")
+        return 0
     if args.measure:
         gltf, blob = A.R.read_glb(glb)
         rig = A.Rig(gltf)
@@ -60,22 +73,19 @@ def run(args: argparse.Namespace) -> int:
 
 def out_name(src: Path) -> str:
     """The edited GLB's file name: the input's without a trailing `_old` (alien_chameleon_old.glb ->
-    alien_chameleon.glb, the manifest's [[raw]] entry)."""
+    alien_chameleon.glb)."""
     stem = src.stem[:-len("_old")] if src.stem.endswith("_old") else src.stem
     return stem + src.suffix
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def check_paths(src: Path, dst: Path, package: Path = GLB) -> None:
-    """Refuses an input with the package GLB's bytes (wherever it lies: it already carries the edit and would be
-    turned twice) and an output that would overwrite the input."""
+    """Refuses an input with the package GLB's keys (wherever it lies: it already carries the edit and would be
+    turned twice) and an output that would overwrite the input. The keys are the binary chunk, so an earlier output
+    with the same keys under other interpolation (version 2's first, STEP, art #423) is refused too."""
     if dst.resolve() == src.resolve():
         raise common.Failure(f"the output {dst.as_posix()} is the input: it would overwrite the GLB before the edit "
                              "(pass --out another folder)")
-    if package.is_file() and package.stat().st_size == src.stat().st_size and _sha256(src) == _sha256(package):
-        raise common.Failure(f"{src.as_posix()} has the bytes of the package's {package.name}, which already "
+    if package.is_file() and A.R.read_glb(src)[1] == A.R.read_glb(package)[1]:
+        raise common.Failure(f"{src.as_posix()} has the keys of the package's {package.name}, which already "
                              "carries the posture edit (prime-game#1729); re-pose the GLB before it, "
                              f"<raw>/{SOURCE.as_posix()} (--measure reads either)")

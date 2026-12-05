@@ -1,0 +1,18 @@
+# The backpedal's feet (art #422 item 3, M8): `tools/run.py alien-feet` on the package GLB after the grips
+# (tools/runner/commands/_alien_feet.py; docs/animations.md, "The backpedal's feet (M8, art #422 item 3)"). Only the clips listed are
+# edited. Measured on the chameleon package version 6 before the edit (skinned soles, cm over the floor):
+#   Jog_Bwd: the left sole comes within 1.5 cm of the floor three times a cycle (keys 0-5, 7 and 10-11 of 14: 0-3
+#   planted, the rest in the swing at 0.9-1.5), the swing clearance 0.9-3.3 (left) and 0.6-3.7 (right), the planted
+#   soles down to -0.71 (left) and -1.21 (right); its diagonals alike (Jog_Bwd_Left: 3 and 2 touches, Jog_Bwd_Right
+#   mirrors it). After the edit (lift_m 0.05): one touch a cycle per foot, the planted soles at 0..0.31, the swing
+#   clearance 2.0-8.2.
+
+[defaults]
+stance_cm = 1.5  # the planted keys: the run around the sole's lowest key within this of that lowest
+floor_cm = 0.0  # a planted key whose sole is under this lifts to it
+lift_m = 0.05  # the swing's lift at its middle, lift_m * sin(pi * s) (0 at the planted keys)
+touch_cm = 1.5  # measure only: a sole within this of the floor reads as touching it
+
+[clips.Jog_Bwd_Loop]
+[clips.Jog_Bwd_Left_Loop]
+[clips.Jog_Bwd_Right_Loop]

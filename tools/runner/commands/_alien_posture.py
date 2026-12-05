@@ -2,7 +2,7 @@
 skeleton, every other byte of the model kept.
 
 The chameleon's clip sources and build inputs were lost with D: (docs/research/2026-11-18-d-loss.md), so the edit
-works on the package GLB's own keys (STEP, one key a frame, on the contract skeleton) rather than on a rebuild:
+works on the package GLB's own keys (one key a frame, on the contract skeleton) rather than on a rebuild:
 
 - `symmetric` (the Idle): each frame averaged with its own mirror image (left and right bones swapped, every local
   transform reflected across the body's middle plane), so the hips sit centred, the arms hang level with the same
@@ -20,9 +20,16 @@ works on the package GLB's own keys (STEP, one key a frame, on the contract skel
   turned out by `toe_out_deg` from the body's forward at the mean pitch the mirrored pose has; the Hips moved sideways
   by up to `sway_cm` once to each side over the loop (a sine: the seam stays closed); both legs solved again on every
   frame (two bones, each knee bending over its own foot's forward: the mirrored pose's knees, out where the old
-  right leg splayed, bowed the legs).
+  right leg splayed, bowed the legs);
+- `thumb_curl`, `finger_curl`, `finger_spread_deg` (first, art#415): a finger's bones brought to a share of their
+  keyed turn from the rest, and its knuckle turned away from the middle finger about the palm's normal: body B's
+  thicker fingers, on his fists' keys, sank into each other (`part-check`);
+- `toes_floor_cm` (last, art body-b-m8 step 3): the whole body moved up or down by one constant for the clip (the
+  Hips' key, vertical in the skeleton's space) until the clip's lowest toe joint lies this high: a body whose leg fit
+  left her floating in her runs is set down onto the floor her Idle stands on, every stride and planted foot's speed
+  kept (`_foot_contact` measures both).
 
-The lower body is untouched in every clip without `symmetric`, so the strides, the foot contacts and the planted
+The lower body is untouched in every clip without `symmetric` (but for `toes_floor_cm`'s constant height), so the strides, the foot contacts and the planted
 feet's speeds that the game compensates (prime-game `CharacterProfile.alien()`) stay as they were. `measure` gives
 per clip the torso pitch and neck lean (degrees, + forward), the head's lead over the Hips, the left/right symmetry
 (the hips' shift, the feet's spread and turn, the hands' heights and the elbows' bends), the ankles' slide and the
@@ -42,7 +49,8 @@ from . import _alien_package as P, _ragdoll as R
 
 TRUNK_SHARE = {"Spine": 0.4, "Chest": 0.3, "UpperChest": 0.3}
 KEYS = {"symmetric", "trunk_back_deg", "neck_back_deg", "head_keep", "head_over_chest_cm", "face_pitch_deg",
-        "stance_half_cm", "toe_out_deg", "sway_cm"}
+        "stance_half_cm", "toe_out_deg", "sway_cm", "toes_floor_cm", "thumb_curl", "finger_curl", "finger_spread_deg"}
+FINGERS = ("Thumb", "Index", "Middle", "Ring", "Little")
 LEAN_MIN_M = 0.03  # a trunk leaning less than this (Hips to Neck, horizontal) turns about the Hips' side axis
 REACH = 0.9995  # a leg is stretched to at most this share of its length
 
@@ -136,11 +144,21 @@ def mirror_local(t: Vec, q: Quat) -> tuple[Vec, Quat]:
     return (-t[0], t[1], t[2]), (q[0], -q[1], -q[2], q[3])
 
 
-def symmetric(frame: dict[str, list]) -> dict[str, list]:
-    """One frame averaged with its mirror image: an exactly symmetric pose."""
+CENTRE_M = 1e-4  # a bone with no Left/Right twin is on the centre line when its rest's local x is within this
+
+
+def symmetric(frame: dict[str, list], rest: dict[str, list] | None = None) -> dict[str, list]:
+    """One frame averaged with its mirror image: an exactly symmetric pose. A bone with no Left/Right twin is its own
+    mirror only when it sits on the centre line (its rest's local x within CENTRE_M): an off-centre bone without a
+    twin by name (the axolotl's GillL1-3/GillR1-3) keeps its keys, since averaging it with its own image would pull it
+    onto the centre line (art#415: her gills folded together over the head in Idle)."""
     out = {}
     for name, (t, q) in frame.items():
-        mt, mq = mirror_local(*frame[mirror_name(name)])
+        twin = mirror_name(name)
+        if twin == name and rest is not None and abs(rest[name][0][0]) > CENTRE_M:
+            out[name] = [tuple(t), tuple(q)]
+            continue
+        mt, mq = mirror_local(*frame[twin])
         out[name] = [scale(add(t, mt), 0.5), q_mean([q, mq])]
     return out
 
@@ -215,7 +233,8 @@ def _append(gltf: dict[str, Any], blob: bytearray, values: list[tuple[float, ...
 def encode(gltf: dict[str, Any], blob: bytearray, anim: dict[str, Any], rig: Rig, times: list[float],
            before: list[dict], after: list[dict], tol: float = 1e-6) -> list[str]:
     """Writes the changed channels (any key moved over `tol`) back into the clip: each as a new output on the clip's
-    full key times (STEP, as the clip had them). Returns the changed channels as `bone.path`."""
+    full key times, LINEAR (written STEP, an edited bone held each 24 fps key and jumped to the next in the game,
+    art #423). Returns the changed channels as `bone.path`."""
     changed = []
     full_input = None
     for ch in anim["channels"]:
@@ -241,9 +260,36 @@ def encode(gltf: dict[str, Any], blob: bytearray, anim: dict[str, Any], rig: Rig
             s = anim["samplers"][-1]
         s["input"] = full_input
         s["output"] = _append(gltf, blob, values, "VEC3" if k == 0 else "VEC4")
-        s["interpolation"] = "STEP"
+        s["interpolation"] = "LINEAR"
         changed.append(f"{name}.{path}")
     return changed
+
+
+def relinear(gltf: dict[str, Any], blob: bytes, anim: dict[str, Any], rig: Rig, times: list[float]) -> list[str]:
+    """Writes LINEAR every moving STEP channel keyed on the clip's full key times (art #423): this tool wrote its edited
+    channels STEP before, and body B's leg fit carried the chameleon's so into her clips (her Spine, Chest and
+    UpperChest in every motion clip, the Idle's arms), so in the game they held each 24 fps key and jumped. A STEP
+    channel that holds still, or is keyed on fewer times (a held pose), stays. The keys are untouched. Returns the
+    channels as `bone.path`."""
+    out = []
+    for ch in anim["channels"]:
+        name = gltf["nodes"][ch["target"]["node"]]["name"]
+        s = anim["samplers"][ch["sampler"]]
+        if name not in rig.index or s.get("interpolation", "LINEAR") != "STEP":
+            continue
+        ts = [v[0] for v in R.accessor(gltf, blob, s["input"])]
+        vals = R.accessor(gltf, blob, s["output"])
+        if len(ts) != len(times) or any(abs(a - b) > 1e-6 for a, b in zip(ts, times)):
+            continue
+        if all(max(abs(x - y) for x, y in zip(v, vals[0])) <= 1e-4 for v in vals):  # the exporter's float noise
+            continue
+        if sum(1 for c in anim["channels"] if c["sampler"] == ch["sampler"]) > 1:  # this channel's own copy, as encode
+            anim["samplers"].append(dict(s))
+            ch["sampler"] = len(anim["samplers"]) - 1
+            s = anim["samplers"][-1]
+        s["interpolation"] = "LINEAR"
+        out.append(f"{name}.{ch['target']['path']}")
+    return out
 
 
 # ---- the body's axes ------------------------------------------------------------------------------------------------
@@ -544,11 +590,107 @@ def settings(path: Path) -> dict[str, dict[str, Any]]:
     return out
 
 
+def thumb_curl(rig: Rig, frame: dict[str, list], k: float) -> dict[str, list]:
+    """The frame with every thumb bone's local turn brought to share k of its turn from the rest (k 1: as keyed, 0:
+    the rest): body B's thicker thumb closed onto her index in his Walk (part-check, art#415)."""
+    out = {n: list(v) for n, v in frame.items()}
+    for n, (t, q) in frame.items():
+        if "Thumb" not in n:
+            continue
+        r = rig.rest[n][1]
+        sign = 1.0 if dot(q, r) >= 0.0 else -1.0
+        out[n] = [tuple(t), q_norm(tuple(a * (1.0 - k) + sign * b * k for a, b in zip(r, q)))]
+    return out
+
+
+def finger_match(name: str, key: str) -> bool:
+    """A finger table's key names bones by their name without Left/Right (`Little`, `ThumbDistal`: both hands) or
+    with it (`RightLittle`: one hand), always as a prefix."""
+    return name.startswith(key) or (name.startswith(("Left", "Right")) and
+                                    name.removeprefix("Left").removeprefix("Right").startswith(key))
+
+
+def finger_bones(rig: Rig, key: str) -> list[str]:
+    bones = [n for n in rig.order if any(f in n for f in FINGERS) and finger_match(n, key)]
+    if not bones:
+        raise ValueError(f"finger table: no finger bone matches {key!r}")
+    return bones
+
+
+def finger_curl(rig: Rig, frame: dict[str, list], table: dict[str, float]) -> dict[str, list]:
+    """The frame with each matched finger bone's local turn brought to share k of its turn from the rest (1: as
+    keyed, 0: the rest, above 1 further): the fists her clips carry from body A close her thicker fingers into each
+    other (part-check, art#415). A bone matched by several keys takes the most specific (longest) one. Runs after
+    `thumb_curl`, on its result. The blend is a normalised linear one (as `thumb_curl`'s): exact at 0 and 1, close
+    between, and above 1 only for small turns (k 1.2 of a 90 degree turn gives 52.6 rather than 54; near 160 degrees
+    it breaks down), so k is kept within 0 to 1.5."""
+    out = {n: list(v) for n, v in frame.items()}
+    best: dict[str, tuple[int, float]] = {}
+    for key, k in table.items():
+        if not 0.0 <= float(k) <= 1.5:
+            raise ValueError(f"finger_curl: {key} = {k}: a share within 0 to 1.5")
+        for n in finger_bones(rig, key):
+            if n not in best or len(key) > best[n][0]:
+                best[n] = (len(key), float(k))
+    for n, (_, k) in best.items():
+        t, q = frame[n]
+        r = rig.rest[n][1]
+        sign = 1.0 if dot(q, r) >= 0.0 else -1.0
+        out[n] = [tuple(t), q_norm(tuple(a * (1.0 - k) + sign * b * k for a, b in zip(r, q)))]
+    return out
+
+
+def spread_axes(rig: Rig) -> dict[str, Vec]:
+    """Per proximal finger bone (and thumb metacarpal) the axis, in its parent's rest space, that turns it away from
+    the middle finger for a positive angle: the palm's normal at rest (index and little knuckles from the wrist),
+    signed per finger by which way the turn moves its knuckle-to-tip line from the middle finger's."""
+    rest = rig.fk({n: list(v) for n, v in rig.rest.items()})
+    axes: dict[str, Vec] = {}
+    for side in ("Left", "Right"):
+        hand = rest[side + "Hand"][0]
+        n_w = unit(cross(sub(rest[side + "IndexProximal"][0], hand), sub(rest[side + "LittleProximal"][0], hand)))
+        mid = rest[side + "MiddleProximal"][0]
+        for f in FINGERS:
+            if f == "Middle":
+                continue
+            b = side + ("ThumbMetacarpal" if f == "Thumb" else f + "Proximal")
+            kid = next(c for c in rig.order if rig.parents.get(c) == b)
+            pos, tip = rest[b][0], rest[kid][0]
+            lateral = sub(pos, mid)
+            moved = q_rot(q_axis(n_w, 5.0), sub(tip, pos))
+            s_ = 1.0 if dot(sub(moved, sub(tip, pos)), lateral) > 0.0 else -1.0
+            pq = rest[rig.parents[b]][1]
+            axes[b] = scale(q_rot(q_inv(pq), n_w), s_)
+    return axes
+
+
+def finger_spread(rig: Rig, frame: dict[str, list], table: dict[str, float]) -> dict[str, list]:
+    """The frame with each matched finger turned away from the middle finger by its angle (degrees) at its knuckle,
+    about the palm's normal in the hand's frame, before its keyed bend (the knuckle's side-to-side turn): a curled
+    little finger kept off the ring finger's side (part-check, art#415)."""
+    out = {n: list(v) for n, v in frame.items()}
+    axes = spread_axes(rig)
+    for key, deg in table.items():
+        hit = [n for n in finger_bones(rig, key) if n in axes]
+        if not hit:
+            raise ValueError(f"finger_spread_deg: {key!r} names no knuckle bone")
+        for n in hit:
+            t, q = out[n]
+            out[n] = [tuple(t), q_norm(q_mul(q_axis(axes[n], float(deg)), tuple(q)))]
+    return out
+
+
 def edit_clip(rig: Rig, body: Body, frames: list[dict], s: dict[str, Any]) -> list[dict]:
     out = [{n: list(v) for n, v in f.items()} for f in frames]
+    if "thumb_curl" in s:
+        out = [thumb_curl(rig, f, s["thumb_curl"]) for f in out]
+    if "finger_curl" in s:
+        out = [finger_curl(rig, f, s["finger_curl"]) for f in out]
+    if "finger_spread_deg" in s:
+        out = [finger_spread(rig, f, s["finger_spread_deg"]) for f in out]
     if s.get("symmetric"):
         ankle_y = sum(min(w["LeftFoot"][0][1], w["RightFoot"][0][1]) for w in map(rig.fk, frames)) / len(frames)
-        out = [symmetric(f) for f in out]
+        out = [symmetric(f, rig.rest) for f in out]
         out = stance(rig, body, out, s.get("stance_half_cm", 11.0) / 100.0, s.get("toe_out_deg", 6.0),
                      s.get("sway_cm", 0.0) / 100.0, ankle_y)
     trunk = s.get("trunk_back_deg", 0.0)
@@ -557,6 +699,27 @@ def edit_clip(rig: Rig, body: Body, frames: list[dict], s: dict[str, Any]) -> li
                    "lean_axis": [round(x, 3) for x in axis]}
     if trunk or neck or head:
         out = [posture(rig, body, f, trunk, neck, s.get("head_keep", 0.7), head, axis) for f in out]
+    if "toes_floor_cm" in s:
+        dy = s["toes_floor_cm"] / 100.0 - lowest_toe_m(rig, out)
+        s["solved"]["hips_dy_cm"] = round(dy * 100.0, 2)
+        out = [lift(rig, f, dy) for f in out]
+    return out
+
+
+def lowest_toe_m(rig: Rig, frames: list[dict]) -> float:
+    """The clip's lowest toe joint (metres, skeleton space)."""
+    return min(min(w["LeftToes"][0][1], w["RightToes"][0][1]) for w in map(rig.fk, frames))
+
+
+def lift(rig: Rig, frame: dict[str, list], dy: float) -> dict[str, list]:
+    """The frame with the whole body moved `dy` metres up (the Hips' local key, the move turned into its parent's
+    space)."""
+    out = {n: list(v) for n, v in frame.items()}
+    move: Vec = (0.0, dy, 0.0)
+    parent = rig.parents["Hips"]
+    if parent is not None:
+        move = q_rot(q_inv(rig.fk(frame)[parent][1]), move)
+    out["Hips"][0] = add(tuple(out["Hips"][0]), move)
     return out
 
 
@@ -579,6 +742,7 @@ def run(src: Path, dst: Path, settings_path: Path) -> dict[str, Any]:
             row["after"] = measure(rig, body, new)
             row["legs_moved_mm"] = lower_body_change_mm(rig, frames, new)
             row["changed"] = len(encode(gltf, out, anim, rig, times, frames, new))
+        row["relinear"] = len(relinear(gltf, bytes(out), anim, rig, times))
         report["clips"][name] = row
     g, b, _ = P.clean(gltf, bytes(out))
     dst.parent.mkdir(parents=True, exist_ok=True)

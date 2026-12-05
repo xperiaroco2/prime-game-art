@@ -512,5 +512,125 @@ class NeckFlareTest(unittest.TestCase):
         self.assertAlmostEqual(F.shoulder_share((40.0, -20.0, 1244.0), 1324.0, sr), 0.5)
 
 
+class AnkleBlendTest(unittest.TestCase):
+    """Body B on the axolotl (art body-b-m8 step 2): the foot scale blended up the lower shin (no ring)."""
+
+    REST = {"LeftFoot": {"head": (0.11, 0.09, 0.09)}, "LeftToes": {"head": (0.11, -0.03, 0.02)},
+            "RightFoot": {"head": (-0.11, 0.09, 0.09)}, "RightToes": {"head": (-0.11, -0.03, 0.02)}}
+
+    def rest(self):
+        return {n: dict(r, tail=r["head"], parent="") for n, r in self.REST.items()}
+
+    def test_ramp(self):
+        self.assertEqual(RUN.ankle_ramp(0.05, 0.09, 0.04), 1.0)
+        self.assertEqual(RUN.ankle_ramp(0.09, 0.09, 0.04), 1.0)
+        self.assertAlmostEqual(RUN.ankle_ramp(0.11, 0.09, 0.04), 0.5)
+        self.assertEqual(RUN.ankle_ramp(0.14, 0.09, 0.04), 0.0)
+        self.assertEqual(RUN.ankle_ramp(0.05, 0.09, 0.0), 0.0)
+
+    def test_the_shin_takes_part_of_the_scale(self):
+        shin = (0.15, 0.09, 0.11)  # 2 cm over the ankle, 4 cm out
+        w = [{"LeftLowerLeg": 1.0}]
+        plain = RUN.feet([shin], w, self.rest(), 0.9, 0.85)
+        self.assertEqual(plain[0], shin)  # no foot weight: untouched without the blend
+        out = RUN.feet([shin], w, self.rest(), 0.9, 0.85, blend_m=0.04)
+        self.assertAlmostEqual(out[0][0], 0.15 + 0.5 * (0.11 + 0.9 * 0.04 - 0.15))  # half the foot's scale
+        self.assertEqual(out[0][2], 0.11)
+        high = RUN.feet([(0.15, 0.09, 0.2)], w, self.rest(), 0.9, 0.85, blend_m=0.04)
+        self.assertEqual(high[0], (0.15, 0.09, 0.2))  # over the blend: untouched
+
+    def test_other_bones_and_the_foot_keep_their_rule(self):
+        thigh = (0.15, 0.09, 0.11)
+        self.assertEqual(RUN.feet([thigh], [{"LeftUpperLeg": 1.0}], self.rest(), 0.9, 0.85, blend_m=0.04)[0], thigh)
+        foot = (0.15, 0.0, 0.03)
+        a = RUN.feet([foot], [{"LeftFoot": 1.0}], self.rest(), 0.9, 0.85)
+        b = RUN.feet([foot], [{"LeftFoot": 1.0}], self.rest(), 0.9, 0.85, blend_m=0.04)
+        self.assertEqual(a, b)
+
+
+class LegFitSoleFlagTest(unittest.TestCase):
+    """alien_leg_fit.fit's `sole` flag (B1d's second solve, skipped for body B), read from the source (bpy)."""
+
+    def test_flag(self):
+        import ast
+        src = (common.ROOT / "tools" / "blender" / "alien_leg_fit.py").read_text(encoding="utf-8")
+        fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "fit")
+        names = [x.arg for x in fn.args.args]
+        self.assertIn("sole", names)
+        self.assertIs(fn.args.defaults[names.index("sole") - len(names) + len(fn.args.defaults)].value, True)
+        sole_if = [n for n in ast.walk(fn) if isinstance(n, ast.If) and getattr(n.test, "id", "") == "sole"]
+        self.assertEqual(len(sole_if), 1)
+        self.assertIn("sole_dz", ast.unparse(sole_if[0]))  # the second solve only under the flag
+        b = (common.ROOT / "tools" / "blender" / "body_b_axolotl.py").read_text(encoding="utf-8")
+        self.assertIn("--no-sole", b)
+
+
+class AnkleKeepTest(unittest.TestCase):
+    """Body B step 4: the leg map leaves the instep and the lower shin alone up to `top` mm over the ankle."""
+
+    def test_ramp(self):
+        fr = {"ankle": 90.0, "ankle_keep": {"top": 40.0, "span": 40.0}}
+        self.assertEqual(F.ankle_keep(100.0, fr), 1.0)
+        self.assertEqual(F.ankle_keep(130.0, fr), 1.0)
+        self.assertAlmostEqual(F.ankle_keep(150.0, fr), 0.5)
+        self.assertEqual(F.ankle_keep(170.0, fr), 0.0)
+        self.assertEqual(F.ankle_keep(100.0, {"ankle": 90.0}), 0.0)  # no rule: the weights alone
+
+    def test_settings(self):
+        s = tomllib.loads((RUN.DIMS / "fit.toml").read_text(encoding="utf-8"))
+        for body in ("A", "B"):
+            self.assertEqual(s[body]["ankle_keep"], {"top": 40.0, "span": 40.0}, body)
+        self.assertIn("leg_crease", s["B"])
+
+
+class WristKeepTest(unittest.TestCase):
+    """art#415: the arm map leaves the hand and the forearm's last `top` mm alone, eased in over `span` mm."""
+
+    def test_ramp(self):
+        fr = {"wrist_u": 620.0, "wrist_keep": {"top": 10.0, "span": 40.0}}
+        self.assertEqual(F.wrist_keep(560.0, fr), 0.0)
+        self.assertAlmostEqual(F.wrist_keep(590.0, fr), 0.5)
+        self.assertEqual(F.wrist_keep(610.0, fr), 1.0)
+        self.assertEqual(F.wrist_keep(660.0, fr), 1.0)
+        self.assertIsNone(F.wrist_keep(640.0, {"wrist_u": 620.0}))  # no rule: the old ease past the wrist
+
+    def test_settings(self):
+        s = tomllib.loads((RUN.DIMS / "fit.toml").read_text(encoding="utf-8"))
+        for body in ("A", "B"):
+            self.assertEqual(s[body]["wrist_keep"], {"top": 10.0, "span": 80.0}, body)
+            self.assertEqual(s[body]["relax"]["hand_min"], 0.5, body)
+
+
+class CreaseRelaxTest(unittest.TestCase):
+    """Body B step 4: a fold relaxed along the normal only, the flat part and the outside untouched."""
+
+    def grid(self):
+        n = 7
+        verts = [(float(x) * 10, float(y) * 10, 0.0) for y in range(n) for x in range(n)]
+        verts[3 * n + 3] = (30.0, 30.0, 12.0)  # one spike: a sharp fold round the middle vertex
+        faces, edges = [], set()
+        for y in range(n - 1):
+            for x in range(n - 1):
+                a, b, c, d = y * n + x, y * n + x + 1, (y + 1) * n + x, (y + 1) * n + x + 1
+                faces += [(a, b, d), (a, d, c)]
+                edges |= {tuple(sorted(e)) for e in ((a, b), (b, d), (d, a), (a, c), (c, d))}
+        return verts, sorted(edges), faces
+
+    def test_spike(self):
+        verts, edges, faces = self.grid()
+        out, rep = F.crease_relax(verts, edges, faces, lambda p: True, 20.0, 6, 1)
+        self.assertGreater(rep["sharp_before"], 0)
+        self.assertLess(out[24][2], 6.0)  # the spike more than halved
+        self.assertLess(rep["sharp_after"], rep["sharp_before"])
+        slide = max(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(verts, out))
+        self.assertLess(slide, 0.5)  # along the normal only: the spike's neighbours tilt a little, no slide
+
+    def test_outside(self):
+        verts, edges, faces = self.grid()
+        out, rep = F.crease_relax(verts, edges, faces, lambda p: p[0] > 100.0, 20.0, 6, 1)
+        self.assertEqual(out, [tuple(p) for p in verts])
+        self.assertEqual(rep["sharp_before"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

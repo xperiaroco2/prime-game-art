@@ -29,6 +29,9 @@ land elsewhere on legs of other proportions (M1f's: thigh 0.255 m against 0.323,
    each ankle target moves up or down by alien_char_geom.sole_dz: the foot's lowest point (its Foot and Toes heads,
    its Toes tail) then rises from its rest height as the donor's does, scaled; a flat foot moves nothing. The report
    gives the move's range per action (sole_dz_mm) and the second solve's measures.
+   Body B (M8, art body-b-m8 step 2): `sole=False` skips that second solve (sole_dz_mm is then None). Tuned on S4b's
+   short feet, it moved the axolotl-on-B's ankles by up to -96 mm against the chameleon's long-footed clips, and her
+   Jog_Bwd and crouch feet slid 50-62 mm; without it the ankles follow the donor's scaled paths alone.
 """
 from __future__ import annotations
 
@@ -237,10 +240,12 @@ def _step_mm(z: list[float]) -> float:
     return round(max((abs(b - a) for a, b in zip(z, z[1:])), default=0.0) * 1000, 1)
 
 
-def fit(arm, donor_path: str, actions: list, mode: str = "lowest", bob: dict | None = None) -> dict:
+def fit(arm, donor_path: str, actions: list, mode: str = "lowest", bob: dict | None = None,
+        sole: bool = True) -> dict:
     """Both steps on actions (bpy actions of arm, keyed for the donor's proportions); returns the report: leg_m,
     scale, donor, mode, keys (the scaled ones) and per action the foot match's Hips offset (min and max, cm) and
-    miss, or with mode "ik" the IK's measures (see the module). bob: per clip name its leg_fit_bob (ik only)."""
+    miss, or with mode "ik" the IK's measures (see the module). bob: per clip name its leg_fit_bob (ik only); sole:
+    B1d's second solve (ik only; False skips it)."""
     if mode not in MODES:
         raise ValueError(f"leg fit mode {mode!r}: not one of {MODES}")
     donor = _donor(donor_path)
@@ -272,15 +277,17 @@ def fit(arm, donor_path: str, actions: list, mode: str = "lowest", bob: dict | N
                 E._assign(arm, act)
                 bob_rep = {"factor": factor, "hips_step_mm": [_step_mm(z), _step_mm(_hips_z(arm, f0, f1))]}
                 arm.animation_data.action = None
-            _ik(arm, donor, act, f0, f1, legs, rep["scale"])
-            E._assign(arm, act)  # B1d: each foot's lowest point against the donor's, then the second solve
-            own = _foot_lows(arm, f0, f1)
-            arm.animation_data.action = None
-            dz = {ft: G.sole_dz(own[ft], own["rest"][ft], d_lows[ft], d_lows["rest"][ft], rep["scale"])
-                  for ft in own["rest"]}
-            m = _ik(arm, donor, act, f0, f1, legs, rep["scale"], dz=dz)
-            every = [v for per in dz.values() for v in per]
-            m["sole_dz_mm"] = [round(min(every) * 1000, 1), round(max(every) * 1000, 1)]
+            m = _ik(arm, donor, act, f0, f1, legs, rep["scale"])
+            m["sole_dz_mm"] = None
+            if sole:
+                E._assign(arm, act)  # B1d: each foot's lowest point against the donor's, then the second solve
+                own = _foot_lows(arm, f0, f1)
+                arm.animation_data.action = None
+                dz = {ft: G.sole_dz(own[ft], own["rest"][ft], d_lows[ft], d_lows["rest"][ft], rep["scale"])
+                      for ft in own["rest"]}
+                m = _ik(arm, donor, act, f0, f1, legs, rep["scale"], dz=dz)
+                every = [v for per in dz.values() for v in per]
+                m["sole_dz_mm"] = [round(min(every) * 1000, 1), round(max(every) * 1000, 1)]
             if bob_rep:
                 m["bob"] = bob_rep
             E._assign(arm, act)
@@ -299,7 +306,7 @@ def fit(arm, donor_path: str, actions: list, mode: str = "lowest", bob: dict | N
     bpy.data.objects.remove(donor)
     bpy.data.armatures.remove(data)
     return {**rep, "donor": str(donor_path), "donor_world_identity": donor_identity,
-            "donor_matrix_world": donor_mw, "mode": mode,
+            "donor_matrix_world": donor_mw, "mode": mode, "sole": sole if mode == "ik" else None,
             "bob": {k: v for k, v in (bob or {}).items() if v != 1.0} if mode == "ik" else {},  # B1i: ik only
             "actions": len(actions), "keys": keys,
             "foot_match": match}

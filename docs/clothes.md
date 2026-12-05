@@ -710,6 +710,49 @@ keeps A's rest direction (`rest_turns`: B's largest turn is the Neck's, 0.38 deg
 `body_fit_run.py` exits 1 above the contract's `[body_types.B] rest_turn_max_deg` or an arm offset over 1 mm, `apply`
 above it again from Blender's rest matrices.
 
+### Body B for M8: the axolotl (after the D: loss)
+No body-B GLB survived the D: loss. The recovered axolotl (`<raw>/recovered/artifact-Ff1dvJw6uG541Z6qvTnNcT/glb/
+axolotl.glb`, 2026-10-28, "Alien Bodies A: Step 1") is her head welded on her own refit body (`alien_body.py`'s
+`axolotl_h5` targets: the ring at the standard 1.390 m, 11,537 body positions), not on the M8 chameleon's body
+(`chameleon_a`: the ring at 1.443 m, 14,526 positions): the two share no vertex position, and S4b's
+`alien_body.blend` is lost, so B cannot be "A's mesh" of M8's A without a new head weld. The route (M8 step 1): D3's
+fit run on her own body, her head kept on it:
+`python tools/blender/body_b_run.py [--out <raw>/body-b-m8]` (`body_b_axolotl.py split`, `body_fit_blend.py dump`,
+`body_fit_run.py`, `body_b_axolotl.py build`):
+- her body is cut out by material and position (the bridge to the head left out, so its one open loop is the weld's
+  body side, 95 vertices at 1.390 m), fitted to `A.toml`, then to B's rest and `B.toml` (worst stations 6-8 mm at the
+  waist side and the seat crease);
+- the head, the gills and the bridge's head side move rigidly by the ring's mean move (0, 0, -65.3 mm): never
+  reshaped; the body's normals come from the fitted body, the head keeps its own, and over the 3 cm under the ring
+  her own normals blend into the fitted body's (`RING_BLEND_M`; the fitted body's open edge leaned its normals out
+  and lit a seam line round her neck, art#415);
+- the hands (art#415: fins at her wrists, her fingers squeezed and crossed): the arm stations' section scale ends
+  before the wrist (`fit.toml` `wrist_keep = { top = 10, span = 80 }`: full scale up to 90 mm above the wrist joint,
+  none from 10 mm above it; it used to fade out over the 40 mm past the wrist, scaling the thumb's root and the
+  palm's heel), and the relax keeps every vertex whose hand share is over `hand_min = 0.5` fixed; `build --fingers
+  bake` bakes her fingers onto his finger bones' rest turns (each finger bone posed, parents first, to his rest turn
+  at its posed head, the mesh and its normals baked, the bone's rest set to the posed one: a bone-local key then
+  bends her finger about the axis it bends his; his turns on her own finger shape rotated her fingers about foreign
+  axes and crossed them in his curls); `--ankles his` (the default) sets the Foot's share of each ankle-band vertex's Foot + LowerLeg
+  weight to his at the same height over the joint scaled by her leg ratio (`HIS_ANKLE`: hers went 0.80 to 0.30 in 3 cm, his
+  0.58 to 0.24 in 4 cm; her ankle's front folded into a crease in Jog); `part-check` (`docs/godot.md`) measures all three;
+- B's rest: the fit's joints, the Head and its children moved with the head, and every bone the chameleon has takes
+  the chameleon's rest direction and roll (the clips' rig), so a bone-local key means the same on both and
+  `rest_turn_max_deg` against it is 0. `body_fit_run.py` itself exits 1 on her own rest (the Neck 9.1 degrees off her
+  H5 rest, the arm offsets 1.4-1.8 mm against the 1 mm S4b's B held), which the build replaces;
+- the clips: the chameleon package's 18 (with the posture fix) on her armature, the Crest channels dropped (her
+  gills are her spring bones, never keyed), carried by the leg-fit rule (`alien_leg_fit.fit`, mode ik, the donor the
+  chameleon's armature, `leg_fit_bob` from `alien.toml`): her legs 0.738 m against his 0.892 (0.828). The NLA
+  tracks carry them to the GLB (an action only in `bpy.data`, its slot named for another armature, is not exported);
+- after the build (art#415 round 3), each a Blender script on the previous step's `axolotl_b.blend`:
+  `body_b_chest.py --settings body_dims/chest_b.toml --variant <a|b|c>` (her chest to the concept C3S: the relief
+  smoothed, the hollows round the old pec mass filled, the collarbone's knob smoothed, two rounds added: a and c
+  round 3's bells, b since the profile fix (2026-12-04) two ellipsoids the body is brought forward to, tipped up for
+  Idle; reports the side profile, the rounds' swept volume and any folded triangle), `body_b_throat.py --ring-z 1.3247` (the pale throat faded under the ring),
+  `body_b_neck.py` (the throat's side edge softened, the weld's collapsed-UV speck fixed), then `alien-posture` and
+  `alien-package`. A garment for body B is fitted on the chest variant the engineer picks
+  (`docs/decisions/2026-10-29-body-types.md`, round 3).
+
 ## Dressing D3's bodies (E1 to E1i2, art #196)
 - **The heads** (E1): `alien_char_build.py --neck-band flare` (from `alien_char_run.py --neck-band flare`) flares the
   head's neck into D3's ring over 70 mm with `body_fit_geom.neck_flare_morph`, then the 8 mm bridge and the seam

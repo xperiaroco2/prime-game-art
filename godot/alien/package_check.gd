@@ -135,6 +135,35 @@ func _run() -> void:
 	for y: float in [0.0, -90.0, 180.0]:
 		cells.append(await _cell(hand, 0.45, y, SQ))
 	_sheet(cells, SQ, 3).save_png(out.path_join("sockets_hand.png"))
+	# the colour slots (art body-b-m8 step 2), when the look file has them: a probe (grey skin, red lips, blue details)
+	# that shows where each mask lands on the head's UVs, then three player colours; one row each: the head at 0, 35
+	# and 90 degrees and the whole body (`colour_slots.png`)
+	var look: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("look/%s_look.json" % id)))
+	if look.has("accent"):
+		for mi: MeshInstance3D in items:
+			mi.visible = false
+		var picks: Array[Dictionary] = [
+			{"skin": Color(0.55, 0.55, 0.55), "lips": Color(0.9, 0.05, 0.05), "detail": Color(0.05, 0.15, 0.95)},
+			{"skin": Color("e39c8c"), "lips": Color("a2575a"), "detail": Color("a2575a")},
+			{"skin": Color("6c87c6"), "lips": Color("d48c72"), "detail": Color("d48c72")},
+			{"skin": Color("8fb99f"), "lips": Color("4e7a65"), "detail": Color("4e7a65")}]
+		var head: Vector3 = sk.global_transform * sk.get_bone_global_pose(maxi(sk.find_bone("Head"), 0)).origin
+		var hc := head + Vector3(0.0, 0.1, 0.0)
+		report["colours"] = []
+		cells.clear()
+		for pick: Dictionary in picks:
+			var u: Dictionary = dress.AlienStatic.set_colours(mats, pick)
+			if u.is_empty() or not u.has("lip_color") or not u.has("detail_color"):
+				fails.append("set_colours(%s) set no lip and detail colours" % [pick])
+			report["colours"].append({"pick": str(pick), "set": u.keys()})
+			for y: float in [0.0, 35.0, 90.0]:
+				cells.append(await _cell(hc, 0.42, y, SQ))
+			cells.append(await _cell(centre, top * 1.06, 0.0, SQ))
+		for sm: ShaderMaterial in mats:
+			if sm.resource_name.ends_with("_static_skin") and (sm.get_shader_parameter("accent_tex") == null
+					or sm.get_shader_parameter("gill_tex") == null):
+				fails.append("%s: no accent or gill mask" % sm.resource_name)
+		_sheet(cells, SQ, 4).save_png(out.path_join("colour_slots.png"))
 	_finish(out, report, fails)
 
 

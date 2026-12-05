@@ -1,0 +1,44 @@
+# The H1 grips on the package's baked keys (art #419, M8): `tools/run.py alien-grips` on the package GLB. The listed
+# clips' finger bones take their Hands H1 plan from alien_hands.toml (art #196; the clip's first [clips] pattern, else
+# its default grip `relaxed`); these settings add the trunk's and the arms' edits per clip
+# (tools/runner/commands/_alien_grips.py; docs/animations.md, "The H1 grips on the package (M8)"). Only the clips
+# listed are edited. Measured on the chameleon package version 4 before the edit (Talk_Upper_Loop): the hips turned
+# 13.3 degrees and the shoulders 18.1 from rest; the hands' finger chains 0.2 cm apart at key 36 (under 2 cm on 8
+# keys); every finger joint at most 34 degrees (the A3 cap) with the tips as bent as the roots, the left index
+# straight all clip long while the other fingers curl 100 degrees, the proximal joints up to 11.7 degrees off their
+# bend; a bend changing up to 12 degrees in one key.
+
+[defaults]
+face_forward = false  # the hips and the shoulders turned back to the rest's forward (one turn for the clip)
+hands_gap_cm = 0.0  # the two hands' finger chains (joint axes) at least this far apart (0: not checked; loops only)
+thighs_clear = false  # each hand's fingers kept 3 mm out of its thigh's skin by turning that upper arm (any clip)
+abduct_max_deg = 15.0  # the upper arms turn at most this far for either (more needed: the run stops)
+abduct_reach = 3  # that turn eased over this many keys each side
+# spread_max_deg: the grips' finger spread capped at this many degrees; thumb_swing_max_deg: the thumb's swing
+# (ThumbTurn's second value) capped either way (both unset by default; the grips' definitions untouched)
+
+[clips.Talk_Upper_Loop]  # art #419: played over the Idle, it should not twist a talking player
+face_forward = true
+hands_gap_cm = 5.0  # about 2 cm of skin between the hands' fingers
+
+# art #422: the jumps take their H1 grips (the crouch relaxed, the hands opening flat into the air, closing on landing)
+# and keep the fingers out of the thighs (version 5: the left index and middle 2.9 cm into the left thigh at
+# Jump_Start keys 4-5, the crouch's hands on the thighs). The chameleon's fingers sit closer than H1's: `flat`'s 18
+# degree spread laid the right ring finger 12.4 mm into the little one and its -30 degree thumb swing the left thumb
+# into the index's root (part-check, every jump); capped here per clip. Measured on version 4 (part-check's deepest tip
+# in a neighbour, all three jumps): spread 12, 5.0 mm (ring in little); 8 or 4, 4.4 mm (the thumb); 8 and the thumb's
+# swing 20 or 10, 0.12 mm.
+[clips.Jump_Start]
+thighs_clear = true
+spread_max_deg = 8.0
+thumb_swing_max_deg = 20.0
+
+[clips.Jump_Air_Loop]
+thighs_clear = true
+spread_max_deg = 8.0
+thumb_swing_max_deg = 20.0
+
+[clips.Jump_Land]
+thighs_clear = true
+spread_max_deg = 8.0
+thumb_swing_max_deg = 20.0

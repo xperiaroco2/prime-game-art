@@ -6,13 +6,99 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 7: the backpedal's feet (art #422)
+
+The M8 visual review saw `Jog_Bwd` shuffle: the swinging sole stayed 0.6-3.7 cm over the floor, so the left foot read
+as touching down three times a cycle, and the planted soles sank up to 1.2 cm under the floor; its diagonals the
+same. Made by `tools/run.py alien-feet` on version 6's GLB (its capped run, `<raw>/grips-422r2/`; into
+`<raw>/feet-422r2/`; `tools/blender/anim_sets/alien_feet.toml`): in `Jog_Bwd`, `Jog_Bwd_Left` and `Jog_Bwd_Right`
+each foot's planted keys sit on the floor (0 to 0.31 cm) and its swing lifts by a sine arc of 5 cm at its middle (the
+ankle straight up, two-bone IK, the foot's turn kept), so each foot touches down once a cycle and clears the floor by
+2.0-8.2 cm in the swing (a scratch render in Godot of the first version 7 run, `<raw>/feet-422/`, whose backpedal keys
+this one keeps byte for byte; art #422's handoff: at least 1.9).
+
+**What the game takes:** only `export/alien_chameleon.glb` changed, and in it only the three backpedal clips' thigh,
+shin and foot rotations; the Hips, trunk, arms, every other clip, clip names, lengths, loops and speeds unchanged.
+**Body B** takes the same run on its own GLB (`alien-feet`, after measuring its backpedal with `--measure`) once its
+branch carries this tool.
+
+## Version 6: the jumps' hands (art #422)
+
+The M8 visual review found the left index and middle fingers sunk into the left thigh at `Jump_Start` keys 4-5 (the
+crouch's hands on the thighs; 2.85 cm measured on the skinned mesh). Made by `tools/run.py alien-grips` on version 4's
+GLB with the three jump clips listed (`thighs_clear`): their finger bones take their Hands H1 plans in place of the A3
+cap (`Jump_Start` relaxed, opening flat from 60% of the clip; `Jump_Air` flat; `Jump_Land` flat, closing to relaxed
+by its middle), and `Jump_Start`'s left upper arm turns up to 3.5 degrees at keys 0-11 (1.4 at the first key) so no
+finger comes within 4.5 mm of its thigh in any jump (the tool's nearest-vertex measure; 2.2 mm by the
+thigh's radius; Godot's capsules find none in a leg). The chameleon's fingers sit closer than H1's: its `flat`
+(18 degrees of spread, the thumb swung -30) laid the right ring finger 12.4 mm into the little one and the left thumb
+into the index's root (`part-check`, every jump), so the jumps' grips are capped at 8 degrees of spread and 20 of thumb
+swing (`spread_max_deg`, `thumb_swing_max_deg`; the deepest tip in a neighbour now 0.12 mm, 0.02% of tips; made in
+`<raw>/grips-422r2/`, the uncapped first run in `<raw>/grips-422/`). `Talk_Upper` is version 5's.
+
+**What the game takes:** only `export/alien_chameleon.glb` changed, and in it only the three jump clips (the game does
+not play them yet: prime-game#1772); clip names, lengths and loops unchanged. **Body B** takes the same run on its own
+GLB (`alien-grips` with its jumps listed) once its branch carries this tool; the jumps' caps sit in the shared
+`alien_grips.toml`, so her run inherits them, and `part-check` on her result decides whether she keeps them.
+
+## Version 5: the talking hands (art #419)
+
+The M8 visual review found `Talk_Upper`'s fingers crooked, hooked and partly fused, the hands touching (their finger
+chains 0.2 cm apart at key 36) and the upper body turned 13-18 degrees right. The recovered GLB predates Hands H1
+(art #196): its clips carry the A3 finger cap, so in Talk every finger joint sat at 34 degrees (the tip as bent as the
+root), the left index stayed straight all clip long and the proximal joints kept 10-12 degrees of side turn. Made by
+`tools/run.py alien-grips` (`tools/blender/anim_sets/alien_grips.toml`) on version 4's GLB: Talk's finger bones take
+H1's `relaxed` grip from `tools/blender/anim_sets/alien_hands.toml` (the curl growing from the index to the outer
+finger, the tips nearly straight); its Hips turned back 13.3 degrees and its Spine 4.8 so the shoulders face forward,
+the legs solved again (the feet within 0.02 mm, the knees bending as before within 2 degrees); its upper arms turned
+outward about the vertical, up to 7.5 degrees, so the hands' finger chains stay at least 5 cm apart (about 2 cm of
+skin).
+
+**What the game takes:** only `export/alien_chameleon.glb` changed, and in it only `Talk_Upper` (the game does not play
+it yet: prime-game#1772); clip names, lengths and loops unchanged. **Body B** (alien_axolotl) had the same defect:
+it takes this version's `Talk_Upper` where its clips come from this package, or the same `alien-grips` run on its own
+GLB (its finger bones must bend about their X, as `test_alien_grips` checks here).
+
+## Version 4: the sprint's locked knee (art #418)
+
+The M8 visual review found a hitch once a cycle in `Sprint_Fwd`: the left knee locked straight (176 degrees) off the
+floor at keys 3-4 (the push-off) and 14-15 (the reach before landing), where the right knee bends to 145.6 at most,
+then folded 75 degrees in one 24 fps key (4 -> 5) and 56 across the seam. Made by the same `tools/run.py alien-swing`
+with `Sprint_Fwd` listed (`knee_max_deg = "other"`): those four keys' left knee bent to 145.6 by pulling the ankle
+3.4-3.5 cm toward the hip (the foot's world rotation kept), then the swing ease (keys 3-4 and 13-14). The left knee's
+largest step per key is now 31 degrees and 25 across the seam.
+
+**What the game takes:** only `export/alien_chameleon.glb` changed, and in it only `Sprint_Fwd`'s left leg rotations
+(no key with the toes down; key 15, the ankle's lowest just before the toes land, is 3.1 cm higher, as the right
+leg's landing; no Hips, trunk or arm, no other clip); clip names, lengths, loops and ground speeds unchanged.
+
+## Version 3: the swing keys (art #417)
+
+The M8 visual review found the running strafe's leg twitch in time: just after the toe left the floor, the swing
+knee, ankle or toe reversed 130-142 degrees within one 24 fps key at speed (keys 5 and 16 of `Jog_Fwd`, its diagonals
+and the strafes). Made by `tools/run.py alien-swing` (`tools/blender/anim_sets/alien_swing.toml`) on version 2's GLB:
+in those five clips each swing key where a knee, ankle or toe turns over 90 degrees at speed moved toward its
+neighbours' halfway pose, with one neighbouring key where that keeps every velocity change near it within the clip's
+own (the leg's four rotations, the least shares that lower the turns themselves to 85 degrees). At the flick key the
+turn is now 85 degrees or less at any speed, and the key after toe-off took part of the move so the foot does not
+brake there harder than anywhere else in the clip. Just before the foot lands (keys 8-9 and 19-20, which turned
+91-107) its path moved 1.8-3.7 cm. Measured in Godot 4.7.2 at 120 Hz: no knee, ankle or toe of these clips turns over
+90 degrees at a key at more than 1 m/s (before: up to 142).
+
+**What the game takes:** only `export/alien_chameleon.glb` changed. Only those five clips' leg rotations on the eased
+keys differ from version 2: no key where a foot is down (contacts, planted feet and their speeds as before, within
+float rounding), no Hips, trunk or arm, no other clip; clip names, lengths, loops and ground speeds unchanged.
+Version 2's line below that the motion clips' legs moved 0.0 mm holds for version 2 against version 1.
+
 ## Version 2: the posture edit (prime-game#1729)
 
 The engineer's yes (2026-12-03, through the director):
 https://github.com/xperiaroco2/prime-game/issues/1729#issuecomment-7372917969 (review page
 https://claude.ai/artifact/NkzRFnHKBwzMyZQT2GkYUS v3): the round-3 strafes, the new Idle, Walk, Jog and Sprint, and
 the **old** crouch clips. Made by `tools/run.py alien-posture` (`tools/blender/anim_sets/alien_posture.toml`) on
-version 1's GLB; a rerun at this commit gives this GLB byte for byte.
+version 1's GLB; a rerun at this commit gives this GLB byte for byte. Since art #423 the edited channels are LINEAR
+(the first version 2 wrote them STEP: in the game the chest, neck and head held each 24 fps key and jumped to the
+next); the keys and every other byte are the same.
 
 **What the game takes:** only `export/alien_chameleon.glb` changed. The look files and the ragdoll JSON are version
 1's byte for byte; in the GLB the meshes, skin, materials, images and nodes are too. **The clip names, lengths, loops
@@ -44,7 +130,7 @@ Crouch_Fwd moves the head forward at up to 3.8 m/s against 3.2 today (the new wa
 old crouch 29 cm ahead of it). If it reads as a dive in the game, the smallest fix is game-side: a 0.2 s fade into
 and out of the crouch slots (about 2.8 m/s); the clips stay.
 
-`package.json` carries `version` 2, `version_notes` and `clip_notes`; a rebuild with `alien-package` rewrites this file
+`package.json` carries `version` 5, `version_notes` and `clip_notes`; a rebuild with `alien-package` rewrites this file
 and `package.json` without them (the section and the keys are written by hand).
 
 Rest height 1.938 m to the crest, feet at 0.000 m, eyes at 1.702 m, the `Head`

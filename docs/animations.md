@@ -1522,6 +1522,9 @@ every other channel (the arms and wrists) stays the clip's.
 
       blender -b --factory-startup --python-exit-code 1 --python tools/blender/alien_hands.py -- --blend <char>.blend           --apply <dir> --name <char> [--glb] --check <dir>/check --sheet <png> --rows clip:Idle@0.5,grip:relaxed
 
+The recovered chameleon package predates H1; `alien-grips` puts the same grips on its baked keys (below, "The H1 grips
+on the package").
+
 H1 step 1 (`<raw>/research/2026-10-22-roster/design/pilot3d/hands/h1/`, on loco1's builds, the old hands): 37
 actions keyed per character; past the rest floor relaxed 1.61 cm (the thumb's tip into the palm), loose 1.83 (the
 thumb into the index), flat 1.65, fist 5.08 (the long finger tubes curl into rings). The grips are to be retuned on
@@ -1733,19 +1736,30 @@ head leading the body. The engineer's yes (2026-11-30): both fixed in M8, the lo
 
 **The route.** The package's body is the chameleon recovered on 2026-10-28; its clip sources and build inputs were
 lost with D: (`docs/research/2026-11-18-d-loss.md`), so the edit cannot rerun `alien_loco.py` and
-`alien_clip_edit.py`. It works on the package GLB's own baked keys instead (STEP, one key a frame, on the contract
+`alien_clip_edit.py`. It works on the package GLB's own baked keys instead (one key a frame, on the contract
 skeleton), in plain Python with no Blender round trip, so every other byte (meshes, skin, images, materials, nodes)
-stays as the package had it and the clips the toml does not list keep their keys:
+stays as the package had it and the clips the toml does not list keep their keys. An edited channel is written LINEAR:
+written STEP, as the first version 2 did, a bone holds each 24 fps key in the game and jumps to the next (art #423). Every other moving STEP
+channel keyed on the clip's full key times is written LINEAR too, its keys kept (`relinear`): body B's leg fit carried
+the chameleon's STEP trunk into her clips (Spine, Chest and UpperChest in every motion clip, the Idle's arms; 47
+channels besides her own edit's 205); a STEP channel that holds still or holds a pose on fewer keys stays:
 
     tools/run.py alien-posture [<glb>] [--settings tools/blender/anim_sets/alien_posture.toml] [--out DIR] [--measure]
+    tools/run.py alien-posture <glb> --contact [--beside GLB...] [--out DIR]
 
 (`tools/runner/commands/_alien_posture.py`, `alien_posture.py`; tests `tools/tests/test_alien_posture.py`). It
 writes `<out>/<glb name>` (default `<raw>/posture-m8/`), `posture.json` (each clip's measures before and after, the
-settings) and `posture.md` (the table); `--measure` prints the input's measures only. The input defaults to
+settings) and `posture.md` (the table); `--measure` prints the input's measures only; `--contact` prints the foot
+contact of the input and every `--beside` GLB (`_foot_contact.py`, tests `test_alien_foot_contact.py`: per clip the
+lowest toe joint in cm and the planted toes' worst slip in mm: a toe within 12 mm of its own lowest is planted, runs of
+3 frames or more trimmed by one at each end, a run's slip the larger of its residual span about its own line and its
+speed's miss against the clip's ground speed, the median of every run's line; coarse on short fast runs) and writes
+`contact.json` into `--out`. The input defaults to
 `<raw>/posture-m8/alien_chameleon_old.glb`, the package's GLB before the edit (sha256 e8a5c3bd..., art PR #398): since
-the package carries the edited clips (prime-game#1729), the tool refuses any input with the package GLB's bytes (by
-SHA-256, wherever the copy lies), which it would turn a second time. The output is named as the input without a
-trailing `_old` (`<raw>/posture-m8/alien_chameleon.glb`, the manifest's `[[raw]]` entry), and an output that would be
+the package carries the edited clips (prime-game#1729), the tool refuses any input with the package GLB's keys (its
+binary chunk, wherever the copy lies, whatever its interpolation), which it would turn a second time. The output is
+named as the input without a trailing `_old` (`<raw>/posture-m8/alien_chameleon.glb`; the manifest's `[[raw]]` entry
+is the rerun of art #423, `<raw>/posture-m8/r4-linear-423/alien_chameleon.glb`), and an output that would be
 the input is refused, so a plain run never overwrites the GLB before the edit. A `head_over_chest_cm` or
 `face_pitch_deg` target the secant cannot reach within 0.1 (cm or degrees) after 8 steps stops the run, as does a
 clip with no lean axis (a trunk that barely leans on Hips whose mean forward cancels out). Per clip
@@ -1753,10 +1767,14 @@ clip with no lean axis (a trunk that barely leans on Hips whose mean forward can
 
 | key | What it does |
 |---|---|
-| `symmetric` | each frame averaged with its mirror image: the left and right bones swapped and every local transform reflected across the body's middle (`(-x, y, z)` and `(x, -y, -z, w)`: the contract skeleton's left and right rests are each other's images under exactly this rule), the centre bones' yaw and roll averaged out. The hips centred, the arms level with the same bends, the head straight; the breathing, symmetric, stays |
+| `symmetric` | each frame averaged with its mirror image: the left and right bones swapped and every local transform reflected across the body's middle (`(-x, y, z)` and `(x, -y, -z, w)`: the contract skeleton's left and right rests are each other's images under exactly this rule), the centre bones' yaw and roll averaged out; a bone without a Left/Right twin whose rest sits off the centre line (the axolotl's `GillL1-3`, `GillR1-3`) keeps its keys (averaging it with its own mirror zeroed its x: her gills folded together over her head in Idle, art#415). The hips centred, the arms level with the same bends, the head straight; the breathing, symmetric, stays |
 | `stance_half_cm`, `toe_out_deg`, `sway_cm` | after `symmetric`: both ankles held at one place on every frame (no slide), `stance_half_cm` either side of the middle at the clip's mean ankle height (today's ground) and depth, each foot turned out `toe_out_deg` from the body's forward at the mirrored pose's mean pitch; the Hips swayed sideways by up to `sway_cm`, once to each side over the loop (a sine, the seam closed); both legs solved on every frame (two bones, each knee bending over its own foot's forward: the mirrored pose's own knees, out where the old right leg splayed, bowed the legs in the first try) |
 | `trunk_back_deg`, `neck_back_deg`, `head_keep` | Spine, Chest and UpperChest (0.4, 0.3, 0.3 of `trunk_back_deg`) and the Neck turned back about the clip's lean axis (one side axis a clip, square to the trunk's own mean lean, Hips to Neck; the Hips' side axis when the trunk leans under 3 cm), the Head keeping each frame's own turn in the world, its face tipped up by (1 - `head_keep`) of the sum about the face's own side axis (default 0.7). So the head keeps its own sway and its look ahead while the hips turn toward a strafe's or a diagonal's travel (round 3). The legs are untouched, so the strides, the foot contacts and the planted feet's speeds the game compensates (`CharacterProfile.alien()`) stay; the trunk's pitch drops by about 0.6 of `trunk_back_deg` (the Hips stay), the neck's lean by `trunk_back_deg + neck_back_deg` |
 | `head_over_chest_cm`, `face_pitch_deg` | targets solved per clip (one Neck turn and one face tip for the whole clip, solved in turn, so its own motion stays): the Neck turned until the eyes' mean lead over the UpperChest joint along the body's forward is `head_over_chest_cm` (rest 4.1; the eyes, not the Head joint, which sits at the skull's base while the face pushes forward), the face tipped about its own side axis until its mean aim is `face_pitch_deg` (0 at rest, + up); either replaces `head_keep` |
+| `toes_floor_cm` | applied last: the whole body moved up or down by one constant for the clip (the Hips' key, vertical in the skeleton's space) until the clip's lowest toe joint lies this high (cm). The strides, the planted toes' slip and every pose stay; the transition between two clips carries the difference in hip height. Body B's runs and crouches floated 2 cm after her leg fit (art body-b-m8 step 3) |
+| `thumb_curl` | applied first: every thumb bone's local turn brought to this share of its keyed turn from the rest (1: as keyed; above 1 curls further). Body B's Walk: 1.2, her thumb's tip out of her index (`part-check`, art#415) |
+| `finger_curl` | after `thumb_curl`: a table of finger keys to shares, the same rule per matched bone. A key is a bone-name prefix without Left/Right (`Little`, `ThumbDistal`: both hands) or with it (`RightLittle`: one hand); the longest matching key wins; a key that names no finger bone, or a share outside 0 to 1.5, is refused; it runs on `thumb_curl`'s result when a clip has both (a normalised linear blend: above 1 only for small turns). Body B's fists (art#415, 2026-12-04): the runs `{ Thumb = 0.7 }`, the crouches the four fingers 0.8 |
+| `finger_spread_deg` | after `finger_curl`: per matched finger its knuckle (the proximal bone, the thumb's metacarpal) turned away from the middle finger by this angle about the palm's normal at rest (index and little knuckles from the wrist), before its keyed bend: the knuckle's side-to-side turn. Body B: the runs' thumb 6 (on the index's side instead of in it), the crouches' little finger 6 (off the ring finger) |
 
 The measures (`measure`, every frame, means unless named): the trunk's pitch (Hips joint to Neck joint) and the
 neck's lean (Neck to Head) from the vertical in the body's forward-up plane, + forward (at rest 0.2 and 8.6: the
@@ -1812,6 +1830,210 @@ degrees out, the hands at 84.6 cm both, the elbows 37.7 degrees both, the ankles
 at today's 13.5 cm. Body B (the female body) takes the same step on her own package GLB once her clips come by the
 leg-fit rule: her own measures first (`--measure`), her own amounts (her hips are narrower: `stance_half_cm` from her
 hip joints), the same keys.
+
+Body B (art body-b-m8, the axolotl on her own body; `docs/decisions/2026-10-29-body-types.md`, amendment 2026-12-03):
+her clips are the chameleon package's v2 clips carried to her legs by `tools/blender/body_b_axolotl.py build
+--no-sole` (`alien_leg_fit.fit(..., sole=False)`: the IK solve without B1d's second, `sole_dz`, solve, which pressed
+her soles 1-2 cm into the floor and left her Jog_Bwd's planted toe slipping 240 mm; the report's `sole` is false and
+`sole_dz_mm` None), then this edit with her own file, `tools/blender/anim_sets/alien_posture_axolotl.toml`: per
+clip her neck turned back by her lean less his (`neck_back_deg`, his neck lean exactly; aiming at his head over chest
+instead bent her neck 30-60 degrees backwards, her head's shape, not her carriage: the engineer judges that gap on
+her look page), his face aim, the Idle symmetric on her hips (13.0 cm stance, 7 degrees out, a 2.1 cm sway: his
+2.5 cm times her leg ratio 0.828), and `toes_floor_cm` per clip: her Idle's 2.16 cm plus his clip's lowest toe less
+his Idle's (2.60), times 0.828 (Jog_Fwd and the strafes 4.19 -> 2.13, Sprint 4.66 -> 2.45, the crouches 4.05 ->
+2.78, the slip unchanged). `--contact` measures both packages for a new body's numbers.
+
+### The swing keys (M8, art #417)
+
+The M8 visual review measured every clip at 120 Hz in the game and found the running strafe's twitch in time: at key
+5 (the left leg) and key 16 (the right) of `Jog_Fwd`, its diagonals and the strafes built from it, the swing knee,
+ankle or toe reversed by 130-142 degrees within one 24 fps key at speed. Just after the toe leaves the floor the foot
+went back 5-10 cm in one key, forward 6-7 cm in the next, then back again for four keys before the swing. The keys
+came that way from the lost build, so, like the posture edit, the ease works on the package's own keys, after it:
+
+    tools/run.py alien-swing [<glb>] [--settings tools/blender/anim_sets/alien_swing.toml] [--out DIR] [--measure]
+
+(`tools/runner/commands/_alien_swing.py`, `alien_swing.py`; tests `tools/tests/test_alien_swing.py`). The input
+defaults to `<raw>/posture-m8/r4-linear-423/alien_chameleon.glb` (the posture edit's output, the package before art
+#417), the output to `<raw>/swing-418/` (the GLB under the input's name, `swing.json`, `swing.md`; never onto the
+input; version 3, art #417, was built into `<raw>/swing-417/`). Per listed clip (`alien_swing.toml`, `[defaults]`
+under every `[clips.<name>]`; only loops, the last key the first) and per leg, the key where the knee
+(`LowerLeg` joint), ankle (`Foot`) or ball (`Toes`) turns most between the
+step into the key and the step out of it, both faster than `speed_min_m_s` (1.0), is eased while that turn is over
+`turn_max_deg` (90): its `UpperLeg`, `LowerLeg`, `Foot` and `Toes` rotations move toward the halfway pose of the two
+neighbouring keys, and so may one neighbouring key where the foot is not down, first, toward its own neighbours'
+halfway pose. The shares (a grid of 0.05 each) are the least in total that bring every turn near the key (it and two
+keys on each side) to `target_deg` (85) or under and keep every velocity change near it (a joint's step out of a key
+less its step into it, m/s) at or under the larger of its own before and the clip's largest elsewhere. The first
+build eased the flick key alone, and the fresh review found the brake moved to the key after toe-off: the toe left
+the floor at 6.5-7.4 m/s and then crawled at 1.7-1.9 m/s, a velocity change of 6.1 m/s in one key where the clip's
+largest elsewhere was 4.8; the neighbour's share spreads it. The turns that count are those of every joint that moved
+faster than `speed_min_m_s` both ways before the move, measured at any speed after it: the ease has to lower the turn
+itself, since a step slowed just under the gate would pass the measure with the reversal still there (the first try
+did exactly that). A key whose bounds are out of reach takes, once, the shares that come closest (the least ratio of
+a turn or a velocity change to its bound), and the run warns of any key still over `turn_max_deg`. A key where that foot is down (its
+ankle or `Toes` joint within `down_cm`, 3, of its lowest in the clip; the key before a landing is one by its ankle) is
+never moved, so the contacts, the planted feet and their speeds stay, as do the Hips, the trunk, the arms and the
+other leg (within float rounding: `encode` writes every key of a changed channel back). The ease is idempotent (a
+clean clip is left alone) and deterministic; `--measure` and the report count every key, contacts too. The changed
+channels are written LINEAR on the clip's key times (`_alien_posture.encode`).
+
+On the chameleon package (version 3; `<raw>/swing-417/swing.md`), the worst turn at speed and the worst velocity
+change per leg before -> after, and the keys eased (the share of the way to the halfway pose and the ankle's move;
+after the + the neighbouring key moved with it):
+
+| clip | turn before (L / R) | after | velocity change before (m/s) | after | eased |
+|---|---|---|---|---|---|
+| Jog_Fwd | 139.0 / 130.4 | 86.0 / 84.3 | 4.79 / 4.83 | 4.89 / 4.64 | L5 0.75 (5.2 cm) + k4 0.4 (2.7), R16 0.45 (2.7) + k15 0.15 (1.1), L20 0.1 (0.5) + k19 1.0 (3.7) out of reach, R9 0 + k8 0.8 (3.6) |
+| Jog_Fwd_Left | 141.8 / 137.8 | 78.3 / 83.8 | 5.49 / 5.57 | 3.82 / 4.11 | L5 0.7 (6.4) + k4 0.6 (3.5), R16 0.55 (4.2) + k15 0.1 (0.6), R9 0.35 (2.9) + k8 0.05 (0.3) |
+| Strafe_Left | 136.9 / 131.8 | 78.9 / 83.3 | 4.80 / 4.88 | 3.81 / 4.10 | L5 0.6 (4.5) + k4 0.4 (2.1), R16 0.5 (3.3), R9 0.25 (1.8) |
+
+`Jog_Fwd_Right` and `Strafe_Right` are the mirrors. Keys 5 and 16 are the flick: there the turn is now 85 degrees or
+less at any speed, and the key after toe-off (4, 15) took part of the move, so no velocity change near the flick is
+larger than the clip's own elsewhere (the review measured the first build's toe at 6.1 m/s there). Keys 9 and 20 are
+the swing foot's reach just before it lands (91-107 degrees: forward 6-9 cm in one key, back the next); there the
+ankle's path moved 1.8-3.7 cm at keys 8-9 or 19-20, and the landing key and the one before it are contacts and
+untouched. `Jog_Fwd`'s left reach (key 20) is out of reach of both bounds: it takes the closest shares, 86 degrees
+(under the 90 limit), and at the landing key after it the toe's velocity change is 4.89 m/s against 4.79 before, the
+ankle's 3.29 against 3.23: the only velocity changes over the clip's own peaks (an ease in reach cannot raise one).
+Before the ease every key other than 5, 16, 9 and 20 turned 68 degrees or less; after, a key next to a moved one
+turns up to 84 (`Jog_Fwd`'s right key 9, whose neighbour 8 moved; its left key 18: 79).
+Measured in Godot 4.7.2 at 120 Hz on the eased GLB (the M8 review's scratch renderer, the evidence on the PR): no
+knee, ankle or toe of these clips turns over 90 degrees at a key at more than 1 m/s. What is left is the swing
+starting from a near standstill behind the body (keys 10 and 21: in under 1 m/s, out fast, 158-163 degrees), the same
+as before. Body B's clips are carried from the package's by her leg fit, so they take the ease when her route reruns
+on this package; `--measure` on her GLB then shows what is left.
+
+`Sprint_Fwd` (art #418, version 4) had another cause: its left knee locked straight, 176 degrees, off the floor at
+keys 3-4 (the push-off) and 14-15 (the reach before landing), where the right knee bends to 145.6 at most, so the knee
+folded 75 degrees in one key (4 -> 5) and 56 across the seam (15 -> 0), a hitch once a cycle. Before the ease,
+`knee_max_deg` (default 180, off) bends every knee off the floor straighter than it (`cap_knees`): the ankle is pulled
+toward the hip along their line until the knee has that angle (`_alien_posture.solve_leg`: the knee in its own plane,
+the foot's world rotation kept). "Off the floor" here is by the toes alone (`airborne`: `Toes` more than `down_cm` over
+its lowest), since a sprint lands on its toes: its left ankle is lowest (17.2 cm) at the straight-leg reach of key 15,
+the toes still 17.6 cm up, a contact by the ease's ankle rule that the cap does move (the ankle 3.1 cm up, as the
+right leg's landing key 7). A heel planted with its toes up counts as off the floor too, so `knee_max_deg` is set only
+on a clip that lands on its toes (a number on a jog would move its heel strikes, keys 10 and 21).
+`Sprint_Fwd` sets `"other"`, the other leg's straightest knee off the floor (145.6, at its landing key 7; at its
+push-off, key 11, 141.9, and the left's push-off keys 3-4 end at 138.7 and 125.0), and the four keys bend to it (the
+ankle 3.4-3.5 cm nearer the hip); the ease then moves key 4 (0.8, the ankle 9.8 cm) with key 3, and key 14 (0.2) with
+key 13, both out of reach of the 85 target, so they take the closest shares. After: the left knee's largest step is 31
+degrees (was 75) and 25 across the seam (was 56), its straightest knee off the floor 145.6 as the right's, its worst
+turn at speed 87.9 (was 155.4), its largest velocity change 5.79 m/s (was 8.37). The right leg is unchanged: its
+push-off steps 41.4 degrees at the hip and 37.5 at the knee from key 10 to 11, as the left's hip does 37.5 from key 1
+to 2 (both legs alike, the clip's own), and its landing key 7 turns 118 degrees, a contact the ease never moves (the
+run warns of it). Only `Sprint_Fwd`'s left leg rotations changed from version 3. Body B's sprint takes this only when her
+route reruns on version 4.
+
+### The H1 grips on the package (M8, art #419, #422)
+
+The M8 visual review found `Talk_Upper`'s fingers crooked, hooked and partly fused, the hands touching each other and
+the upper body turned 13-18 degrees to the right. The chameleon package's GLB was recovered from a review page made
+before Hands H1 (above, "The loco clips' hand shapes"): its clips carry the A3 finger cap, each joint at most 22-50
+degrees from straight, so in Talk (34) a source fist became three equal bends, the tip as bent as the root, the left
+index stayed straight all clip long while the other fingers curled 100 degrees, and the proximal joints kept 10-12
+degrees of side turn. The Blender side of H1 needs the lost build's `.blend`, so the same grips go onto the package's
+own baked keys:
+
+    tools/run.py alien-grips [<glb>] [--settings tools/blender/anim_sets/alien_grips.toml] [--out DIR] [--measure]
+
+(`tools/runner/commands/_alien_grips.py`, `alien_grips.py`; tests `tools/tests/test_alien_grips.py`). The input
+defaults to `<raw>/swing-418/alien_chameleon.glb` (version 4), the output to `<raw>/grips-422r2/` (the GLB,
+`grips.json`, `grips.md`; never onto the input; art #419's Talk-only run is in `<raw>/grips-419/`, art #422's first,
+uncapped one in `<raw>/grips-422/`). Per listed clip
+(`alien_grips.toml`, `[defaults]` under every `[clips.<name>]`):
+- **the grips:** every finger bone of both hands (the five chains, the thumb's too) from the clip's H1 plan,
+  `alien_hands_math.clip_plan` on `alien_hands.toml` (Talk: the default `relaxed`), keyed grips turned between their
+  keys (slerp by key; H1 in Blender eased them on BEZIER curves). The rig's finger bones are Blender's (Y along the
+  bone, the curl about X; the test checks the package's fists bend about X), so a bone's local rotation is its rest
+  times the grip's basis rotation (`grip_pose`).
+- **`face_forward`:** the Hips turned about the vertical by the clip's mean yaw from rest, the Spine by what is left
+  of the shoulders' yaw (one turn each for the whole clip, its sway kept), the legs solved again to their ankles and
+  feet as they were, each knee bending the way it did (within 2 degrees, 29 without; the knee moves up to 2.4 cm
+  with the hips).
+- **`hands_gap_cm`** (loops): where the two hands' finger chains (the joints' axes and a tip one last bone past the
+  last joint) come closer than this, both upper arms turn outward about the vertical by the least angle (a grid of
+  0.5 degrees) that opens it, eased over `abduct_reach` keys (a running maximum, then a mean); a key that needs more
+  than `abduct_max_deg` stops the run. About the body's forward (up and out) took 20 degrees where the forearms point
+  forward.
+- **`thighs_clear`** (art #422): each hand's finger vertices (the skinned mesh, finger weights at least half) checked
+  against the nearest vertex of its own thigh (`UpperLeg` at least half), behind it along that vertex's normal; where
+  they come within 3 mm, that upper arm turns by the least angle (0.5 degree grid) that takes them out, about one
+  axis for the clip (square to the arm and the thigh's normal at the deepest key: the hand moves straight off the
+  thigh), eased the same way (a one-shot held at its ends); more than `abduct_max_deg` stops the run.
+- **`spread_max_deg`, `thumb_swing_max_deg`** (art #422): the clip's grips with their `spread` value capped at the
+  first (not a finger's own side turn) and the thumb's swing (`ThumbTurn`'s second value) capped either way at the second, before they are posed;
+  `alien_hands.toml` stays as it is. For a body whose fingers sit closer than H1's (the chameleon's, below).
+A loop's last key is its first again within 1 degree and 1 mm (Talk closes within 0.42 degrees); the edited loop closes
+exactly. Every other clip and channel stays (within float rounding).
+
+On the chameleon package (version 4 -> 5; `<raw>/grips-419/grips.md`), Talk_Upper:
+
+| | hips / shoulders yaw (deg) | hands' least gap (cm) | finger gap L / R (cm) | hook (deg) | bend step (deg) | off-axis (deg) |
+|---|---|---|---|---|---|---|
+| before | -13.3 / -18.1 | 0.2 (key 36) | 2.1 / 2.1 | 0.1 / 17.3 | 12.2 / 8.6 | 10.7 / 11.7 |
+| after | 0.0 / 0.0 | 5.1 (key 55) | 3.1 / 3.1 | 0 / 0 | 0 / 0 | 6.0 / 6.0 (the grip's spread) |
+
+The Hips turned back 13.3 degrees and the Spine 4.8, the feet within 0.02 mm, the knees within 2 degrees; the upper
+arms up to 7.5 degrees (every key eased, 5 cm of axis gap is about 2 cm of skin). In the gesture's middle (keys
+33-40) the hands still pass one in front of the other seen from the front, 5 cm apart in depth. Body B had the same
+defect; its Talk takes this through its own route (`assets/character/alien_chameleon/HANDOFF.md`, version 5).
+
+Version 5 -> 6 (art #422, `<raw>/grips-422r2/grips.md`): the three jump clips take their H1 plans (Jump_Start relaxed,
+opening flat from 60% of the clip; Jump_Air flat; Jump_Land flat, closing to relaxed by its middle) in place of the
+A3 cap, with `thighs_clear`. Jump_Start's crouch had the left index and middle fingers 2.85 cm into the left thigh at
+keys 4-5 (2.3 cm with the H1 grip alone); the left upper arm now turns up to 3.5 degrees there, eased over keys 0-11
+(1.4 at the first key), and no finger comes within 4.5 mm of its thigh in any jump by the nearest-vertex measure
+(`grips.json`'s `thigh_least_gap_cm`; a check of each finger vertex against the thigh's radius in its direction gives
+2.2 mm; Godot's capsules in the review's render find no finger in a leg). The measure reads low past about 2 cm deep (a
+lower bound, never "outside" for a finger inside) and checks each hand against its own thigh only, the vertices more
+than half `UpperLeg`'s. The first run (`<raw>/grips-422/`) took H1's `flat` as it is, and `part-check` found the
+chameleon's right ring finger 12.4 mm into the little one in every jump (his ring and little finger sit closer than
+H1's: 3 mm already in Walk) and the left thumb, swung -30 degrees, in the index's root; the jumps now cap the spread
+at 8 degrees and the thumb's swing at 20. On version 4, the deepest tip in a neighbour in any jump: spread 12, 5.0 mm
+(ring in little); 8 or 4, 4.4 mm (the thumb); 8 with the thumb's swing 20 or 10, 0.12 mm (0.02% of tips; version 5's
+A3 cap: 3.2-3.3 mm). Talk_Upper and every other clip are version 5's (0.0 degrees).
+
+### The backpedal's feet (M8, art #422 item 3)
+
+The M8 visual review saw `Jog_Bwd` shuffle and tap: the swinging foot's sole stayed 0.6-3.7 cm over the floor (the
+forward jog lifts it about 25 cm), so the left sole came within 1.5 cm of it three times a cycle (keys 0-5, 7 and
+10-11 of 14) and read as two or three steps; the planted soles sank up to 0.7 (left) and 1.2 cm (right) under the
+floor. Its diagonals had the same (Jog_Bwd_Left: 3 and 2 touches; Jog_Bwd_Right mirrors it). The keys came that way
+from the lost build, so the fix works on the package's own baked keys:
+
+    tools/run.py alien-feet [<glb>] [--settings tools/blender/anim_sets/alien_feet.toml] [--out DIR] [--measure]
+
+(`tools/runner/commands/_alien_feet.py`, `alien_feet.py`; tests `tools/tests/test_alien_feet.py`). The input defaults
+to `<raw>/grips-422r2/alien_chameleon.glb` (version 6), the output to `<raw>/feet-422r2/` (the GLB, `feet.json`,
+`feet.md`; never onto the input; the first run, on version 6's uncapped first build, is in `<raw>/feet-422/`). Per
+listed loop (`[defaults]` under every `[clips.<name>]`) and foot:
+- **the sole:** per key the lowest of the foot's skinned vertices (those weighted at least half to its `Foot` and
+  `Toes`), posed by linear blend skinning as the game draws them, in the skeleton's space (floor 0; the game imports it
+  at `root_scale` 0.94, prime-game's `assets/characters/alien_chameleon/alien_chameleon.glb.import`);
+- **the planted keys:** the run around the sole's lowest key (the loop wraps) within `stance_cm` (1.5) of that
+  lowest; one under `floor_cm` (0) lifts to it, one over it stays;
+- **the swing:** every other key, in loop order from the last planted one, lifts by `lift_m` * sin(pi * s), s its
+  place between the planted runs, so the lift is 0 at the contacts and largest mid-swing (`lift_m` 0.05: a detail
+  taken by recommendation, about a fifth of the forward jog's).
+Each moved key's ankle goes straight up by its lift (`_alien_posture.solve_leg`, two-bone IK with the foot's world
+rotation kept), so the sole moves by exactly that and the toes keep their bend. The Hips, trunk, arms, toes and every
+other clip stay (within float rounding).
+
+On the chameleon package (version 6 -> 7; `<raw>/feet-422r2/feet.md`):
+
+| clip | touches a cycle (L / R) | planted soles (cm) | swing clearance (cm) |
+|---|---|---|---|
+| Jog_Bwd before | 3 / 1 | -0.71..0.31 / -1.21..-0.93 | 0.9-3.3 / 0.6-3.7 |
+| Jog_Bwd after | 1 / 1 | 0..0.31 / 0..0 | 2.3-6.8 / 2.0-8.2 |
+| Jog_Bwd_Left before -> after | 3 / 2 -> 1 / 1 | down to -1.21 -> 0..0 | from 0.6 -> from 2.0 |
+| Jog_Bwd_Right before -> after | 2 / 3 -> 1 / 1 | down to -1.23 -> 0..0 | from 0.6 -> from 2.0 |
+
+Between the keys (each pair slerped at four steps, as the game blends them) Jog_Bwd's soles went from -1.32 at the
+lowest with three touches to -0.23 with one. Measured once in Godot 4.7.2 (a scratch render of the first run's GLB,
+`<raw>/feet-422/`, whose backpedal keys this one keeps byte for byte, at the game's import scale, the skinned soles'
+lowest vertex per frame; the command and output are in art #422's handoff) the planted soles sit at 0-0.47 cm and the
+swing clears at least 1.9 cm. The arms are left as the P4 carry pose has them (a taste call, in the card's handoff).
 
 ## The first-person hands (art #136)
 
