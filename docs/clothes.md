@@ -1827,6 +1827,24 @@ lower no threshold, and follow the concept on what remains.
   waist and move on the chest's weights while the band moves on the hips', so in Jog the flank opens over the band
   (jFw_L frames 17-21), and their lower front corners buckle over the band (their stitching smeared in a small
   wedge, as before this round). Closing that needs the panels joined to the band, not a facing.
+  Grading the side panels' weights from the hips at the band to the upper chest over 15 cm (tried, af31: a harmonic
+  fill of their skin weights) took the slots to 1012 but broke the plates Gate 2 asks for: the back panel part (the
+  side panels inside its box) stretched 45-68 % in Jog and Strafe against 2 %, 36 checks off. The panels stay plates
+  on the 1 cm hinge (`--stiff ... hinge=1.054,1.064`).
+- **The side panels' lap at the back** (`--back-lap reach,under,over`, back_lap, after `--side-overlap`): the side
+  panel's back rim is meant to lie under the back panel and the back panel's rim over it, but at the right flank the
+  two rims crossed (`tools/out/s12/af/lap.py`: the panel's rim 2-4 mm outside the back panel at z 1.058-1.068, 6 mm
+  inside it at 1.09), so Idle showed a slit there with the panel's own stitching in it. Each side panel rim vertex
+  within reach of the back panel now lies `under` inside it, each back panel rim vertex within reach of a side panel
+  `over` outside that, the first ring inside the rim half as far; only the upright rims move (with the feet by the
+  band moved too, af32, the band's top opened at jFw_R, Jog frames 6-11). Rest geometry only: `--side-join` gives the
+  rims each other's weights.
+- **The side join wider** (tried, af34: `--side-join 0.05`, the recipe keeps 0.03): the slot between the bib's side
+  edge and the side panel's tucked front end opens in Jog as the bib swings off the panel (the panel's inside and the
+  top's edge showing, `tools/out/s12/af/pix.py` at jFw_R frame 7). With the panel's ends on the plates' weights over
+  5 cm, `slots.py`'s count fell from 1370 (af33) to 1088, but the panels' feet in the waistband's box then stretched
+  it 6-7 % in Jog and Strafe and the back panel bent 19 mm (Gate 2: 29 checks off). The constant counts (jFw_L frames
+  1-9, jFw_R 4 and 12-14) are the sleeve crossing the waist, not slots.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the

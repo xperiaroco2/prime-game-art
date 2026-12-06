@@ -61,6 +61,9 @@ class Recipe(unittest.TestCase):
         # the bib's strip under the band seated in front of the shirt on the band's weights
         self.assertEqual(len(den[den.index("--bib-seat") + 1].split(",")), 5)
         self.assertIn("--underlap", den)
+        # art #199 r12 AH: the side panels' back rims under the back panel, its rims over them
+        self.assertEqual(len(den[den.index("--back-lap") + 1].split(",")), 3)
+        self.assertLess(den.index("--side-overlap"), den.index("--back-lap"))
         self.assertEqual(dress[dress.index("--out") + 1], "C:/o/dress")
         self.assertEqual(den[den.index("--blend") + 1], "C:/o/dress/chameleon_char.blend")
         self.assertEqual(den[den.index("--top-body") + 1], dress[dress.index("--char") + 1])

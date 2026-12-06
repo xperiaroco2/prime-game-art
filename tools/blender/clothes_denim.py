@@ -648,6 +648,83 @@ def side_overlap(gar, ti: int, reach: float, ext_bib: float, ext_side: float) ->
     return out
 
 
+def back_lap(gar, ti: int, reach: float, under: float, over: float) -> dict:
+    """art #199 r12 AH (--back-lap reach,under,over, after --side-overlap; af31's Idle at the right flank: a slit at the
+    side panel's join to the back panel with the panel's own stitching showing in it): the side panel's back rim is
+    meant to lie under the back panel, the back panel's side rim over the side panel, but the two rims cross (lap.py:
+    the right panel's rim 2-4 mm outside the back panel at z 1.058-1.068 and 6 mm inside it at 1.09; the back's rim 2 mm
+    inside the panel at 1.06). Each side panel rim vertex within reach of the back panel goes to `under` m inside it
+    (along the back panel's normal), each back panel rim vertex within reach of a side panel to `over` m outside that;
+    the first ring inside the rim moves half as far. Rest geometry only: --side-join gives the rims each other's
+    weights. Only the upright rims move (af32: the back panel's foot moved too and opened the band's top edge, jFw_R
+    Jog 6-11). Returns the vertices moved per piece and the largest move in mm."""
+    me = gar.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.normal_update()
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+    nm = mw.to_3x3()
+    isl = islands(bm, ti)
+    kinds = classify(isl, mw)
+    if "side" not in kinds or "bib_back" not in kinds:
+        bm.free()
+        return {"skipped": "no side panel or back panel"}
+
+    def tree(kind):
+        vs, ps = [], []
+        for c, k in zip(isl, kinds):
+            if k == kind:
+                for f in c:
+                    ps.append(list(range(len(vs), len(vs) + len(f.verts))))
+                    vs += [mw @ v.co for v in f.verts]
+        return BVHTree.FromPolygons(vs, ps)
+
+    out = {}
+    plan = []
+    for mover, other, sign, gap in (("side", "bib_back", -1.0, under), ("bib_back", "side", 1.0, over)):
+        t = tree(other)
+        move = {}
+        for c, k in zip(isl, kinds):
+            if k != mover:
+                continue
+            own = {v for f in c for v in f.verts}
+            for v in own:
+                if not v.is_boundary:
+                    continue
+                p = mw @ v.co
+                loc, n, _, d = t.find_nearest(p)
+                if loc is None or d > reach:
+                    continue
+                inn = [e.other_vert(v) for e in v.link_edges if not e.is_boundary and e.other_vert(v) in own]
+                if not inn:
+                    continue
+                w = p - sum((mw @ u.co for u in inn), Vector()) / len(inn)
+                vn = (nm @ v.normal).normalized()
+                w -= vn * w.dot(vn)
+                if w.length < 1e-6 or abs(w.normalized().z) >= 0.5:  # the upright rims only: the feet by the band stay
+                    continue
+                s_ = (p - loc).dot(n)
+                if sign * s_ < gap:  # under: s must be <= -gap; over: s must be >= gap
+                    move[v] = n * (sign * gap - s_)
+            ring = {}
+            for v, dv in move.items():
+                for e in v.link_edges:
+                    u = e.other_vert(v)
+                    if u in own and u not in move:
+                        ring.setdefault(u, []).append(dv)
+            for u, dvs in ring.items():
+                move[u] = sum(dvs, Vector()) / len(dvs) * 0.5
+        plan.append(move)
+        out[mover] = {"moved": len(move), "most_mm": round(max((d.length for d in move.values()), default=0) * 1000, 1)}
+    for move in plan:
+        for v, dv in move.items():
+            v.co = mi @ (mw @ v.co + dv)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return out
+
+
 def side_join(gar, ti: int, reach: float) -> dict:
     """art #199 r12 AC (--side-join, after --pose-rest; the director on ab11i: a thin dark crack with a white sliver
     down the side panel's join to the bib): the side close keeps the body's weights while the bib and the back panel
@@ -3679,6 +3756,9 @@ def main() -> int:
                     help="art #199 r12 AD: reach,ext_bib,ext_side (m): after --side-join, the front bib's side rim within "
                          "reach of the side panel runs on ext_bib over it, the panel's front rim ext_side under the bib "
                          "(side_overlap); '': off")
+    ap.add_argument("--back-lap", default="",
+                    help="art #199 r12 AH: reach,under,over (m): after --side-overlap, the side panels' back rims under the "
+                         "back panel by under, its side rims over them by over (back_lap); '': off")
     ap.add_argument("--side-join", type=float, default=0.0,
                     help="art #199 r12 AC: reach (m): after --pose-rest, the side panel's ends take the front bib's and "
                          "the back panel's weights within reach of them, so the plates do not sweep off them in "
@@ -4326,6 +4406,10 @@ def main() -> int:
         reach, ext_bib, ext_side = floats(args.side_overlap)
         rep["side_overlap"] = side_overlap(gar, ti, reach, ext_bib, ext_side)
         say("side overlap", rep["side_overlap"])
+    if args.back_lap:
+        reach, under, over = floats(args.back_lap)
+        rep["back_lap"] = back_lap(gar, ti, reach, under, over)
+        say("back lap", rep["back_lap"])
     if args.polish:
         polish(args, rep, gar, body, ti, arm)
     if args.panel_normal:
