@@ -64,6 +64,17 @@ def twill(p: np.ndarray, pitch: float) -> np.ndarray:
     return 0.5 + 0.5 * np.cos(2 * math.pi * ph)
 
 
+def twill_grid(n: int, period: int) -> np.ndarray:
+    """art #199 r12 AG (the director on af5: the denim's moire still showed at close range, thigh_R): the twill in
+    the n x n texture's own grid, not in space. The space's planes cut a curved leg in rings, which read as wood
+    grain, and their period, 4.5 texels at 3 mm, drew beat bands when the GPU magnified the map. Here the lines run
+    along the texel diagonal, one per `period` texels of i + j (period / sqrt 2 texels apart: 5 is 3.3 mm at the
+    legs' 1071 texels a metre), straight across each panel as a woven twill runs, and the pattern repeats exactly
+    every period texels, so a magnified map holds no beats. Returns n*n values in [0, 1] (1 on a line)."""
+    i, j = np.divmod(np.arange(n * n), n)
+    return 0.5 + 0.5 * np.cos(2 * math.pi * (i + j) / float(period))
+
+
 def twill_reach(pos: np.ndarray, valid: np.ndarray, pitch: float, full: float = 0.2, none: float = 0.35) -> np.ndarray:
     """art #199 r12 AC (the director on ab11i: curved ripple bands across the twill in close-ups; ab11i's albedo held
     them, rings of beats where an island's texels are 1-1.5 mm and the 3 mm lines got 2-3 texels a period): per texel
@@ -90,12 +101,13 @@ def twill_reach(pos: np.ndarray, valid: np.ndarray, pitch: float, full: float = 
 
 def denim(p: np.ndarray, base_srgb, weft_srgb, pitch: float = 0.0025, seed: int = 7,
           weft: float = 0.07, slub: float = 0.10, fibre: float = 0.07, fade: float = 0.10,
-          reach: np.ndarray | None = None) -> np.ndarray:
+          reach: np.ndarray | None = None, t: np.ndarray | None = None) -> np.ndarray:
     """The denim's linear colour (n x 3) at points p (n x 3, m): the base blue with the twill's lighter weft lines
     (weft share: r4's 0.16 drew moire bands in close-ups, r5 0.07), vertical warp slubs, fibre noise and a slow fade; its median is the base colour.
-    reach (per point, twill_reach): the twill's swing a texel can hold (r12 AC); None: all of it."""
+    reach (per point, twill_reach): the twill's swing a texel can hold (r12 AC); None: all of it. t: the twill's
+    values per point given (twill_grid, r12 AG); None: twill(p, pitch)."""
     base, wcol = to_linear(base_srgb), to_linear(weft_srgb)
-    t = twill(p, pitch)
+    t = twill(p, pitch) if t is None else np.asarray(t, dtype=np.float64)
     if reach is not None:  # twill_reach: the swing a texel can hold, its mean beyond that
         t = 0.5 + (t - 0.5) * reach
     t = t[:, None]

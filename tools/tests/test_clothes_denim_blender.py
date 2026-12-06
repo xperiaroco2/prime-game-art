@@ -35,6 +35,12 @@ if IN_BLENDER:
         line = np.outer(np.arange(0, 5) * 0.003, d)
         r["twill_on_lines"] = D.twill(line, 0.003).round(6).tolist()
         r["twill_between"] = float(D.twill(line[:1] + d * 0.0015, 0.003)[0])
+        g = D.twill_grid(10, 5).reshape(10, 10)  # art #199 r12 AG: the twill in the texture's grid
+        r["grid"] = [float(g[0, 0]), float(g[2, 3]), float(g[4, 6]), float(np.abs(g[:, :5] - g[:, 5:]).max()),
+                     float(np.abs(g[1:, :-1] - g[:-1, 1:]).max())]
+        alt = np.array([1.0, 0.0, 1.0, 0.0])  # per point: the median's scaling keeps the difference
+        r["grid_t"] = float(np.abs(D.denim(p[:4], (0.157, 0.192, 0.259), (0.62, 0.66, 0.72), 0.003, t=alt)
+                                   - D.denim(p[:4], (0.157, 0.192, 0.259), (0.62, 0.66, 0.72), 0.003, t=1 - alt)).max())
         base = (0.157, 0.192, 0.259)
         col = D.denim(p, base, (0.62, 0.66, 0.72), 0.003)
         r["denim_median_srgb"] = D.to_srgb(np.median(col, axis=0)).round(4).tolist()
@@ -411,6 +417,15 @@ else:
             for v in self.r["twill_on_lines"]:
                 self.assertAlmostEqual(v, 1.0, places=4)
             self.assertAlmostEqual(self.r["twill_between"], 0.0, places=4)
+
+        def test_twill_grid(self) -> None:  # art #199 r12 AG
+            on, off, on2, period, diag = self.r["grid"]
+            self.assertAlmostEqual(on, 1.0, places=6)  # a line through texel (0, 0)
+            self.assertAlmostEqual(off, 1.0, places=6)  # i + j = 5: the next line
+            self.assertAlmostEqual(on2, 1.0, places=6)  # i + j = 10
+            self.assertLess(period, 1e-9)  # whole: the same every 5 texels along a row
+            self.assertLess(diag, 1e-9)  # the lines run along the anti-diagonal (i + 1, j - 1)
+            self.assertGreater(self.r["grid_t"], 0.005)  # denim takes the given twill values
 
         def test_denim_median_is_the_base(self) -> None:
             for got, want in zip(self.r["denim_median_srgb"], (0.157, 0.192, 0.259)):

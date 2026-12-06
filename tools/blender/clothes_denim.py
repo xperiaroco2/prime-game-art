@@ -2548,6 +2548,40 @@ def close_band_slit(gar, ti: int, only, xmax: float = 0.012, dist: float = 0.005
     return {"slit_verts": len(slit), "welded": welded, "filled": len(new), "rising_edges_left": left}
 
 
+def smooth_top_region(top, cfg: tuple) -> dict:
+    """art #199 r12 AG (--top-smooth; the director on af5: the stripes stair-stepped on the upper arm's back, jB_L and
+    jBw_L): behind the armpit the skinning folds the top when the arm comes down, its neighbouring faces 40-70 deg
+    apart in the pose (crease.py; smoothing the rest's shape instead made the pose's fold worse), so a stripe there
+    runs in teeth. cfg = x0, x1, ymin, z0, z1, rounds: the skin weights of the vertices with x0 <= |x| <= x1,
+    y >= ymin (the back) and z0 <= z <= z1 at rest smoothed over the mesh (clothes_stiff_geom.smooth_weights, 4
+    bones, normalised); the vertices outside the box keep theirs and pin the edge."""
+    x0, x1, ymin, z0, z1, rounds = cfg
+    me = top.data
+    mw = top.matrix_world
+    co = [mw @ v.co for v in me.vertices]
+    free = [x0 <= abs(c.x) <= x1 and c.y >= ymin and z0 <= c.z <= z1 for c in co]
+    nb: list[list[int]] = [[] for _ in co]
+    for e in me.edges:
+        a, b = e.vertices
+        nb[a].append(b)
+        nb[b].append(a)
+    gnames = {g.index: g.name for g in top.vertex_groups}
+    groups = {g.name: g for g in top.vertex_groups}
+    ws = [{gnames[g.group]: g.weight for g in v.groups if g.weight > 0} for v in me.vertices]
+    new = S.smooth_weights(ws, nb, free, int(rounds))
+    changed = 0.0
+    for i in (i for i, f in enumerate(free) if f):
+        w = new[i]
+        changed = max(changed, sum(abs(w.get(n, 0.0) - ws[i].get(n, 0.0)) for n in set(w) | set(ws[i])))
+        for g in list(me.vertices[i].groups):
+            top.vertex_groups[g.group].remove([i])
+        for n, x in w.items():
+            if n not in groups:
+                groups[n] = top.vertex_groups.new(name=n)
+            groups[n].add([i], x, "REPLACE")
+    return {"verts": sum(free), "rounds": int(rounds), "most_weight_change": round(changed, 3)}
+
+
 def subdivide_top(top, arm, clip: str, cfg: tuple) -> dict:
     """art #199 r12 AC (--top-subdiv; the director on ab11i: the shirt's stripes stair-stepped beside the bib and the
     back): the top is the body's offset, 1-1.5 cm triangles, so a stripe (a plane's cut of a faceted surface) kinks at
@@ -2843,7 +2877,7 @@ def smooth_box(gar, ti: int, xmax: float, zr: tuple[float, float], rounds: int, 
 
 
 def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float, reach: float,
-              clips: list[str], per_clip: int = 4, cap: float = 0.006) -> dict:
+              clips: list[str], per_clip: int = 4, cap: float = 0.006, zmin: float = -1.0) -> dict:
     """art #199 r12 AA (--top-under): z1's white slivers under the bib: in Idle the tucked top lay 0.2 mm under the
     trousers' front (p3.py's ray at x -0.02, z 1.035), its skin weights carrying it out while the band and bib follow
     Hips and UpperChest stiffly, and showed through in Godot. In per_clip frames of each clip: every top vertex under
@@ -2855,6 +2889,9 @@ def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float
     if top is None:
         return {"top": None}
 
+    # zmin (art #199 r12 AG, --top-under-back): the same on the upper back, where the back bib's corner and the right
+    # strap's root lay on the shirt within 1.5 mm in Idle and the shirt came 0.5-1.3 mm out over them in Jog (the
+    # director's white shards at the right strap's join, jF_R, jB_R, jBw_R): only the vertices from zmin up to zmax
     skins = [body] + [x for x in (bpy.data.objects.get("body_removed"),) if x is not None]  # the whole skin
 
     def snap(objs, keep=None):
@@ -2869,7 +2906,7 @@ def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float
             ev.to_mesh_clear()
         return vs, BVHTree.FromPolygons(vs, ps)
     zs = [(top.matrix_world @ v.co).z for v in top.data.vertices]
-    cand = [i for i, z in enumerate(zs) if z < zmax + 0.05]
+    cand = [i for i, z in enumerate(zs) if zmin - 0.05 < z < zmax + 0.05]
     need = {}
     ad = arm.animation_data
     keep, keep_pos, keep_f = ad.action, arm.data.pose_position, bpy.context.scene.frame_current
@@ -2889,7 +2926,7 @@ def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float
             poses += 1
             for i in cand:
                 co = tv[i]
-                if co.z >= zmax:
+                if co.z >= zmax or co.z < zmin:
                     continue
                 b, nb, _, _ = bt.find_nearest(co)
                 if b is None:
@@ -3369,6 +3406,13 @@ def main() -> int:
                     help="art #199 r12 O: xmax,zlo,zhi[,fill] (m): the centre back's V slit under the band (its sides not "
                          "mirrored) zipped shut onto its middle line and welded (zip_back); fill 1 (r12 AA): the two "
                          "sides also closed by a strip of triangles (fill_slit); '': off")
+    ap.add_argument("--top-smooth", default="",
+                    help="art #199 r12 AG: x0,x1,ymin,z0,z1,rounds: the top's skin weights behind the armpits smoothed "
+                         "(smooth_top_region) before --top-subdiv and --restripe; empty: off")
+    ap.add_argument("--top-under-back", default="",
+                    help="art #199 r12 AG: zmin,zmax,gap,skin,reach,per_clip,cap: --top-under's tuck on the top's "
+                         "vertices from zmin to zmax (the back bib's corners and the straps' roots); empty: off")
+    ap.add_argument("--top-under-back-clips", default="Idle,Walk,Jog_Fwd,Sprint_Fwd,Strafe_Right,Crouch_Fwd")
     ap.add_argument("--top-under", default="",
                     help="art #199 r12 AA: zmax,gap,skin,reach[,per_clip[,cap]] (m): the tucked top's vertices under zmax "
                          "kept gap under the trousers' inside in per_clip frames of --top-under-clips (along the "
@@ -3407,6 +3451,9 @@ def main() -> int:
                          "--top-body: 'on' or key=value,... over clothes_stiff_geom.PULL_IN; empty: off")
     ap.add_argument("--tuck", default="0.002,0.006",
                     help="the legs under the band: depth inside it, the fade under its lower edge (m); empty: off")
+    ap.add_argument("--follow-kinds", default="bib_front,bib_back",
+                    help="art #199 r12 AG: the garment's island kinds whose top underneath takes their weights "
+                         "(--follow), a comma list of kind or kind:depth (m, else --follow's); the band always")
     ap.add_argument("--follow", default="0.015,0.02",
                     help="the top under the bibs and the band takes their weights: the ramp in from the rim, the "
                          "depth under the panel (m), optionally how far the followed top sinks inward (m); empty: off")
@@ -3463,6 +3510,9 @@ def main() -> int:
     ap.add_argument("--max-tilt", type=float, default=50.0,
                     help="the normal map's steepest tilt (deg); the built panels' texels flat (r5: white shards)")
     ap.add_argument("--pitch", type=float, default=0.003, help="the twill's line spacing along TWILL_DIR (m)")
+    ap.add_argument("--twill-texels", type=int, default=0,
+                    help="art #199 r12 AG: the legs' twill in the texture's grid, one line per this many texels of i + j "
+                         "(clothes_denim_tex.twill_grid; --pitch and --twill-limit then the panels' only); 0: in space")
     ap.add_argument("--twill-limit", default="",
                     help="art #199 r12 AC: full,none (periods per texel): the twill's swing per texel only as far as "
                          "the texel can hold it (clothes_denim_tex.twill_reach), so the albedo and roughness hold no "
@@ -3597,8 +3647,15 @@ def main() -> int:
         bm.free()
         ramp, depth, *sk = floats(args.follow)
         sink = sk[0] if sk else 0.0
-        rep["follow"] = {k: follow_panels(top, gar, c, ramp, depth, sink) for k, c in zip(kinds, isl)
-                         if k in ("bib_front", "bib_back")}
+        # art #199 r12 AG (--follow-kinds): the side panels too; under them the top kept the body's weights and came
+        # out through them by up to 39 mm on the flanks in Jog (the white shards at the right strap's join)
+        # (kind or kind:depth, the side panel's arc stands up to 5 cm off the top in the waist's hollow)
+        rep["follow"] = {}
+        for item in [x for x in args.follow_kinds.split(",") if x]:
+            k, _, dk = item.partition(":")
+            fs = [fi for c, kd in zip(isl, kinds) if kd == k for fi in c]
+            if fs:
+                rep["follow"][k] = follow_panels(top, gar, fs, ramp, float(dk) if dk else depth, sink)
         rep["follow"]["band"] = follow_panels(top, gar, [fi for c, k in zip(isl, kinds) if k == "band" for fi in c],
                                               ramp, depth)
         say("follow", rep["follow"])
@@ -3741,20 +3798,32 @@ def main() -> int:
     idx = np.nonzero(valid)[0]
     # art #199 r12 AC: the twill's swing only as far as each texel can hold it (ab11i's albedo held rings of beats)
     reach = D.twill_reach(pos.reshape(n, n, 3), valid.reshape(n, n), args.pitch, *floats(args.twill_limit))         if args.twill_limit else np.ones(n * n)
+    # art #199 r12 AG: --twill-texels: the legs' twill in the texture's grid (clothes_denim_tex.twill_grid), whole by
+    # construction, so twill_reach's fading has nothing to hold back there; the built panels keep the space's twill
+    # (flat, so the planes cut them straight; their islands lie at many turns in the map and the grid's diagonal
+    # patched the back panel, af18)
+    tg = None
+    if args.twill_texels:
+        on_legs = part == PARTS.index("legs")
+        tg = np.where(on_legs, D.twill_grid(n, args.twill_texels), D.twill(pos, args.pitch))
+        reach = np.where(on_legs, 1.0, reach)
+
+    def tw(ix):
+        return None if tg is None else tg[ix]
     rep["twill_reach"] = {"mean": round(float(reach[idx].mean()), 3),
                           "under_half": round(float((reach[idx] < 0.5).mean()), 3)}
     col = np.zeros((n * n, 3))
     col[idx] = D.denim(pos[idx], floats(args.denim), floats(args.weft), args.pitch, weft=args.weft_share,
-                       reach=reach[idx])
+                       reach=reach[idx], t=tw(idx))
     inn = idx[part[idx] == PARTS.index("cuff_in")]
     if len(inn):
         col[inn] = D.denim(pos[inn], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share,
-                           reach=reach[inn])
+                           reach=reach[inn], t=tw(inn))
     cout = idx[part[idx] == PARTS.index("cuff_out")]
     if len(cout):
         if args.cuff_out_light:  # r12 N: the turn-up shows the denim's paler back, as the concept's
             col[cout] = D.denim(pos[cout], floats(args.cuff_colour or args.light_denim), floats(args.weft),
-                                args.pitch, weft=args.weft_share, reach=reach[cout])
+                                args.pitch, weft=args.weft_share, reach=reach[cout], t=tw(cout))
         col[cout] *= args.cuff_light
         if args.cuff_mottle:  # r12 W: the concept's turn-ups are a mottled, faded grey-blue
             amp, sc = floats(args.cuff_mottle)
@@ -3845,7 +3914,7 @@ def main() -> int:
         if args.wash:  # art #199 r12 R: the washed denim's soft fade at the knees and the thighs' front
             ww = D.wash_weight(a, _r, pos[ss, 2], pos[ss], floats(args.wash))
             lite = D.denim(pos[ss], floats(args.light_denim), floats(args.weft), args.pitch, weft=args.weft_share,
-                           reach=reach[ss])
+                           reach=reach[ss], t=tw(ss))
             col[ss] = col[ss] * (1 - ww)[:, None] + lite * ww[:, None]
             rep.setdefault("wash", {})["LR"[sg > 0]] = {"mean": round(float(ww.mean()), 4), "max": round(float(ww.max()), 4)}
     # art #199 r12 N: the front's fly and pocket mouths, stitched lines on the legs' front texels by their (x, z)
@@ -3864,7 +3933,7 @@ def main() -> int:
     col = col * (1 - cov[:, None]) + thread * cov[:, None]
     rbase, rswing, rthread = floats(args.rough)
     rough = np.full(n * n, rbase)
-    rough[idx] = rbase + rswing * (D.twill(pos[idx], args.pitch) - 0.5) * reach[idx]
+    rough[idx] = rbase + rswing * ((D.twill(pos[idx], args.pitch) if tg is None else tg[idx]) - 0.5) * reach[idx]
     restitch = {"sel": band_sel, "col": band_col, "rough": rough[band_sel].copy(), "n": n, "texel": texel,
                 "stitch": (off, width, dash, gap), "thread": thread, "rthread": rthread,
                 "images": (f"{args.name}_denim_albedo", f"{args.name}_denim_roughness")}
@@ -4039,6 +4108,12 @@ def main() -> int:
                                      [c for c in args.top_under_clips.split(",") if c], int(more[0]) if more else 4,
                                      more[1] if len(more) > 1 else 0.006)
         say("top under", rep["top_under"])
+    if args.top_under_back:
+        zmin, zmax, gap, skin, reach, per_clip, cap = floats(args.top_under_back)
+        rep["top_under_back"] = top_under(bpy.data.objects.get("top"), gar, body, arm, ti, zmax, gap, skin, reach,
+                                          [c for c in args.top_under_back_clips.split(",") if c], int(per_clip), cap,
+                                          zmin=zmin)
+        say("top under back", rep["top_under_back"])
     if args.seat_buttons:
         zmax, lift, *size = floats(args.seat_buttons)
         rep["seat_buttons"] = seat_buttons(gar, hw[0], ti, zmax, lift, size=tuple(size) if size else None)
@@ -4067,6 +4142,9 @@ def main() -> int:
         say("band restitch", rep["band_restitch"])
     if (args.top_subdiv or args.restripe) and (bpy.data.objects.get("top") is None or not args.pose_rest):
         say("top subdiv / restripe skipped: they need the top and --pose-rest")
+    if args.top_smooth and bpy.data.objects.get("top") is not None:
+        rep["top_smooth"] = smooth_top_region(bpy.data.objects["top"], tuple(floats(args.top_smooth)))
+        say("top smooth", rep["top_smooth"])
     if args.top_subdiv and bpy.data.objects.get("top") is not None and args.pose_rest:
         rep["top_subdiv"] = subdivide_top(bpy.data.objects["top"], arm, args.pose_rest, tuple(floats(args.top_subdiv)))
         say("top subdiv", rep["top_subdiv"])

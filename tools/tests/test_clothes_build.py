@@ -52,6 +52,12 @@ class Recipe(unittest.TestCase):
         self.assertEqual(dress[dress.index("--char") + 1], "C:/raw/clothes-m8/body/m8_v8/chameleon_char.blend")
         self.assertEqual(dress[dress.index("--fit") + 1], "C:/raw/clothes-m8/dress/r1/fit_v8/fit_base.blend")
         self.assertEqual(den[den.index("--undertuck") + 1], "0.06")
+        # art #199 r12 AG: the shirt under the joins, the sleeve seam's weights, the legs' twill in the map's grid
+        self.assertEqual(den[den.index("--top-under-back") + 1].split(",")[:2], ["1.05", "1.32"])
+        self.assertIn("side:0.06", den[den.index("--follow-kinds") + 1].split(","))
+        self.assertEqual(den[den.index("--top-smooth") + 1].split(",")[-1], "8")
+        self.assertEqual(den[den.index("--twill-texels") + 1], "5")
+        self.assertIn("--top-subdiv=-1.01,1.15,0.07,0.3,0.98,1.30", den)
         self.assertEqual(dress[dress.index("--out") + 1], "C:/o/dress")
         self.assertEqual(den[den.index("--blend") + 1], "C:/o/dress/chameleon_char.blend")
         self.assertEqual(den[den.index("--top-body") + 1], dress[dress.index("--char") + 1])
