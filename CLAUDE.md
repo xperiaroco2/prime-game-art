@@ -180,9 +180,11 @@ these rules:
 - builder steps of about 60 calls, ending in a handoff note;
 - lean briefs, and only the tools a role needs: every agent passes `agentType` `art-reader` or `art-writer` unless it needs a tool neither has (#44);
 - quiet runs: the full log goes to a file, the agent reads its tail;
-- contact sheets of about 1280 px for agents;
+- contact sheets of about 1280 px for agents comparing variants; a critic judging defects gets one subject per
+  image, at least 512 px across, by the critic protocol (`docs/agents.md`) <!-- see prime-game#1789 -->;
 - variant grids instead of nudge-and-look loops;
-- Opus at high effort only for builders of code, IK or geometry; Sonnet for critics, verifiers and read-only research;
+- Opus at high effort only for builders of code, IK or geometry; Sonnet for critics (a hand's shape: Opus,
+  `docs/agents.md`), verifiers and read-only research;
 - every launch is estimated beforehand and measured afterwards.
 
 ## Definition of done

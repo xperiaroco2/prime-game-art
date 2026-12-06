@@ -26,7 +26,7 @@ below; where they differ, this section wins:
 | 1 | The spec and its drawing: `<asset>_dims.toml`, drawn over the concept and the body | before step 2 (generation) or a code build | the engineer, once |
 | 2 | A rough build in motion: plain material, skinned, the game's clips and look; silhouette overlay, spec numbers, slip, flatness, stretch, pokes; a front close-up Walk and Jog video | after steps 3 to 7 (import, check, rig, weights): a rough export run through `frames` early, outside the step numbering; before step 8 | the engineer: shape and motion |
 | 3 | Detail: texture, stitching, hardware; Gate 2's numbers re-run each step and unchanged | step 8 for texture; stitching and hardware are geometry steps of their own | its checks |
-| 4 | The defect hunt: close-ups, a fresh critic given the spec and the concept, the numbers table; every sheet and video viewed | after steps 10 and 11 | its checks |
+| 4 | The defect hunt: close-ups, two or three calibrated blind critics by the critic protocol (`docs/agents.md`) given the spec and the concept, the numbers table; every sheet and video viewed <!-- see prime-game#1789 --> | after steps 10 and 11 | its checks |
 | 5 | His look, then the PR | step 12 | the engineer |
 
 Which tool makes what: gpt-image the concepts and their translation onto the body, never measurements; Meshy the soft
