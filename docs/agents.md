@@ -58,7 +58,9 @@ The drivers overlap: a long agent pays every one of the others on every call.
    - Opus at high effort, not xhigh, runs only builders that write code, IK or Blender geometry.
    - Sonnet runs critics, judges, reviewers, verifiers and research that only reads. The exception is the art
      critic's A/B (#46, `docs/decisions/2026-10-08-art-critic-model-ab.md`): its control critic and its blind judge
-     run on Opus.
+     run on Opus. A critic of a hand's shape also runs on Opus: in the critic protocol's dry run (prime-game#1790) a
+     fresh Opus critic caught all eight known-bad crops and a Sonnet one missed the crooked thumb. Any critic's
+     verdict counts only after it caught its calibration crops (below).
    - A lab round (a research iteration outside git, in `<raw>/research/`) keeps one critic. From a short
      brief and the contact sheet, it ranks the variants, lists its remarks and gives the engineer a recommendation, so
      he judges a ranked shortlist, not raw output.
@@ -100,6 +102,25 @@ The manager writes every brief for an asset's step under the gates of
   the next brief changes the route (regenerate, or build the part in code) instead of a third fix.
 - **Critics get the spec and the concept**, never an intermediate image as the target; they judge the build against
   them, with the numbers table beside it.
+- **Every critic of a visible piece follows the critic protocol** of prime-game, `docs/critic/README.md` (its prompt
+  and its calibration crops in `docs/critic/calibration/`; read them in the game's main checkout or on GitHub)
+  <!-- see prime-game#1789 -->:
+  - an open question in an art lead's role ("what looks wrong or unfinished, as a player would notice it?") with the
+    protocol's questions for the kind (a hand: each digit on its own, the layout for the count, every frame of a
+    fist); the prompt never names the defects already known, and a fix check comes only after that blind pass;
+  - one subject per image (a hand, a join, a cuff), at least 512 px across, at most 1568 px on the long side; motion
+    as strips of 4 to 6 key frames, never one sheet of a whole clip: each key frame is rendered close with
+    `frames --closeups ... --closeup-clip <clip> --closeup-time <t>` (512x640 cells); a sheet of 320x400 whole-body
+    frames is never cut into a critic's strips, its subject is far too small;
+  - the concept or an approved build, labelled "reference", beside the build, labelled "build";
+  - two or three independent critics on the same images, neutral file names, shuffled, before and after unnamed;
+    every finding is checked by eye;
+  - one or two known-bad crops of the same kind hidden among the images; a critic that misses one gives no verdict
+    until the images or the prompt change;
+  - before "done", a blind sweep: every close-up angle and every frame of every clip, close up and at game distance.
+
+  A lab round's ranking critic (rule 7) compares variants and is not this protocol's verdict: the variant it picks
+  goes through the protocol before it reaches the engineer.
 
 ## Checking a workflow script (#56)
 `workflow-check <script.js>...` refuses a script, one line per refusal (`<file>:<line>: <reason>`), when:
