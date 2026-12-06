@@ -1849,7 +1849,10 @@ lower no threshold, and follow the concept on what remains.
   twill_wrap's two halves meet at y = yc, which runs down the middle of each side panel, so the lines folded there in
   a chevron, and where the panel's lower corner creased in Jog it read as a pinched starburst (af33's sweep, gapFR).
   The side panels now take the front's arc on round past the side (arctan2(x, -y)), so their lines run straight
-  through it and on into the bib's; they meet the back panel's mirrored lines at the lapped seam.
+  through it and on into the bib's; they meet the back panel's mirrored lines at the lapped seam. The bake tells the
+  side panels' islands afresh (`twill_through_islands` in `denim.json`): the stage's first island kinds did not name
+  the baked islands, so af35 changed nothing. The chevron that sideL shows in Idle on the side panel's front half
+  (y < yc, where `through` changes nothing) is still there (af36); its cause is not found yet.
 - **The crouch's teeth** (the sweep's gapF Crouch, every frame): white teeth between the bib's foot and the band.
   `poke2.py`: about 45 of the top's vertices a frame (rest z 1.04-1.09 m, |x| 0.06-0.09 and the centre) lie up to 6 mm
   in front of the bib's foot; Jog has 0-5. `--top-under` and `--top-under-back` now sample the crouch and strafe

@@ -4197,7 +4197,14 @@ def main() -> int:
     tg = None
     if args.twill_texels:
         on_legs = part == PARTS.index("legs")
-        tg = np.where(on_legs, D.twill_grid(n, args.twill_texels), D.twill_wrap(pos, args.pitch, through=part == PARTS.index("side")))
+        # the side panels' twill runs through the flank (twill_wrap's `through`): their islands told afresh, as the
+        # bake numbers them (the stage's first `kinds` named none of the baked islands "side", af35)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        sides = [k for k, kd in enumerate(classify(islands(bm, ti), mw)) if kd == "side"]
+        bm.free()
+        rep["twill_through_islands"] = sides
+        tg = np.where(on_legs, D.twill_grid(n, args.twill_texels), D.twill_wrap(pos, args.pitch, through=np.isin(isl_id, sides)))
         reach = np.where(on_legs, 1.0, reach)
 
     def tw(ix):
