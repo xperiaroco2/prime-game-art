@@ -1859,6 +1859,16 @@ lower no threshold, and follow the concept on what remains.
   clips too, with a 10 mm cap (af35), but the count did not move: the top already lies on the skin there, and the
   bib's stiff foot sinks into the belly when the chest folds over the hips. Only a bib that bends with the belly (a
   wider hinge than Gate 2's boxes allow) closes it.
+- **The shirt under the sunk bib** (r12 AI, the director's front gap in every Jog and Sprint frame): `pix.py` on
+  af36's Jog frame 4 found the shirt first in front, 1-4 mm out over the bib's foot at z 1.00. Where the stiff bib
+  sinks into the belly the ray from the skin outward never meets it, and the skin floor kept the shirt over it.
+  `--top-under`'s seventh value, `dive`, starts the ray that far under the skin, and a negative skin lets the shirt go
+  under the old skin (the body's faces under the shirt are removed, so nothing else shows): `1.06,0.004,-0.010,0.03,
+  8,0.018,0.020` (af38) moves 169 vertices, up to 18 mm. af38's sweep: no shirt in the front gap in Crouch, in
+  Sprint's key frames, nor in Jog's but one fleck in frame 8; the Crouch's teeth are gone too. Still there: the bib's
+  and side panels' lower corners crumpling in Jog, Sprint and Strafe, grey-blue teeth along the band's top in Sprint
+  and Strafe, and at the back a dark slit under the band (the shirt shows through it in Sprint: no denim lies in
+  front of it there, so the tuck cannot help) and spikes where the back panel's corners meet the band.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
