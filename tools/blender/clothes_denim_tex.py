@@ -75,17 +75,22 @@ def twill_grid(n: int, period: int) -> np.ndarray:
     return 0.5 + 0.5 * np.cos(2 * math.pi * (i + j) / float(period))
 
 
-def twill_wrap(p: np.ndarray, pitch: float, yc: float = 0.02) -> np.ndarray:
+def twill_wrap(p: np.ndarray, pitch: float, yc: float = 0.02, through=None) -> np.ndarray:
     """art #199 r12 AG (the director on af19: rings on the curved back panel at close range): the built panels' twill
     on the body's unrolled cylinder, not on the space's planes. A plane family cuts a doubly curved panel in rings
     round each point whose normal is the planes' own; here the phase is (s + z) / (pitch sqrt 2), s the arc round the
     vertical axis through (0, yc) from the back's centre (y > yc) or the front's (y <= yc), so its gradient always lies
     along the surface and the lines run at 45 deg, straight across each panel and across its UV seams (the panels'
     islands lie at many turns in the map, which patched a grid twill, af18). The two halves meet at the sides with the
-    same s, so the lines fold there as at a side seam. Returns values in [0, 1] (1 on a line)."""
+    same s, so the lines fold there as at a side seam. `through` (a mask, art #199 r12 AH): those points (the side
+    panels, which span the flank) take the front's s on round past the side, arctan2(x, -y), so their lines run
+    straight through it; with the fold in the panel's middle its lower corner showed a chevron that read as a
+    pinched starburst where the panel creased (af33, the sweep's gapFR Jog). Returns values in [0, 1] (1 on a line)."""
     q = np.asarray(p, dtype=np.float64)
     x, y, z = q[:, 0], q[:, 1] - yc, q[:, 2]
     s = np.hypot(x, y) * np.arctan2(x, np.abs(y))
+    if through is not None:
+        s = np.where(np.asarray(through, dtype=bool), np.hypot(x, y) * np.arctan2(x, -y), s)
     return 0.5 + 0.5 * np.cos(2 * math.pi * (s + z) / (pitch * math.sqrt(2.0)))
 
 

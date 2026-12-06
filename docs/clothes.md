@@ -1845,6 +1845,11 @@ lower no threshold, and follow the concept on what remains.
   5 cm, `slots.py`'s count fell from 1370 (af33) to 1088, but the panels' feet in the waistband's box then stretched
   it 6-7 % in Jog and Strafe and the back panel bent 19 mm (Gate 2: 29 checks off). The constant counts (jFw_L frames
   1-9, jFw_R 4 and 12-14) are the sleeve crossing the waist, not slots.
+- **The side panels' twill through the flank** (clothes_denim_tex.twill_wrap's `through`, the side panels' texels):
+  twill_wrap's two halves meet at y = yc, which runs down the middle of each side panel, so the lines folded there in
+  a chevron, and where the panel's lower corner creased in Jog it read as a pinched starburst (af33's sweep, gapFR).
+  The side panels now take the front's arc on round past the side (arctan2(x, -y)), so their lines run straight
+  through it and on into the bib's; they meet the back panel's mirrored lines at the lapped seam.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the

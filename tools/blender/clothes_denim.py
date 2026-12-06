@@ -4197,7 +4197,7 @@ def main() -> int:
     tg = None
     if args.twill_texels:
         on_legs = part == PARTS.index("legs")
-        tg = np.where(on_legs, D.twill_grid(n, args.twill_texels), D.twill_wrap(pos, args.pitch))
+        tg = np.where(on_legs, D.twill_grid(n, args.twill_texels), D.twill_wrap(pos, args.pitch, through=part == PARTS.index("side")))
         reach = np.where(on_legs, 1.0, reach)
 
     def tw(ix):

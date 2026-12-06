@@ -42,6 +42,11 @@ if IN_BLENDER:
         w = D.twill_wrap(np.array([[0.0, 0.17, 2 * k], [0.0, 0.17, 2.5 * k], [0.1, 0.12, 0.3], [0.1, -0.08, 0.3]]),
                          0.003, yc=0.02)
         r["wrap"] = [round(float(x), 6) for x in w]
+        # r12 AH: the side panels' twill runs on through the flank (no fold at y = yc): just in front of and behind
+        # the side the phase moves the same way with y; without `through` it folds back
+        fl = np.array([[0.12, 0.02 - 0.002, 0.3], [0.12, 0.02, 0.3], [0.12, 0.02 + 0.002, 0.3]])
+        r["wrap_s"] = [float(D.twill_wrap(fl, 1.0, yc=0.02, through=np.ones(3, bool))[i]) for i in range(3)]
+        r["wrap_fold"] = [float(D.twill_wrap(fl, 1.0, yc=0.02)[i]) for i in range(3)]
         alt = np.array([1.0, 0.0, 1.0, 0.0])  # per point: the median's scaling keeps the difference
         r["grid_t"] = float(np.abs(D.denim(p[:4], (0.157, 0.192, 0.259), (0.62, 0.66, 0.72), 0.003, t=alt)
                                    - D.denim(p[:4], (0.157, 0.192, 0.259), (0.62, 0.66, 0.72), 0.003, t=1 - alt)).max())
@@ -434,6 +439,10 @@ else:
             self.assertAlmostEqual(on, 1.0, places=6)  # the back's centre, a line
             self.assertAlmostEqual(off, 0.0, places=6)  # half a period up
             self.assertAlmostEqual(back, front, places=6)  # the front mirrors the back: the halves meet at the sides
+            a, m, b = self.r["wrap_fold"]
+            self.assertAlmostEqual(a, b, places=6)  # without `through`: the lines fold back at the side
+            a, m, b = self.r["wrap_s"]
+            self.assertTrue(a < m < b or a > m > b)  # r12 AH, the side panels: the phase runs on through the side
 
         def test_denim_median_is_the_base(self) -> None:
             for got, want in zip(self.r["denim_median_srgb"], (0.157, 0.192, 0.259)):
