@@ -32,7 +32,9 @@ const RULES = `RULES (CLAUDE.md applies; these are the ones this round needs):
 - Write only in the lab folder and the output folder. Nothing is committed; the raw folder is never deleted from or
   overwritten outside the lab folder.
 - Python: standard library only; in Git Bash use $PYTHON_BIN. Blender only as blender -b through tools/runner.
-- Images for agents are contact sheets of about 1280 px on the long side, one sheet per question.
+- Images for agents are contact sheets of about 1280 px on the long side, one sheet per question, to compare
+  variants. Defects are judged on each variant's own render: one subject per image, at least 512 px across, at most
+  1568 px on the long side (prime-game docs/critic/README.md, rule 2; prime-game#1789).
 - Tune a parameter with one grid run (one table, one sheet), not a render-and-look loop.`;
 
 const HANDOFF_SCHEMA = {
@@ -42,6 +44,11 @@ const HANDOFF_SCHEMA = {
     done: { type: 'boolean', description: 'True when every variant of the brief exists and the contact sheet is made.' },
     contact_sheet: { type: 'string', description: 'Absolute path of the contact sheet (about 1280 px), or empty.' },
     variants: { type: 'array', items: { type: 'string' }, description: 'The variant ids built so far.' },
+    variant_renders: {
+      type: 'array',
+      items: { type: 'string' },
+      description: "Absolute paths of each variant's own render (the subject at least 512 px across), in the order of variants.",
+    },
   },
   required: ['handoff_path', 'done', 'contact_sheet', 'variants'],
 };
@@ -120,7 +127,8 @@ BRIEF:
 ${brief}
 
 When the variants exist, render one contact sheet of every variant side by side with its id under it (about 1280 px on
-the long side) to ${outDir}/contact-sheet.png.
+the long side) to ${outDir}/contact-sheet.png, and keep each variant's own render (the subject at least 512 px across)
+as ${outDir}/variant-<id>.png; the handoff note names them, and the step returns them as variant_renders.
 
 END OF THE STEP: at about 50 calls (the handoff note must fit inside the bound), or when the round is done, write the handoff note ${outDir}/handoff-step-${step}.md
 (done, next, files, open problems; short) and return it. The next step reads only that note.
@@ -128,13 +136,17 @@ END OF THE STEP: at about 50 calls (the handoff note must fit inside the bound),
 ${RULES}`;
 }
 
-function criticPrompt(brief, handoff, sheet, rankingPath) {
-  return `You are the critic of a lab round of prime-game-art. You only read; the one file you write, through the shell, is the ranking below.
+function criticPrompt(brief, handoff, sheet, renders, rankingPath) {
+  const own = renders.length ? renders.join(', ') : 'none were made: judge from the sheet and say so';
+  return `You are the critic of a lab round of prime-game-art, in the role of the art lead of a polished stylised game. You only read; the one file you write, through the shell, is the ranking below.
 BOUNDS: at most 20 tool calls.
-Read the builder's last handoff note ${handoff}, then look once at the contact sheet ${sheet} (about 1280 px).
+First look once at the contact sheet ${sheet} (about 1280 px) to compare the variants, then at each variant's own
+render for its defects (${own}; with more than 12, open those of the 12 best on the sheet), and note what you see.
+Only then read the builder's last handoff note ${handoff}, for what each variant is.
 Judge the variants against the brief below; rank every variant best first, one line of reason each, and recommend
-the one to show the engineer first. List every problem you see as a remark: the variant, the problem in one line, and
-its severity: serious when the engineer would reject the variant for it or it decides the ranking, else minor.
+the one to show the engineer first. List everything that looks wrong or unfinished, as a player would notice it, as a
+remark (not only the problems the brief or the handoff name): the variant, the problem in one line, and its severity:
+serious when the engineer would reject the variant for it or it decides the ranking, else minor.
 Write the ranking and the remarks to ${rankingPath} and return them.
 
 BRIEF:
@@ -191,7 +203,7 @@ function cleanPairs(pairs, ids) {
 
 async function critique(label, model, handoff, sheet, rankingPath) {
   /* per-launch-model: the manager passes the critic's and the control's model per launch (#46, the model guard); the script checks them against MODELS */
-  const result = await agent(criticPrompt(brief, handoff, sheet, rankingPath), {
+  const result = await agent(criticPrompt(brief, handoff, sheet, renders, rankingPath), {
     label: label ? `critic ${label}` : 'critic',
     phase: 'critique',
     schema: RANKING_SCHEMA,
@@ -245,6 +257,7 @@ if (!last || !last.contact_sheet) {
 
 const handoff = last.handoff_path;
 const sheet = last.contact_sheet;
+const renders = Array.isArray(last.variant_renders) ? last.variant_renders : [];
 if (controlModel === null) {
   const verdict = await critique('', criticModel, handoff, sheet, `${outDir}/ranking.md`);
   return { handoffs, contact_sheet: sheet, critic_model: criticModel, ...verdict };
