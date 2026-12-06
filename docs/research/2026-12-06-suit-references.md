@@ -35,11 +35,12 @@ the best suit references: line-ups and turnarounds on plain grounds.
 ## Findings
 1. **The read at game distance is one big colour mass broken by dark joints.** One saturated colour on the largest
    flat masses (chest, back, upper arms, thighs), dark neutral breaks at joints, belt, gloves and boots. Fine detail
-   disappears beyond about 5 m. Helldivers 2 is the counter-example: dark, realistic armour in coloured light, where
-   squads are told apart by name tags, not by sight.
+   disappears at mid distance (our judgement from the screenshots; step 4's game-distance sweep measures it).
+   Helldivers 2 is the counter-example: dark, realistic armour in coloured light, where teammates in its screenshots
+   are hard to tell apart by sight.
 2. **Silhouettes differ by add-on shells over one body.** Deep Rock Galactic's armour sets all sit on one dwarf and
-   change shoulder shells, chest plates, backpacks and collars; Lockdown Protocol keeps one padded body and varies
-   collars, belts and the tone layout; Astroneer varies helmet and pack. For us that is also the technical answer: each
+   change shoulder shells, chest plates, backpacks and collars; Lockdown Protocol keeps one middle-sized body and varies
+   padding, plates, collars, belts and the tone layout; Astroneer varies helmet and pack. For us that is also the technical answer: each
    hard shell is rigid on one bone (chest, upper arm, thigh, shin), the joints between are soft bands, rings or
    bellows, and nothing hard crosses a joint.
 3. **The head shows through an open collar or a clear dome.** Closed helmets (Helldivers 2, Astroneer's visors, some
@@ -59,7 +60,7 @@ the best suit references: line-ups and turnarounds on plain grounds.
    and padded puffy ones on one middle-sized body. Bulk is added outside by padding and shells, never by changing the
    body or the skeleton.
 
-**Leave out:** closed helmets; dark low-contrast armour; detail that turns to noise at 5 m; patterns in the colour
+**Leave out:** closed helmets; dark low-contrast armour; detail that turns to noise at mid distance; patterns in the colour
 zone; copies of any reference's look (Lockdown Protocol's dome and mask, Deep Rock Galactic's dwarf proportions, the
 Among Us bean).
 
@@ -73,4 +74,5 @@ Among Us bean).
 
 All three keep the v8 skeleton, the four-digit glove, the neck and wrist rings and one tinted colour zone. Step 2
 draws each with the head as a concept, scored by blind critics (prime-game#1790's protocol), after the engineer has
-looked at the references.
+looked at the references. The concept briefs state these findings as plain design rules and name no game, and no
+reference image goes into a prompt (CLAUDE.md, AI rules).
