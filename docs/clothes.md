@@ -1850,6 +1850,12 @@ lower no threshold, and follow the concept on what remains.
   a chevron, and where the panel's lower corner creased in Jog it read as a pinched starburst (af33's sweep, gapFR).
   The side panels now take the front's arc on round past the side (arctan2(x, -y)), so their lines run straight
   through it and on into the bib's; they meet the back panel's mirrored lines at the lapped seam.
+- **The crouch's teeth** (the sweep's gapF Crouch, every frame): white teeth between the bib's foot and the band.
+  `poke2.py`: about 45 of the top's vertices a frame (rest z 1.04-1.09 m, |x| 0.06-0.09 and the centre) lie up to 6 mm
+  in front of the bib's foot; Jog has 0-5. `--top-under` and `--top-under-back` now sample the crouch and strafe
+  clips too, with a 10 mm cap (af35), but the count did not move: the top already lies on the skin there, and the
+  bib's stiff foot sinks into the belly when the chest folds over the hips. Only a bib that bends with the belly (a
+  wider hinge than Gate 2's boxes allow) closes it.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
