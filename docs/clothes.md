@@ -1771,6 +1771,31 @@ lower no threshold, and follow the concept on what remains.
   area under it is uncovered (the overlays' difference is all in the hand's rows and columns); the garment's outline
   is the same. The station "bib front at the bust" is 17.241379 mm, as approved.
 
+### The shirt under the joins, the seams' stripes, the legs' twill (art #199 r12 AG)
+
+- **The shirt's shards at the joins** (`--top-under-back zmin,zmax,gap,skin,reach,per_clip,cap`, top_under's
+  `zmin`): the white shards at the right strap's join (jF_R, jB_R, jBw_R) were the top lying on the back bib's corner
+  and the strap's root within 1.5 mm in Idle and coming 0.5-1.3 mm out over them in Jog. They were never under the
+  denim at rest, so neither following the panels' weights (`--follow-kinds`, strap and side panels too) nor removing
+  the top's faces covered at rest (tried, af9: it opened holes into the hollow at the bib's edges) touched them.
+  `--top-under`'s tuck, run again from 1.05 to 1.32 m over every frame of six clips, takes each vertex under the
+  denim by what any pose asks, up to 6 mm and never nearer the skin than 1.5 mm; with the side panels' follow
+  (`--follow-kinds bib_front,bib_back,side:0.06`) the rays from the six join cameras that meet the shirt within 1 cm
+  in front of the denim, summed over every Jog and Sprint frame, fell from 1422/1369/768/1043/237/314 (af5) to
+  475/319/93/54/7/13 (`tools/out/s12/af/shards.py`). What is left is at the waist's sides, where the shirt already
+  lies on the skin (a 10 mm cap moved nothing more).
+- **The sleeve seam's steps** (`--top-smooth x0,x1,ymin,z0,z1,rounds`): the set-in sleeve's seam (|x| = seam_x at
+  rest) lies on a cut of the mesh, but its vertices' skin weights alternate between the arm and the chest, so in the
+  stand the seam ran in teeth and each stripe stepped at it. The top's weights behind the armpits, smoothed 8 rounds,
+  straighten it. The torso's and the sleeves' stripes have different periods (the concept's), so they still meet
+  offset at the seam, as on a sewn shirt. Smoothing the rest's shape instead (tried, af14) folded the pose harder.
+- **The legs' twill** (`--twill-texels 5`, clothes_denim_tex.twill_grid): the twill was the space's planes, which cut
+  a curved leg in rings (wood grain at close range), 4.5 texels a period, beating when magnified; the baked map
+  held the rings. On the legs it now runs along the texture's diagonal, one line per 5 texels of i + j (3.3 mm),
+  straight down each leg and exactly periodic in the map. A larger pitch (`--pitch 0.0045`, af17) kept the rings. The
+  built panels keep the space's twill: their islands lie at many turns in the map and the grid's diagonal patched
+  the back panel (af18). The contract caps the character's maps at 2048, so a 4096 map is the engineer's call.
+
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the
 build). `specs/<garment>_dims.toml` holds every size in cm on the body it is made for and as a ratio to that body's
