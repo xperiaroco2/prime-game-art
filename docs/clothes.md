@@ -1789,12 +1789,44 @@ lower no threshold, and follow the concept on what remains.
   stand the seam ran in teeth and each stripe stepped at it. The top's weights behind the armpits, smoothed 8 rounds,
   straighten it. The torso's and the sleeves' stripes have different periods (the concept's), so they still meet
   offset at the seam, as on a sewn shirt. Smoothing the rest's shape instead (tried, af14) folded the pose harder.
-- **The legs' twill** (`--twill-texels 5`, clothes_denim_tex.twill_grid): the twill was the space's planes, which cut
+- **The legs' twill** (`--twill-texels 7`, clothes_denim_tex.twill_grid): the twill was the space's planes, which cut
   a curved leg in rings (wood grain at close range), 4.5 texels a period, beating when magnified; the baked map
-  held the rings. On the legs it now runs along the texture's diagonal, one line per 5 texels of i + j (3.3 mm),
-  straight down each leg and exactly periodic in the map. A larger pitch (`--pitch 0.0045`, af17) kept the rings. The
-  built panels keep the space's twill: their islands lie at many turns in the map and the grid's diagonal patched
-  the back panel (af18). The contract caps the character's maps at 2048, so a 4096 map is the engineer's call.
+  held the rings. On the legs it now runs along the texture's diagonal, one line per 7 texels of i + j, straight down
+  each leg and exactly periodic in the map. The legs' maps hold about 1612 texels a metre, so 7 is 3.1 mm (5 was
+  2.2 mm); `--pitch 0.00307` gives the panels the same. A larger pitch alone (`--pitch 0.0045`, af17) kept the rings.
+- **The panels' twill** (clothes_denim_tex.twill_wrap): the built panels' islands lie at many turns in the map, so the
+  grid's diagonal patched the back panel (af18). Their twill is now the space's, but on the torso unrolled as a
+  cylinder about y = 0.02 (s = r * atan2(x, |y - yc|), the phase (s + z) / (pitch * sqrt 2)): a diagonal that follows
+  the curved back instead of a plane cutting it in rings (af20, `back_low_12`).
+- **The maps' size**: every map the character ships is at most 2048 (the denim's three 2048 x 2048, the coat's, the
+  sneakers' 2048 x 1024, the shirt's 2048 x 1024), the contract's `texture_character_px`. A 4096 map is the
+  engineer's call.
+- **The bib's strip under the band** (`--bib-seat rise,clear,band_gap,reach,wmax`, seat_bib, after the bake): the
+  bib ran on 3 cm under the band, but its lower strip lay in the shirt (up to 2.6 mm behind it) and moved on the
+  chest's weights while the band and the shirt under it moved on the hips'. In Jog the band's top opened from the bib
+  and the shirt showed through the strip (white flecks and a dark hollow at jFw_L/jFw_R, Jog frames 5-11 and 15-21;
+  `tools/out/s12/af/poke2.py`: up to 20 of the front waist's shirt vertices a frame). Each bib vertex by the band's
+  upper rim now sits `clear` in front of the shirt (under the rim never nearer the band than band_gap) and takes the
+  nearest band vertex's weights, fully at and under the rim and fading to none `rise` above it; the pocket follows.
+  The side panels on the band's weights too (tried, af25) twisted their lower corners harder. `--underlap
+  length,inset,near` runs the panels' lower edges on under the band (a strip on the band's weights).
+- **The waist's slots closed from the denim's side** (`--top-wall off,zmin,zmax,maxgap`, top_wall, after the bake):
+  the rest of the flecks were the shirt seen through slots, not through the denim (`tools/out/s12/af/pix.py` rebuilds
+  the frames tool's carried orthographic camera in Blender and lists the layers along a pixel's ray): the slot between
+  the band's top and the bib, and between the bib's side edge and the side panel, which stands up to 5 cm off the
+  shirt at the waist's hollow. Each boundary edge of the band's rim (`band:up`), the bib and the side panels between
+  zmin and zmax and within maxgap of the shirt gets a facing in to the shirt, its inner edge `off` outside it; a slot
+  now shows the denim's dark inside. The facing is its own piece (its outer row a copy of the edge, not welded) on the
+  edge's own weights, a flange moving with its panel: welded and on the shirt's weights (af24) it closed a little
+  more, but Gate 2 read it as part of the band and the panels (the band 5.9 cm high and 1.5 cm deep, the back panel
+  stretched 27 % in Jog: 53 checks off). `tools/out/s12/af/slots.py` counts the shirt's pixels in the waist (the
+  join cameras rebuilt as above, posed z 0.98-1.16 m within 16 cm of the hips, the sleeves left out, every Jog and
+  Sprint frame at jFw_L and jFw_R); up to 1.09 m they fell from 2394 (af20) to 1205 (af26), and the seat alone took
+  `poke2.py`'s shirt-through-bib count over Jog and Sprint from 400 to 19 (af21). A cap from the band's rim to the
+  panels behind it (tried, af27) brought white flecks back at jFw_R. What is left: the side panels stand off the
+  waist and move on the chest's weights while the band moves on the hips', so in Jog the flank opens over the band
+  (jFw_L frames 17-21), and their lower front corners buckle over the band (their stitching smeared in a small
+  wedge, as before this round). Closing that needs the panels joined to the band, not a facing.
 
 ## Specs: a garment's numbers before its build (Gate 1, art #196)
 Every garment is specified before it is built (the pipeline approved 2026-10-31: concept, spec and drawing, then the

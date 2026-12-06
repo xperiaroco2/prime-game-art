@@ -2548,6 +2548,301 @@ def close_band_slit(gar, ti: int, only, xmax: float = 0.012, dist: float = 0.005
     return {"slit_verts": len(slit), "welded": welded, "filled": len(new), "rising_edges_left": left}
 
 
+def underlap(gar, ti: int, kinds_on: tuple[str, ...], length: float, inset: float, near: float) -> dict:
+    """art #199 r12 AG (--underlap; the director on af19: white flecks and a dark hollow at the gap between the bib's
+    and the side panels' lower edge and the waistband, jFw_L and jFw_R, Jog frames 5-11 and 15-21, where the shirt
+    already lies on the skin and cannot go deeper): the gap closed from the denim's side, as a pair of dungarees'
+    bib runs on under its band. Each lower boundary edge of a panel of kinds_on whose two vertices lie within `near`
+    of the band runs on `length` down, its new edge `inset` inside the band's nearest face, a strip of faces on the
+    band's skin weights (the panel's edge keeps its own, so the strip bridges the two). Its UVs take the panel's
+    edge's, moved 30 % toward its face's centre (plain denim, past the edge's stitching). Runs after the bake, so the
+    maps are unchanged."""
+    bm = bmesh.new()
+    bm.from_mesh(gar.data)
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    mw = gar.matrix_world
+    inv = mw.inverted()
+    isl = islands(bm, ti)
+    kinds = classify(isl, mw)
+    band = [f for c, k in zip(isl, kinds) if k == "band" for f in c]
+    if not band:
+        bm.free()
+        return {"skipped": "no band"}
+    co = [mw @ v.co for v in bm.verts]
+    btree = BVHTree.FromPolygons(co, [[v.index for v in f.verts] for f in band])
+    panel = {f.index for c, k in zip(isl, kinds) if k in kinds_on for f in c}
+    uvl = bm.loops.layers.uv.active
+    dl = bm.verts.layers.deform.verify()
+    down = Vector((0.0, 0.0, -length))
+    made, edges = {}, []
+    for e in bm.edges:
+        if not e.is_boundary or e.link_faces[0].index not in panel:
+            continue
+        f = e.link_faces[0]
+        a, b = e.verts
+        if (mw @ f.calc_center_median()).z <= (co[a.index].z + co[b.index].z) / 2:
+            continue  # not a lower edge
+        if any(btree.find_nearest(co[v.index])[3] > near for v in (a, b)):
+            continue
+        edges.append((e, f))
+    for e, f in edges:
+        for v in e.verts:
+            if v.index in made:
+                continue
+            q = co[v.index] + down
+            loc, nor, fi, _ = btree.find_nearest(q)
+            q = loc - nor * inset
+            src = min(band[fi].verts, key=lambda w: (co[w.index] - loc).length)
+            nv = bm.verts.new(inv @ q)
+            for g, w in src[dl].items():
+                nv[dl][g] = w
+            made[v.index] = nv
+    n = 0
+    cuv = {}
+    for e, f in edges:
+        ls = {l.vert.index: l for l in f.loops}
+        c = sum((l[uvl].uv for l in f.loops), Vector((0.0, 0.0))) / len(f.loops)
+        # the panel's face runs a -> b along the edge; the strip runs b -> a so the shared edge is walked both ways
+        la = next(l for l in f.loops if l.vert in e.verts and l.link_loop_next.vert in e.verts)
+        a, b = la.vert, la.link_loop_next.vert
+        try:
+            nf = bm.faces.new([b, a, made[a.index], made[b.index]])
+        except ValueError:
+            continue
+        nf.material_index = ti
+        nf.smooth = True
+        uva, uvb = Vector(ls[a.index][uvl].uv), Vector(ls[b.index][uvl].uv)
+        for l in nf.loops:
+            if l.vert is a:
+                l[uvl].uv = uva
+            elif l.vert is b:
+                l[uvl].uv = uvb
+            elif l.vert is made[a.index]:
+                l[uvl].uv = uva + (c - uva) * 0.3
+            else:
+                l[uvl].uv = uvb + (c - uvb) * 0.3
+        n += 1
+    bm.to_mesh(gar.data)
+    bm.free()
+    gar.data.update()
+    return {"edges": len(edges), "faces": n, "verts": len(made)}
+
+
+def top_wall(gar, top, ti: int, kinds_on: tuple[str, ...], off: float, zmin: float, zmax: float, maxgap: float,
+             skip_from: int) -> dict:
+    """art #199 r12 AG (--top-wall; the director on af20/af21: white flecks at the waistband's top, jFw_L and jFw_R,
+    Jog frames 5-11 and 15-21). The rays at the flecks (pix.py, the frames tool's carried orthographic camera rebuilt
+    in Blender) came in through the slot between the band's upper rim and the bib, or between the bib's side edge and
+    the side panel, ran on inside the denim and met the shirt there (no denim behind it): in pose the stiff panels
+    stand 1-2 cm off the shirt at the waist's sides and the slots open. The gap is closed from the denim's side: each
+    boundary edge of a kinds_on island (a kind 'k:up' takes only its upper edges, the band's rim) with both vertices
+    within zmin..zmax and within `maxgap` of the shirt gets a facing, a strip of faces from the edge in to the shirt,
+    its inner edge `off` outside the shirt's nearest point. The facing is its own piece: its outer row a copy of the
+    edge's vertices (not welded), both rows on the edge vertex's own skin weights, so it moves with its panel as a
+    flange and Gate 2's band and panels keep their own shape, size and stretch (welded on the shirt's weights, af24,
+    the band read 5.9 cm high and 1.5 cm deep and the back panel stretched 27 % in Jog). Its UVs are the edge's, the
+    inner row moved 30 % toward the face's centre (plain denim). Vertices with an index from skip_from (the
+    --underlap's strip) are left. Runs after the bake (the maps are unchanged)."""
+    bm = bmesh.new()
+    bm.from_mesh(gar.data)
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    mw = gar.matrix_world
+    inv = mw.inverted()
+    isl = islands(bm, ti)
+    kinds = classify(isl, mw)
+    want = {}
+    for item in kinds_on:
+        k, _, mode = item.partition(":")
+        want[k] = mode
+    fkind = {f.index: k for c, k in zip(isl, kinds) for f in c}
+    co = [mw @ v.co for v in bm.verts]
+    tw = top.matrix_world
+    tvs = [tw @ v.co for v in top.data.vertices]
+    ttree = BVHTree.FromPolygons(tvs, [tuple(p.vertices) for p in top.data.polygons])
+    dl = bm.verts.layers.deform.verify()
+    uvl = bm.loops.layers.uv.active
+    edges = []
+    for e in bm.edges:
+        if not e.is_boundary or e.link_faces[0].material_index != ti:
+            continue
+        f = e.link_faces[0]
+        k = fkind.get(f.index)
+        if k not in want:
+            continue
+        a, b = e.verts
+        if a.index >= skip_from or b.index >= skip_from:
+            continue
+        if not all(zmin <= co[v.index].z <= zmax for v in (a, b)):
+            continue
+        if want[k] == "up" and (mw @ f.calc_center_median()).z >= (co[a.index].z + co[b.index].z) / 2:
+            continue
+        if any(ttree.find_nearest(co[v.index], maxgap)[0] is None for v in (a, b)):
+            continue
+        edges.append((e, f))
+    made, dup = {}, {}
+    for e, f in edges:
+        for v in e.verts:
+            if v.index in made:
+                continue
+            loc, nor, _fi, _d = ttree.find_nearest(co[v.index], maxgap)
+            q = loc + nor.normalized() * off
+            nv = bm.verts.new(inv @ q)
+            ov = bm.verts.new(v.co)
+            for g, w in v[dl].items():
+                nv[dl][g] = w
+                ov[dl][g] = w
+            made[v.index] = nv
+            dup[v.index] = ov
+    n = 0
+    for e, f in edges:
+        ls = {l.vert.index: l for l in f.loops}
+        c = sum((l[uvl].uv for l in f.loops), Vector((0.0, 0.0))) / len(f.loops)
+        la = next(l for l in f.loops if l.vert in e.verts and l.link_loop_next.vert in e.verts)
+        a, b = la.vert, la.link_loop_next.vert
+        da, db = dup[a.index], dup[b.index]
+        try:
+            nf = bm.faces.new([db, da, made[a.index], made[b.index]])
+        except ValueError:
+            continue
+        nf.material_index = ti
+        nf.smooth = True
+        uva, uvb = Vector(ls[a.index][uvl].uv), Vector(ls[b.index][uvl].uv)
+        for l in nf.loops:
+            if l.vert is da:
+                l[uvl].uv = uva
+            elif l.vert is db:
+                l[uvl].uv = uvb
+            elif l.vert is made[a.index]:
+                l[uvl].uv = uva + (c - uva) * 0.3
+            else:
+                l[uvl].uv = uvb + (c - uvb) * 0.3
+        n += 1
+    by = {}
+    for _e, f in edges:
+        by[fkind[f.index]] = by.get(fkind[f.index], 0) + 1
+    bm.to_mesh(gar.data)
+    bm.free()
+    gar.data.update()
+    return {"edges": by, "faces": n, "verts": len(made)}
+
+
+def seat_bib(gar, top, ti: int, kinds_on: tuple[str, ...], kinds_follow: tuple[str, ...], rise: float, clear: float,
+             band_gap: float, reach: float, wmax: float, ymax: float = math.inf) -> dict:
+    """art #199 r12 AG (--bib-seat; the director on af20: white flecks and a dark hollow between the bib's lower edge
+    and the waistband, jFw_L and jFw_R, Jog frames 5-11 and 15-21). The bib's strip under the band lay in the shirt (up
+    to 2.6 mm behind it at x 0.04, layers.py) and moved on the chest's weights while the band and the shirt under it
+    moved on the hips', so in Jog the shirt came out through the bib between the band's top and the bib (poke2.py: up
+    to 20 of the front waist's shirt vertices a frame). Here each vertex of the kinds_on panels near the band's upper
+    rim (within `reach` across, below the rim + `rise`; t 1 at and under the rim, 0 at rise above it):
+    - moves out along the shirt's normal to `clear` m in front of the shirt, under the rim never nearer the band's inner
+      face than band_gap (the room between them is 10-16 mm);
+    - takes the nearest band vertex's skin weights, by t * wmax (4 bones, normalised), so the strip rides with the band.
+    The kinds_follow islands (the pocket on the bib) take the move of their nearest kinds_on vertex and the same weights'
+    blend. Only vertices with y < ymax at rest (the front and the flanks: the side panels' lower corners buckled out over
+    the band in Jog, a shelf of their inside with the stitching smeared, af20-af24 jFw_R). Runs after the bake (the UVs
+    and maps are unchanged)."""
+    me = gar.data
+    mw, mi = gar.matrix_world, gar.matrix_world.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    isl = islands(bm, ti)
+    kinds = classify(isl, mw)
+    band = [f for c, k in zip(isl, kinds) if k == "band" for f in c]
+    on = sorted({v.index for c, k in zip(isl, kinds) if k in kinds_on for f in c for v in f.verts})
+    fol = sorted({v.index for c, k in zip(isl, kinds) if k in kinds_follow for f in c for v in f.verts} - set(on))
+    if not band or not on:
+        bm.free()
+        return {"skipped": "no band or no panel"}
+    co = [mw @ v.co for v in me.vertices]
+    btree = BVHTree.FromPolygons(co, [[v.index for v in f.verts] for f in band])
+    bverts = sorted({v.index for f in band for v in f.verts})
+    rim = set()
+    for f in band:
+        cz = (mw @ f.calc_center_median()).z
+        for e in f.edges:
+            if e.is_boundary and (co[e.verts[0].index].z + co[e.verts[1].index].z) / 2 > cz:
+                rim.update(v.index for v in e.verts)
+    bm.free()
+    krim, kband = KDTree(len(rim)), KDTree(len(bverts))
+    for i in rim:
+        krim.insert(co[i], i)
+    for i in bverts:
+        kband.insert(co[i], i)
+    krim.balance()
+    kband.balance()
+    tw = top.matrix_world
+    tvs = [tw @ v.co for v in top.data.vertices]
+    ttree = BVHTree.FromPolygons(tvs, [tuple(p.vertices) for p in top.data.polygons])
+    gnames = {g.index: g.name for g in gar.vertex_groups}
+    groups = {g.name: g for g in gar.vertex_groups}
+
+    def blend(i, j, t):
+        w = {gnames[g.group]: g.weight * (1 - t) for g in me.vertices[i].groups}
+        for g in me.vertices[j].groups:
+            n = gnames[g.group]
+            w[n] = w.get(n, 0.0) + g.weight * t
+        best = sorted(((x, n) for n, x in w.items() if x > 1e-4), reverse=True)[:4]
+        tot = sum(x for x, _n in best) or 1.0
+        for g in list(me.vertices[i].groups):
+            gar.vertex_groups[g.group].remove([i])
+        for x, n in best:
+            if n not in groups:
+                groups[n] = gar.vertex_groups.new(name=n)
+            groups[n].add([i], x / tot, "REPLACE")
+
+    def weight_t(p):
+        if p.y >= ymax:
+            return 0.0, 0.0
+        r, _ri, _d = krim.find(p)
+        if r is None or math.hypot(p.x - r.x, p.y - r.y) > reach:
+            return 0.0, 0.0
+        dz = p.z - r.z
+        return min(1.0, max(0.0, (rise - dz) / rise)), dz
+
+    moves, kmove = {}, KDTree(len(on))
+    most, weighted = 0.0, 0
+    for i in on:
+        kmove.insert(co[i], i)
+        p = co[i]
+        t, dz = weight_t(p)
+        if t <= 0:
+            continue
+        s, ns, _f, _d = ttree.find_nearest(p, 0.05)
+        if s is not None:
+            need = clear - (p - s).dot(ns)
+            if need > 0 and dz < 0:
+                b, nb, _bf, _bd = btree.find_nearest(p, 0.05)
+                if b is not None:
+                    need = min(need, max(0.0, (b - p).dot(nb) - band_gap))
+            if need > 0:
+                moves[i] = ns * need * t
+                most = max(most, need * t)
+        _c, j, _d = kband.find(p)
+        blend(i, j, t * wmax)
+        weighted += 1
+    kmove.balance()
+    followed = 0
+    for i in fol:
+        p = co[i]
+        t, _dz = weight_t(p)
+        if t <= 0:
+            continue
+        _c, j, _d = kmove.find(p)
+        if j in moves:
+            moves[i] = moves[j]
+        _c, jb, _d = kband.find(p)
+        blend(i, jb, t * wmax)
+        followed += 1
+    for i, m in moves.items():
+        me.vertices[i].co = mi @ (co[i] + m)
+    me.update()
+    return {"weighted": weighted, "followed": followed, "moved": len(moves), "most_mm": round(most * 1000, 2),
+            "rim_verts": len(rim)}
+
+
 def smooth_top_region(top, cfg: tuple) -> dict:
     """art #199 r12 AG (--top-smooth; the director on af5: the stripes stair-stepped on the upper arm's back, jB_L and
     jBw_L): behind the armpit the skinning folds the top when the arm comes down, its neighbouring faces 40-70 deg
@@ -3406,6 +3701,22 @@ def main() -> int:
                     help="art #199 r12 O: xmax,zlo,zhi[,fill] (m): the centre back's V slit under the band (its sides not "
                          "mirrored) zipped shut onto its middle line and welded (zip_back); fill 1 (r12 AA): the two "
                          "sides also closed by a strip of triangles (fill_slit); '': off")
+    ap.add_argument("--underlap", default="",
+                    help="art #199 r12 AG: length,inset,near: the panels' lower edges by the band run on under it "
+                         "(underlap; after the bake); empty: off")
+    ap.add_argument("--underlap-kinds", default="bib_front,side,bib_back")
+    ap.add_argument("--bib-seat", default="",
+                    help="art #199 r12 AG: rise,clear,band_gap,reach,wmax[,ymax] (m; wmax 0-1): the bib's strip by the band's "
+                         "upper rim seated clear in front of the shirt and on the band's weights (seat_bib; after the "
+                         "bake, before --underlap); empty: off")
+    ap.add_argument("--top-wall", default="",
+                    help="art #199 r12 AG: off,zmin,zmax,maxgap (m): the waist's slots closed by a facing from the "
+                         "panels' edges in to the shirt (top_wall; after the bake and --underlap); empty: off")
+    ap.add_argument("--top-wall-kinds", default="band:up,bib_front,bib_back",
+                    help="the islands whose boundary edges get the facing; 'k:up' only their upper edges")
+    ap.add_argument("--bib-seat-kinds", default="bib_front", help="the islands seat_bib moves and reweights")
+    ap.add_argument("--bib-seat-follow", default="pocket",
+                    help="the islands that take their nearest seated vertex's move (seat_bib)")
     ap.add_argument("--top-smooth", default="",
                     help="art #199 r12 AG: x0,x1,ymin,z0,z1,rounds: the top's skin weights behind the armpits smoothed "
                          "(smooth_top_region) before --top-subdiv and --restripe; empty: off")
@@ -3512,7 +3823,8 @@ def main() -> int:
     ap.add_argument("--pitch", type=float, default=0.003, help="the twill's line spacing along TWILL_DIR (m)")
     ap.add_argument("--twill-texels", type=int, default=0,
                     help="art #199 r12 AG: the legs' twill in the texture's grid, one line per this many texels of i + j "
-                         "(clothes_denim_tex.twill_grid; --pitch and --twill-limit then the panels' only); 0: in space")
+                         "(clothes_denim_tex.twill_grid), the panels' on the unrolled body (twill_wrap, --pitch); "
+                         "0: both in space")
     ap.add_argument("--twill-limit", default="",
                     help="art #199 r12 AC: full,none (periods per texel): the twill's swing per texel only as far as "
                          "the texel can hold it (clothes_denim_tex.twill_reach), so the albedo and roughness hold no "
@@ -3799,13 +4111,13 @@ def main() -> int:
     # art #199 r12 AC: the twill's swing only as far as each texel can hold it (ab11i's albedo held rings of beats)
     reach = D.twill_reach(pos.reshape(n, n, 3), valid.reshape(n, n), args.pitch, *floats(args.twill_limit))         if args.twill_limit else np.ones(n * n)
     # art #199 r12 AG: --twill-texels: the legs' twill in the texture's grid (clothes_denim_tex.twill_grid), whole by
-    # construction, so twill_reach's fading has nothing to hold back there; the built panels keep the space's twill
-    # (flat, so the planes cut them straight; their islands lie at many turns in the map and the grid's diagonal
-    # patched the back panel, af18)
+    # construction, so twill_reach's fading has nothing to hold back there; the built panels' twill on the body's
+    # unrolled cylinder at --pitch (twill_wrap: their islands lie at many turns in the map, so the grid's diagonal
+    # patched the back panel, af18, and the space's planes drew rings on its curve, af19)
     tg = None
     if args.twill_texels:
         on_legs = part == PARTS.index("legs")
-        tg = np.where(on_legs, D.twill_grid(n, args.twill_texels), D.twill(pos, args.pitch))
+        tg = np.where(on_legs, D.twill_grid(n, args.twill_texels), D.twill_wrap(pos, args.pitch))
         reach = np.where(on_legs, 1.0, reach)
 
     def tw(ix):
@@ -4142,6 +4454,24 @@ def main() -> int:
         say("band restitch", rep["band_restitch"])
     if (args.top_subdiv or args.restripe) and (bpy.data.objects.get("top") is None or not args.pose_rest):
         say("top subdiv / restripe skipped: they need the top and --pose-rest")
+    if args.bib_seat and bpy.data.objects.get("top") is not None:
+        rise, clear, band_gap, reach, wmax, *ym = floats(args.bib_seat)
+        rep["bib_seat"] = seat_bib(gar, bpy.data.objects["top"], ti,
+                                   tuple(k for k in args.bib_seat_kinds.split(",") if k),
+                                   tuple(k for k in args.bib_seat_follow.split(",") if k),
+                                   rise, clear, band_gap, reach, wmax, ym[0] if ym else math.inf)
+        say("bib seat", rep["bib_seat"])
+    nv_before = len(gar.data.vertices)
+    if args.underlap:
+        length, inset, near = floats(args.underlap)
+        rep["underlap"] = underlap(gar, ti, tuple(k for k in args.underlap_kinds.split(",") if k), length, inset, near)
+        say("underlap", rep["underlap"])
+    if args.top_wall and bpy.data.objects.get("top") is not None:
+        off, zmin, zmax, maxgap = floats(args.top_wall)
+        rep["top_wall"] = top_wall(gar, bpy.data.objects["top"], ti,
+                                   tuple(k for k in args.top_wall_kinds.split(",") if k), off, zmin, zmax, maxgap,
+                                   nv_before)
+        say("top wall", rep["top_wall"])
     if args.top_smooth and bpy.data.objects.get("top") is not None:
         rep["top_smooth"] = smooth_top_region(bpy.data.objects["top"], tuple(floats(args.top_smooth)))
         say("top smooth", rep["top_smooth"])
