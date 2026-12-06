@@ -3249,7 +3249,7 @@ def smooth_box(gar, ti: int, xmax: float, zr: tuple[float, float], rounds: int, 
 
 
 def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float, reach: float,
-              clips: list[str], per_clip: int = 4, cap: float = 0.006, zmin: float = -1.0) -> dict:
+              clips: list[str], per_clip: int = 4, cap: float = 0.006, zmin: float = -1.0, dive: float = 0.0) -> dict:
     """art #199 r12 AA (--top-under): z1's white slivers under the bib: in Idle the tucked top lay 0.2 mm under the
     trousers' front (p3.py's ray at x -0.02, z 1.035), its skin weights carrying it out while the band and bib follow
     Hips and UpperChest stiffly, and showed through in Godot. In per_clip frames of each clip: every top vertex under
@@ -3265,6 +3265,12 @@ def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float
     # strap's root lay on the shirt within 1.5 mm in Idle and the shirt came 0.5-1.3 mm out over them in Jog (the
     # director's white shards at the right strap's join, jF_R, jB_R, jBw_R): only the vertices from zmin up to zmax
     skins = [body] + [x for x in (bpy.data.objects.get("body_removed"),) if x is not None]  # the whole skin
+
+    # dive (art #199 r12 AI, the director's front gap under the bib in every Jog and Sprint frame): pix.py on af36's Jog
+    # frame 4 found the shirt first in front, 1-4 mm out over the bib's lower edge at z 1.00: the stiff bib sinks into
+    # the belly there, so the ray from the skin outward never met it and the skin floor kept the shirt over it. The
+    # ray starts dive under the skin, and a negative skin lets the shirt go under the old skin (the body's faces under
+    # the shirt are removed, so nothing else shows)
 
     def snap(objs, keep=None):
         dg = bpy.context.evaluated_depsgraph_get()
@@ -3306,10 +3312,10 @@ def top_under(top, gar, body, arm, ti: int, zmax: float, gap: float, skin: float
                 depth = (co - b).dot(nb)
                 if depth < -0.002:
                     continue
-                h = gt.ray_cast(b + nb * 1e-4, nb, reach)
+                h = gt.ray_cast(b - nb * (dive - 1e-4), nb, reach + dive)
                 if h[0] is None:
                     continue
-                new = F.tuck_depth(depth, h[3], gap, skin)
+                new = F.tuck_depth(depth, h[3] - dive, gap, skin)
                 if new is not None and new < depth:
                     need[i] = max(need.get(i, 0.0), depth - new)
     ad.action = keep
@@ -3805,10 +3811,10 @@ def main() -> int:
                          "vertices from zmin to zmax (the back bib's corners and the straps' roots); empty: off")
     ap.add_argument("--top-under-back-clips", default="Idle,Walk,Jog_Fwd,Sprint_Fwd,Strafe_Right,Crouch_Fwd")
     ap.add_argument("--top-under", default="",
-                    help="art #199 r12 AA: zmax,gap,skin,reach[,per_clip[,cap]] (m): the tucked top's vertices under zmax "
+                    help="art #199 r12 AA: zmax,gap,skin,reach[,per_clip[,cap[,dive]]] (m): the tucked top's vertices under zmax "
                          "kept gap under the trousers' inside in per_clip frames of --top-under-clips (along the "
                          "skin's normal, never nearer the skin than skin, at most cap; the garment looked for within "
-                         "reach) (top_under); '': off")
+                         "reach; r12 AI: the ray from dive under the skin, a negative skin lets the top under it) (top_under); '': off")
     ap.add_argument("--top-under-clips", default="Idle,Walk,Jog_Fwd,Crouch_Idle",
                     help="art #199 r12 AA: the clips --top-under samples")
     ap.add_argument("--seat-buttons", default="",
@@ -4509,7 +4515,7 @@ def main() -> int:
         zmax, gap, skin, reach, *more = floats(args.top_under)
         rep["top_under"] = top_under(bpy.data.objects.get("top"), gar, body, arm, ti, zmax, gap, skin, reach,
                                      [c for c in args.top_under_clips.split(",") if c], int(more[0]) if more else 4,
-                                     more[1] if len(more) > 1 else 0.006)
+                                     more[1] if len(more) > 1 else 0.006, dive=more[2] if len(more) > 2 else 0.0)
         say("top under", rep["top_under"])
     if args.top_under_back:
         zmin, zmax, gap, skin, reach, per_clip, cap = floats(args.top_under_back)
