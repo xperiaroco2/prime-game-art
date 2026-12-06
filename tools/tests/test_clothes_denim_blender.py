@@ -38,6 +38,10 @@ if IN_BLENDER:
         g = D.twill_grid(10, 5).reshape(10, 10)  # art #199 r12 AG: the twill in the texture's grid
         r["grid"] = [float(g[0, 0]), float(g[2, 3]), float(g[4, 6]), float(np.abs(g[:, :5] - g[:, 5:]).max()),
                      float(np.abs(g[1:, :-1] - g[:-1, 1:]).max())]
+        k = 0.003 * 2 ** 0.5  # twill_wrap: one line per pitch * sqrt 2 of s + z
+        w = D.twill_wrap(np.array([[0.0, 0.17, 2 * k], [0.0, 0.17, 2.5 * k], [0.1, 0.12, 0.3], [0.1, -0.08, 0.3]]),
+                         0.003, yc=0.02)
+        r["wrap"] = [round(float(x), 6) for x in w]
         alt = np.array([1.0, 0.0, 1.0, 0.0])  # per point: the median's scaling keeps the difference
         r["grid_t"] = float(np.abs(D.denim(p[:4], (0.157, 0.192, 0.259), (0.62, 0.66, 0.72), 0.003, t=alt)
                                    - D.denim(p[:4], (0.157, 0.192, 0.259), (0.62, 0.66, 0.72), 0.003, t=1 - alt)).max())
@@ -426,6 +430,10 @@ else:
             self.assertLess(period, 1e-9)  # whole: the same every 5 texels along a row
             self.assertLess(diag, 1e-9)  # the lines run along the anti-diagonal (i + 1, j - 1)
             self.assertGreater(self.r["grid_t"], 0.005)  # denim takes the given twill values
+            on, off, back, front = self.r["wrap"]
+            self.assertAlmostEqual(on, 1.0, places=6)  # the back's centre, a line
+            self.assertAlmostEqual(off, 0.0, places=6)  # half a period up
+            self.assertAlmostEqual(back, front, places=6)  # the front mirrors the back: the halves meet at the sides
 
         def test_denim_median_is_the_base(self) -> None:
             for got, want in zip(self.r["denim_median_srgb"], (0.157, 0.192, 0.259)):

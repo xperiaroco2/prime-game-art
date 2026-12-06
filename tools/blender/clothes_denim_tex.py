@@ -68,11 +68,25 @@ def twill_grid(n: int, period: int) -> np.ndarray:
     """art #199 r12 AG (the director on af5: the denim's moire still showed at close range, thigh_R): the twill in
     the n x n texture's own grid, not in space. The space's planes cut a curved leg in rings, which read as wood
     grain, and their period, 4.5 texels at 3 mm, drew beat bands when the GPU magnified the map. Here the lines run
-    along the texel diagonal, one per `period` texels of i + j (period / sqrt 2 texels apart: 5 is 3.3 mm at the
-    legs' 1071 texels a metre), straight across each panel as a woven twill runs, and the pattern repeats exactly
+    along the texel diagonal, one per `period` texels of i + j (period / sqrt 2 texels apart: 7 is 3.1 mm at the
+    legs' 1612 texels a metre), straight across each panel as a woven twill runs, and the pattern repeats exactly
     every period texels, so a magnified map holds no beats. Returns n*n values in [0, 1] (1 on a line)."""
     i, j = np.divmod(np.arange(n * n), n)
     return 0.5 + 0.5 * np.cos(2 * math.pi * (i + j) / float(period))
+
+
+def twill_wrap(p: np.ndarray, pitch: float, yc: float = 0.02) -> np.ndarray:
+    """art #199 r12 AG (the director on af19: rings on the curved back panel at close range): the built panels' twill
+    on the body's unrolled cylinder, not on the space's planes. A plane family cuts a doubly curved panel in rings
+    round each point whose normal is the planes' own; here the phase is (s + z) / (pitch sqrt 2), s the arc round the
+    vertical axis through (0, yc) from the back's centre (y > yc) or the front's (y <= yc), so its gradient always lies
+    along the surface and the lines run at 45 deg, straight across each panel and across its UV seams (the panels'
+    islands lie at many turns in the map, which patched a grid twill, af18). The two halves meet at the sides with the
+    same s, so the lines fold there as at a side seam. Returns values in [0, 1] (1 on a line)."""
+    q = np.asarray(p, dtype=np.float64)
+    x, y, z = q[:, 0], q[:, 1] - yc, q[:, 2]
+    s = np.hypot(x, y) * np.arctan2(x, np.abs(y))
+    return 0.5 + 0.5 * np.cos(2 * math.pi * (s + z) / (pitch * math.sqrt(2.0)))
 
 
 def twill_reach(pos: np.ndarray, valid: np.ndarray, pitch: float, full: float = 0.2, none: float = 0.35) -> np.ndarray:
