@@ -473,3 +473,25 @@ clean round sockets and a lens-shaped mouth dish (deeper than "shallow" in the p
 the pieces match the H2 kit's teal clay (the rest mouth has a slight human bow; the O carries a mint skin back).
 Images: `<raw>/2026-10-22-alien-t1-sockets-2d/`; the views cut for Meshy are in batch
 2026-10-22-alien-t1-sockets-3d (`docs/meshy.md`).
+
+## Batch 2026-12-08-suit-concepts (art #439 step 2, suits: Gate 0's concepts)
+
+The M8 avatar becomes a swappable alien head plus a full-body suit (art #439). The batch draws the three directions
+of `docs/research/2026-12-06-suit-references.md`:
+- A, a fitted work coverall;
+- B, a bulky padded shell;
+- C, a middle segmented hard suit.
+
+Each is an edit of two of our own renders of the v8 chameleon (front and three-quarter, `tools/run.sh render
+--pose Idle_Loop --cell 640`; `<raw>/2026-12-08-suit-concepts/_refs/`), so the head, the body's proportions and the
+four-digit hands carry over. Each prompt is a 1536x1024 sheet with the front view left and the three-quarter view
+right, the player colour red, and the same rules for all three:
+- the head in a hard neck ring, uncovered;
+- gloves with a thumb and three fingers, dark fingers, the back and cuff in the player colour;
+- one flat colour on the biggest panels, dark neutrals, one lit accent;
+- rigid panels per body segment with soft joints.
+
+Then each red image is recoloured blue by an edit with the same prompt for all three ("change only the player
+colour"). Settings: medium (exploration), n = 1, cap $3; 6 requests, **$0.1566**. Edits cost $0.0292 from the two
+640x640 renders and $0.0230 per recolour. Every recolour kept its design and changed only the colour zone and the lit
+accents. Images: `<raw>/2026-12-08-suit-concepts/`.
