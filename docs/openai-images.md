@@ -493,5 +493,6 @@ right, the player colour red, and the same rules for all three:
 
 Then each red image is recoloured blue by an edit with the same prompt for all three ("change only the player
 colour"). Settings: medium (exploration), n = 1, cap $3; 6 requests, **$0.1566**. Edits cost $0.0292 from the two
-640x640 renders and $0.0230 per recolour. Every recolour kept its design and changed only the colour zone and the lit
+640x640 renders and $0.0230 per recolour. Judged by eye side by side
+(the review page linked from #439), every recolour kept its design and changed only the colour zone and the lit
 accents. Images: `<raw>/2026-12-08-suit-concepts/`.
