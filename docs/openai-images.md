@@ -496,3 +496,46 @@ colour"). Settings: medium (exploration), n = 1, cap $3; 6 requests, **$0.1566**
 640x640 renders and $0.0230 per recolour. Judged by eye side by side
 (the review page linked from #439), every recolour kept its design and changed only the colour zone and the lit
 accents. Images: `<raw>/2026-12-08-suit-concepts/`.
+
+## Batch 2026-12-08-suit-bodies (art #439 step 2, round 2: three suits on both bodies)
+
+The engineer asked to see the suits on the female body as well (2026-12-08). The round has three suits: one neutral,
+one masculine-leaning and one feminine-leaning. Each must look right on body A (the chameleon) and on body B (the
+female axolotl). The workflow has two steps:
+
+1. Draw each suit first on the body it leans to: the neutral and masculine suits on A, the feminine suit on B. The
+   reference is that body's two Blender renders.
+2. Carry the same suit onto the other body with an edit. The edit takes the other body's two renders plus the first
+   sheet; the prompt says that the suit follows the body.
+
+Round 1's fixes go into all three suits:
+- longer tapered four-digit gloves, with the thumb set low;
+- no colour patch on the back of the glove;
+- no straps or briefs at the hips;
+- pale rings at the neck and wrists as the only light.
+
+**What failed on the first attempt:** moving the feminine cut onto the male body. Twice the edit gave him a bust and
+curved hips:
+- `fem_a` failed in this way;
+- `fem_a_r2` also failed, even with his flat chest spelled out in the prompt, and its ground came out dark and
+  glowing.
+
+**What worked:** `fem_a_r3`, which starts from his own suited sheet (`neutral_a`, where his body is already right) and
+changes only the suit's cut. So to carry a cut onto a body, edit an image where that body already wears a suit; don't
+redraw the body from its renders.
+
+`fem_b_r2` is a one-change edit of `fem_b` that turns its dark V-shaped panels at the crotch red.
+
+**After the critics:**
+- Both calibrated critics called her `fem_b_r2` body an hourglass in a glossier red. `fem_b_r3` redraws it the same
+  way as `fem_a_r3`, from her own `neutral_b` sheet.
+- The engineer then remarked that a pronounced bust looks odd on him. So `neutral_b_plate` shows the abstract option:
+  one rigid, smooth chest plate across her bust, which keeps her waist and hips.
+
+**Cost:** eleven requests at medium, n = 1, **$0.3759** of the $3 cap:
+- a first sheet from two 640x640 renders: $0.0295;
+- a transfer with three images: $0.042;
+- a one-image fix: $0.023;
+- `fem_a_r3`, two 1536x1024 images: $0.036.
+
+Images: `<raw>/2026-12-08-suit-bodies/`.
