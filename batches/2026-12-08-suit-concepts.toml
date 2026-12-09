@@ -1,0 +1,59 @@
+# art#439 step 2 (suits, the M8 avatar as a swappable alien head plus a full-body suit): Gate 0's concepts.
+# Three directions from docs/research/2026-12-06-suit-references.md: A work coverall (fitted), B padded shell (bulky),
+# C segmented hard suit (middle). Each as an edit on our own v8 chameleon renders (the head and the four-digit hands),
+# in red, then the same image recoloured to blue, to judge the player colour zone and its read at game distance.
+# One image per concept (n = 1); medium (exploration). No game, film or character named; no reference image is a game's.
+# Approved 2026-12-08: the engineer's "Продовжуємо", relayed by the director, OpenAI image spend as needed, the total
+# under about $15 for step 2.
+id = "2026-12-08-suit-concepts"
+service = "openai-images"
+purpose = "art#439: three suit concepts (fitted, bulky, middle) with our alien head and four-digit gloves, each in two player colours."
+plan = "OpenAI API, prepaid balance (topped up by the engineer)"
+terms_url = "https://openai.com/policies/services-agreement/"
+licence = "owned by the customer: OpenAI assigns to the customer all its rights in the Output (OpenAI Services Agreement, section 4.1, read 2026-10-20); no attribution required"
+cost_cap_usd = 3.0
+approved_by = "xperiaroco2 (the engineer)"
+approved_at = "2026-12-08"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/196#issuecomment-6291187194 (the standing permission of 2026-10-20: OpenAI images within a batch's cost_cap_usd); the engineer's go-ahead of 2026-12-08 for art#439 step 2, OpenAI spend as needed under about $15, relayed by the director"
+model = "gpt-image-2.5-sunburst"
+quality = "medium"
+
+[defaults]
+size = "1536x1024"
+n = 1
+
+[[items]]
+id = "a_coverall_red"
+kind = "edit"
+prompt = "Character concept sheet for a stylised 3D first-person multiplayer game: clean bold readable shapes, crisp bevels, smooth matte materials, polished and cool, never childish. Two views of the SAME character side by side on a plain light-grey studio ground: on the left the front view, on the right the three-quarter front view, each full body from head to toe, standing in the relaxed pose of the reference images, even soft studio light. No text, no labels, no letters, no numbers, no logos, no props, no scenery, no other characters. THE CHARACTER: the alien of the reference images. Keep its head exactly: the same teal chameleon head with the tall curved crest, the heavy-lidded eyes, the wide lips, the same size, and the same slim, long-limbed body proportions and height. Its whole body is now covered by a full-body suit; only the head shows. The head sits in a hard round neck ring of the suit: no helmet, no hood, nothing over the face or the crest. HANDS: gloves that are part of the suit, with exactly four digits each, one thumb and three fingers, shaped and sized like the reference hands; fingers and palm dark charcoal grey, the back of the glove and its cuff in the player colour, a thin metal ring at the wrist. COLOUR: one flat, saturated player colour, red, on the biggest panels (chest, back, upper arms, thighs), at least half of the suit; dark charcoal and mid-grey neutrals on the joints, belt, fingers and boots; one glowing light accent in the same red. No patterns, no stripes of other colours, no decals. SHAPES: hard-surface, clean forms that could be drawn as a blueprint: rigid panels each on one body segment (chest, upper arm, forearm, thigh, shin), soft banded or ribbed joints between them at shoulders, elbows, hips and knees. One middle body size, unisex. DESIGN: a fitted one-piece work coverall close to the body: smooth fitted panels in the player colour on torso and limbs, a flat hard chest plate with a thin glowing strip, thin hard knee and elbow pads, a slim flat back unit, neat low boots. It reads light and fitted."
+images = [ { file = "raw:2026-12-08-suit-concepts/_refs/chameleon_v8_front.png", provenance = "our alien chameleon, package v8 (assets/character/alien_chameleon), Blender render, front, Idle_Loop first frame (tools/run.sh render --pose Idle_Loop --cell 640)", sha256 = "6775115b4d3fbf2219071c88d4ba448443ba87dc676468907633a781e42dc758" }, { file = "raw:2026-12-08-suit-concepts/_refs/chameleon_v8_q34.png", provenance = "the same render, view 315 (three-quarter)", sha256 = "5cca12c6b239bdf0a63c4ac18e81d325c06238f7dc18056b3c3275d8b6d52609" } ]
+
+[[items]]
+id = "b_padded_red"
+kind = "edit"
+prompt = "Character concept sheet for a stylised 3D first-person multiplayer game: clean bold readable shapes, crisp bevels, smooth matte materials, polished and cool, never childish. Two views of the SAME character side by side on a plain light-grey studio ground: on the left the front view, on the right the three-quarter front view, each full body from head to toe, standing in the relaxed pose of the reference images, even soft studio light. No text, no labels, no letters, no numbers, no logos, no props, no scenery, no other characters. THE CHARACTER: the alien of the reference images. Keep its head exactly: the same teal chameleon head with the tall curved crest, the heavy-lidded eyes, the wide lips, the same size, and the same slim, long-limbed body proportions and height. Its whole body is now covered by a full-body suit; only the head shows. The head sits in a hard round neck ring of the suit: no helmet, no hood, nothing over the face or the crest. HANDS: gloves that are part of the suit, with exactly four digits each, one thumb and three fingers, shaped and sized like the reference hands; fingers and palm dark charcoal grey, the back of the glove and its cuff in the player colour, a thin metal ring at the wrist. COLOUR: one flat, saturated player colour, red, on the biggest panels (chest, back, upper arms, thighs), at least half of the suit; dark charcoal and mid-grey neutrals on the joints, belt, fingers and boots; one glowing light accent in the same red. No patterns, no stripes of other colours, no decals. SHAPES: hard-surface, clean forms that could be drawn as a blueprint: rigid panels each on one body segment (chest, upper arm, forearm, thigh, shin), soft banded or ribbed joints between them at shoulders, elbows, hips and knees. One middle body size, unisex. DESIGN: a bulky padded shell: quilted padded volumes on torso and arms, big rounded hard shoulder shells, a high padded collar around the neck ring, chunky padded boots and wide glove cuffs, a boxy backpack with a round lamp glowing in the player colour. It reads heavy and bulky, while the body under it keeps the same size."
+images = [ { file = "raw:2026-12-08-suit-concepts/_refs/chameleon_v8_front.png", provenance = "our alien chameleon, package v8 (assets/character/alien_chameleon), Blender render, front, Idle_Loop first frame (tools/run.sh render --pose Idle_Loop --cell 640)", sha256 = "6775115b4d3fbf2219071c88d4ba448443ba87dc676468907633a781e42dc758" }, { file = "raw:2026-12-08-suit-concepts/_refs/chameleon_v8_q34.png", provenance = "the same render, view 315 (three-quarter)", sha256 = "5cca12c6b239bdf0a63c4ac18e81d325c06238f7dc18056b3c3275d8b6d52609" } ]
+
+[[items]]
+id = "c_segmented_red"
+kind = "edit"
+prompt = "Character concept sheet for a stylised 3D first-person multiplayer game: clean bold readable shapes, crisp bevels, smooth matte materials, polished and cool, never childish. Two views of the SAME character side by side on a plain light-grey studio ground: on the left the front view, on the right the three-quarter front view, each full body from head to toe, standing in the relaxed pose of the reference images, even soft studio light. No text, no labels, no letters, no numbers, no logos, no props, no scenery, no other characters. THE CHARACTER: the alien of the reference images. Keep its head exactly: the same teal chameleon head with the tall curved crest, the heavy-lidded eyes, the wide lips, the same size, and the same slim, long-limbed body proportions and height. Its whole body is now covered by a full-body suit; only the head shows. The head sits in a hard round neck ring of the suit: no helmet, no hood, nothing over the face or the crest. HANDS: gloves that are part of the suit, with exactly four digits each, one thumb and three fingers, shaped and sized like the reference hands; fingers and palm dark charcoal grey, the back of the glove and its cuff in the player colour, a thin metal ring at the wrist. COLOUR: one flat, saturated player colour, red, on the biggest panels (chest, back, upper arms, thighs), at least half of the suit; dark charcoal and mid-grey neutrals on the joints, belt, fingers and boots; one glowing light accent in the same red. No patterns, no stripes of other colours, no decals. SHAPES: hard-surface, clean forms that could be drawn as a blueprint: rigid panels each on one body segment (chest, upper arm, forearm, thigh, shin), soft banded or ribbed joints between them at shoulders, elbows, hips and knees. One middle body size, unisex. DESIGN: a segmented hard suit: rounded hard plates on chest, upper arms, forearms, thighs and shins, ribbed accordion bellows at every joint, a low clear half-dome visor collar that rises behind and beside the head and frames it without closing over it, glowing ring lights at the neck and the wrists. It reads between fitted and bulky."
+images = [ { file = "raw:2026-12-08-suit-concepts/_refs/chameleon_v8_front.png", provenance = "our alien chameleon, package v8 (assets/character/alien_chameleon), Blender render, front, Idle_Loop first frame (tools/run.sh render --pose Idle_Loop --cell 640)", sha256 = "6775115b4d3fbf2219071c88d4ba448443ba87dc676468907633a781e42dc758" }, { file = "raw:2026-12-08-suit-concepts/_refs/chameleon_v8_q34.png", provenance = "the same render, view 315 (three-quarter)", sha256 = "5cca12c6b239bdf0a63c4ac18e81d325c06238f7dc18056b3c3275d8b6d52609" } ]
+
+[[items]]
+id = "a_coverall_blue"
+kind = "edit"
+prompt = "Change only the player colour from red to blue: every red panel, the red glove backs and cuffs and the red glowing accents become the same flat saturated blue. Keep everything else exactly as it is: the head, the pose, both views, every shape, the dark neutrals, the light grey ground and the light. No text."
+images = [ { from = "a_coverall_red", pick = 0 } ]
+
+[[items]]
+id = "b_padded_blue"
+kind = "edit"
+prompt = "Change only the player colour from red to blue: every red panel, the red glove backs and cuffs and the red glowing accents become the same flat saturated blue. Keep everything else exactly as it is: the head, the pose, both views, every shape, the dark neutrals, the light grey ground and the light. No text."
+images = [ { from = "b_padded_red", pick = 0 } ]
+
+[[items]]
+id = "c_segmented_blue"
+kind = "edit"
+prompt = "Change only the player colour from red to blue: every red panel, the red glove backs and cuffs and the red glowing accents become the same flat saturated blue. Keep everything else exactly as it is: the head, the pose, both views, every shape, the dark neutrals, the light grey ground and the light. No text."
+images = [ { from = "c_segmented_red", pick = 0 } ]
