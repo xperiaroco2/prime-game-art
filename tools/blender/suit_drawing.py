@@ -8,7 +8,7 @@ writes the blueprint sheets:
   clearance) and the glove (the v8 hand from above, the wrist ring and the cuff);
 - zones.json: each view's pixels per zone and the tint's share of the visible suit.
 
-A triangle's zone comes from its centre on her T-pose rest (`zone_at`), the rules the spec's [zones] write in
+A triangle's zone comes from its centre on its T-pose rest (`zone_at`), the rules the spec's [zones] write in
 words; the spec's sizes are drawn as lines over it.
 
     $PYTHON_BIN tools/blender/suit_drawing.py --spec specs/suit_dims.toml --body <alien_chameleon probe.json>
@@ -32,7 +32,7 @@ PANEL_H = int(TOP * PX) + 10
 TINT, DARK, GLOW, HEAD = (192, 50, 46), (64, 64, 68), (250, 232, 180), (120, 190, 180)
 ZONE_RGB = {"tint": TINT, "dark": DARK, "glow": GLOW, "head": HEAD}
 SPEC_C, OPT = (20, 20, 20), (40, 90, 200)
-ARM_Z_MIN = 119.0            # under this nothing is arm (her T-pose arms sit at 124-135)
+ARM_Z_MIN = 119.0            # under this nothing is arm (its T-pose arms sit at 124-135)
 
 
 def dims(spec: dict) -> dict:
@@ -40,8 +40,8 @@ def dims(spec: dict) -> dict:
 
 
 class Trunk:
-    """Her trunk's half width (cm) by height from the rest sections, the arms cut off: over the armpit the width
-    3 cm under it (her T-pose arm roots merge with the trunk's section there)."""
+    """Its trunk's half width (cm) by height from the rest sections, the arms cut off: over the armpit the width
+    3 cm under it (its T-pose arm roots merge with the trunk's section there)."""
 
     def __init__(self, spec: dict, sec: S.Sections) -> None:
         lm = spec["body"]["landmarks_cm"]
@@ -57,7 +57,7 @@ class Trunk:
         return max(xs) * 100 if xs else 0.0
 
     def mid_y(self, z: float) -> float:
-        """Her trunk's mid-depth (cm) at z: the middle of the section's y run within 30 cm of the centre."""
+        """Its trunk's mid-depth (cm) at z: the middle of the section's y run within 30 cm of the centre."""
         k = int(round(z * 2))
         if ("y", k) not in self.cache:
             ys = [q[1] for q in self.sec.at(k / 200) if abs(q[0]) < 0.3]
@@ -73,9 +73,9 @@ class Trunk:
 
 
 def zone_at(spec: dict, trunk: Trunk, p, head: bool, nx: float = 1.0) -> str:
-    """The colour zone of a point (cm, her rest: x lateral, y back, z up) on the suit: tint, dark or glow; head for
+    """The colour zone of a point (cm, its rest: x lateral, y back, z up) on the suit: tint, dark or glow; head for
     the head's own skin over the ring. nx: |x| of the surface's unit normal there: a side insert is the trunk's outer
-    side_insert_w that faces sideways (|nx| at least 0.55), so it stays a strip where her hips flare."""
+    side_insert_w that faces sideways (|nx| at least 0.55), so it stays a strip where its hips flare."""
     d, lm = dims(spec), spec["body"]["landmarks_cm"]
     x, y, z = p
     ax = abs(x)
@@ -217,7 +217,7 @@ def lines(spec: dict, sec: S.Sections, trunk: Trunk, view: str, legc=None, arms:
                                f"{d['elbow_band_in_x']:.0f}-{d['elbow_band_out_x']:.0f} CM OUT"),
                       (az + 3, f"WRIST RING {d['wrist_ring_x']:.1f} L {d['wrist_ring_len']:.1f}; GLOVE CUFF {d['glove_cuff_x']:.1f}")]
         return out, notes
-    # side: u = y (her front on the left)
+    # side: u = y (its front on the left)
     yc = spec["heads"]["ring_centre_y"]
     poly(rect(yc - d["ring_outer_d"] / 2, yc + d["ring_outer_d"] / 2, rb, rt))
     poly([(yc - d["ring_inner_d"] / 2, rt), (yc + d["ring_inner_d"] / 2, rt)], OPT, True)
@@ -254,7 +254,7 @@ def lines(spec: dict, sec: S.Sections, trunk: Trunk, view: str, legc=None, arms:
     poly([(lm["foot_toe_y"] - 0.5, d["boot_rim_h"]), (heel + 0.5, d["boot_rim_h"])])
     poly([(lm["foot_toe_y"] - 0.5, 0), (lm["foot_toe_y"] - 0.5, 5)])
     poly([(heel + 0.5, 0), (heel + 0.5, d["boot_top_z"])])
-    notes += [(d["boot_rim_h"], f"BOOT L {d['boot_l']:.1f}, SOLE AT HER SOLE")]
+    notes += [(d["boot_rim_h"], f"BOOT L {d['boot_l']:.1f}, SOLE AT ITS SOLE")]
     return out, notes
 
 
@@ -357,7 +357,7 @@ def plain_sheet(spec, probe, mesh, sec, trunk, tri, view, out: Path) -> dict:
     oy = 80
     cv.text(30, 12, f"SUIT SPEC (ART 439, GATE 1) - {view} - spec over body A (5 PX/CM), zones filled; "
                     "the concept has no " + view + " view", k=2)
-    cv.text(30, 34, "from her left, her front on the left" if view == "side" else "seen from behind", k=2)
+    cv.text(30, 34, "from its left, its front on the left" if view == "side" else "seen from behind", k=2)
     legend(cv, 30, 54)
     tf, notes, count = body_panel(cv, spec, probe, mesh, sec, trunk, view, 60, oy, u0, bw, tri)
     ticks(cv, lm, tf, 60)
@@ -412,11 +412,11 @@ def details_sheet(spec, probe, mesh, probe2, mesh2, out: Path) -> dict:
                      f"{res['axolotl']['neck_d']:.2f}, LEAST GAP {res['axolotl']['min_gap_cm']:.2f} CM", k=1)
     cv.text(30, 672, f"RING IN {d['ring_inner_w']:.1f} X {d['ring_inner_d']:.1f}, OUT {d['ring_outer_w']:.1f} X "
                      f"{d['ring_outer_d']:.1f}, CENTRE Y {h['ring_centre_y']:.1f}; FRONT UP", k=1)
-    # the glove: her left hand from above (x along the arm, y her depth; front down)
+    # the glove: its left hand from above (x along the arm, y its depth; front down)
     m = next(m for m in probe["meshes"] if m["name"] == mesh)
     gx, gy, kg = 760, 380, 14
     x0 = d["glove_cuff_x"] - 3
-    cv.text(720, 40, "GLOVE: her left hand from above (dots), the wrist ring and the cuff; front up", k=1)
+    cv.text(720, 40, "GLOVE: its left hand from above (dots), the wrist ring and the cuff; front up", k=1)
     for v in m["vertices"]:
         x, y = v[0] * 100, v[1] * 100
         if x > x0 and v[2] > 1.15:

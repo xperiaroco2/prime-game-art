@@ -3,7 +3,7 @@
 # (assets/character/alien_chameleon/export/alien_chameleon.glb, package version 8), the skeleton and its rest
 # unchanged, so every clip, the ragdoll, the `Hand` socket, the grip and the wrist aim keep working. The axolotl
 # character is the same suit with the axolotl head in the neck ring (the engineer, 2026-12-09).
-# Every size in cm on body A (the chameleon package's rest, a T-pose: the arms along x at z 129, her left at +x, her
+# Every size in cm on body A (the chameleon package's rest, a T-pose: the arms along x at z 129, its left at +x, its
 # front at -y, z up from the sole) and as a ratio to its landmarks (tools/blender/garment_spec.py: a height is
 # `between` two landmarks at `ratio`, a size is `ratio` times the landmark `of`, a fixed size is `cm` alone; the arm's
 # stations are `between` the arm's x landmarks). garment_spec.check_spec refuses the file when a `cm` and its ratio
@@ -30,7 +30,7 @@ mesh = "chameleon_char"
 probe = "C:/prime-art-raw/439-suit/probe/alien_chameleon_rest.json"
 note = """measured by garment_spec.body_landmarks and garment_spec.limb_landmarks on garment_spec_probe.py's rest dump
 of the package GLB (--glb); heights from the sole. The rest is a T-pose: the armpit (125.43) is a T-pose armpit, the
-arm landmarks are x along her left arm (shoulder_x the UpperArm's head, elbow_x the LowerArm's, hand_x the Hand's,
+arm landmarks are x along its left arm (shoulder_x the UpperArm's head, elbow_x the LowerArm's, hand_x the Hand's,
 wrist_x the forearm's waist 6.2 cm before it, the four-digit hand's graft, art#431); arm_z the arm's axis. hip_d is
 the trunk's depth at hip_w's height (82.4); calf_z the calf's widest; foot_toe_y the longest toe's y. head_cut is the
 lowest point of the head's own surface (*_static_skin): the joint the ring hides."""
@@ -108,8 +108,8 @@ fingers; part-check (tip clearance) passes as on v8"""
 thigh_shell = "rigid on UpperLeg from the hip band to the knee band; tint"
 knee = "the knee pad rigid on LowerLeg, its front 1.5 cm off the knee, its top over the thigh's end; the knee band soft round the knee behind and above it"
 shin_shell = "rigid on LowerLeg from the knee band into the boot (it ends 1.5 cm inside the cuff)"
-boot = """built around her own splayed foot (31.9 cm long, 19.8 wide): the foot's surface + 0.5 cm, the toes in one rounded
-toe box; Foot and Toes as her skin; the sole stays at her sole plane (z 0 at rest, the clips' floor contact unchanged):
+boot = """built around its own splayed foot (31.9 cm long, 19.8 wide): the foot's surface + 0.5 cm, the toes in one rounded
+toe box; Foot and Toes as its skin; the sole stays at its sole plane (z 0 at rest, the clips' floor contact unchanged):
 the rim is a dark 1.2 cm band round the bottom edge, never a thickness under the foot"""
 
 [body.landmarks_cm]
@@ -240,7 +240,7 @@ tol_cm = 0.8
 note = "the concept's plate 133 px of its 188 px torso (0.71)"
 
 [dims.chest_plate_standoff]
-what = "the plate's gap to the skin at the most forward point of her chest (bust row); at least 0.4 elsewhere"
+what = "the plate's gap to the skin at the most forward point of its chest (bust row); at least 0.4 elsewhere"
 cm = 0.8
 tol_cm = 0.3
 
@@ -307,7 +307,7 @@ tol_cm = 0.4
 note = "4.63 tall: the concept's belt is 0.148 of its waist-to-shoulder span"
 
 [dims.belt_w]
-what = "the belt's width in front view (her waist + suit 0.4 + belt 0.6 a side)"
+what = "the belt's width in front view (its waist + suit 0.4 + belt 0.6 a side)"
 of = "waist_w"
 ratio = 1.1106
 cm = 20.08
@@ -339,10 +339,10 @@ between = ["crotch", "waist"]
 ratio = 0.1481
 cm = 85.0
 tol_cm = 0.6
-note = "the concept's hem (566 px) reads 83.6 on her; raised 1.4 cm so less plate hangs past the hip crease (see behaviour.guard)"
+note = "the concept's hem (566 px) reads 83.6 on its; raised 1.4 cm so less plate hangs past the hip crease (see behaviour.guard)"
 
 [dims.guard_hem_w]
-what = "the guard's width at the hem (front view): her hips + 1.2 cm a side"
+what = "the guard's width at the hem (front view): its hips + 1.2 cm a side"
 of = "hip_w"
 ratio = 1.0766
 cm = 33.74
@@ -549,7 +549,7 @@ between = ["ankle", "knee"]
 ratio = 0.1885
 cm = 21.0
 tol_cm = 0.6
-note = "the concept's cuff top (866 px) reads 21.1 on her"
+note = "the concept's cuff top (866 px) reads 21.1 on its"
 
 [dims.boot_cuff_h]
 what = "the boot's dark cuff band"
@@ -564,15 +564,15 @@ cm = 6.94
 tol_cm = 0.5
 
 [dims.boot_l]
-what = "the boot's length, heel to the longest toe: her foot + 0.5 at each end"
+what = "the boot's length, heel to the longest toe: its foot + 0.5 at each end"
 of = "foot_l"
 ratio = 1.0314
 cm = 32.86
 tol_cm = 0.6
-note = "her own splayed alien foot, not a human boot"
+note = "its own splayed alien foot, not a human boot"
 
 [dims.boot_w]
-what = "the boot's width across the toes: her foot + 0.5 a side"
+what = "the boot's width across the toes: its foot + 0.5 a side"
 of = "foot_w"
 ratio = 1.0504
 cm = 20.84
