@@ -1,0 +1,72 @@
+# art#439 step 2, round 3 (the engineer, 2026-12-09): the aliens are desexualised, so no suit shows a bust, a
+# groin, buttocks or an hourglass. The three cuts again, neutral, masculine-leaning and feminine-leaning, each on body
+# A (the chameleon) and body B (the axolotl), every one with an abstract chest and a covered pelvis so each cut fits
+# each body. Round 2's lesson: edit a sheet where that body already wears a suit and change only the suit, never redraw
+# the body. So: first a desexualised neutral sheet per body (from neutral_a and neutral_b_plate), then the masculine
+# and feminine cuts as edits of that sheet.
+# Round 3b, after a look: both feminine sheets drew curved seams over the chest that read as a bust; fem_a_r2 and
+# fem_b_r2 move the softness off the chest (rounded pieces, side seams), the chest one blank plate. n = 1, medium (exploration). No game, film or character named.
+id = "2026-12-09-suit-abstract"
+service = "openai-images"
+purpose = "art#439: three desexualised suits (neutral, masculine-leaning, feminine-leaning), each on the male and the female alien body."
+plan = "OpenAI API, prepaid balance (topped up by the engineer)"
+terms_url = "https://openai.com/policies/services-agreement/"
+licence = "owned by the customer: OpenAI assigns to the customer all its rights in the Output (OpenAI Services Agreement, section 4.1, read 2026-10-20); no attribution required"
+cost_cap_usd = 2.0
+approved_by = "xperiaroco2 (the engineer)"
+approved_at = "2026-12-09"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/196#issuecomment-6291187194 (the standing permission of 2026-10-20: OpenAI images within a batch's cost_cap_usd); the engineer's request of 2026-12-09 in this session for all three cuts on both bodies with no bust and no pronounced forms, within art#439 step 2's budget of about $15"
+model = "gpt-image-2.5-sunburst"
+quality = "medium"
+
+[defaults]
+size = "1536x1024"
+n = 1
+
+[[items]]
+id = "neutral_a"
+kind = "edit"
+prompt = "Edit this image only at the suit's torso and pelvis, in both views. THE SUIT IS SEXLESS, like the suit of a mannequin or a robot: the chest is one rigid, smooth, gently curved plate bridging straight across, with no breast shapes, no cups, no cleavage line and no moulded pectoral muscles; the pelvis is wrapped by one short rigid pelvis guard, a hard plate band from the belt down to the top of the thighs all round, so the crotch is smooth and featureless with no groin shape and no buttock shapes; the waist is not pinched and the hips are not flared: the torso reads as a simple tapered shape. The cut stays neutral: straight simple seams, no shaping at the shoulders or the waist. Keep exactly as they are: the head, the neck above the ring, the four-digit gloves, the pale glowing rings at the neck and the wrists, the matte red with dark charcoal joints, the pose, both views (front and three-quarter), the height and the limb lengths, the plain light-grey ground and the even studio light. No text, no labels. "
+images = [ { file = "raw:2026-12-08-suit-bodies/neutral_a/image-0.png", provenance = "batch 2026-12-08-suit-bodies item neutral_a: the neutral suit on body A", sha256 = "efd1c12da6006468063d17ef8927b7b2bc4ecf5347f975574a8dcee844eaa45c" } ]
+
+[[items]]
+id = "neutral_b"
+kind = "edit"
+prompt = "Edit this image only at the suit's torso and pelvis, in both views. THE SUIT IS SEXLESS, like the suit of a mannequin or a robot: the chest is one rigid, smooth, gently curved plate bridging straight across, with no breast shapes, no cups, no cleavage line and no moulded pectoral muscles; the pelvis is wrapped by one short rigid pelvis guard, a hard plate band from the belt down to the top of the thighs all round, so the crotch is smooth and featureless with no groin shape and no buttock shapes; the waist is not pinched and the hips are not flared: the torso reads as a simple tapered shape. The cut stays neutral: straight simple seams, no shaping at the shoulders or the waist. Keep exactly as they are: the head, the neck above the ring, the four-digit gloves, the pale glowing rings at the neck and the wrists, the matte red with dark charcoal joints, the pose, both views (front and three-quarter), the height and the limb lengths, the plain light-grey ground and the even studio light. No text, no labels. "
+images = [ { file = "raw:2026-12-08-suit-bodies/neutral_b_plate/image-0.png", provenance = "batch 2026-12-08-suit-bodies item neutral_b_plate: the neutral suit with a chest plate on body B", sha256 = "392daf4ccce6e7d43877dcbb4a59656f6a3966bf4d1737d0ed8022918725646d" } ]
+
+[[items]]
+id = "masc_a"
+kind = "edit"
+prompt = "Image 1: an alien in a sexless red full-body suit, front and three-quarter. Edit image 1 only: change the suit to a masculine-leaning cut of the same suit, made only of its hard pieces: small squared shoulder caps that barely pass the shoulders, a squared chest plate with a vertical centre seam, straight vertical side panels, a wide flat belt, a squared pelvis guard, sturdier squared boots. The body under it does not change: no wider shoulders, no broader chest, no muscles. THE SUIT IS SEXLESS, like the suit of a mannequin or a robot: the chest is one rigid, smooth, gently curved plate bridging straight across, with no breast shapes, no cups, no cleavage line and no moulded pectoral muscles; the pelvis is wrapped by one short rigid pelvis guard, a hard plate band from the belt down to the top of the thighs all round, so the crotch is smooth and featureless with no groin shape and no buttock shapes; the waist is not pinched and the hips are not flared: the torso reads as a simple tapered shape. Keep exactly as they are: the head, the neck above the ring, the four-digit gloves, the pale glowing rings at the neck and the wrists, the matte red with dark charcoal joints, the pose, both views (front and three-quarter), the height and the limb lengths, the plain light-grey ground and the even studio light. No text, no labels. "
+images = [ { from = "neutral_a", pick = 0 } ]
+
+[[items]]
+id = "fem_a"
+kind = "edit"
+prompt = "Image 1: an alien in a sexless red full-body suit, front and three-quarter. Edit image 1 only: change the suit to a feminine-leaning cut of the same suit, made only of its lines and pieces: small rounded shoulder caps, curved seam lines sweeping from the shoulders toward the centre of the torso, a softly rounded chest plate with curved edges, a slim belt, a rounded pelvis guard with a curved lower edge, slimmer tapered boots. The body under it does not change: no bust, no narrower waist, no wider hips, no curves added. THE SUIT IS SEXLESS, like the suit of a mannequin or a robot: the chest is one rigid, smooth, gently curved plate bridging straight across, with no breast shapes, no cups, no cleavage line and no moulded pectoral muscles; the pelvis is wrapped by one short rigid pelvis guard, a hard plate band from the belt down to the top of the thighs all round, so the crotch is smooth and featureless with no groin shape and no buttock shapes; the waist is not pinched and the hips are not flared: the torso reads as a simple tapered shape. Keep exactly as they are: the head, the neck above the ring, the four-digit gloves, the pale glowing rings at the neck and the wrists, the matte red with dark charcoal joints, the pose, both views (front and three-quarter), the height and the limb lengths, the plain light-grey ground and the even studio light. No text, no labels. "
+images = [ { from = "neutral_a", pick = 0 } ]
+
+[[items]]
+id = "masc_b"
+kind = "edit"
+prompt = "Image 1: an alien in a sexless red full-body suit, front and three-quarter. Edit image 1 only: change the suit to a masculine-leaning cut of the same suit, made only of its hard pieces: small squared shoulder caps that barely pass the shoulders, a squared chest plate with a vertical centre seam, straight vertical side panels, a wide flat belt, a squared pelvis guard, sturdier squared boots. The body under it does not change: no wider shoulders, no broader chest, no muscles. THE SUIT IS SEXLESS, like the suit of a mannequin or a robot: the chest is one rigid, smooth, gently curved plate bridging straight across, with no breast shapes, no cups, no cleavage line and no moulded pectoral muscles; the pelvis is wrapped by one short rigid pelvis guard, a hard plate band from the belt down to the top of the thighs all round, so the crotch is smooth and featureless with no groin shape and no buttock shapes; the waist is not pinched and the hips are not flared: the torso reads as a simple tapered shape. Keep exactly as they are: the head, the neck above the ring, the four-digit gloves, the pale glowing rings at the neck and the wrists, the matte red with dark charcoal joints, the pose, both views (front and three-quarter), the height and the limb lengths, the plain light-grey ground and the even studio light. No text, no labels. "
+images = [ { from = "neutral_b", pick = 0 } ]
+
+[[items]]
+id = "fem_b"
+kind = "edit"
+prompt = "Image 1: an alien in a sexless red full-body suit, front and three-quarter. Edit image 1 only: change the suit to a feminine-leaning cut of the same suit, made only of its lines and pieces: small rounded shoulder caps, curved seam lines sweeping from the shoulders toward the centre of the torso, a softly rounded chest plate with curved edges, a slim belt, a rounded pelvis guard with a curved lower edge, slimmer tapered boots. The body under it does not change: no bust, no narrower waist, no wider hips, no curves added. THE SUIT IS SEXLESS, like the suit of a mannequin or a robot: the chest is one rigid, smooth, gently curved plate bridging straight across, with no breast shapes, no cups, no cleavage line and no moulded pectoral muscles; the pelvis is wrapped by one short rigid pelvis guard, a hard plate band from the belt down to the top of the thighs all round, so the crotch is smooth and featureless with no groin shape and no buttock shapes; the waist is not pinched and the hips are not flared: the torso reads as a simple tapered shape. Keep exactly as they are: the head, the neck above the ring, the four-digit gloves, the pale glowing rings at the neck and the wrists, the matte red with dark charcoal joints, the pose, both views (front and three-quarter), the height and the limb lengths, the plain light-grey ground and the even studio light. No text, no labels. "
+images = [ { from = "neutral_b", pick = 0 } ]
+
+[[items]]
+id = "fem_a_r2"
+kind = "edit"
+prompt = "Image 1: an alien in a sexless red full-body suit, front and three-quarter. Edit image 1 only: change the suit to a softer, feminine-leaning cut of the same suit, shown only by rounded pieces and a few lines away from the chest: small rounded shoulder caps, every pad and plate edge rounded and smooth, one curved seam on each side running from the armpit down to the belt along the flank, a slim belt, a short pelvis guard with a softly curved lower edge, slimmer tapered boots. THE CHEST IS ONE BLANK PLATE: no seams, lines, curves, highlights or shading on the chest that could read as breasts or pectorals; it is flat and plain from the collar to the belt. The body under it does not change: no bust, no narrower waist, no wider hips. THE SUIT IS SEXLESS, like the suit of a mannequin or a robot: the chest is one rigid, smooth, gently curved plate bridging straight across, with no breast shapes, no cups, no cleavage line and no moulded pectoral muscles; the pelvis is wrapped by one short rigid pelvis guard, a hard plate band from the belt down to the top of the thighs all round, so the crotch is smooth and featureless with no groin shape and no buttock shapes; the waist is not pinched and the hips are not flared: the torso reads as a simple tapered shape. Keep exactly as they are: the head, the neck above the ring, the four-digit gloves, the pale glowing rings at the neck and the wrists, the matte red with dark charcoal joints, the pose, both views (front and three-quarter), the height and the limb lengths, the plain light-grey ground and the even studio light. No text, no labels. "
+images = [ { from = "neutral_a", pick = 0 } ]
+
+[[items]]
+id = "fem_b_r2"
+kind = "edit"
+prompt = "Image 1: an alien in a sexless red full-body suit, front and three-quarter. Edit image 1 only: change the suit to a softer, feminine-leaning cut of the same suit, shown only by rounded pieces and a few lines away from the chest: small rounded shoulder caps, every pad and plate edge rounded and smooth, one curved seam on each side running from the armpit down to the belt along the flank, a slim belt, a short pelvis guard with a softly curved lower edge, slimmer tapered boots. THE CHEST IS ONE BLANK PLATE: no seams, lines, curves, highlights or shading on the chest that could read as breasts or pectorals; it is flat and plain from the collar to the belt. The body under it does not change: no bust, no narrower waist, no wider hips. THE SUIT IS SEXLESS, like the suit of a mannequin or a robot: the chest is one rigid, smooth, gently curved plate bridging straight across, with no breast shapes, no cups, no cleavage line and no moulded pectoral muscles; the pelvis is wrapped by one short rigid pelvis guard, a hard plate band from the belt down to the top of the thighs all round, so the crotch is smooth and featureless with no groin shape and no buttock shapes; the waist is not pinched and the hips are not flared: the torso reads as a simple tapered shape. Keep exactly as they are: the head, the neck above the ring, the four-digit gloves, the pale glowing rings at the neck and the wrists, the matte red with dark charcoal joints, the pose, both views (front and three-quarter), the height and the limb lengths, the plain light-grey ground and the even studio light. No text, no labels. "
+images = [ { from = "neutral_b", pick = 0 } ]
