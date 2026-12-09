@@ -1000,6 +1000,20 @@ cd tools/blender && $PYTHON_BIN garment_drawing.py --spec ../../specs/dungarees_
   moved by at most 0.14 cm (bib top 119.95 -> 119.81, buckles 117.98 -> 117.92, pocket top 115.94 -> 115.86, back
   top 118.73 -> 118.67), each well inside its tolerance.
 
+- **The suit** (`specs/suit_dims.toml`, art #439): one neutral suit, a full-body replacement on the chameleon
+  package's skeleton (version 8), the axolotl the same suit with her head in the neck ring. Body A is probed from the
+  package GLB (`garment_spec_probe.py --glb`); `garment_spec.limb_landmarks` adds the head's cut, the neck, the arm's
+  stations (x along the T-pose arm, `AxisSections` cuts across any axis, `piece_box` picks one limb's piece) and the
+  leg's; a spec's `between` and `of` may name any landmark it lists. `tools/blender/suit_drawing.py` draws the front
+  sheet (concept, the spec over it, the spec over body A with each triangle coloured by its zone, the three-quarter
+  view as a guide), side and back sheets over body A alone, the head joint and glove details, and `zones.json` (the
+  tint's share of the visible suit, both necks' least gap to the ring):
+
+```
+cd tools/blender && $PYTHON_BIN suit_drawing.py --spec ../../specs/suit_dims.toml --body <chameleon probe>
+    --head2 <axolotl probe> --out <raw>/439-suit/gate1
+```
+
 ## Gate 2: the build's automatic checks and its review page (art #196)
 The ADR `docs/decisions/2026-10-31-asset-pipeline-gates.md` lets no garment pass Gate 2 without these numbers. They are
 general for any garment with a spec: the spec's `[gate2]` section (`specs/dungarees_dims.toml`) names the clips, the
