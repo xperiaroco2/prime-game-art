@@ -563,10 +563,19 @@ the body.
 - `fem_a` and `fem_b` drew curved seams over the chest, and on both bodies they read as a bust.
 - `fem_a_r2` and `fem_b_r2` move the softness to rounded pieces and side seams, and spell out that the chest is one
   blank plate.
+- The blind critic (Opus, calibrated on c02, c04 and c05) found that `fem_a_r2`'s pelvis guard came to a point over
+  his crotch, like a codpiece. `fem_b_r2`'s guard dipped into a V between her thighs and hugged her hips.
+- `fem_a_r3` and `fem_b_r3` hang the guard straight with one level hem, and put the softness in a curved yoke under
+  the neck ring and a collar flange.
 
-A feminine-leaning cut needs the chest named blank. "Curved seams sweeping to the waist" alone draws breasts.
+**Rules for a feminine-leaning cut:**
+- Name the chest blank. "Curved seams sweeping to the waist" alone draws breasts.
+- Name the hem straight, or the guard grows a point or a V.
+- Keep the softness high, in the caps, the collar and a yoke.
 
-**Cost:** eight requests at medium, n = 1, **$0.1935** of the $2 cap. A one-image 1536x1024 edit costs about $0.024.
-Step 2 so far: $0.72.
+The critic took the neutral cut as the default too.
+
+**Cost:** ten requests at medium, n = 1, **$0.2430** of the $2 cap. A one-image 1536x1024 edit costs about $0.024.
+Step 2 so far: $0.77.
 
 Images: `<raw>/2026-12-09-suit-abstract/`.
