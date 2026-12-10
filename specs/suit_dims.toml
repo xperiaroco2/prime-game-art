@@ -88,27 +88,21 @@ collar = """soft dark suit layer, UpperChest to Neck blend; never pokes through 
 2026-12-10): weighted, not widened: the collar from 1.5 cm under the ring's bottom up, and each head's neck from its cut up to the
 ring's top + 1.0 cm, are 100 % Neck (both heads), ramping over [gate2.neck] ramp_cm to their own weights; the ring
 (rigid on Neck) and the neck base then move together, so the axolotl's gap holds near its 0.38 cm rest"""
-chest_plate = "rigid on UpperChest: one smooth plate, one convex arc in side view, flat across in front view; no breast or pectoral shapes, no step at the centre; 0.4 cm off the skin at least"
-midriff = "soft tint between the plate's hem and the belt: Chest, Spine and Hips blend; the trunk bends here"
-back_unit = "rigid on UpperChest, flat, slim (2.0 cm); tint"
+chest_plate = "rigid on UpperChest: one smooth plate, one convex arc in side view, flat across in front view; no breast or pectoral shapes, no step at the centre; 0.4 cm off the skin at least. Step C (the art manager, 2026-12-10): fitted to the trunk volume's front (an elliptic paraboloid: one arc in z, one gentle curve in x, [gate2.volumes] plate_gap_cm in front of the volume), never to body A's chest"
+midriff = "soft tint between the plate's hem and the belt. Step C (the art manager, 2026-12-10): the trunk volume (one smooth convex section per station, no waist dent: the column bridges body A's waist, so no hourglass), weights transferred from body A (Chest, Spine and Hips)"
+back_unit = "rigid on UpperChest, slim (2.0 cm at the spine line); tint. Step C (the art manager, 2026-12-10): its inner face on the trunk volume's back (no gap), its outer face flat across and one arc in side view"
 side_inserts = "soft dark ribbed strips from the armpit down the trunk's sides to the guard's hem: they stretch when the arms rise and fold when the trunk bends"
 belt = "a stiff ring on Hips; the buckle plate rigid on it, centre front"
-guard = """four tassets (the art manager, 2026-12-10, replacing two plates on Hips): front-left, front-right, back-left and
-back-right, split at the centre front and back and at the sides under the side inserts; each rigid on a blend of Hips
-and its side's UpperLeg ([gate2.tassets], from Hips 0.7 / UpperLeg 0.3), so its hem follows the thigh. At rest the
-four hems form one level line at 85.0 all round and the centre gaps are closed. Gate 2 judges: no thigh-shell surface
-outside a tasset's outer surface, from any side, in any frame (0 mm out through it; a crossing behind a tasset's outer
-face is hidden and allowed, counted but not judged), and the largest opening between two tassets per clip (1.5 cm
-shows). The hem stays at 85.0: raising it to 88.8 did not clear the crossings (step A), so the old rule "raise 1 cm"
-is retired. The old text, for the record: two rigid plates on Hips, front and back, split at the sides under the side inserts; the hem one straight level
-line all round at 85.0, 1.0 cm off the thigh's skin; no point, no V, no groin or buttock shape. The guard meets the
-thigh through a short dark ribbed hip band (82.0-85.0, soft, Hips to UpperLeg; its top tucked 1.5 cm up inside the
-plates), never a hard step from the hem onto the red thigh shell. In Crouch_Idle, Crouch_Fwd, Crouch_Run and the jumps
-the thigh may move under the plates but the red thigh shell never enters a plate (0 mm), and the hip band no deeper
-than body A's own belly-to-thigh contact in the same frame + 0.3 cm (Gate 2 measures both on the rough build). If it
-fails, the hem rises in 1 cm steps toward the hip joint's line (88.8), the band growing with it; never a hinge or a new
-bone."""
-arm_shells = "upper arm shell rigid on UpperArm, forearm shell rigid on LowerArm; 0.2 cm inside off the skin, 0.6 wall"
+guard = """Step C (the art manager, 2026-12-10): the guard is the pelvis volume's lower part, from the belt
+down to a level hem at 85.0 (a plate band in look: tint, the hem the edge to the dark hip band on the legs); one closed
+smooth volume with the legs: under the hem a smooth bridge between the thighs at x 0 (its lowest point 1.2 cm under
+body A's crotch) and each leg's loft from the hem ring's half and the bridge, so no groin shape and no buttock shape.
+Its weights are body A's at the nearest point, relaxed from the belt down to the hip band's bottom - 4 cm
+([gate2.volumes] hip_blend_below_cm), so it bends with the thighs as a firm skin. Gate 2 judges: the legs' surface
+never out through the guard (0 mm) and no self-intersection at the groin (0 face pairs); it reports the hem's departure
+from its level line per clip (no limit yet: the engineer judges the look). The four tassets (step B) and the two plates
+before them are retired: the thigh shells crossed them in every moving clip and the tassets opened 4-8 cm."""
+arm_shells = "Step C (the art manager, 2026-12-10): one smooth volume per arm from inside the trunk (13 cm out) into the wrist ring, 0.8 off the arm's hull (0.25 at the wrist), weights transferred from body A; tint between the bands"
 arm_bands = """shoulder band (17-26 cm out) and elbow band (36-47) soft dark ribbed: the joints bend inside them; a shell never
 enters the next shell or the trunk. Gate 2 (the art manager, 2026-12-10): the bands widened 2 cm toward the shells, the
 shells shortened at the joint, their ends tucked [gate2.arms] shell_tuck_cm inside the band (the band rides over them),
@@ -122,9 +116,9 @@ its normals, with the same bones and the same weights, so the fist, the tucked t
 wrist aim carry over; each finger keeps the v8 hand's own taper (its radius shares 0.76 / 1.0 / 0.96 / 0.88 from the root
 to the tip, specs/alien_hand_dims.toml): every station 0.3 cm wider and deeper (the offset only, nothing more); no seams across the
 fingers; part-check (tip clearance) passes as on v8"""
-thigh_shell = "rigid on UpperLeg from the hip band to the knee band; tint; its top edge tucked 1.0 cm up inside the hip band (Gate 2, 2026-12-10), the band riding over it; the hip band's depth measure leaves that seam out"
+thigh_shell = "Step C (the art manager, 2026-12-10): the leg's volume, continuous with the pelvis (no separate shell): tint from the hip band to the knee band; 0.8 off the leg's hull; weights transferred, relaxed across the hip and knee bands; no self-intersection behind the knee (0 face pairs)"
 knee = "the knee pad rigid on LowerLeg, its front 1.5 cm off the knee, its top over the thigh's end; the knee band soft round the knee behind and above it"
-shin_shell = "rigid on LowerLeg from the knee band into the boot (it ends 1.5 cm inside the cuff)"
+shin_shell = "Step C (the art manager, 2026-12-10): the leg's volume from the knee band into the boot (it ends 1.5 cm inside the cuff, 0.45 off its hull there)"
 boot = """built around its own splayed foot (31.9 cm long, 19.8 wide): the foot's surface + 0.5 cm, the toes in one rounded
 toe box; Foot and Toes as its skin; the sole stays at its sole plane (z 0 at rest, the clips' floor contact unchanged):
 the rim is a dark 1.2 cm band round the bottom edge, never a thickness under the foot"""
@@ -627,16 +621,14 @@ materials = ["suit_tint", "suit_dark", "suit_glow"]
 neck_gap_min_cm = 0.1            # [heads] clearance: each head's least gap to the ring's inner wall, every frame
 neck_through_max = 0             # head points outside the ring's opening within its height
 collar_out_max = 0               # collar points outside the ring's outer wall within its height
-tasset_out_max_cm = 0.0          # [behaviour] guard: no thigh-shell point outside a tasset's outer face (judged)
-tasset_gap_max_cm = 1.5          # the largest opening between two tassets past its rest (1.5 shows)
-hip_band_over_own_max_cm = 0.3   # the thigh shell behind the hip band, past body A's own thigh behind its belly
-joint_depth_max_cm = 0.0         # [behaviour] arm_bands: a shell never enters the next shell or the trunk
-joint_depth_cap_cm = 10.0        # the joints' depth measured this deep (step A's 3 cm cap hid the true depth)
+guard_out_max_cm = 0.0           # [behaviour] guard: the legs' surface out through the guard (one volume: a fold)
+self_hits_max = 0                # face pairs of a volume crossing its own at the groin, the knee and the elbow
+hem_off_level = "reported"       # the hem ring's departure from 85.0 in the Hips frame, per clip (no limit yet)
+joint_depth_max_cm = 0.0         # [behaviour] arm_bands: the arm volume never behind the trunk's surface
+joint_depth_cap_cm = 10.0        # the shoulder's depth measured this deep
+# retired 2026-12-10 (step C): tasset_out_max_cm, tasset_gap_max_cm, hip_band_over_own_max_cm and [gate2.tassets]
 # retired 2026-12-10: hem_step_cm 1.0 / hem_max_z 88.8 (raising the hem did not clear the crossings)
 
-[gate2.tassets]
-# each tasset rigid on {Hips: hips_w, <side>UpperLeg: 1 - hips_w}; tuned per tasset by the numbers
-hips_w = { FL = 0.7, FR = 0.7, BL = 0.7, BR = 0.7 }
 
 [gate2.neck]
 neck_full_over_ring_top_cm = 1.0 # heads: 100 % Neck from the cut up to the ring's top + this
@@ -650,15 +642,30 @@ shoulder_trunk_trim_cm = 4.0     # the upper arm shell starts this much later on
 elbow_crook_trim_cm = 5.0        # both arm shells end this much earlier at the elbow's crook
 thigh_tuck_cm = 1.0              # the thigh shell's top inside the hip band
 
+[gate2.volumes]
+# Step C (the art manager, 2026-12-10): the suit's own smooth volumes, skinned by transfer (tools/blender/suit_loft.py)
+step_cm = 2.0                    # a section every this along a segment, plus every zone edge
+trunk_angles = 96                # points round a trunk ring (k 0 the front centre)
+trunk_harmonics = 8              # Fourier terms kept round a section (then lifted to enclose the hull)
+guard_clear_cm = 1.7             # the pelvis (the guard) off body A's convex hull, under the belt
+leg_clear_cm = 0.8               # the legs off their hulls (0.45 inside the boot)
+leg_harmonics = 6
+arm_clear_cm = 0.8               # the arms off their hulls (0.25 at the wrist, inside the ring)
+arm_harmonics = 5
+arm_angles = 48
+arm_start_x = 13.0               # the arm's loft starts inside the trunk
+crotch_points = 13               # the bridge under the hem, between the legs
+crotch_clear_cm = 1.2            # the bridge's lowest point under body A's crotch
+blend_cm = 6.0                   # the legs' rings turn from the hem's shape to their own over this
+hip_blend_below_cm = 4.0         # the hip's weights blend from the belt down to the hip band's bottom - this
+plate_gap_cm = 0.4               # the chest plate's inner face in front of the trunk's volume
+
 [gate2.parts]
-# part = [behaviour, bone ("" for a soft part on body A's own weights), material]
-collar = ["soft", "", "suit_dark"]
-trunk_tint = ["soft", "", "suit_tint"]
-side_insert = ["soft", "", "suit_dark"]
-hip_band = ["soft", "", "suit_dark"]
-shoulder_band = ["soft", "", "suit_dark"]
-elbow_band = ["soft", "", "suit_dark"]
-knee_band = ["soft", "", "suit_dark"]
+# part = [behaviour, bone ("" for a soft part with transferred or body A's own weights), material]
+# step C: "soft" = a volume or a surface with transferred weights; its materials are zones (tint and dark faces)
+trunk = ["soft", "", "suit_tint"]          # trunk, collar, side inserts, pelvis (guard), bridge, legs, hip and knee bands
+arm_L = ["soft", "", "suit_tint"]          # shoulder band, upper arm, elbow band, forearm
+arm_R = ["soft", "", "suit_tint"]
 glove = ["soft", "", "suit_dark"]
 boot = ["soft", "", "suit_dark"]
 neck_ring = ["rigid", "Neck", "suit_dark"]
@@ -666,19 +673,7 @@ chest_plate = ["rigid", "UpperChest", "suit_tint"]
 back_unit = ["rigid", "UpperChest", "suit_tint"]
 belt = ["rigid", "Hips", "suit_dark"]
 buckle = ["rigid", "Hips", "suit_dark"]
-tasset_FL = ["rigid", "Hips", "suit_tint"]    # rigid on a blend: Hips and LeftUpperLeg, [gate2.tassets]
-tasset_FR = ["rigid", "Hips", "suit_tint"]    # Hips and RightUpperLeg
-tasset_BL = ["rigid", "Hips", "suit_tint"]
-tasset_BR = ["rigid", "Hips", "suit_tint"]
-upper_arm_L = ["rigid", "LeftUpperArm", "suit_tint"]
-upper_arm_R = ["rigid", "RightUpperArm", "suit_tint"]
-forearm_L = ["rigid", "LeftLowerArm", "suit_tint"]
-forearm_R = ["rigid", "RightLowerArm", "suit_tint"]
 wrist_ring_L = ["rigid", "LeftLowerArm", "suit_dark"]
 wrist_ring_R = ["rigid", "RightLowerArm", "suit_dark"]
-thigh_L = ["rigid", "LeftUpperLeg", "suit_tint"]
-thigh_R = ["rigid", "RightUpperLeg", "suit_tint"]
 knee_pad_L = ["rigid", "LeftLowerLeg", "suit_dark"]
 knee_pad_R = ["rigid", "RightLowerLeg", "suit_dark"]
-shin_L = ["rigid", "LeftLowerLeg", "suit_tint"]
-shin_R = ["rigid", "RightLowerLeg", "suit_tint"]

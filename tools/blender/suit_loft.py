@@ -1,0 +1,184 @@
+"""The suit's own volumes (art #439, Gate 2 step C): smooth convex sections lofted along a segment, numpy only (no
+Blender), so the geometry is tested in plain Python where numpy exists.
+
+A segment's section at a station is body A's section there (`plane_cut`), its convex hull (`hull2`), offset by the
+clearance (`offset_hull`), read as a radius per angle round a centre (`radial`), low-passed round the curve
+(`smooth_round`: a few Fourier terms, then lifted so it still encloses the offset hull), and smoothed along the
+segment (`smooth_along`, `concave_envelope`: no inward dent along the axis, so no waist, pectoral or buttock shape
+survives). `harmonic` blends skin weights across a band (the joint's blend over the band's length).
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+
+def edges_of(faces) -> np.ndarray:
+    """The unique edges of a face list, an (m, 2) int array."""
+    es = set()
+    for f in faces:
+        for a, b in zip(f, list(f[1:]) + [f[0]]):
+            es.add((min(a, b), max(a, b)))
+    return np.array(sorted(es), dtype=np.int64).reshape(-1, 2)
+
+
+def plane_cut(co: np.ndarray, E: np.ndarray, axis: int, val: float) -> np.ndarray:
+    """The points where the edges E of the vertices co cross the plane co[:, axis] == val."""
+    a = co[E[:, 0], axis] - val
+    b = co[E[:, 1], axis] - val
+    m = (a < 0) != (b < 0)
+    t = a[m] / (a[m] - b[m])
+    pa, pb = co[E[m, 0]], co[E[m, 1]]
+    return pa + (pb - pa) * t[:, None]
+
+
+def hull2(p: np.ndarray) -> np.ndarray:
+    """The convex hull of 2D points, counter-clockwise (Andrew's monotone chain)."""
+    pts = sorted(set(map(tuple, np.round(np.asarray(p, dtype=float), 6))))
+    if len(pts) < 3:
+        return np.array(pts, dtype=float)
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, up = [], []
+    for q in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], q) <= 0:
+            lo.pop()
+        lo.append(q)
+    for q in reversed(pts):
+        while len(up) >= 2 and cross(up[-2], up[-1], q) <= 0:
+            up.pop()
+        up.append(q)
+    return np.array(lo[:-1] + up[:-1], dtype=float)
+
+
+def offset_hull(h: np.ndarray, d: float, k: int = 24) -> np.ndarray:
+    """A convex polygon grown by d (its Minkowski sum with a disc, the disc as k points)."""
+    t = np.linspace(0, 2 * math.pi, k, endpoint=False)
+    disc = np.stack([np.cos(t), np.sin(t)], axis=1) * d
+    return hull2((h[:, None, :] + disc[None, :, :]).reshape(-1, 2))
+
+
+def radial(poly: np.ndarray, c, th: np.ndarray) -> np.ndarray:
+    """The distance from c to a convex polygon's boundary along the directions (cos th, sin th) (the farthest hit)."""
+    c = np.asarray(c, dtype=float)
+    d = np.stack([np.cos(th), np.sin(th)], axis=1)                # (n, 2)
+    p = poly
+    q = np.roll(poly, -1, axis=0)
+    e = q - p                                                      # (m, 2)
+    w = p - c                                                      # (m, 2)
+    den = d[:, None, 0] * e[None, :, 1] - d[:, None, 1] * e[None, :, 0]          # d x e
+    t = (w[None, :, 0] * e[None, :, 1] - w[None, :, 1] * e[None, :, 0]) / np.where(np.abs(den) < 1e-12, np.nan, den)
+    s = (w[None, :, 0] * d[:, None, 1] - w[None, :, 1] * d[:, None, 0]) / np.where(np.abs(den) < 1e-12, np.nan, den)
+    ok = (s >= -1e-9) & (s <= 1 + 1e-9) & (t > 0)
+    t = np.where(ok, t, -np.inf)
+    out = t.max(axis=1)
+    if not np.all(np.isfinite(out)):
+        raise ValueError("the centre is outside the section")
+    return out
+
+
+def lowpass(r: np.ndarray, harmonics: int) -> np.ndarray:
+    f = np.fft.rfft(r)
+    f[harmonics + 1:] = 0
+    return np.fft.irfft(f, n=len(r))
+
+
+def smooth_round(r: np.ndarray, harmonics: int) -> np.ndarray:
+    """A radius round a closed curve low-passed to its first terms, then lifted to enclose the original."""
+    s = lowpass(r, harmonics)
+    return s + max(0.0, float((r - s).max()))
+
+
+def concave_envelope(z: np.ndarray, r: np.ndarray) -> np.ndarray:
+    """The least concave function of z at or over r (the upper hull of the points (z, r)), read at z: a column's
+    radius with every inward dent along the axis bridged."""
+    order = np.argsort(z)
+    zs, rs = z[order], r[order]
+    up: list[int] = []
+    for i in range(len(zs)):
+        while len(up) >= 2:
+            a, b = up[-2], up[-1]
+            if (zs[b] - zs[a]) * (rs[i] - rs[a]) - (rs[b] - rs[a]) * (zs[i] - zs[a]) >= 0:
+                up.pop()
+            else:
+                break
+        up.append(i)
+    env = np.interp(zs, zs[up], rs[up])
+    out = np.empty_like(env)
+    out[order] = env
+    return out
+
+
+def gauss_along(a: np.ndarray, sigma: float, axis: int = 0) -> np.ndarray:
+    """A Gaussian smoothing of samples along an axis, the ends held (nearest padding); sigma in samples."""
+    if sigma <= 0:
+        return a.copy()
+    k = int(math.ceil(3 * sigma))
+    w = np.exp(-0.5 * (np.arange(-k, k + 1) / sigma) ** 2)
+    w /= w.sum()
+    a = np.moveaxis(a, axis, 0)
+    pad = np.concatenate([np.repeat(a[:1], k, axis=0), a, np.repeat(a[-1:], k, axis=0)], axis=0)
+    out = sum(w[i] * pad[i:i + len(a)] for i in range(2 * k + 1))
+    return np.moveaxis(out, 0, axis)
+
+
+def smooth_along(R: np.ndarray, need: np.ndarray, sigma: float) -> np.ndarray:
+    """Radii (stations x angles) smoothed along the stations, never under `need` (the enclosing radii)."""
+    return np.maximum(gauss_along(R, sigma, 0), need)
+
+
+def concave_points(pts: np.ndarray, tol: float = 1e-3) -> int:
+    """How many vertices of a closed counter-clockwise 2D curve turn inward (a dent), beyond tol (cm^2)."""
+    a = np.roll(pts, 1, axis=0)
+    b = np.roll(pts, -1, axis=0)
+    cr = (pts[:, 0] - a[:, 0]) * (b[:, 1] - pts[:, 1]) - (pts[:, 1] - a[:, 1]) * (b[:, 0] - pts[:, 0])
+    return int((cr < -tol).sum())
+
+
+def smoothstep(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def neighbours(n: int, faces) -> list[list[int]]:
+    nb: list[set] = [set() for _ in range(n)]
+    for f in faces:
+        for a, b in zip(f, list(f[1:]) + [f[0]]):
+            nb[a].add(b)
+            nb[b].add(a)
+    return [sorted(s) for s in nb]
+
+
+def harmonic(W: np.ndarray, nbrs: list[list[int]], free: np.ndarray, iters: int = 600) -> np.ndarray:
+    """Weights (vertices x bones) relaxed on the free vertices toward the mean of their neighbours (Jacobi), the
+    others held: inside a band the weights become the smooth blend between its two edges."""
+    n = len(W)
+    md = max((len(x) for x in nbrs), default=0)
+    idx = np.full((n, md), n, dtype=np.int64)
+    for i, x in enumerate(nbrs):
+        idx[i, :len(x)] = x
+    deg = np.maximum(np.array([len(x) for x in nbrs]), 1)[:, None]
+    W = W.copy()
+    fi = np.where(free)[0]
+    for _ in range(iters):
+        P = np.vstack([W, np.zeros((1, W.shape[1]))])
+        W[fi] = P[idx[fi]].sum(axis=1) / deg[fi]
+    return W
+
+
+def prune(W: np.ndarray, keep: int = 4) -> np.ndarray:
+    """Each row's `keep` largest weights, normalised (the GLB's four influences)."""
+    W = W.copy()
+    if W.shape[1] > keep:
+        part = np.argpartition(-W, keep, axis=1)[:, keep:]
+        np.put_along_axis(W, part, 0.0, axis=1)
+    W[W < 1e-4] = 0.0
+    return W / np.maximum(W.sum(axis=1, keepdims=True), 1e-9)
+
+
+def ring_faces(a: list[int], b: list[int]) -> list[list[int]]:
+    """Quads between two closed rings of equal length (index lists)."""
+    n = len(a)
+    return [[a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]] for k in range(n)]

@@ -250,7 +250,7 @@ tests = ["test_clothes_texture_*", "test_clothes_strap*", "test_clothes_shell*",
          "test_clothes_gate2*", "test_clothes_bibmove*"]
 
 [area.suit]
-sources = ["tools/blender/suit_build.py", "tools/blender/suit_check.py", "tools/runner/commands/suit.py", "tools/runner/commands/_suit.py"]  # the suit's rough build, splice and motion checks (#439, Gate 2)
+sources = ["tools/blender/suit_build.py", "tools/blender/suit_loft.py", "tools/blender/suit_check.py", "tools/runner/commands/suit.py", "tools/runner/commands/_suit.py"]  # the suit's rough build, splice and motion checks (#439, Gate 2)
 tests = ["test_suit_build*"]
 
 [area.lobby]

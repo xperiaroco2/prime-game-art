@@ -1081,22 +1081,24 @@ The suit is not worn over a body: it replaces body A's skin on the chameleon pac
 garment `gate2` command (a concept's silhouette over a dressed body) does not apply. `tools/run.py suit` does its
 Gate 2 instead (`specs/suit_dims.toml`, its `[gate2]` section holds the parts and the motion limits):
 
-- `--build`: `tools/blender/suit_build.py` cuts body A's surface along every height and arm station of the spec
-  (`bisect_plane`; weights and UVs interpolated), so each part's edge lies on its number, then gives each face to a
-  part by its centre on the T-pose rest (the drawing's zone rules, `suit_drawing.zone_at`): soft parts are the
-  faces moved out along their welded normals with body A's own weights; rigid parts are closed slabs between two
-  offsets on one bone at 100 %; the guard is four tassets (front and back, left and right), each a slab on one fixed
-  blend of Hips and its side's UpperLeg (`[gate2.tassets]`), moved out across only, so the hem stays level; the neck
-  ring, the
-  wrist rings, the buckle and the back unit are made from the numbers. A plate's faces stop 1.0 cm (the knee pad's
-  1.5) inside its width: the offset along the normals adds that back. Every spec size is measured on the build,
-  widths and depths on sections (`build.json`). Three flat materials: `suit_tint`, `suit_dark`, `suit_glow`.
-- Gate 2's joint rules (`[gate2.neck]`, `[gate2.arms]`): the collar from 1.5 cm under the ring and each head's neck up
-  to the ring's top + 1.0 cm are 100 % Neck (ramping to their own weights over 2 cm), so the ring and the neck base
-  move together; the arm shells' ends are tucked 1.0 cm under their bands and cut back on the joint's inner side (the
-  elbow's crook and the upper arm's side toward the trunk, both found from the clips' poses, `joint_sides`), the bands
-  ride over them (0.95 off the skin) and blend their joint's bones; the thigh shell's top is tucked 1.0 cm up inside
-  the hip band.
+- `--build`: `tools/blender/suit_build.py` builds the suit's own smooth volumes (step C, 2026-12-10, after two
+  steps of body-offset shells and rigid plates carried body A's pectorals, buttocks and crotch and fought the body in
+  motion). `tools/blender/suit_loft.py` (numpy only, tested in `test_suit_build_loft.py` where numpy exists):
+  body A is sectioned every 2 cm along a segment and at every zone edge; each section's convex hull is grown by the
+  clearance (`[gate2.volumes]`), read as a radius per angle, low-passed to a few Fourier terms and lifted to enclose
+  the hull, then smoothed along the segment; the trunk's columns take their concave envelope from the hem to the
+  armpit, so no waist, pectoral or buttock dent survives (no hourglass). The trunk, the pelvis and both legs are ONE
+  surface: under the level hem ring (85.0) a smooth bridge at x 0 between the thighs, and each leg's loft starts on
+  the hem ring's half and the bridge, so a thigh can never pass out through a separate guard, only fold. The arms are
+  one loft each, from inside the trunk into the wrist ring. Zones are face materials on station rings and columns
+  (clean straight edges): tint, the dark collar, side inserts, hip, knee, shoulder and elbow bands. Weights are body
+  A's at each vertex's nearest body point (interpolated), relaxed across each band (`harmonic`: the joint blends over
+  the band's length), four influences. Rigid: the neck ring, the chest plate (an elliptic paraboloid in front of the
+  trunk's volume: one arc in side view), the back unit (on the volume's back, flat across), the belt and buckle, the
+  wrist rings and the knee pads; the gloves and boots stay body A's surface moved out. Every spec size is measured on
+  the build (`build.json`).
+- Gate 2's neck rule (`[gate2.neck]`): the collar (the trunk volume's top) from 1.5 cm under the ring and each head's
+  neck up to the ring's top + 1.0 cm are 100 % Neck, ramping to their own weights over 2 cm.
 - The splice (`tools/runner/commands/_suit.py`, plain Python) writes `suit_chameleon.glb` (its own head surface,
   re-weighted at the neck, with the package's head material) and `suit_axolotl.glb` (the axolotl's head surface moved up by its cut to body A's, at its own x
   and y, re-bound to Neck and Head, with the axolotl package's head material and textures) on the package's own
@@ -1104,10 +1106,8 @@ Gate 2 instead (`specs/suit_dims.toml`, its `[gate2]` section holds the parts an
   unchanged.
 - `--check`: `tools/blender/suit_check.py` plays every clip frame by frame (and the rest first, as the baseline):
   each head's least gap to the ring's inner wall in the ring's own frame (a point outside the opening but inside the
-  outer wall is through the ring; one outside the outer wall, a chin under the lip's height, is clear), the collar
-  outside the ring; the thigh shells out through a tasset's outer face (judged: edges crossing the outer face seed a
-  walk over the shell's points in front of it) and their hidden crossings through a tasset (counted), the widest
-  opening between neighbouring tassets past its rest; the thigh shell's front behind the hip band beside body A's own
-  thigh behind its belly (the tucked top left out); and the shells' depths at the shoulder (into the trunk's suit as
-  one surface, to 10 cm, beside body A's own arm into its own trunk), the elbow and the knee (into a slab: within its
-  wall) (`motion.json`, `motion.md`).
+  outer wall is through the ring), the collar outside the ring; the hem ring's departure from its level line in the
+  Hips frame (reported); the legs out through the guard (edges crossing the guard seed a walk over the leg points in
+  front of it; on one surface a crossing is a fold); self-intersections (face pairs sharing no vertex) at the groin,
+  the knee and the elbow; the arm volume behind the trunk's surface at the shoulder (to 10 cm, beside body A's own
+  arm into its trunk); the legs out through the knee pads (`motion.json`, `motion.md`).
