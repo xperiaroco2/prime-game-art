@@ -16,6 +16,11 @@ max_fails = 2
 # The build's renders: frames' off-screen window (4:5, the close-ups keep their view height), its look and pose.
 window = "960x1200"
 look = "high"
+# The high look's parts switched off (frames --look-off): its key light's cast shadows. A hand's or a glove's shadow
+# across a thigh and dark streaks down the inner legs are the light's, not the build's (the plain alien body shows them
+# too), and the critics scored them as the build's. The concept is lit like a soft studio: no hard shadow on the
+# subject. The look's soft key and fill, its SSAO, tone and colours stay.
+look_off = "shadows"
 clip = "Idle"
 time = 0.0
 # The default views, in the concept's order left to right: frames --closeups shots (label@x,y,z/size/yaw[/pitch]).

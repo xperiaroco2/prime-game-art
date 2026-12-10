@@ -21,6 +21,7 @@ BLOCK_RE = re.compile(r"<!--\s*likeness-verdict\s+(\{.*?\})\s*-->", re.S)
 # An art PR that is no player-facing piece says so in its body, with the reason in brackets.
 EXEMPT_RE = re.compile(r"(?im)^\s*Likeness:\s*not a player-facing piece\s*\((?P<why>[^)]*)\)")
 SEVERITIES = ("blocker", "visible", "minor")
+LOOK_OFF = ("ssao", "soft_shadows", "shadows", "msaa")  # frames --look-off
 PAPER = (246, 246, 246)
 INK = (30, 30, 34)
 REF_INK = (40, 90, 160)
@@ -49,6 +50,10 @@ def load_config(path: Path = CONFIG) -> dict[str, Any]:
     for key in ("figure_h", "long_side_max", "tolerance"):
         if key not in cfg.get("sheet", {}):
             problems.append(f"[sheet] has no {key}")
+    off = [p.strip() for p in str(cfg.get("render", {}).get("look_off", "")).split(",") if p.strip()]
+    bad = [p for p in off if p not in LOOK_OFF]
+    if bad:
+        problems.append(f"[render] look_off takes {', '.join(LOOK_OFF)}; unknown: {', '.join(bad)}")
     if problems:
         raise ValueError(f"{path}: " + "; ".join(problems))
     return cfg

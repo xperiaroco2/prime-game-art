@@ -147,6 +147,19 @@ class SettingsTest(unittest.TestCase):
         w, h = _frames.parse_window(cfg["render"]["window"])
         self.assertEqual(w * 5, h * 4)  # frames' 4:5, so the close-ups keep their framing
 
+    def test_the_render_has_no_cast_shadows(self) -> None:
+        # The key light's shadows put a hand's shadow across a thigh, scored as the build's (art#446).
+        self.assertEqual(lk.load_config()["render"]["look_off"], "shadows")
+
+    def test_an_unknown_look_off_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "likeness.toml"
+            text = lk.CONFIG.read_text(encoding="utf-8").replace('look_off = "shadows"', 'look_off = "shadows,fog"')
+            path.write_text(text, encoding="utf-8")
+            with self.assertRaises(ValueError) as e:
+                lk.load_config(path)
+        self.assertIn("unknown: fog", str(e.exception))
+
     def test_bad_settings_are_refused(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "l.toml"

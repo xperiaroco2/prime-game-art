@@ -58,6 +58,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     p.add_argument("--clip", default="", help="the pose's clip (default: likeness.toml)")
     p.add_argument("--time", type=float, default=None, help="the pose's time in the clip in seconds")
     p.add_argument("--look", choices=("studio", "high"), default="", help="the renders' look (default: likeness.toml)")
+    p.add_argument("--look-off", default=None,
+                   help="with the high look, its parts switched off, comma-separated (frames --look-off; default: "
+                        "likeness.toml, its cast shadows; '' for none)")
     p.add_argument("--out", type=Path, help="a new folder (default <raw>/likeness/<piece>/<UTC time>)")
     p.add_argument("--route", default="", help="after a stop: the new route's id from likeness.toml's [[routes]]")
     p.add_argument("--route-ref", default="", help="with --route: the link to the director's or the engineer's answer")
@@ -189,6 +192,7 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
     clip = args.clip or r["clip"]
     t = r.get("time", 0.0) if args.time is None else args.time
     look = args.look or r["look"]
+    look_off = str(r.get("look_off", "") if args.look_off is None else args.look_off) if look == "high" else ""
     if images:
         cells = dict(zip(labels, images))
         common.say(f"likeness: {args.piece}: the build's renders as given ({', '.join(labels)})")
@@ -207,7 +211,8 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
         common.say(f"likeness: {args.piece}: rendering {glb.name} at {len(shots)} views ({', '.join(labels)})")
         code = _sub(frames, [str(glb), "--clips", clip, "--compare", "", "--look", look, "--closeups", views,
                              "--closeup-clip", clip, "--closeup-time", str(t), "--closeup-cells", "--window",
-                             r["window"], "--out", str(out / "render")])  # fmt: skip
+                             r["window"], "--out", str(out / "render")]
+                    + (["--look-off", look_off] if look_off else []))  # fmt: skip
         if code != 0:
             raise common.Failure(f"frames exited {code} (a prop or a room: give its renders with --build-images)")
         cells = {label: out / "render" / "closeups" / f"{label}.png" for label in labels}
@@ -232,6 +237,7 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
               "concept": {"path": concept.as_posix(), "sha256": lk.sha256(concept)},
               "build": {"path": build.as_posix(), "sha256": build_sha}, "head": head,
               "build_images": [p.as_posix() for p in images], "views": views, "clip": clip, "time": t, "look": look,
+              "look_off": look_off,
               "sheet": {"path": sheet.as_posix(), "sha256": lk.sha256(sheet)},
               "route": routes[-1]["id"] if routes else "first", "route_index": len(routes)}
     (out / "round.json").write_text(json.dumps(round_, indent=1) + "\n", encoding="utf-8")

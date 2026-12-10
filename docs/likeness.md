@@ -29,7 +29,9 @@ tools/run.sh wait tools/out/likeness/render.log
   to its full SHA in this repo (it must exist here: push or fetch it first). The verdict is for that commit, and a
   PR's verdict must name the PR's full head.
 - **Renders** a skinned character's build through `frames` (an off-screen Godot window, `--look high` by default:
-  the look the review pages show) in the pose of `[render] clip` at the concept's views: `[render] views` are `frames
+  the look the review pages show, with its cast shadows off, `[render] look_off`: the key light threw a hand's shadow
+  across a thigh and dark streaks down the inner legs, on the plain alien body too, and the critics scored them as
+  the build's; the concept is lit like a soft studio) in the pose of `[render] clip` at the concept's views: `[render] views` are `frames
   --closeups` shots, one per figure in the concept, left to right (default: the front and the three-quarter at yaw
   35, 2.4 m tall around 1.05 m). The views look level (pitch 0): a pitched camera sees the floor around the figure.
   `--views` and `--concept-boxes` (each figure's `x,y,w,h` in the concept, when its figures do not stand in equal
