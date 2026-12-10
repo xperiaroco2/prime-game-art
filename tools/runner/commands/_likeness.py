@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from . import _frames
 from . import _likeness_img as im
 
 CONFIG = Path(__file__).resolve().parents[2] / "likeness.toml"
@@ -50,6 +51,10 @@ def load_config(path: Path = CONFIG) -> dict[str, Any]:
     for key in ("figure_h", "long_side_max", "tolerance"):
         if key not in cfg.get("sheet", {}):
             problems.append(f"[sheet] has no {key}")
+    try:
+        _frames.parse_look_env(look_env(cfg))
+    except (ValueError, TypeError) as e:
+        problems.append(f"[render.env]: {e}")
     off = [p.strip() for p in str(cfg.get("render", {}).get("look_off", "")).split(",") if p.strip()]
     bad = [p for p in off if p not in LOOK_OFF]
     if bad:
@@ -57,6 +62,11 @@ def load_config(path: Path = CONFIG) -> dict[str, Any]:
     if problems:
         raise ValueError(f"{path}: " + "; ".join(problems))
     return cfg
+
+
+def look_env(cfg: dict[str, Any]) -> str:
+    """[render.env] as frames' --look-env 'key=value,...'."""
+    return ",".join(f"{k}={float(v):g}" for k, v in sorted(cfg.get("render", {}).get("env", {}).items()))
 
 
 def sha256(path: Path) -> str:
@@ -156,18 +166,24 @@ def neutral_names(kinds: list[str], seed: str) -> dict[str, str]:
     return {f"i{k + 1:02d}.png": kind for k, kind in enumerate(order)}
 
 
-def prompt(description: str, folder: str, files: list[str]) -> str:
+def prompt(description: str, folder: str, files: list[str], fixed: list[str] | tuple[str, ...] = ()) -> str:
     """The critic's prompt: the critic protocol's open question in an art lead's role (prime-game
     docs/critic/README.md), asked as a likeness question against the reference; never the build's notes, its history
-    or a known defect. The critic answers in JSON."""
+    or a known defect. fixed: the parts that are approved and that this build cannot change (an approved head, a body's
+    proportions, the pose): named so the critics score only the rest. The critic answers in JSON."""
     listed = ", ".join(files)
+    named = "; ".join(f.strip() for f in fixed if f.strip())
+    fixed_text = (f"""
+
+These parts are approved and fixed: {named}. This build cannot change them. Do not score them and list no difference
+about them; judge and score only the rest of the build against the reference.""" if named else "")
     return f"""You are the art lead of a polished stylised game: a first-person 3D social deduction game, stylized
 low-poly. Players will see what these images show. Read only; edit nothing. Open only the image files listed below;
 read no other file or doc.
 
 The images: {folder}, files {listed}. Each image shows {description}. In each image the picture on the left,
 labelled "reference", is the approved concept: the target. The picture on the right, labelled "build", is the 3D
-build that is meant to be that concept made real, shown at the same scale and from the same angle.
+build that is meant to be that concept made real, shown at the same scale and from the same angle.{fixed_text}
 
 For each image, judge how far the build looks like the reference, part by part, as a player would see it: the
 overall silhouette and proportions; the shape of every part (each garment piece, hem, band, plate, pad, ring, boot,
@@ -341,6 +357,7 @@ def comment(verdict: dict[str, Any], page: str = "") -> str:
              f"(sha256 `{verdict['build']['sha256'][:12]}`), made at `{head}`",
              f"- Concept: `{verdict['concept']['path']}`",
              f"- Sheet: `{verdict['sheet']['path']}`" + (f"; page: {page}" if page else ""),
+             *([f"- Fixed, not scored: {'; '.join(verdict['fixed'])}"] if verdict.get("fixed") else []),
              "- Critics: " + "; ".join(f"{p['critic']} {p['score']:g} (decoy {decoy(p)})" for p in verdict["critics"])]
     lines += [f"- {r}" for r in verdict.get("reasons", [])]
     if verdict.get("stop"):

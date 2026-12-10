@@ -31,7 +31,9 @@ tools/run.sh wait tools/out/likeness/render.log
 - **Renders** a skinned character's build through `frames` (an off-screen Godot window, `--look high` by default:
   the look the review pages show, with its cast shadows off, `[render] look_off`: the key light threw a hand's shadow
   across a thigh and dark streaks down the inner legs, on the plain alien body too, and the critics scored them as
-  the build's; the concept is lit like a soft studio) in the pose of `[render] clip` at the concept's views: `[render] views` are `frames
+  the build's; the concept is lit like a soft studio), with the game's own tonemap, exposure and glow over it
+  (`[render.env]`, `frames --look-env`: prime-game's lobby environment, AgX at 1.15, glow 0.5 above 1.2), so emissive
+  parts glow as in play and the colours are the game's, never pushed past them, in the pose of `[render] clip` at the concept's views: `[render] views` are `frames
   --closeups` shots, one per figure in the concept, left to right (default: the front and the three-quarter at yaw
   35, 2.4 m tall around 1.05 m). The views look level (pitch 0): a pitched camera sees the floor around the figure.
   `--views` and `--concept-boxes` (each figure's `x,y,w,h` in the concept, when its figures do not stand in equal
@@ -41,6 +43,10 @@ tools/run.sh wait tools/out/likeness/render.log
   look on a plain background (`shot`) and give the PNGs with `--build-images 'front.png;three-quarter.png'` (one per
   view, in the views' order; `--views` still names the views). `--build` is then the file the renders show; its hash
   goes into the verdict.
+- **Fixed parts** (`--fixed 'part; part'`): parts that are approved and that this build cannot change (an approved
+  head asset, the body's proportions, the hands, the pose) are named in the prompt; the critics do not score them and
+  list no difference about them. The decoy still has to score low: the calibration holds with them. `round.json`
+  and the comment name them.
 - **A cut figure is refused:** a build figure that touches the edge of its render cannot be scaled as a whole; give
   the view a larger size.
 - **Sheets.** Per view, the concept's figure (labelled REFERENCE) and the build's (BUILD), cut from their plain

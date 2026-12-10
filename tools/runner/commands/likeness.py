@@ -51,6 +51,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
                         "plain background (`shot`); for a prop, a room or a field, which `frames` cannot pose")
     p.add_argument("--textured", action="store_true",
                    help="export a .blend build textured (`export --textured`): a baked or textured build's colours")
+    p.add_argument("--fixed", default="",
+                   help="'part; part; ...': parts that are approved and that this build cannot change (an approved "
+                        "head, a body's proportions, the pose); the critics are told not to score them")
     p.add_argument("--views", default="",
                    help="frames --closeups shots, one per concept view, level (pitch 0) (default: likeness.toml)")
     p.add_argument("--concept-boxes", default="",
@@ -212,7 +215,8 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
         code = _sub(frames, [str(glb), "--clips", clip, "--compare", "", "--look", look, "--closeups", views,
                              "--closeup-clip", clip, "--closeup-time", str(t), "--closeup-cells", "--window",
                              r["window"], "--out", str(out / "render")]
-                    + (["--look-off", look_off] if look_off else []))  # fmt: skip
+                    + (["--look-off", look_off] if look_off else [])
+                    + (["--look-env", lk.look_env(cfg)] if look == "high" and lk.look_env(cfg) else []))  # fmt: skip
         if code != 0:
             raise common.Failure(f"frames exited {code} (a prop or a room: give its renders with --build-images)")
         cells = {label: out / "render" / "closeups" / f"{label}.png" for label in labels}
@@ -225,7 +229,8 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
     critic.mkdir()
     for name, kind in key.items():
         shutil.copyfile(files[kind], critic / name)
-    text = lk.prompt(args.desc, critic.as_posix(), sorted(key))
+    fixed = [f.strip() for f in args.fixed.split(";") if f.strip()]
+    text = lk.prompt(args.desc, critic.as_posix(), sorted(key), fixed)
     (out / "prompt.md").write_text(text + "\n", encoding="utf-8", newline="\n")
     (out / "key.json").write_text(json.dumps(key, indent=1) + "\n", encoding="utf-8")
     (out / "answers").mkdir()
@@ -237,7 +242,7 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
               "concept": {"path": concept.as_posix(), "sha256": lk.sha256(concept)},
               "build": {"path": build.as_posix(), "sha256": build_sha}, "head": head,
               "build_images": [p.as_posix() for p in images], "views": views, "clip": clip, "time": t, "look": look,
-              "look_off": look_off,
+              "look_off": look_off, "look_env": lk.look_env(cfg) if look == "high" else "", "fixed": fixed,
               "sheet": {"path": sheet.as_posix(), "sha256": lk.sha256(sheet)},
               "route": routes[-1]["id"] if routes else "first", "route_index": len(routes)}
     (out / "round.json").write_text(json.dumps(round_, indent=1) + "\n", encoding="utf-8")
@@ -326,7 +331,8 @@ def record(args: argparse.Namespace, cfg: dict) -> int:
     answers = read_answers(out / "answers", sorted(key))
     verdict = {"v": lk.VERSION, "piece": round_["piece"], "round": out.name, "head": round_.get("head", ""),
                "concept": round_["concept"], "build": round_["build"], "sheet": round_["sheet"],
-               "route": round_.get("route", "first"), "made_at": lk.now(), **lk.judge(answers, key, cfg)}
+               "route": round_.get("route", "first"), "fixed": round_.get("fixed", []), "made_at": lk.now(),
+               **lk.judge(answers, key, cfg)}
     home = piece_dir(round_["piece"])
     history_path = home / "history.json"
     history = lk.load_history(history_path)

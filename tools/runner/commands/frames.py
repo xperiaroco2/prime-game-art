@@ -36,6 +36,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--look", choices=("studio", "high"), default="studio",
                         help="studio: the linear review light; high: the game's look, look_presets.json's High preset "
                              "with the approved lights and the studio sky (art #196, E1b)")
+    parser.add_argument("--look-env", default="",
+                        help="with --look high, the Environment's tonemap_exposure and glow_* set to a map's values, "
+                             "'key=value,...' (the likeness gate: the game's lobby, prime-game#1799)")
     parser.add_argument("--look-off", default="",
                         help="with --look high, a diagnosis: these parts of the look switched off, comma-separated from "
                              "ssao, soft_shadows (hard shadow edges), shadows, msaa (art#431: the dotted dark between the "
@@ -103,6 +106,13 @@ def run(args: argparse.Namespace) -> int:
         if args.look != "high":
             raise common.Failure(f"--look-off needs --look high (got --look {args.look})")
         spec["look_off"] = off
+    if args.look_env:
+        if args.look != "high":
+            raise common.Failure(f"--look-env needs --look high (got --look {args.look})")
+        try:
+            spec["look_env"] = _frames.parse_look_env(args.look_env)
+        except ValueError as e:
+            raise common.Failure(str(e)) from e
     if args.lod == "off":
         spec["lod"] = "off"
     if args.face:

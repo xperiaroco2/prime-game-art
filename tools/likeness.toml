@@ -28,6 +28,17 @@ time = 0.0
 # touches its render's edge; at 2.0 m around 0.92 the suit's crown touched it).
 views = "front@0,1.05,0/2.4/0;three-quarter@0,1.05,0/2.4/35"
 
+# The game's own tonemap, exposure and glow over the high look (frames --look-env): prime-game's lobby, where players
+# see each other's suits in the brightest neutral light (assets/environment/lobby/materials/lobby_env.tres: AgX,
+# exposure 1.15, glow 0.5 above 1.2 with HDR scale 1.5 and a luminance cap of 6; its sky, ambient and SSR are the map's
+# and stay out). Emissive parts glow as in play; the colours are the game's, never pushed past them.
+[render.env]
+tonemap_exposure = 1.15
+glow_intensity = 0.5
+glow_hdr_threshold = 1.2
+glow_hdr_scale = 1.5
+glow_hdr_luminance_cap = 6.0
+
 [sheet]
 # Every figure is scaled to this height in px (one scale for concept and build); a critic's image stays under its
 # long-side limit (the critic protocol, rule 2).

@@ -38,6 +38,30 @@ def parse_window(text: str) -> tuple[int, int]:
     return size
 
 
+# frames --look-env: the Environment's properties a caller may set over the high look (the game's own values, the
+# likeness gate's renders, prime-game#1799); glow turns on when glow_intensity is above 0.
+LOOK_ENV = ("tonemap_exposure", "glow_intensity", "glow_hdr_threshold", "glow_hdr_scale", "glow_hdr_luminance_cap",
+            "glow_bloom")
+
+
+def parse_look_env(text: str) -> dict[str, float]:
+    """'key=value,...' -> {key: value} over LOOK_ENV, each a number of 0 or more."""
+    out: dict[str, float] = {}
+    for part in (p.strip() for p in text.split(",") if p.strip()):
+        key, sep, value = part.partition("=")
+        key = key.strip()
+        if not sep or key not in LOOK_ENV:
+            raise ValueError(f"--look-env takes {', '.join(LOOK_ENV)} as key=value: {part!r}")
+        try:
+            number = float(value)
+        except ValueError:
+            number = -1.0
+        if number < 0:
+            raise ValueError(f"--look-env: {key} is a number of 0 or more: {value!r}")
+        out[key] = number
+    return out
+
+
 def label(name: str) -> str:
     return name[len(PREFIX) :] if name.startswith(PREFIX) else name
 

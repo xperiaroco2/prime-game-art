@@ -151,6 +151,19 @@ class SettingsTest(unittest.TestCase):
         # The key light's shadows put a hand's shadow across a thigh, scored as the build's (art#446).
         self.assertEqual(lk.load_config()["render"]["look_off"], "shadows")
 
+    def test_the_render_has_the_games_tone_and_glow(self) -> None:
+        # prime-game's lobby_env.tres: AgX at 1.15, glow 0.5 above 1.2 (art#446).
+        env = _frames.parse_look_env(lk.look_env(lk.load_config()))
+        self.assertEqual(env, {"glow_hdr_luminance_cap": 6.0, "glow_hdr_scale": 1.5, "glow_hdr_threshold": 1.2,
+                               "glow_intensity": 0.5, "tonemap_exposure": 1.15})
+
+    def test_look_env_is_checked(self) -> None:
+        self.assertEqual(_frames.parse_look_env("tonemap_exposure=1,glow_intensity=0"),
+                         {"tonemap_exposure": 1.0, "glow_intensity": 0.0})
+        for bad in ("fog_density=1", "glow_intensity", "glow_intensity=-1", "glow_intensity=x"):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                _frames.parse_look_env(bad)
+
     def test_an_unknown_look_off_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "likeness.toml"
@@ -211,6 +224,14 @@ class SheetTest(unittest.TestCase):
         self.assertEqual(sorted(a), ["i01.png", "i02.png", "i03.png"])
         self.assertEqual(sorted(a.values()), ["decoy", "front", "three-quarter"])
         self.assertEqual(a, lk.neutral_names(["front", "three-quarter", "decoy"], "sha-a"))
+
+    def test_fixed_parts_are_named_in_the_prompt_and_the_comment(self) -> None:
+        text = lk.prompt("a suit", "C:/r/critic", ["i01.png"], ["the approved head", " ", "the Idle pose"])
+        self.assertIn("These parts are approved and fixed: the approved head; the Idle pose.", text)
+        self.assertIn("Do not score them", text)
+        self.assertNotIn("approved and fixed", lk.prompt("a suit", "C:/r/critic", ["i01.png"]))
+        verdict = {**PrCheckTest().verdict("fail", "a" * 40), "fixed": ["the approved head"]}
+        self.assertIn("- Fixed, not scored: the approved head", lk.comment(verdict))
 
     def test_the_prompt_names_only_the_files_and_the_one_line(self) -> None:
         text = lk.prompt("a suit on an alien", "C:/x/critic", ["i01.png", "i02.png"])

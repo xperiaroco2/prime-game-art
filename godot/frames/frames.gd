@@ -75,7 +75,7 @@ func _run(scene_path: String, out_dir: String, spec: Dictionary) -> void:
 	if str(spec.get("lod", "")) == "off":
 		root.mesh_lod_threshold = 0.0  # the full mesh at any distance (H1g: the fingers' facets)
 	if str(spec.get("look", "")) == "high":
-		_game_stage(str(spec.get("hdri", "")), spec.get("look_off", []))
+		_game_stage(str(spec.get("hdri", "")), spec.get("look_off", []), spec.get("look_env", {}))
 	else:
 		_stage()
 	_rig.rotation.y = deg_to_rad(float(spec.get("light_turn_deg", 0.0)))
@@ -227,8 +227,10 @@ func _stage() -> void:
 ## exposure 0.9, the studio sky's ambient (0.12, half sky) and reflections, SSAO 0.6 / 1.5, soft shadows (filter
 ## quality 4, the key's angular distance 1.5), MSAA 4x, and the approved directional lights; the floor, background,
 ## camera and label as _stage's. hdri: the studio sky's .hdr (missing: a ProceduralSky). off: parts of the look
-## switched off for a diagnosis (`--look-off`: ssao, soft_shadows, shadows, msaa; art#431).
-func _game_stage(hdri: String, off: Array = []) -> void:
+## switched off for a diagnosis (`--look-off`: ssao, soft_shadows, shadows, msaa; art#431). env: the Environment's
+## tonemap_exposure and glow_* set to a map's values (`--look-env`, the likeness gate's game look, prime-game#1799);
+## glow is on when glow_intensity is above 0.
+func _game_stage(hdri: String, off: Array = [], env_over: Dictionary = {}) -> void:
 	root.msaa_3d = Viewport.MSAA_DISABLED if "msaa" in off else Viewport.MSAA_4X
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -254,6 +256,9 @@ func _game_stage(hdri: String, off: Array = []) -> void:
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.5
 	env.ssao_light_affect = 0.2
+	for key: String in env_over:
+		env.set(key, float(env_over[key]))
+	env.glow_enabled = float(env_over.get("glow_intensity", 0.0)) > 0.0
 	var world: WorldEnvironment = WorldEnvironment.new()
 	world.environment = env
 	root.add_child(world)
