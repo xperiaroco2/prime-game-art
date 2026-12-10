@@ -154,6 +154,19 @@ def visible(points, scene: BVHTree, cams, near: float = 1.0) -> int:
     return n
 
 
+def outside_down(t: BVHTree, q, eps: float = 1e-4) -> bool:
+    """True when q is outside a mesh closed but for its top: a ray straight down crosses it an even number of
+    times."""
+    o, d, n = Vector(q), Vector((0.0, 0.0, -1.0)), 0
+    while n < 64:
+        loc, _, _, dist = t.ray_cast(o, d)
+        if loc is None:
+            break
+        n += 1
+        o = loc + d * eps
+    return n % 2 == 0
+
+
 def ring_gap(ell, wall, pts) -> tuple[float, int]:
     """In the ring's frame, the points within its height: the least gap of those inside the opening to the inner
     wall, and how many lie in the ring's solid (outside the opening, inside the outer wall: through the ring)."""
@@ -304,9 +317,10 @@ def main(argv) -> None:
                 keep(k, visible(where.get(k, []), scene, cams))
             tt = tree(tc, trunk_up)
             ttall = tree(tc, tf)
-            pg = max(ttall.find_nearest(Vector(q))[3] for q in cur["chest_plate"][plate_top])
-            if pg > r["plate_top_gap"][0]:
-                r["plate_top_gap"] = (pg, f)
+            if "chest_plate" in cur:                             # step G builds have no chest plate
+                pg = max(ttall.find_nearest(Vector(q))[3] for q in cur["chest_plate"][plate_top])
+                if pg > r["plate_top_gap"][0]:
+                    r["plate_top_gap"] = (pg, f)
             for s_ in ("L", "R"):
                 kg = max(ttall.find_nearest(Vector(q))[3] for q in cur["knee_pad_" + s_][pad_in[s_]])
                 if kg > r["pad_gap"][0]:
@@ -329,8 +343,13 @@ def main(argv) -> None:
             bt_ = tree(cur["boot"], boot_f)                     # a toe (or the foot) out through its boot
             to, tz = 0.0, None
             for q in bc[foot_ids]:
-                loc, nrm, _, dist = bt_.find_nearest(Vector(q), 3.0)
-                if loc is not None and dist > 1e-6 and (Vector(q) - loc).dot(nrm) > 0 and dist > to:
+                # step G: inside by parity, not by the nearest face's side (that misread concave corners and the lip
+                # as outside at rest): a ray straight down from a point inside the boot (closed but for its top)
+                # crosses it an odd number of times; an outside point's depth is its distance to the surface
+                if not outside_down(bt_, q):
+                    continue
+                loc, nrm, _, dist = bt_.find_nearest(Vector(q), 8.0)
+                if loc is not None and dist > to:
                     to, tz = dist, [round(float(x), 1) for x in q]
             if to > r["toe_out"][0]:
                 r["toe_out"] = (to, f)
