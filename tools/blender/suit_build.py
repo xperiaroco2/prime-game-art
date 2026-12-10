@@ -1643,6 +1643,7 @@ def build(args) -> dict:
                 "gate2": g2, "parts": {k: len(o_.data.vertices) for k, o_ in objs.items()}})
     log("trunk " + json.dumps(rep["trunk"]) + " chest plate " + json.dumps(rep["chest_plate_fit"]))
     rep["measured"] = measure(spec, d, lm, info, B, E, hem, TP, zt, th, cy, legs, zl, arms, xs, side_cols)
+    rep["ring_top_in"] = info.get("ring_top_in")
     rep["neck_rest"] = {k: neck_gap(info["neck_ring"]["ellipse"], np.vstack([v_, nsv]) if I else v_)
                         for k, (o_, v_) in heads.items()}
     rep["step_i"] = rep_i
@@ -1857,6 +1858,7 @@ def main(argv) -> None:
     log(f"measured {len(rep['measured'])} sizes, {len(bad)} outside tolerance: " +
         ", ".join(f"{k} {v['built']} (spec {v['spec']} +-{v['tol']})" for k, v in bad.items()))
     log("neck at rest " + json.dumps(rep["neck_rest"]))
+    log("ring top drawn in " + json.dumps(rep.get("ring_top_in")))
     bpy.ops.wm.save_as_mainfile(filepath=str(args.out / "suit.blend"))
     rep["mesh_glb"] = str(export(args.out, arm, objs, heads))
     (args.out / "build.json").write_text(json.dumps(rep, indent=1), encoding="utf-8", newline="\n")
