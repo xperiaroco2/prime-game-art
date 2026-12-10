@@ -709,8 +709,8 @@ ring_glow_proud_cm = 0.1         # the neck ring's glow band stands this far out
 ring_glow_z_share = 0.55         # the glow band's centre at this share of the ring's height
 # Step G (the art manager, 2026-12-10): the concept image is the target (likeness gate 3/10); the spec's sizes serve it
 step_g = true                    # false: the step F build (chest plate, dark collar, bands, shoulder strap, old boots)
-side_sin_front = -0.22           # the dark side panels: the trunk's columns with sin(angle) in [front, back] (0 the side; step J, I -0.42: a narrow panel about 5 cm wide)
-side_sin_back = 0.17             # (step J; I 0.22)
+side_sin_front = -0.30           # the dark side panels: the trunk's columns with sin(angle) in [front, back] (0 the side; step J, I -0.42: a narrow panel about 5 cm wide)
+side_sin_back = 0.14             # (step J; I 0.22)
 rib_pitch_cm = 1.6               # the ribs on the side panels, the shoulder strap and the elbow band: one every this
 rib_depth_cm = 0.3               # ... standing this far out (geometry, four rings a rib)
 elbow_rib_in_x = 41.0            # the arm's dark ribbed band just below the elbow (the arm red elsewhere)
@@ -737,7 +737,7 @@ hem_lip_h_cm = 1.2               # ... from hem + 0.25 to hem + this, eased back
 # Step H (the art manager, 2026-12-10): the likeness gap at 5/10: the ring, the boots, the colour, the pads, the tunic
 step_h = true                    # false: the step G build
 tint_roughness = 0.6             # suit_tint's roughness (was 0.55)
-tunic_sin_front = -0.22          # (step J; H -0.78: it read as a dark ribbed skirt) the tunic's dark side panels (under the belt): columns with sin(angle) in [this, side_sin_back], about a fifth of its front width each
+tunic_sin_front = -0.36          # (step J; H -0.78: it read as a dark ribbed skirt) the tunic's dark side panels (under the belt): columns with sin(angle) in [this, side_sin_back], a thin dark edge from the front
 ring_h_wall_cm = 2.0             # (step I; H 1.5) the neck ring's wall (outer width = inner + 2 x this), its top a half-round of this width
 ring_h_glow_from_deg = 35.0      # the glow: a thin line on the round's outer upper edge, from this angle (0 the outer face, 90 the top) ...
 ring_h_glow_to_deg = -5.0        # ... to this (about 0.5 cm tall)
@@ -774,7 +774,7 @@ boot_i_max_half_w_cm = 7.4       # ... and never wider than this (I4: the concep
 boot_i_heel_share = 0.78         # the heel's half-width, a share of the ball's
 boot_i_ball_share = 0.32         # the ball this share of the length behind the toe (the toe rounds over it)
 boot_i_toe_pow = 2.3             # the toe's plan: a superellipse quarter of this power
-boot_i_box_cm = 9.0              # side profile: the toe box's top (sole included) ...
+boot_i_box_cm = 7.2              # side profile: the toe box's top (sole included) ...
 boot_i_nose_cm = 3.2             # ... its front rounded by this radius ...
 boot_i_box_rise_cm = 0.8         # ... its top rising this much ...
 boot_i_box_len = 0.34            # ... to this share of the length behind the toe
@@ -784,10 +784,12 @@ boot_i_shaft_clear_cm = 2.2      # the shaft: an ellipse round the shin's axis, 
 boot_i_harmonics = 16            # each section rounded by this many terms
 boot_i_bottom_in_cm = 0.25       # the sole's bottom edge drawn in by this (a rounded edge)
 # Step J (the art manager, 2026-12-10): the last likeness gaps: narrow side panels (the tunic red at the front), the
-# boot about 29 cm long with a 9 cm toe box and a 14 cm instep (I: 31.5, 7.5, 12.5; the ball's half-width 8.6, the
+# boot about 29 cm long, a toe box rising as a wedge from 7.2 cm to a 14 cm instep (J1 9.0; I: 31.5, 7.5, 12.5; the ball's half-width 8.6, the
 # shaft's clearance 3.0), the neck ring's outer face showing as a skirt flaring out and down over the collar
 ring_j_skirt_out_cm = 0.9        # the ring's outer face runs from under its round out by this ...
 ring_j_skirt_down_cm = 1.6       # ... to this under its bottom (0: the step I ring)
+ring_j_top_gap_cm = 0.4          # the opening drawn in at the ring's top to body A's neck there + this (no wide dark gap round the neck)
+ring_j_top_slant_cm = 1.2        # ... the inner face slanting in over this under the round
 plate_edge_in_cm = 0.6           # step D: the plate's inner face this much narrower than chest_plate_w (its curved edge adds it)
 plate_hold_from_cm = 3.0         # step D: the trunk under the plate is 100 % UpperChest from the plate's hem + this to its top
 plate_hold_margin_cm = 1.5       # step D: ... and this far past the plate's sides

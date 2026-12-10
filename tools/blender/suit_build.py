@@ -902,6 +902,29 @@ def neck_fit(B, E, d: dict, gv: dict, cy0: float) -> dict:
                                                               float(hull[:, 1].min()), float(hull[:, 1].max())]}
 
 
+def ring_top_in(B, E, a: float, b: float, cy: float, z1: float, gap: float, wall: float) -> float:
+    """Step J: how far (cm) the neck ring's opening may be drawn in at its top: the largest t (under the wall's width)
+    for which body A's neck cuts over the ring's top 1.5 cm lie inside the ellipse (a - t - gap, b - t - gap)."""
+    pts = np.vstack([L.plane_cut(B["co"], E, 2, float(z))[:, :2] for z in np.linspace(z1 - 1.5, z1, 4)])
+    pts = pts[np.abs(pts[:, 0]) < 12.0]
+    return neck_shrink(pts, a, b, cy, gap, wall)
+
+
+def neck_shrink(pts: np.ndarray, a: float, b: float, cy: float, gap: float, t_max: float) -> float:
+    """The largest t in [0, t_max] with every point inside the ellipse (a - t - gap, b - t - gap) centred (0, cy)."""
+    def inside(t):
+        return bool((((pts[:, 0] / (a - t - gap)) ** 2 + ((pts[:, 1] - cy) / (b - t - gap)) ** 2) <= 1.0).all())
+    if len(pts) == 0 or not inside(0.0):
+        return 0.0
+    lo, hi = 0.0, float(t_max)
+    if inside(hi):
+        return hi
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if inside(mid) else (lo, mid)
+    return lo
+
+
 def build(args) -> dict:
     spec = tomllib.loads(args.spec.read_text(encoding="utf-8"))
     d = {k: v["cm"] for k, v in spec["dims"].items()}
@@ -1507,10 +1530,20 @@ def build(args) -> dict:
         g0_, g1_ = gv["ring_h_glow_from_deg"], gv["ring_h_glow_to_deg"]
         angs = [a_ for a_ in range(165, int(g0_), -15)] + [g0_, (2 * g0_ + g1_) / 3, (g0_ + 2 * g1_) / 3, g1_]
         prof = [(0.0, z0 + 0.3), (0.0, z1 - rr)]
+        tin = 0.0
+        if gv.get("ring_j_top_gap_cm") is not None:
+            # step J: the opening drawn in at the top to body A's neck there + ring_j_top_gap_cm (the opening is fitted
+            # to the neck's flare lower down, so a wide dark gap showed round the neck: a flat disc); the round spans
+            # the thicker top, the inner face slanting in over ring_j_top_slant_cm. The neck skin and the ring are both
+            # rigid on Neck inside it, so the gap holds in motion
+            tin, rr0 = ring_top_in(B, E, a, b, cy0, z1, gv["ring_j_top_gap_cm"], wall), rr
+            rr = (wall + tin) / 2
+            prof = [(0.0, z0 + 0.3), (0.0, z1 - rr - gv.get("ring_j_top_slant_cm", 1.2)), (-tin, z1 - rr)]
+            info["ring_top_in"] = {"in_cm": round(tin, 3), "round_r": round(rr, 3), "was": rr0}
         for a_ in angs:
             r_ = rr + (pg_ if g1_ <= a_ <= g0_ else 0.0)
-            prof.append((rr + r_ * math.cos(math.radians(a_)), z1 - rr + r_ * math.sin(math.radians(a_))))
-        j0 = 2 + angs.index(g0_)
+            prof.append((rr - tin + r_ * math.cos(math.radians(a_)), z1 - rr + r_ * math.sin(math.radians(a_))))
+        j0 = len(prof) - len(angs) + angs.index(g0_)
         glow_j = (j0, j0 + 1, j0 + 2)
         so_, sd_ = gv.get("ring_j_skirt_out_cm", 0.0), gv.get("ring_j_skirt_down_cm", 0.0)
         if sd_ > 0:
