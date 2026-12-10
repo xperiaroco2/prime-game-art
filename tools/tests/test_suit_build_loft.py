@@ -173,5 +173,78 @@ class Sections(unittest.TestCase):
         self.assertEqual(L.concave_points(sec), 0)
 
 
+def _tube(r_of_z, zs, n: int = 48):
+    """A closed tube's vertices and edges (rings round z, joined up the tube) with radius r_of_z(z)."""
+    t = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    co = np.vstack([np.stack([r_of_z(z) * np.cos(t), r_of_z(z) * np.sin(t), np.full(n, z)], 1) for z in zs])
+    E = [(i * n + k, i * n + (k + 1) % n) for i in range(len(zs)) for k in range(n)]
+    E += [(i * n + k, (i + 1) * n + k) for i in range(len(zs) - 1) for k in range(n)]
+    return co, np.array(E)
+
+
+@unittest.skipIf(np is None, "numpy is not installed")
+class BootAndNeckRing(unittest.TestCase):
+    """Step I's lofted boot (its plan, side profile and level sections) and the neck ring's fit (steps I and J)."""
+
+    def test_boot_plan_round_toe_ball_and_heel(self) -> None:
+        y = np.array([-15.0, -14.0, -5.4, 0.0, 10.0, 14.0, 15.0])
+        hw = L.boot_plan_half_w(y, -14.0, -5.4, 14.0, 7.4, 5.8, 2.3)
+        self.assertEqual(float(hw[0]), 0.0)                       # outside the boot
+        self.assertAlmostEqual(float(hw[1]), 0.0)                 # the toe's tip
+        self.assertAlmostEqual(float(hw[2]), 7.4)                 # the ball
+        self.assertTrue(np.all(hw <= 7.4 + 1e-9))                 # never wider than the ball
+        self.assertTrue(5.8 < float(hw[3]) < 7.4)                 # straight from the ball toward the heel
+        self.assertAlmostEqual(float(hw[5]), 0.0)                 # the heel's end rounds to nothing
+        self.assertEqual(float(hw[6]), 0.0)
+
+    def test_boot_side_wedge_from_the_box_to_the_vamp(self) -> None:
+        y = np.array([-14.0, -10.0, -4.0, 0.0, 4.0, 8.0])
+        h = L.boot_side_top(y, -14.0, 7.2, 3.2, -4.0, 0.8, 4.0, 14.0)
+        self.assertAlmostEqual(float(h[0]), 7.2 - 3.2, 5)          # the toe's front face under its nose
+        self.assertAlmostEqual(float(h[1]), 7.2 + 0.8 * 0.8 / 6.8, 5)   # past the nose, the top rising
+        self.assertAlmostEqual(float(h[2]), 8.0)                  # the box's end: box + rise
+        self.assertTrue(8.0 < float(h[3]) < 14.0)                 # the instep eases up ...
+        self.assertAlmostEqual(float(h[4]), 14.0)                 # ... to the vamp at the shaft's front
+        self.assertAlmostEqual(float(h[5]), 14.0)
+        self.assertTrue(np.all(np.diff(h) >= -1e-9))              # never drops going back
+
+    def test_boot_level_rounds_the_top_and_joins_the_shaft(self) -> None:
+        ys = np.linspace(-10.0, 10.0, 41)
+        hw, top = np.full(41, 6.0), np.full(41, 8.0)
+        low = L.boot_level(2.0, ys, 0.0, hw, top, 3.0, None)
+        self.assertAlmostEqual(float(np.abs(low[:, 0]).max()), 6.0)      # full width under the round
+        high = L.boot_level(7.8, ys, 0.0, hw, top, 3.0, None)
+        self.assertLess(float(np.abs(high[:, 0]).max()), 6.0 - 1.5)      # drawn in near the top
+        t = np.linspace(-math.pi, math.pi, 32, endpoint=False)
+        shaft = np.stack([4 * np.cos(t), 14 + 4 * np.sin(t)], 1)
+        j = L.boot_level(7.8, ys, 0.0, hw, top, 3.0, shaft)
+        self.assertAlmostEqual(float(j[:, 1].max()), 18.0, 5)            # the shaft's back joined by the hull
+        self.assertEqual(L.concave_points(j), 0)
+
+    def test_neck_fit_scales_the_opening_to_the_neck(self) -> None:
+        co, E = _tube(lambda z: 6.0 + 0.5 * (143.0 - z), np.arange(136.0, 150.0, 1.0))   # wider going down
+        d = {"ring_top_z": 143.0, "ring_inner_w": 10.0, "ring_inner_d": 10.0, "ring_outer_w": 14.0,
+             "ring_outer_d": 14.0}
+        gv = {"ring_i_skin_cm": 2.0, "ring_i_fit_below_cm": 1.0, "ring_i_gap_cm": 0.5, "ring_i_recentre": True}
+        f = L.neck_fit(co, E, d, gv, 3.0)
+        self.assertAlmostEqual(f["cy"], 0.0, 5)                   # recentred on the neck
+        # the neck at the fit's lowest cut (3 cm under the top) has radius 7.5: the opening 7.5 + 0.5 a side
+        self.assertAlmostEqual(f["dims"]["ring_inner_w"] / 2, 8.0, 2)
+        self.assertAlmostEqual(f["dims"]["ring_outer_w"] - f["dims"]["ring_inner_w"], 4.0, 5)   # the wall kept
+        self.assertGreater(f["scale"], 1.0)
+        thin = L.neck_fit(*_tube(lambda z: 3.0, np.arange(136.0, 150.0, 1.0)), d, gv, 3.0)
+        self.assertEqual(thin["scale"], 1.0)                      # never smaller than the spec's
+        self.assertAlmostEqual(thin["dims"]["ring_inner_w"], 10.0)
+
+    def test_ring_top_drawn_in_to_the_neck_there(self) -> None:
+        co, E = _tube(lambda z: 6.0 + 0.5 * (143.0 - z), np.arange(136.0, 150.0, 1.0))
+        t = L.ring_top_in(co, E, 8.0, 8.0, 0.0, 143.0, 0.4, 2.0)
+        # over the top 1.5 cm the neck reaches radius 6.75: 8 - t - 0.4 = 6.75
+        self.assertAlmostEqual(t, 0.85, 2)
+        self.assertEqual(L.neck_shrink(np.array([[7.9, 0.0]]), 8.0, 8.0, 0.0, 0.4, 2.0), 0.0)   # no room: none
+        self.assertEqual(L.neck_shrink(np.zeros((0, 2)), 8.0, 8.0, 0.0, 0.4, 2.0), 0.0)
+        self.assertEqual(L.neck_shrink(np.array([[1.0, 0.0]]), 8.0, 8.0, 0.0, 0.4, 2.0), 2.0)   # capped at the wall
+
+
 if __name__ == "__main__":
     unittest.main()

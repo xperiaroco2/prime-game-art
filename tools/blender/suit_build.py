@@ -880,49 +880,13 @@ def boot_i(B, E, d: dict, lm: dict, gv: dict, arm):
 
 
 def neck_fit(B, E, d: dict, gv: dict, cy0: float) -> dict:
-    """Step I: the neck ring lowered onto the shoulders' slope (its top ring_i_top_z): the opening fitted
-    to body A's neck over the ring's height: the spec's inner ellipse (its centre y the neck's there) scaled up until
-    every point of the neck's cuts from ring_i_skin_cm under its top up is ring_i_gap_cm inside it, never smaller
-    than the spec's (lower down the collar fills the ring, and the shoulders' slope passes under it); the outer wall
-    kept as wide. Returns the new dims and the centre y."""
-    z1 = d["ring_top_z"]
-    z0 = z1 - gv["ring_i_skin_cm"] - gv.get("ring_i_fit_below_cm", 1.0)     # the skin's lowest faces reach under it
-    pts = np.vstack([L.plane_cut(B["co"], E, 2, float(z))[:, :2] for z in np.linspace(z0, z1, 7)])
-    pts = pts[np.abs(pts[:, 0]) < 12.0]
-    hull = L.hull2(pts)
-    cy = (float(hull[:, 1].min()) + float(hull[:, 1].max())) / 2 if gv.get("ring_i_recentre", True) else cy0
-    a, b = d["ring_inner_w"] / 2, d["ring_inner_d"] / 2
-    g = gv["ring_i_gap_cm"]
-    rho = np.sqrt((hull[:, 0] / (a - g)) ** 2 + ((hull[:, 1] - cy) / (b - g)) ** 2).max()
-    k = max(1.0, float(rho))
-    wall_w, wall_d = d["ring_outer_w"] - d["ring_inner_w"], d["ring_outer_d"] - d["ring_inner_d"]
-    out = {"ring_inner_w": 2 * ((a - g) * k + g), "ring_inner_d": 2 * ((b - g) * k + g)}
-    out.update(ring_outer_w=out["ring_inner_w"] + wall_w, ring_outer_d=out["ring_inner_d"] + wall_d)
-    return {"dims": out, "cy": cy, "scale": k, "neck_half": [float(np.abs(hull[:, 0]).max()),
-                                                              float(hull[:, 1].min()), float(hull[:, 1].max())]}
+    """Step I: the neck ring's opening fitted to body A's neck (suit_loft.neck_fit)."""
+    return L.neck_fit(B["co"], E, d, gv, cy0)
 
 
 def ring_top_in(B, E, a: float, b: float, cy: float, z1: float, gap: float, wall: float) -> float:
-    """Step J: how far (cm) the neck ring's opening may be drawn in at its top: the largest t (under the wall's width)
-    for which body A's neck cuts over the ring's top 1.5 cm lie inside the ellipse (a - t - gap, b - t - gap)."""
-    pts = np.vstack([L.plane_cut(B["co"], E, 2, float(z))[:, :2] for z in np.linspace(z1 - 1.5, z1, 4)])
-    pts = pts[np.abs(pts[:, 0]) < 12.0]
-    return neck_shrink(pts, a, b, cy, gap, wall)
-
-
-def neck_shrink(pts: np.ndarray, a: float, b: float, cy: float, gap: float, t_max: float) -> float:
-    """The largest t in [0, t_max] with every point inside the ellipse (a - t - gap, b - t - gap) centred (0, cy)."""
-    def inside(t):
-        return bool((((pts[:, 0] / (a - t - gap)) ** 2 + ((pts[:, 1] - cy) / (b - t - gap)) ** 2) <= 1.0).all())
-    if len(pts) == 0 or not inside(0.0):
-        return 0.0
-    lo, hi = 0.0, float(t_max)
-    if inside(hi):
-        return hi
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if inside(mid) else (lo, mid)
-    return lo
+    """Step J: how far the ring's opening is drawn in at its top (suit_loft.ring_top_in)."""
+    return L.ring_top_in(B["co"], E, a, b, cy, z1, gap, wall)
 
 
 def build(args) -> dict:

@@ -4,6 +4,7 @@ comparison (plain Python; the built GLBs are compared only when the raw build ex
 from __future__ import annotations
 
 import sys
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -85,6 +86,27 @@ class Splice(unittest.TestCase):
         for p in glbs:
             r = S.same_rig(PACKAGE, p)
             self.assertTrue(r["ok"], (p.name, r["fails"][:5]))
+
+    def test_neck_skin_spliced_with_the_body_material(self) -> None:
+        # step I: body A's own neck skin rides into both characters with the package's body material
+        mesh = common.raw_dir() / "439-suit" / "gate2" / "buildJ2" / "suit_mesh.glb"
+        if not mesh.is_file():
+            self.skipTest("no raw step J suit build")
+        g, _ = R.read_glb(PACKAGE)
+        body_mat = g["materials"][g["meshes"][S.H.body_primitive(g)[0]]["primitives"][S.H.body_primitive(g)[1]]
+                                  ["material"]]["name"]
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = Path(tmp) / "suit_chameleon.glb"
+            rep = S.splice(PACKAGE, mesh, dst, "chameleon")
+            n = rep["primitives"].get("neck_skin", 0)
+            self.assertGreater(n, 0)
+            o, _ = R.read_glb(dst)
+            hits = [p for m in o["meshes"] for p in m["primitives"]
+                    if o["accessors"][p["attributes"]["POSITION"]]["count"] == n
+                    and o["materials"][p["material"]]["name"] == body_mat]
+            self.assertEqual(len(hits), 1)
+            self.assertIn("JOINTS_0", hits[0]["attributes"])          # skinned, like the head it meets
+            self.assertTrue(S.same_rig(PACKAGE, dst)["ok"])
 
 
 if __name__ == "__main__":
