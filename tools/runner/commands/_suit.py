@@ -165,6 +165,10 @@ def splice(pkg: Path, mesh_glb: Path, dst: Path, head: str, axolotl_glb: Path | 
         ah = mg["meshes"][by_node["axolotl_head"]["mesh"]]["primitives"][0]
         new_prims.append(_prim(g, out, mg, mb, ah, names, hm))
         report["primitives"]["axolotl_head"] = mg["accessors"][ah["attributes"]["POSITION"]]["count"]
+    if "neck_skin" in by_node:            # step I: body A's own neck skin over the ring, the body's own material
+        ns = mg["meshes"][by_node["neck_skin"]["mesh"]]["primitives"][0]
+        new_prims.append(_prim(g, out, mg, mb, ns, names, prims[bpi]["material"]))
+        report["primitives"]["neck_skin"] = mg["accessors"][ns["attributes"]["POSITION"]]["count"]
     for p in suit_mesh["primitives"]:
         mname = mg["materials"][p["material"]]["name"]
         if mname not in mat_index:

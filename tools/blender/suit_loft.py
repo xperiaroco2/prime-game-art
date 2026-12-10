@@ -308,3 +308,52 @@ def boot_section(fp: np.ndarray, shaft: np.ndarray, front: float, back: float, x
     p[:, 1] = np.clip(p[:, 1], front, back)
     p[:, 0] = x_c + (p[:, 0] - x_c) * w_scale
     return hull2(np.vstack([p, shaft]))
+
+
+def boot_plan_half_w(y, y_toe: float, y_ball: float, y_heel: float, w_ball: float, w_heel: float,
+                     toe_pow: float = 2.2) -> np.ndarray:
+    """A step I boot's plan (toe toward -y): its half-width at y. A rounded toe (a superellipse quarter of power
+    toe_pow from the toe's tip to the ball, w_ball wide), straight from the ball to w_heel, the heel's end a
+    half-ellipse of radius w_heel. 0 outside [y_toe, y_heel]."""
+    y = np.asarray(y, dtype=float)
+    out = np.zeros_like(y)
+    f = (y >= y_toe) & (y <= y_ball)
+    t = (y_ball - y[f]) / max(y_ball - y_toe, 1e-6)
+    out[f] = w_ball * np.clip(1.0 - t ** toe_pow, 0.0, 1.0) ** (1.0 / toe_pow)
+    m = (y > y_ball) & (y <= y_heel)
+    lin = w_ball + (w_heel - w_ball) * (y[m] - y_ball) / max(y_heel - y_ball, 1e-6)
+    tt = np.clip((y[m] - (y_heel - w_heel)) / max(w_heel, 1e-6), 0.0, 1.0)
+    out[m] = lin * np.sqrt(np.clip(1.0 - tt ** 2, 0.0, 1.0))
+    return out
+
+
+def boot_side_top(y, y_toe: float, box: float, nose: float, y_box_end: float, box_rise: float, y_inst_end: float,
+                  vamp: float) -> np.ndarray:
+    """A step I boot's side profile (toe toward -y): the top of the foot part at y. The toe's front face stands to
+    box - nose, rounds over a quarter circle of radius nose to the box's top (box), the box's top rises box_rise to
+    y_box_end, the instep eases (a smoothstep) from there up to vamp at y_inst_end (the shaft's front), level at vamp
+    behind it (the shaft above is its own ellipse)."""
+    y = np.asarray(y, dtype=float)
+    yn = y_toe + nose
+    u = np.clip(yn - y, 0.0, nose)
+    h = np.where(y < yn, box - nose + np.sqrt(np.maximum(nose ** 2 - u ** 2, 0.0)), box)
+    h = h + box_rise * np.clip((y - yn) / max(y_box_end - yn, 1e-6), 0.0, 1.0)
+    t = np.clip((y - y_box_end) / max(y_inst_end - y_box_end, 1e-6), 0.0, 1.0)
+    return h + (vamp - box - box_rise) * smoothstep(t)
+
+
+def boot_level(z: float, ys: np.ndarray, x_c: float, half_w: np.ndarray, top: np.ndarray, rc: float,
+               shaft: np.ndarray | None) -> np.ndarray:
+    """A step I boot's level section at z: per column y the foot part's half-width there, its top edge rounded
+    across by radius rc (a rounded-box cross-section: full width up to top - rc, a quarter circle over it, nothing
+    above top), joined to the shaft's section (an ellipse's points, or None) by their convex hull."""
+    pts = []
+    for y, w, h in zip(ys, half_w, top):
+        if w <= 1e-6 or z > h:
+            continue
+        r = min(rc, w, max(h, 1e-6))
+        hw = w if z <= h - r else w - r + math.sqrt(max(r * r - (z - (h - r)) ** 2, 0.0))
+        pts += [(x_c - hw, y), (x_c + hw, y)]
+    if shaft is not None:
+        pts += [tuple(p) for p in shaft]
+    return hull2(np.array(pts, dtype=float))

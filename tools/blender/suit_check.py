@@ -213,8 +213,10 @@ def main(argv) -> None:
     outer = (0.0, cy, meas["ring_outer_w"]["built"] / 2, meas["ring_outer_d"]["built"] / 2, z0, z1)
     wall = (meas["ring_outer_w"]["built"] - meas["ring_inner_w"]["built"]) / 2
     rest = {o.name: np.array([v.co[:] for v in o.data.vertices]) / CM for o in O if o.type == "MESH"}
-    heads = {"chameleon": O["head_chameleon"], "axolotl": O["axolotl_head"]}
-    near = {k: np.where(rest[o.name][:, 2] < z1 + 2.5)[0] for k, o in heads.items()}
+    # step I: body A's own neck skin (shared by both heads) sits in the lowered ring under each head
+    heads = {k: [O[n]] + ([O["neck_skin"]] if "neck_skin" in O else [])
+             for k, n in (("chameleon", "head_chameleon"), ("axolotl", "axolotl_head"))}
+    near = {o.name: np.where(rest[o.name][:, 2] < z1 + 2.5)[0] for os_ in heads.values() for o in os_}
     hem = float(build["hem_z"])
     belt_bottom = meas["belt_bottom_z"]["built"]
     T = rest["trunk"]
@@ -248,6 +250,11 @@ def main(argv) -> None:
     neck, hips = arm.pose.bones["Neck"], arm.pose.bones["Hips"]
     # step E: body A's feet and ankles inside the boots (under the lip), and the boots' faces
     foot_ids = np.where((bco[:, 2] < build["measured"]["boot_top_z"]["spec"] - 3.0) & (np.abs(bco[:, 0]) < 30))[0]
+    if build["gate2"]["volumes"].get("step_i"):
+        # step I: the foot is hidden in its own boot (nothing of it renders); the rule is the shin through the shaft:
+        # body A's shin from the ankle + 1 to the boot's top - 3, and the suit's leg ends inside the boot
+        foot_ids = np.where((bco[:, 2] > build["ankle_cm"] + 1.0) &
+                            (bco[:, 2] < build["measured"]["boot_top_z"]["spec"] - 3.0) & (np.abs(bco[:, 0]) < 30))[0]
     boot_f = polys(O["boot"])
     seen_parts = [n for n in ("trunk", "arm_L", "arm_R", "chest_plate", "back_unit", "belt", "buckle", "knee_pad_L",
                               "knee_pad_R", "neck_ring", "wrist_ring_L", "wrist_ring_R", "glove", "boot") if n in O]
@@ -293,7 +300,8 @@ def main(argv) -> None:
                 if n > r["vis"][key][0]:
                     r["vis"][key] = (n, f)
             for k, o in heads.items():
-                g, through = ring_gap(ell, wall, back(neck, coords(o, dg)[near[k]]))
+                g, through = ring_gap(ell, wall, back(neck, np.concatenate([coords(o_, dg)[near[o_.name]]
+                                                                             for o_ in o])))
                 if g < r["neck"][k]["gap"]:
                     r["neck"][k].update(gap=g, frame=f)
                 r["neck"][k]["through"] = max(r["neck"][k]["through"], through)

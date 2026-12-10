@@ -757,6 +757,127 @@ def boot_chunky(B, E, d: dict, lm: dict, gv: dict):
     return V, F, rep
 
 
+def boot_i(B, E, d: dict, lm: dict, gv: dict):
+    """Step I: each boot its own closed mesh lofted from the concept's profiles, not derived from the foot's shape
+    (the foot is hidden inside; nothing of it shows). Scaled to the foot: its length is the foot's hull + boot_i_end_cm
+    at the toe and the heel, its plan a rounded toe no wider than the ball (the hull's half-width + boot_i_wall_cm),
+    straight to the heel (boot_i_heel_share of it), the heel's end round. Its side profile: the toe's front face,
+    a nose of radius boot_i_nose_cm onto a tall box (boot_i_box_cm) rising boot_i_box_rise_cm to boot_i_box_len share
+    of the length, the instep easing up to boot_i_vamp_cm at the shaft's front; across, the top rounded by
+    boot_i_round_cm. The shaft a straight ellipse round the shin's axis (body A's cuts at the ankle + 2 and the top - 2,
+    their half-sizes + boot_i_shaft_clear_cm), from the sole to the top; each level section the hull of the foot part
+    and the shaft. A sole band (boot_h_sole_cm, its lip boot_h_rim_proud_cm), a cuff band and the lip turning in at the
+    top. Weights as step G (rigid on Foot, the shaft blended to LowerLeg)."""
+    co = B["co"]
+    top, cuff_h = d["boot_top_z"], d["boot_cuff_h"]
+    cuff0 = top - cuff_h
+    sole, rimp = gv["boot_h_sole_cm"], gv["boot_h_rim_proud_cm"]
+    cuffp = gv.get("boot_cuff_proud_cm", 0.3)
+    box, nose, vamp = gv["boot_i_box_cm"], gv["boot_i_nose_cm"], gv["boot_i_vamp_cm"]
+    rc = gv["boot_i_round_cm"]
+    zs = sorted({0.0, 0.3, sole - 0.05, sole, sole + 0.25, cuff0 - 0.25, cuff0, top,
+                 *[round(float(z), 3) for z in np.arange(0.6, sole - 0.1, 0.6)],
+                 *[round(float(z), 3) for z in np.arange(sole + 0.5, box - nose, 0.5)],
+                 *[round(float(z), 3) for z in np.arange(box - nose, vamp + 1.01, 0.2)],
+                 *[round(float(z), 3) for z in np.arange(vamp + 1.5, cuff0 - 0.5, 1.5)],
+                 *[round(float(z), 3) for z in np.arange(cuff0 + 1.0, top - 0.5, 1.0)]})
+    zs = np.array(zs)
+    nb_ = int(gv.get("boot_angles", 96))
+    th_b = np.linspace(-math.pi, math.pi, nb_, endpoint=False)
+    hb_ = int(gv["boot_i_harmonics"])
+    V, F, rep = [], [], {}
+    n0 = 0
+    for s, sg in (("L", 1), ("R", -1)):
+        def cut_at(zz):
+            p = np.vstack([L.plane_cut(co, E, 2, z_)[:, :2] for z_ in zz])
+            return p[(p[:, 0] * sg > 0) & (np.abs(p[:, 0]) < 30)]
+        raw = L.hull2(cut_at([0.35, 0.8, 1.2, 1.8, 2.4]))
+        x0_, x1_ = float(raw[:, 0].min()), float(raw[:, 0].max())
+        cx = (x0_ + x1_) / 2
+        y_toe, y_heel = float(raw[:, 1].min()) - gv["boot_i_end_cm"], float(raw[:, 1].max()) + gv["boot_i_end_cm"]
+        Lb = y_heel - y_toe
+        w_ball = (x1_ - x0_) / 2 + gv["boot_i_wall_cm"]
+        w_heel = w_ball * gv["boot_i_heel_share"]
+        y_ball = y_toe + gv["boot_i_ball_share"] * Lb
+        # the shaft: a straight ellipse along the shin's axis
+        lo_, hi_ = L.hull2(cut_at([lm["ankle"] + 2.0])), L.hull2(cut_at([top - 2.0]))
+        c_lo, c_hi = (lo_.min(0) + lo_.max(0)) / 2, (hi_.min(0) + hi_.max(0)) / 2
+        ax = float(np.ptp(hi_[:, 0])) / 2 + gv["boot_i_shaft_clear_cm"]
+        ay = float(np.ptp(hi_[:, 1])) / 2 + gv["boot_i_shaft_clear_cm"]
+        z_lo, z_hi = lm["ankle"] + 2.0, top - 2.0
+
+        def shaft_c(z):
+            t_ = (z - z_lo) / (z_hi - z_lo)
+            return c_lo + (c_hi - c_lo) * t_
+        ys = np.linspace(y_toe, y_heel, 241)
+        hw = L.boot_plan_half_w(ys, y_toe, y_ball, y_heel, w_ball, w_heel, gv["boot_i_toe_pow"])
+        y_inst_end = float(shaft_c(vamp)[1]) - ay
+        hp = L.boot_side_top(ys, y_toe, box, nose, y_toe + gv["boot_i_box_len"] * Lb, gv["boot_i_box_rise_cm"],
+                             y_inst_end, vamp)
+        ell = np.stack([ax * np.cos(th_b), ay * np.sin(th_b)], 1)
+        rings = []
+        for z in zs:
+            sh = shaft_c(min(max(z, z_lo - 4.0), top)) + ell if z >= sole else None
+            sec = L.boot_level(float(z), ys, cx, hw, hp, rc, sh)
+            c = (sec.min(0) + sec.max(0)) / 2
+            R_ = L.smooth_round(L.radial(sec, c, th_b), hb_)
+            R_ = R_ + (rimp if z <= sole + 1e-6 else 0.0) + (cuffp if z >= cuff0 - 1e-6 else 0.0)
+            R_ = R_ - (gv.get("boot_i_bottom_in_cm", 0.25) if z < 1e-6 else 0.0)
+            rings.append(np.stack([c[0] + R_ * np.cos(th_b), c[1] + R_ * np.sin(th_b), np.full(nb_, z)], 1))
+        # the lip: the cuff's top turned in to the leg's hull + 0.3, then 2 cm down inside the leg
+        for zc_ in (top, top - 2.0):
+            lh = L.offset_hull(L.hull2(cut_at([zc_])), gv.get("boot_lip_clear_cm", 0.3))
+            lc = lh.mean(axis=0)
+            r_ = L.radial(lh, lc, th_b)
+            rings.append(np.stack([lc[0] + r_ * np.cos(th_b), lc[1] + r_ * np.sin(th_b), np.full(nb_, zc_)], 1))
+        for i in range(len(rings) - 1):
+            F += L.ring_faces(list(range(n0 + i * nb_, n0 + (i + 1) * nb_)),
+                              list(range(n0 + (i + 1) * nb_, n0 + (i + 2) * nb_)))
+        c0 = n0 + len(rings) * nb_
+        for k in range(nb_):
+            F.append([c0, n0 + (k + 1) % nb_, n0 + k])
+        R0 = rings[0]
+        V += rings + [np.array([[R0[:, 0].mean(), R0[:, 1].mean(), 0.0]])]
+        n0 = c0 + 1
+        rep[s] = {"len": round(Lb, 2), "ball_half_w": round(w_ball, 2), "shaft_half": [round(ax, 2), round(ay, 2)],
+                  "stations": len(zs), "y_toe": round(y_toe, 2), "y_heel": round(y_heel, 2)}
+    V = np.concatenate(V)
+    a_ = L.smoothstep((V[:, 2] - (lm["ankle"] + gv["boot_g_leg_from_cm"])) /
+                      (gv["boot_g_leg_to_cm"] - gv["boot_g_leg_from_cm"]))
+    rows = []
+    for v, w in zip(V, a_):
+        sd = "Left" if v[0] > 0 else "Right"
+        w = float(w)
+        rows.append({sd + "Foot": 1.0 - w} if w < 1e-4 else {sd + "LowerLeg": 1.0} if w > 1 - 1e-4 else
+                    {sd + "Foot": 1.0 - w, sd + "LowerLeg": w})
+    rep["rows"] = rows
+    rep["toe_weights"] = {"rigid": "Foot", "leg_from_cm": gv["boot_g_leg_from_cm"], "leg_to_cm": gv["boot_g_leg_to_cm"]}
+    return V, F, rep
+
+
+def neck_fit(B, E, d: dict, gv: dict, cy0: float) -> dict:
+    """Step I: the neck ring lowered onto the shoulders' slope (its top ring_i_top_z): the opening fitted
+    to body A's neck over the ring's height: the spec's inner ellipse (its centre y the neck's there) scaled up until
+    every point of the neck's cuts from ring_i_skin_cm under its top up is ring_i_gap_cm inside it, never smaller
+    than the spec's (lower down the collar fills the ring, and the shoulders' slope passes under it); the outer wall
+    kept as wide. Returns the new dims and the centre y."""
+    z1 = d["ring_top_z"]
+    z0 = z1 - gv["ring_i_skin_cm"]
+    pts = np.vstack([L.plane_cut(B["co"], E, 2, float(z))[:, :2] for z in np.linspace(z0, z1, 7)])
+    pts = pts[np.abs(pts[:, 0]) < 12.0]
+    hull = L.hull2(pts)
+    cy = (float(hull[:, 1].min()) + float(hull[:, 1].max())) / 2 if gv.get("ring_i_recentre", True) else cy0
+    a, b = d["ring_inner_w"] / 2, d["ring_inner_d"] / 2
+    g = gv["ring_i_gap_cm"]
+    rho = np.sqrt((hull[:, 0] / (a - g)) ** 2 + ((hull[:, 1] - cy) / (b - g)) ** 2).max()
+    k = max(1.0, float(rho))
+    wall_w, wall_d = d["ring_outer_w"] - d["ring_inner_w"], d["ring_outer_d"] - d["ring_inner_d"]
+    out = {"ring_inner_w": 2 * ((a - g) * k + g), "ring_inner_d": 2 * ((b - g) * k + g)}
+    out.update(ring_outer_w=out["ring_inner_w"] + wall_w, ring_outer_d=out["ring_inner_d"] + wall_d)
+    return {"dims": out, "cy": cy, "scale": k, "neck_half": [float(np.abs(hull[:, 0]).max()),
+                                                              float(hull[:, 1].min()), float(hull[:, 1].max())]}
+
+
 def build(args) -> dict:
     spec = tomllib.loads(args.spec.read_text(encoding="utf-8"))
     d = {k: v["cm"] for k, v in spec["dims"].items()}
@@ -782,6 +903,32 @@ def build(args) -> dict:
     is_body = B["mat"] != head_mi
     body_faces = [list(p) for i, p in enumerate(B["polys"]) if is_body[i]]
     E = L.edges_of(body_faces)
+    ring_cy = spec["heads"]["ring_centre_y"]
+    I = bool(gv.get("step_i"))
+    rep_i = {}
+    if I:
+        # step I: the ring (and the collar under it) lowered onto the shoulders' slope, the neck showing over it;
+        # the opening fitted to body A's neck there. The knee pads centred on the knee joint and larger.
+        drop = d["ring_top_z"] - gv["ring_i_top_z"]
+        collar_in = d["collar_top_z"] - d["ring_bottom_z"]          # the collar rises this far inside the ring
+        d["ring_top_z"] = gv["ring_i_top_z"]
+        d["ring_bottom_z"] = gv["ring_i_top_z"] - gv["ring_i_h_cm"]
+        d["collar_top_z"] = d["ring_bottom_z"] + collar_in
+        d["chest_plate_top_z"] -= drop
+        nf = neck_fit(B, E, d, gv, ring_cy)
+        d.update(nf["dims"])
+        ring_cy = nf["cy"]
+        kz = float(arm.data.bones["LeftLowerLeg"].head_local[2]) / CM
+        kh = (d["knee_pad_top_z"] - d["knee_pad_bottom_z"]) * gv["knee_i_scale"] / 2
+        d["knee_pad_top_z"], d["knee_pad_bottom_z"] = kz + kh + gv["knee_i_up_cm"], kz - kh + gv["knee_i_up_cm"]
+        d["knee_pad_w"] *= gv["knee_i_scale"]
+        rep_i = {"ring": {k: round(float(d[k]), 2) for k in ("ring_top_z", "ring_bottom_z", "collar_top_z",
+                                                              "ring_inner_w", "ring_inner_d", "ring_outer_w",
+                                                              "ring_outer_d")},
+                 "ring_cy": round(ring_cy, 2), "ring_scale": round(nf["scale"], 3), "neck_cut": nf["neck_half"],
+                 "knee_joint_z": round(kz, 2), "knee_pad": [round(d["knee_pad_bottom_z"], 2),
+                                                            round(d["knee_pad_top_z"], 2), round(d["knee_pad_w"], 2)]}
+        log("step I " + json.dumps(rep_i))
     st = d["suit_t"]
     objs, info, rep = {}, {}, {}
 
@@ -873,7 +1020,7 @@ def build(args) -> dict:
     for i in np.where(zt > d["ring_bottom_z"] - cf)[0]:
         lim = 1.0 + 3.0 * (1.0 - float(L.smoothstep((zt[i] - (d["ring_bottom_z"] - cf)) / (cf - cfu))))
         before = TP[i, :, :2].copy()
-        TP[i, :, :2] = L.ellipse_clamp(TP[i, :, :2], (0.0, spec["heads"]["ring_centre_y"]), ro_a, ro_b, lim)
+        TP[i, :, :2] = L.ellipse_clamp(TP[i, :, :2], (0.0, ring_cy), ro_a, ro_b, lim)
         collar_pulled += int((np.abs(TP[i, :, :2] - before).max(axis=1) > 1e-6).sum())
     S = len(zt)
     dents = sum(L.concave_points(TP[i, :, :2]) for i in range(S))
@@ -1149,7 +1296,8 @@ def build(args) -> dict:
         info[name] = {"verts": v, "tags": tags, "src": src, "faces": fc}
     goff, rep["glove_thin"] = glove_thin(arm, body, B, glove, d["glove_t"], gv)
     add("glove", shell(B, "glove", glove, None, d["glove_t"], arm, dark, off_fn=lambda P, N_: goff - d["glove_t"]))
-    bv, bf, rep["boot"] = boot_chunky(B, E, d, lm, gv) if G else boot_volume(B, E, body_faces, d, lm, gv, arm)
+    bv, bf, rep["boot"] = ((boot_i(B, E, d, lm, gv) if I else boot_chunky(B, E, d, lm, gv)) if G else
+                           boot_volume(B, E, body_faces, d, lm, gv, arm))
     objs["boot"] = make_obj("boot", bv, bf, arm, [dark], groups=rep["boot"].pop("rows"), sharp=60.0)
     outward(objs["boot"])
     info["boot"] = {"verts": bv, "faces": bf}
@@ -1309,7 +1457,7 @@ def build(args) -> dict:
     a, b = d["ring_inner_w"] / 2, d["ring_inner_d"] / 2
     z0, z1 = d["ring_bottom_z"], d["ring_top_z"]
     gw = d["ring_glow_w"]
-    cy0 = spec["heads"]["ring_centre_y"]
+    cy0 = ring_cy
     # step F: the glow is a band round the ring's outer face (ring_glow_w tall, standing ring_glow_proud_cm out, at
     # ring_glow_z_share of the ring's height), a lit stripe seen from every side; it was a strip on the top face
     pg = gv.get("ring_glow_proud_cm", 0.1)
@@ -1388,8 +1536,40 @@ def build(args) -> dict:
     bpy.data.objects.remove(ax_body)
     bpy.data.objects.remove(ax_arm)
     gn = g2["neck"]
-    neck_full = {k: neck_weights(o_, d["ring_top_z"] + gn["neck_full_over_ring_top_cm"], gn["ramp_cm"])
-                 for k, (o_, _) in heads.items()}
+    # step I: the neck's rule stays where it was (the spec's ring top + neck_full_over_ring_top_cm, over the head's
+    # cut), so the heads and body A's own neck skin under them are 100 % Neck from the ring up past the cut
+    z_full = (spec["dims"]["ring_top_z"]["cm"] if I else d["ring_top_z"]) + gn["neck_full_over_ring_top_cm"]
+    neck_full = {k: neck_weights(o_, z_full, gn["ramp_cm"]) for k, (o_, _) in heads.items()}
+    if I:
+        # step I: body A's own neck skin shows between the ring's top and the head's cut (its body material, its
+        # UVs); its faces from ring_i_skin_cm under the ring's top up (the collar under them), inside its outer wall x 1.15
+        ns = body.copy()
+        ns.data = body.data.copy()
+        ns.name = "neck_skin"
+        bpy.context.scene.collection.objects.link(ns)
+        ao_, bo_ = d["ring_outer_w"] / 2 * 1.15, d["ring_outer_d"] / 2 * 1.15
+        bm = bmesh.new()
+        bm.from_mesh(ns.data)
+        drop_f = []
+        for f_ in bm.faces:
+            c_ = f_.calc_center_median() / CM
+            if f_.material_index == head_mi or c_.z < d["ring_top_z"] - gv["ring_i_skin_cm"] or                     (c_.x / ao_) ** 2 + ((c_.y - ring_cy) / bo_) ** 2 > 1.0:
+                drop_f.append(f_)
+        bmesh.ops.delete(bm, geom=drop_f, context="FACES")
+        bm.to_mesh(ns.data)
+        bm.free()
+        bmi = next(i for i in range(len(mats)) if i != head_mi)
+        bmat = ns.data.materials[bmi]
+        for p_ in ns.data.polygons:
+            p_.material_index = 0
+        ns.data.materials.clear()
+        ns.data.materials.append(bmat)
+        ns.hide_render = False
+        neck_full["neck_skin"] = neck_weights(ns, z_full, gn["ramp_cm"])
+        nsv = np.array([v_.co[:] for v_ in ns.data.vertices]) / CM
+        objs_neck = {"neck_skin": ns}
+        rep_i["neck_skin"] = {"faces": len(ns.data.polygons), "z": [round(float(nsv[:, 2].min()), 2),
+                                                                    round(float(nsv[:, 2].max()), 2)]}
     neck_full["collar"] = neck_weights(objs["trunk"], d["ring_bottom_z"] - gn["collar_full_under_ring_cm"],
                                        gn.get("collar_ramp_cm", gn["ramp_cm"]), up=False)
     body.hide_render = True
@@ -1398,7 +1578,10 @@ def build(args) -> dict:
                 "gate2": g2, "parts": {k: len(o_.data.vertices) for k, o_ in objs.items()}})
     log("trunk " + json.dumps(rep["trunk"]) + " chest plate " + json.dumps(rep["chest_plate_fit"]))
     rep["measured"] = measure(spec, d, lm, info, B, E, hem, TP, zt, th, cy, legs, zl, arms, xs, side_cols)
-    rep["neck_rest"] = {k: neck_gap(info["neck_ring"]["ellipse"], v_) for k, (o_, v_) in heads.items()}
+    rep["neck_rest"] = {k: neck_gap(info["neck_ring"]["ellipse"], np.vstack([v_, nsv]) if I else v_)
+                        for k, (o_, v_) in heads.items()}
+    rep["step_i"] = rep_i
+    rep["ankle_cm"] = lm["ankle"]
     # step H: how much neck shows over the ring from the front: the chin's lowest point (the head in front of the
     # ring's opening by 0.5 cm) over the ring's top
     _, cy_, _, b_, _, z1_ = info["neck_ring"]["ellipse"]
@@ -1407,6 +1590,8 @@ def build(args) -> dict:
         fr_ = v_[(v_[:, 1] < cy_ - b_ - 0.5) & (v_[:, 2] > z1_ - 2.0)]
         rep["chin_over_ring_cm"][k] = round(float(fr_[:, 2].min()) - z1_, 2) if len(fr_) else None
     log("chin over the ring " + json.dumps(rep["chin_over_ring_cm"]))
+    if I:
+        heads["neck_skin"] = (objs_neck["neck_skin"], nsv)
     return rep, objs, heads, arm, (tint, dark, glow)
 
 
@@ -1576,7 +1761,7 @@ def export(out: Path, arm, objs, heads) -> Path:
     suit = bpy.context.view_layer.objects.active
     suit.name = "suit"
     bpy.ops.object.select_all(action="DESELECT")
-    for o in (arm, suit, heads["axolotl"][0], heads["chameleon"][0]):
+    for o in (arm, suit, *[h_[0] for h_ in heads.values()]):
         o.select_set(True)
     bpy.context.view_layer.objects.active = arm
     path = out / "suit_mesh.glb"
