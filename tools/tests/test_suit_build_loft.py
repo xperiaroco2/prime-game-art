@@ -124,5 +124,20 @@ class Sections(unittest.TestCase):
         self.assertAlmostEqual(float(w[-1]), 1.0)
         self.assertLess(float(w[2]), 0.5)                         # vertical at the tube, flat at the belt
 
+    def test_flare_rows_start_at_the_belt_flare_and_end_at_the_hem(self) -> None:
+        t = np.linspace(0, 2 * math.pi, 16, endpoint=False)
+        ring = np.stack([np.cos(t), np.sin(t)], 1)
+        need = L.hull2(3.0 * ring)                                # a bulge in the middle row
+        rows, give = L.flare_rows(2.0 * ring, 4.0 * ring, np.array([0.0, 0.5, 0.75, 1.0]), (0.0, 0.0),
+                                  [None, need, None, None])
+        r = np.hypot(rows[..., 0], rows[..., 1])
+        self.assertTrue(np.allclose(r[0], 2.0))                   # the belt's ring
+        self.assertTrue(np.allclose(r[1], 3.0))                   # pushed out to its need
+        self.assertTrue(np.allclose(r[2], 3.5))                   # the blend, never narrower going down
+        self.assertTrue(np.allclose(r[3], 4.0))                   # the hem itself
+        self.assertEqual(give, 0.0)
+        _, give = L.flare_rows(2.0 * ring, 2.5 * ring, np.array([0.0, 0.5, 1.0]), (0.0, 0.0), [None, need, None])
+        self.assertAlmostEqual(give, 0.5, 5)                       # the hem gives way to a wider row above it
+
 if __name__ == "__main__":
     unittest.main()

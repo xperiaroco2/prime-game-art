@@ -241,6 +241,32 @@ def ellipse_clamp(xy: np.ndarray, c, a: float, b: float, lim: float) -> np.ndarr
     return np.asarray(c, dtype=float) + p * k[:, None]
 
 
+def flare_rows(top: np.ndarray, hem: np.ndarray, f, c, needs) -> tuple[np.ndarray, float]:
+    """Step F: the sections from a top ring down to a hem ring (n x 2 each, matched by index), rows in order from the
+    top down: each the blend (1 - f) top + f hem, pushed out from c along each point's own direction to at least its
+    need (a convex polygon, or None), and never narrower than the row above along that index (a skirt that only
+    flares going down). The last row is the hem itself. Returns the rows (m x n x 2) and the most the hem had to give
+    way to the rows above (cm, 0 when the hem encloses them)."""
+    c = np.asarray(c, dtype=float)
+    top, hem = np.asarray(top, dtype=float), np.asarray(hem, dtype=float)
+    out, prev, give = [], None, 0.0
+    for i, (fi, nd) in enumerate(zip(f, needs)):
+        v = (1.0 - fi) * top + fi * hem - c
+        ang = np.arctan2(v[:, 1], v[:, 0])
+        r = np.hypot(v[:, 0], v[:, 1])
+        if nd is not None:
+            r = np.maximum(r, radial(nd, c, ang))
+        if prev is not None:
+            r = np.maximum(r, prev)
+        if i == len(f) - 1:
+            give = float(np.maximum(r - np.hypot(*(hem - c).T), 0.0).max())
+            out.append(hem.copy())
+            break
+        prev = r
+        out.append(c + r[:, None] * np.stack([np.cos(ang), np.sin(ang)], 1))
+    return np.array(out), give
+
+
 def round_into(z: np.ndarray, z_top: float, r: float) -> np.ndarray:
     """The share (0..1) of the narrower ring at heights z under z_top: a quarter circle of radius r, 0 at z_top - r
     (the tube's straight side) to 1 at z_top (the belt), so the tube's top edge rolls into the belt."""
