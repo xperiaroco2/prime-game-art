@@ -75,7 +75,7 @@ class Trunk:
 def zone_at(spec: dict, trunk: Trunk, p, head: bool, nx: float = 1.0) -> str:
     """The colour zone of a point (cm, its rest: x lateral, y back, z up) on the suit: tint, dark or glow; head for
     the head's own skin over the ring. nx: |x| of the surface's unit normal there: a side insert is the trunk's outer
-    side_insert_w that faces sideways (|nx| at least 0.55), so it stays a strip where its hips flare."""
+    [zones] side_insert_reach_cm that faces sideways (|nx| at least 0.55), so it stays a strip where its hips flare."""
     d, lm = dims(spec), spec["body"]["landmarks_cm"]
     x, y, z = p
     ax = abs(x)
@@ -103,7 +103,7 @@ def zone_at(spec: dict, trunk: Trunk, p, head: bool, nx: float = 1.0) -> str:
     if z >= d["guard_hem_z"]:
         if d["belt_bottom_z"] <= z <= d["belt_top_z"]:
             return "dark"
-        if z < lm["armpit"] + 4 and ax > trunk.hw(z) - d["side_insert_w"] and nx >= 0.55                 and abs(y - trunk.mid_y(z)) <= d["side_insert_d"] / 2:
+        if z < lm["armpit"] + 4 and ax > trunk.hw(z) - spec["zones"]["side_insert_reach_cm"] and nx >= 0.55                 and abs(y - trunk.mid_y(z)) <= d["side_insert_d"] / 2:
             return "dark"                                           # the side inserts, armpit to the hem
         return "tint"
     if z >= d["hip_band_bottom_z"]:

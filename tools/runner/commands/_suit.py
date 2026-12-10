@@ -4,8 +4,9 @@
 and exports them with the armature (`suit_mesh.glb`). Blender's importer turns the bones' frames, so its bones never
 reach the package: `splice` writes the package's own GLB (its nodes, skin, inverse bind matrices and clips byte for
 byte) with the body's primitive replaced by the suit's (one primitive per material: suit_tint, suit_dark, suit_glow;
-the joints mapped by name onto the package's skin) and the head's primitive either kept (the chameleon) or replaced
-by the axolotl's with the axolotl package's head material and its textures. `same_rig` proves the skeleton, the
+the joints mapped by name onto the package's skin) and the head's primitive replaced: the chameleon's by its own surface
+re-weighted at the neck (its material kept; the package's when the export has no `head_chameleon`), the axolotl's
+with the axolotl package's head material and its textures. `same_rig` proves the skeleton, the
 inverse bind matrices and every clip's keys unchanged.
 """
 
@@ -130,7 +131,12 @@ def splice(pkg: Path, mesh_glb: Path, dst: Path, head: str, axolotl_glb: Path | 
     by_node = {n.get("name"): n for n in mg["nodes"]}
     suit_mesh = mg["meshes"][by_node["suit"]["mesh"]]
     if head == "chameleon":
-        new_prims.append(prims[hpi])
+        if "head_chameleon" in by_node:   # its neck re-weighted to Neck (art #439, Gate 2), its own material kept
+            ch = mg["meshes"][by_node["head_chameleon"]["mesh"]]["primitives"][0]
+            new_prims.append(_prim(g, out, mg, mb, ch, names, prims[hpi]["material"]))
+            report["primitives"]["head_chameleon"] = mg["accessors"][ch["attributes"]["POSITION"]]["count"]
+        else:
+            new_prims.append(prims[hpi])
     else:
         if axolotl_glb is None:
             raise ValueError("the axolotl head needs the axolotl package's GLB for its material")

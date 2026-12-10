@@ -37,9 +37,13 @@ class Gate2Section(unittest.TestCase):
 
     def test_limits_follow_the_behaviour_rules(self) -> None:
         g2 = self.spec["gate2"]
-        self.assertEqual(g2["guard_depth_max_cm"], 0.0)
+        self.assertEqual(g2["tasset_out_max_cm"], 0.0)
+        self.assertLessEqual(g2["tasset_gap_max_cm"], 1.5)
+        self.assertGreater(g2["joint_depth_cap_cm"], 3.0)
+        for k, w in g2["tassets"]["hips_w"].items():
+            self.assertIn(k, ("FL", "FR", "BL", "BR"))
+            self.assertTrue(0.0 < w <= 1.0, k)
         self.assertEqual(g2["hip_band_over_own_max_cm"], 0.3)
-        self.assertGreater(g2["hem_max_z"], self.spec["dims"]["guard_hem_z"]["cm"])
         self.assertLessEqual(g2["neck_gap_min_cm"], 0.1)
 
 

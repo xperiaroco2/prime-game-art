@@ -5,11 +5,15 @@ Per frame, in cm:
 - neck: each head's least gap to the neck ring's inner wall, measured in the ring's own frame (the ring is rigid on
   Neck: the head's points within the ring's height, moved back by Neck's pose, against the inner ellipse; negative =
   through the ring), and the collar's points outside the ring's outer wall (a poke through it);
-- guard: the thigh shells' depth into the guard's plates (closed slabs: nearest point, inside by its normal);
+- guard (four tassets, each rigid on a Hips/UpperLeg blend): the judged number, the thigh shells' points in front of
+  a tasset's outer face (out through it, to 8 cm; 0 allowed); the hidden crossings (thigh-shell edges through a
+  tasset's slab) counted; the largest opening between two neighbouring tassets past its rest (their shared or facing
+  edges, the hem and the top left out);
 - hip band: the thigh shell's outer face behind the hip band, beside body A's own thigh behind its own belly and hips
-  in the same frame (the spec: band <= body + 0.3);
+  in the same frame (the spec: band <= body + 0.3), the shell's top tucked inside the band (its top 1.5 cm) left out;
 - joints: the shells' depth into their neighbours at the shoulder (upper arm shell into the trunk's plate and suit),
-  the elbow (upper arm and forearm shells) and the knee (thigh shell, knee pad, shin shell).
+  the elbow (upper arm and forearm shells) and the knee (thigh shell, knee pad, shin shell), measured to the spec's
+  joint_depth_cap_cm (10).
 
 A point counts as behind a surface only where its nearest point is the foot of the surface's normal (|cos| >= 0.9),
 so an open part's edge does not read as a depth. Writes motion.json and motion.md into --out.
@@ -48,16 +52,16 @@ def polys(obj, keep=None) -> list[tuple[int, ...]]:
     return [tuple(p.vertices) for p in obj.data.polygons if keep is None or keep(p)]
 
 
-def depth(points: np.ndarray, tree: BVHTree, closed: bool) -> float:
+def depth(points: np.ndarray, tree: BVHTree, closed: bool, cap: float = CAP, front: bool = False) -> float:
     """The deepest point behind (open) or inside (closed) the surface, cm, 0 when none; only where the nearest point
     is the foot of the surface's normal (|cos| >= 0.9), so an edge or a hem's wall never reads as a depth."""
     worst = 0.0
     for p in points:
-        loc, nrm, _, dist = tree.find_nearest(Vector(p), CAP)
+        loc, nrm, _, dist = tree.find_nearest(Vector(p), cap)
         if loc is None or dist < 1e-6:
             continue
         c = (Vector(p) - loc).dot(nrm) / dist
-        if c <= -0.9:
+        if (c >= 0.9) if front else (c <= -0.9):
             worst = max(worst, dist)
     return worst
 
@@ -75,6 +79,37 @@ def crossings(verts: np.ndarray, edges, tree: BVHTree) -> int:
         if hit[0] is not None:
             n += 1
     return n
+
+
+def out_through(verts: np.ndarray, edges, adj, outer: BVHTree, cap: float = 8.0) -> tuple[float, int]:
+    """How far a surface comes out through another's outer face (cm): its edges crossing that face seed a walk over
+    its vertices in front of the face (along the face's normal); the deepest of them, and the crossing count. A
+    surface that never crosses the outer face reads 0, however it lies in front of a face's plane."""
+    seeds = []
+    for a, b in edges:
+        pa, pb = Vector(verts[a]), Vector(verts[b])
+        d = pb - pa
+        ln = d.length
+        if ln < 1e-6:
+            continue
+        hit = outer.ray_cast(pa, d / ln, ln)
+        if hit[0] is not None:
+            seeds.append(b if (pb - hit[0]).dot(hit[1]) > 0 else a)
+    seen, stack, worst = set(seeds), list(seeds), 0.0
+    while stack:
+        v = stack.pop()
+        loc, nrm, _, _ = outer.find_nearest(Vector(verts[v]), cap)
+        if loc is None:
+            continue
+        s = (Vector(verts[v]) - loc).dot(nrm)
+        if s <= 0:
+            continue
+        worst = max(worst, s)
+        for u in adj[v]:
+            if u not in seen:
+                seen.add(u)
+                stack.append(u)
+    return worst, len(seeds)
 
 
 def tree(verts: np.ndarray, faces) -> BVHTree:
@@ -140,21 +175,61 @@ def main(argv) -> None:
     belly = polys(body, lambda p: all(84 <= bco[i, 2] <= 102 and bco[i, 1] < 0 and dom[i] in ("Hips", "Spine")
                                       for i in p.vertices))
     band_front = polys(O["hip_band"], lambda p: all(rest["hip_band"][i, 1] < 0 for i in p.vertices))
+    g2 = build["gate2"]
+    jcap = g2["joint_depth_cap_cm"]
+    hb_bottom = meas["hip_band_bottom_z"]["built"]
+    TS = ["tasset_" + k for k in ("FL", "FR", "BL", "BR")]
+    half = {n: len(rest[n]) // 2 for n in TS}
+    outer_f = {n: polys(O[n], lambda p, n=n: all(i < half[n] for i in p.vertices)) for n in TS}
+    seams = {}
+    for a_, b_ in (("tasset_FL", "tasset_FR"), ("tasset_BL", "tasset_BR"), ("tasset_FL", "tasset_BL"),
+                   ("tasset_FR", "tasset_BR")):
+        ends = []
+        for n in (a_, b_):
+            cnt = {}
+            for f in outer_f[n]:
+                for u, v in zip(f, f[1:] + f[:1]):
+                    k = (min(u, v), max(u, v))
+                    cnt[k] = cnt.get(k, 0) + 1
+            bv = np.array(sorted({i for k, c in cnt.items() if c == 1 for i in k}))
+            z = rest[n][bv, 2]
+            ends.append(bv[(z > z.min() + 0.3) & (z < z.max() - 0.3)])
+        pa, pb = rest[a_][ends[0]], rest[b_][ends[1]]
+        dd = np.linalg.norm(pa[:, None, :] - pb[None, :, :], axis=2)
+        j = dd.argmin(axis=1)
+        keep = dd[np.arange(len(j)), j] < 8.0
+        seams[f"{a_[-2:]}-{b_[-2:]}"] = (a_, b_, ends[0][keep], ends[1][j[keep]], dd[np.arange(len(j)), j][keep])
     thigh_edges = {n: list({tuple(sorted(e)) for e in O[n].data.edge_keys}) for n in ("thigh_L", "thigh_R")}
+    thigh_adj = {}
+    for n, es in thigh_edges.items():
+        adj = [[] for _ in range(len(rest[n]))]
+        for a_, b_ in es:
+            adj[a_].append(b_)
+            adj[b_].append(a_)
+        thigh_adj[n] = adj
     faces = {o.name: polys(o) for o in O if o.type == "MESH"}
     outer_idx = {}
     for n in ("thigh_L", "thigh_R"):
         k = len(rest[n]) // 2
-        outer_idx[n] = np.where(rest[n][:k, 1] < 0)[0]
+        outer_idx[n] = np.where((rest[n][:k, 1] < 0) & (rest[n][:k, 2] < hb_bottom - 0.5))[0]
     pairs = [("upper_arm_L", "forearm_L", True), ("forearm_L", "upper_arm_L", True),
              ("upper_arm_R", "forearm_R", True), ("forearm_R", "upper_arm_R", True),
              ("upper_arm_L", "chest_plate", True), ("upper_arm_R", "chest_plate", True),
-             ("upper_arm_L", "trunk_tint", False), ("upper_arm_R", "trunk_tint", False),
-             ("upper_arm_L", "side_insert", False), ("upper_arm_R", "side_insert", False),
+             ("upper_arm_L", "trunk", False), ("upper_arm_R", "trunk", False),
              ("thigh_L", "shin_L", True), ("shin_L", "thigh_L", True), ("thigh_R", "shin_R", True),
              ("shin_R", "thigh_R", True), ("thigh_L", "knee_pad_L", True), ("knee_pad_L", "thigh_L", True),
              ("thigh_R", "knee_pad_R", True), ("knee_pad_R", "thigh_R", True)]
     sub = {n: np.arange(len(rest[n]))[::3] for n in {p[0] for p in pairs}}
+    # the trunk's suit as one surface: the midriff and back, the side inserts, the chest plate's outer face
+    trunk_parts = [("trunk_tint", None), ("side_insert", None), ("chest_plate", len(rest["chest_plate"]) // 2)]
+    faces["trunk"], off = [], 0
+    for n, h in trunk_parts:
+        faces["trunk"] += [tuple(i + off for i in f) for f in faces[n] if h is None or all(i < h for i in f)]
+        off += len(rest[n])
+    # body A's own arm into its own trunk, the baseline for the shoulder
+    own_arm = np.where(np.isin(dom, ["LeftUpperArm", "RightUpperArm"]) & (np.abs(bco[:, 0]) > 24))[0][::3]
+    own_trunk = polys(body, lambda p: all(dom[i] in ("Hips", "Spine", "Chest", "UpperChest") and abs(bco[i, 0]) < 17
+                                          for i in p.vertices))
     neck = arm.pose.bones["Neck"]
     actions = sorted(bpy.data.actions, key=lambda x: x.name)
     want = set(args.clips.split(",")) if args.clips else None
@@ -174,7 +249,7 @@ def main(argv) -> None:
                 pb.matrix_basis = Matrix.Identity(4)
         f0, f1 = (0, 0) if act is None else (int(act.frame_range[0]), int(act.frame_range[1]))
         r = {"frames": 0, "neck": {k: {"gap": float("inf"), "frame": None, "through": 0} for k in heads},
-             "collar_out": 0, "guard_depth": 0.0, "guard_frame": None, "band": 0.0, "body": 0.0, "band_excess": -9.0,
+             "collar_out": 0, "guard_depth": 0.0, "guard_frame": None, "gaps": {k: 0.0 for k in seams}, "band": 0.0, "body": 0.0, "band_excess": -9.0,
              "band_frame": None, "pairs": {}}
         for f in range(f0, f1 + 1, args.step):
             sc.frame_set(f)
@@ -197,13 +272,15 @@ def main(argv) -> None:
 
             def C(n):
                 if n not in cur:
-                    cur[n] = coords(O[n], dg)
+                    cur[n] = (np.concatenate([C(k) for k, _ in trunk_parts]) if n == "trunk"
+                              else coords(O[n], dg))
                 return cur[n]
 
-            gt = [tree(C(g), faces[g]) for g in ("guard_front", "guard_back")]
+            gt = [tree(C(g), faces[g]) for g in TS]
+            go = [tree(C(g), outer_f[g]) for g in TS]
             for s in ("L", "R"):
                 pts = C("thigh_" + s)
-                dd = max(depth(pts[::2], t, True) for t in gt)
+                dd = max(out_through(pts, thigh_edges["thigh_" + s], thigh_adj["thigh_" + s], t)[0] for t in go)
                 nx = sum(crossings(pts, thigh_edges["thigh_" + s], t) for t in gt)
                 r["guard_cross"] = max(r.get("guard_cross", 0), nx)
                 if dd > r["guard_depth"] or (nx and r.get("guard_cross_frame") is None):
@@ -211,11 +288,16 @@ def main(argv) -> None:
                         r["guard_cross_frame"] = f
                     if dd > r["guard_depth"]:
                         r["guard_depth"], r["guard_frame"] = dd, f
+            for k, (a_, b_, ia, ib, d0) in seams.items():
+                if len(ia):
+                    gap = float((np.linalg.norm(C(a_)[ia] - C(b_)[ib], axis=1) - d0).max())
+                    r["gaps"][k] = max(r["gaps"][k], gap)
             hb = tree(C("hip_band"), band_front)
             band = max(depth(C("thigh_" + s)[outer_idx["thigh_" + s]], hb, False) for s in ("L", "R"))
             bc = C("bodyA")
             bt = tree(bc, belly)
             own = max(depth(bc[thighs[s]], bt, False) for s in ("L", "R"))
+            r["own_arm"] = max(r.get("own_arm", 0.0), depth(bc[own_arm], tree(bc, own_trunk), False, cap=jcap))
             r["band"] = max(r["band"], band)
             r["body"] = max(r["body"], own)
             if band - own > r["band_excess"]:
@@ -224,13 +306,14 @@ def main(argv) -> None:
             for p_, q_, closed in pairs:
                 if q_ not in trees:
                     trees[q_] = tree(C(q_), faces[q_])
-                dd = depth(C(p_)[sub[p_]], trees[q_], closed)
+                dd = depth(C(p_)[sub[p_]], trees[q_], closed, cap=1.0 if closed else jcap)   # a slab: its wall
                 key = f"{p_}>{q_}"
                 if dd > r["pairs"].get(key, (0.0, None))[0]:
                     r["pairs"][key] = (dd, f)
         result[clip] = r
         log(f"{clip}: {r['frames']} frames, neck {', '.join(k + ' %.2f' % v['gap'] for k, v in r['neck'].items())}, "
-            f"guard {r['guard_depth']:.2f} crossing edges {r.get('guard_cross', 0)}, band {r['band']:.2f} body {r['body']:.2f} excess {r['band_excess']:.2f}, "
+            f"collar out {r['collar_out']}, tasset out {r['guard_depth']:.2f} hidden crossing edges "
+            f"{r.get('guard_cross', 0)} gap {max(r['gaps'].values(), default=0):.2f}, band {r['band']:.2f} body {r['body']:.2f} excess {r['band_excess']:.2f}, "
             f"joints {max((v[0] for v in r['pairs'].values()), default=0):.2f}, {time.time() - t0:.0f} s")
     ad.action = None
     (args.out / "motion.json").write_text(json.dumps(result, indent=1, default=str), encoding="utf-8", newline="\n")
@@ -239,15 +322,20 @@ def main(argv) -> None:
 
 
 def table(result: dict) -> str:
-    lines = ["| Clip | frames | neck gap chameleon (cm) | neck gap axolotl (cm) | through | collar out | thigh in guard (cm) / crossing edges "
-             "| hip band (cm) | body A's own (cm) | band - own (cm) | deepest joint pair (cm) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| Clip | frames | neck gap chameleon (cm) | neck gap axolotl (cm) | through | collar out "
+             "| thigh out through a tasset (cm) / hidden crossing edges | widest tasset opening (cm) "
+             "| hip band (cm) | body A's own (cm) | band - own (cm) | deepest joint pair (cm) | upper arm into the trunk "
+             "L / R (cm) | body A's own arm into its trunk (cm) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for clip, r in result.items():
         worst = max(r["pairs"].items(), key=lambda kv: kv[1][0]) if r["pairs"] else ("-", (0.0, None))
         lines.append(f"| {clip} | {r['frames']} | {r['neck']['chameleon']['gap']:.2f} | {r['neck']['axolotl']['gap']:.2f} "
                      f"| {max(v['through'] for v in r['neck'].values())} | {r['collar_out']} | {r['guard_depth']:.2f} "
-                     f"/ {r.get('guard_cross', 0)} "
-                     f"| {r['band']:.2f} | {r['body']:.2f} | {r['band_excess']:.2f} | {worst[0]} {worst[1][0]:.2f} |")
+                     f"/ {r.get('guard_cross', 0)} | {max(r['gaps'].values(), default=0):.2f} "
+                     f"{max(r['gaps'], key=r['gaps'].get) if r['gaps'] else ''} "
+                     f"| {r['band']:.2f} | {r['body']:.2f} | {r['band_excess']:.2f} | {worst[0]} {worst[1][0]:.2f} "
+                     f"| {r['pairs'].get('upper_arm_L>trunk', (0.0,))[0]:.2f} / "
+                     f"{r['pairs'].get('upper_arm_R>trunk', (0.0,))[0]:.2f} | {r.get('own_arm', 0.0):.2f} |")
     return "\n".join(lines) + "\n"
 
 

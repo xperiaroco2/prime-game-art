@@ -139,9 +139,11 @@ def make_obj(name, verts_cm, faces, arm, mats, face_mat=None, bone=None, groups=
     return obj
 
 
-def shell(B, name, faces_idx, inner, outer, arm, mat, bone=None, off_fn=None, floor=False, zmin=None, level=False):
+def shell(B, name, faces_idx, inner, outer, arm, mat, bone=None, off_fn=None, floor=False, zmin=None, level=False,
+          weights=None):
     """Body A's faces moved out: one surface at `outer` (inner None), or a closed slab between `inner` and `outer`
-    (cm). off_fn(points, normals) -> per-vertex extra offset; floor: never under the sole plane (z 0)."""
+    (cm). off_fn(points, normals) -> per-vertex extra offset; floor: never under the sole plane (z 0); weights(points,
+    own rows) -> the vertices' rows (default body A's own)."""
     polys = [B["polys"][i] for i in faces_idx]
     vids = sorted({v for p in polys for v in p})
     idx = {v: i for i, v in enumerate(vids)}
@@ -178,7 +180,10 @@ def shell(B, name, faces_idx, inner, outer, arm, mat, bone=None, off_fn=None, fl
             for a, b in zip(f, f[1:] + f[:1]):
                 if cnt[(min(a, b), max(a, b))] == 1:
                     faces.append([b, a, a + n, b + n])
-    groups = None if bone else [B["groups"][v] for v in vids] * (1 if inner is None else 2)
+    rows = [B["groups"][v] for v in vids]
+    if weights is not None:
+        rows = weights(P, rows)
+    groups = None if bone else rows * (1 if inner is None else 2)
     obj = make_obj(name, np.array(verts), faces, arm, [mat], bone=bone, groups=groups,
                    sharp=40.0 if inner is not None else None)
     obj["rigid_bone"] = bone or ""
@@ -317,6 +322,81 @@ def section(verts, faces, axis: int, val: float) -> np.ndarray:
     return np.array(pts).reshape(-1, 3)
 
 
+def joint_sides(arm) -> dict:
+    """Per arm side, from every clip's frames: the elbow's crook and the upper arm's side toward the trunk, each a unit
+    direction across the arm (y, z) on the T-pose rest, weighted by how far the joint turns (art #439, Gate 2)."""
+    pb = arm.pose.bones
+    ad = arm.animation_data or arm.animation_data_create()
+    acc = {s: {"crook": np.zeros(2), "trunk": np.zeros(2)} for s in ("L", "R")}
+    for act in [a for a in bpy.data.actions if a.use_fake_user]:
+        ad.action = act
+        if hasattr(ad, "action_slot") and len(getattr(act, "slots", [])):
+            ad.action_slot = act.slots[0]
+        f0, f1 = int(act.frame_range[0]), int(act.frame_range[1])
+        for f in range(f0, f1 + 1, 2):
+            bpy.context.scene.frame_set(f)
+            mid = (pb["Hips"].head + pb["Chest"].head) / 2
+            for s, side in (("L", "Left"), ("R", "Right")):
+                U, L = pb[side + "UpperArm"], pb[side + "LowerArm"]
+                T = U.bone.matrix_local @ U.matrix.inverted()
+                R3 = T.to_3x3()
+                fr = R3 @ (L.tail - L.head).normalized()
+                rest_f = (L.bone.tail_local - L.bone.head_local).normalized()
+                bend = rest_f.angle(fr)
+                v = np.array([fr.y, fr.z])
+                if np.linalg.norm(v) > 1e-6:
+                    acc[s]["crook"] += v / np.linalg.norm(v) * bend ** 2
+                rest_u = (U.bone.tail_local - U.bone.head_local).normalized()
+                down = rest_u.angle((U.tail - U.head).normalized())   # how far the arm has left its rest
+                tp = T @ mid - U.bone.head_local
+                v = np.array([tp.y, tp.z])
+                if np.linalg.norm(v) > 1e-6:
+                    acc[s]["trunk"] += v / np.linalg.norm(v) * down ** 2
+    ad.action = None
+    for p in pb:
+        p.matrix_basis = Matrix.Identity(4)
+    bpy.context.scene.frame_set(0)
+    return {s: {k: (v / max(np.linalg.norm(v), 1e-9)).tolist() for k, v in a.items()} for s, a in acc.items()}
+
+
+def set_weights(obj, rows) -> None:
+    """Replaces an object's vertex groups by rows (one {bone: weight} per vertex)."""
+    for g in list(obj.vertex_groups):
+        obj.vertex_groups.remove(g)
+    vgs = {}
+    for i, r in enumerate(rows):
+        for k, w in r.items():
+            if w <= 0:
+                continue
+            if k not in vgs:
+                vgs[k] = obj.vertex_groups.new(name=k)
+            vgs[k].add([i], w, "REPLACE")
+
+
+def blend(a: dict, b: dict, t: float) -> dict:
+    """(1 - t) a + t b of two weight rows."""
+    out = {k: (1 - t) * w for k, w in a.items()}
+    for k, w in b.items():
+        out[k] = out.get(k, 0.0) + t * w
+    return {k: w for k, w in out.items() if w > 1e-4}
+
+
+def neck_weights(obj, z_full: float, ramp: float, up: bool = True) -> int:
+    """Gate 2's neck rule: 100 % Neck on one side of z_full (up: under it, the head's neck; not up: over it, the
+    collar), ramping to the vertex's own weights over `ramp` cm. Returns the vertices made all Neck."""
+    names = {g.index: g.name for g in obj.vertex_groups}
+    rows, full = [], 0
+    for v in obj.data.vertices:
+        own = {names[g.group]: g.weight for g in v.groups if g.weight > 0}
+        z = v.co.z / CM
+        s = (z - z_full) if up else (z_full - z)
+        t = min(max(s / ramp, 0.0), 1.0)
+        full += t == 0.0
+        rows.append(blend({"Neck": 1.0}, own, t))
+    set_weights(obj, rows)
+    return full
+
+
 # ---------------------------------------------------------------------------------------------------------- build
 def build(args) -> dict:
     spec = tomllib.loads(args.spec.read_text(encoding="utf-8"))
@@ -334,7 +414,16 @@ def build(args) -> dict:
     for sg in (1, -1):
         kx = float(bv[(np.abs(bv[:, 2] - lm["knee"]) < 1.0) & (bv[:, 0] * sg > 0), 0].mean())
         kp += [((kx + o, 0, 0), (1, 0, 0)) for o in (EDGE_IN - d["knee_pad_w"] / 2, d["knee_pad_w"] / 2 - 1.5)]
-    cut(body, head_mi, planes(d, lm, hem, band_top) + kp)
+    g2 = spec["gate2"]
+    ga = g2["arms"]
+    tuck = ga["shell_tuck_cm"]
+    hb_top = d["hip_band_bottom_z"] + ga["thigh_tuck_cm"]     # the thigh shell's top, inside the hip band
+    extra = [((0, 0, 0), (1, 0, 0)), ((0, 0, hb_top), (0, 0, 1))]
+    for x in (d["shoulder_band_out_x"] - tuck, d["elbow_band_in_x"] + tuck, d["elbow_band_out_x"] - tuck):
+        extra += [((sg * x, 0, 0), (1, 0, 0)) for sg in (1, -1)]
+    sides = joint_sides(arm)
+    log("joint sides " + json.dumps({s: {k: [round(c, 3) for c in v] for k, v in a.items()} for s, a in sides.items()}))
+    cut(body, head_mi, planes(d, lm, hem, band_top) + kp + extra)
     B = arrays(body)
     tint = material("suit_tint", (0.42, 0.045, 0.04))
     dark = material("suit_dark", (0.051, 0.051, 0.058))
@@ -359,9 +448,33 @@ def build(args) -> dict:
     def hw(z):
         return row(z)[0] if z < cap_z else min(cap, row(z)[0])
 
+    # each arm's axis (y, z) per cm along x, for a point's direction round the arm
+    arm_c = {}
+    for s, sg in (("L", 1), ("R", -1)):
+        sel = (co[:, 0] * sg >= d["shoulder_band_in_x"] - 2) & (zs >= ARM_Z_MIN)
+        q = co[sel]
+        bins = np.round(np.abs(q[:, 0])).astype(int)
+        keys = np.unique(bins)
+        cen_ = np.array([[(q[bins == k, 1].min() + q[bins == k, 1].max()) / 2,
+                          (q[bins == k, 2].min() + q[bins == k, 2].max()) / 2] for k in keys])
+        arm_c[s] = (keys, cen_)
+
+    def trims(s, p):
+        """A point's shell limits on its arm: the upper arm shell's start and end, the forearm shell's start (cm out
+        along x): the tucks under the bands, cut back on the side toward the trunk and at the elbow's crook."""
+        keys, cen_ = arm_c[s]
+        k = int(np.clip(np.searchsorted(keys, round(abs(p[0]))), 0, len(keys) - 1))
+        r = np.array([p[1], p[2]]) - cen_[k]
+        r = r / max(np.linalg.norm(r), 1e-9)
+        es = ga["shoulder_trunk_trim_cm"] * max(0.0, float(r @ np.array(sides[s]["trunk"])))
+        ee = ga["elbow_crook_trim_cm"] * max(0.0, float(r @ np.array(sides[s]["crook"])))
+        return (d["shoulder_band_out_x"] - tuck + es, d["elbow_band_in_x"] + tuck - ee,
+                d["elbow_band_out_x"] - tuck + ee)
+
     is_body = B["mat"] != head_mi
+    tassets = ("FL", "FR", "BL", "BR")
     parts: dict[str, list[int]] = {k: [] for k in (
-        "collar", "chest_plate", "trunk_tint", "side_insert", "belt", "guard_front", "guard_back", "hip_band",
+        "collar", "chest_plate", "trunk_tint", "side_insert", "belt", *("tasset_" + t for t in tassets), "hip_band",
         "thigh_L", "thigh_R", "knee_band", "knee_pad_L", "knee_pad_R", "shin_L", "shin_R", "boot",
         "shoulder_band", "upper_arm_L", "upper_arm_R", "elbow_band", "forearm_L", "forearm_R", "glove")}
     # each leg's centre x at the knee
@@ -378,13 +491,14 @@ def build(args) -> dict:
         if ax >= d["shoulder_band_in_x"] and z >= ARM_Z_MIN:
             if ax >= d["glove_cuff_x"]:
                 parts["glove"].append(i)
-            if ax < d["shoulder_band_out_x"]:
-                parts["shoulder_band"].append(i)
-            elif ax < d["elbow_band_in_x"]:
+            us, ue, fs = trims(side, (x, y, z))
+            if ax < max(d["shoulder_band_out_x"], us):
+                parts["shoulder_band"].append(i)          # over the upper arm shell's tucked start
+            if us <= ax < ue:
                 parts["upper_arm_" + side].append(i)
-            elif ax < d["elbow_band_out_x"]:
+            if min(d["elbow_band_in_x"], ue) <= ax < max(d["elbow_band_out_x"], fs):
                 parts["elbow_band"].append(i)
-            elif ax < rx0:
+            if fs <= ax < rx0:
                 parts["forearm_" + side].append(i)
             continue
         if z > d["collar_top_z"]:
@@ -395,11 +509,11 @@ def build(args) -> dict:
         if z >= hem:
             if z >= d["belt_bottom_z"] and z <= d["belt_top_z"]:
                 parts["belt"].append(i)
-            elif z < lm["armpit"] + 4 and ax > hw(z) - d["side_insert_w"] and abs(fn[i][0]) >= 0.55 \
-                    and abs(y - row(z)[1]) <= d["side_insert_d"] / 2:
+            elif z < lm["armpit"] + 4 and ax > hw(z) - spec["zones"]["side_insert_reach_cm"] \
+                    and abs(fn[i][0]) >= 0.55 and abs(y - row(z)[1]) <= d["side_insert_d"] / 2:
                 parts["side_insert"].append(i)
             elif z < d["belt_bottom_z"]:
-                parts["guard_front" if y < row(z)[1] else "guard_back"].append(i)
+                parts["tasset_" + ("F" if y < row(z)[1] else "B") + side].append(i)
             elif ax <= d["chest_plate_w"] / 2 - EDGE_IN and y < row(z)[1] and d["chest_plate_bottom_z"] <= z:
                 parts["chest_plate"].append(i)
             else:
@@ -409,8 +523,9 @@ def build(args) -> dict:
             continue
         if z >= d["hip_band_bottom_z"]:
             parts["hip_band"].append(i)
-        elif z >= d["knee_band_top_z"]:
-            parts["thigh_" + side].append(i)
+        if z >= d["knee_band_top_z"]:
+            if z < hb_top:
+                parts["thigh_" + side].append(i)          # its top tucked up inside the hip band
         elif z >= d["knee_band_bottom_z"]:
             parts["knee_band"].append(i)
             if fn[i][1] < -0.3 and abs(x - knee_cx[side]) <= d["knee_pad_w"] / 2 - 1.5 \
@@ -432,10 +547,43 @@ def build(args) -> dict:
         objs[name] = obj
         info[name] = {"verts": verts, "tags": tags, "src": src, "faces": faces}
 
-    soft = {"collar": dark, "trunk_tint": tint, "side_insert": dark, "hip_band": dark, "knee_band": dark,
-            "shoulder_band": dark, "elbow_band": dark}
-    for name, m in soft.items():
-        add(name, shell(B, name, parts[name], None, st, arm, m))
+    over = ga["band_over_shell_cm"] - st      # a band riding over a shell's tucked end: this much farther out
+
+    def ramp(v):                               # 1 over the shell, 0 from 1.5 cm short of it
+        return np.clip((v + 1.5) / 1.5, 0.0, 1.0)
+
+    def arm_rows(P):
+        return [(("L" if p[0] > 0 else "R"), trims("L" if p[0] > 0 else "R", p)) for p in P]
+
+    def sb_off(P, N):
+        return np.array([over * ramp(abs(p[0]) - t[1][0]) for p, t in zip(P, arm_rows(P))])
+
+    def sb_w(P, own):
+        out = []
+        for p, (s, (us, ue, fs)), o in zip(P, arm_rows(P), own):
+            k = float(np.clip((abs(p[0]) - d["shoulder_band_in_x"]) / max(us - d["shoulder_band_in_x"], 1e-6), 0, 1))
+            out.append(blend(o, {("Left" if s == "L" else "Right") + "UpperArm": 1.0}, k))
+        return out
+
+    def eb_off(P, N):
+        return np.array([over * ramp(max(t[1][1] - abs(p[0]), abs(p[0]) - t[1][2])) for p, t in zip(P, arm_rows(P))])
+
+    def eb_w(P, own):
+        out = []
+        for p, (s, (us, ue, fs)) in zip(P, arm_rows(P)):
+            sd = "Left" if s == "L" else "Right"
+            k = float(np.clip((abs(p[0]) - ue) / max(fs - ue, 1e-6), 0, 1))
+            out.append(blend({sd + "UpperArm": 1.0}, {sd + "LowerArm": 1.0}, k))
+        return out
+
+    def hb_off(P, N):
+        return over * np.clip((hb_top + 1.5 - P[:, 2]) / 1.5, 0.0, 1.0)
+
+    soft = {"collar": (dark, None, None), "trunk_tint": (tint, None, None), "side_insert": (dark, None, None),
+            "hip_band": (dark, hb_off, None), "knee_band": (dark, None, None), "shoulder_band": (dark, sb_off, sb_w),
+            "elbow_band": (dark, eb_off, eb_w)}
+    for name, (m, off, wf) in soft.items():
+        add(name, shell(B, name, parts[name], None, st, arm, m, off_fn=off, weights=wf))
     add("glove", shell(B, "glove", parts["glove"], None, d["glove_t"], arm, dark))
 
     def boot_off(P, N):   # the shaft 0.9 a side over the ankle, the foot 0.5; the cuff and the rim a little proud
@@ -448,8 +596,11 @@ def build(args) -> dict:
                              d["chest_plate_standoff"] + pt, arm, tint, bone="UpperChest"))
     add("belt", shell(B, "belt", parts["belt"], st, st + 0.6, arm, dark, bone="Hips"))
     gs = d["guard_standoff"] + args.guard_extra
-    for g in ("guard_front", "guard_back"):
-        add(g, shell(B, g, parts[g], gs, gs + pt, arm, tint, bone="Hips", level=True))
+    for k in tassets:       # rigid on a blend: every vertex {Hips: w, its side's UpperLeg: 1 - w}
+        w = {"Hips": g2["tassets"]["hips_w"][k], ("Left" if k[1] == "L" else "Right") + "UpperLeg":
+             1.0 - g2["tassets"]["hips_w"][k]}
+        add("tasset_" + k, shell(B, "tasset_" + k, parts["tasset_" + k], gs, gs + pt, arm, tint, level=True,
+                                 weights=lambda P, own, w=w: [dict(w) for _ in P]))
     for s, side in (("L", "Left"), ("R", "Right")):
         add("upper_arm_" + s, shell(B, "upper_arm_" + s, parts["upper_arm_" + s], 0.2, 0.2 + sh, arm, tint,
                                     bone=side + "UpperArm"))
@@ -523,17 +674,27 @@ def build(args) -> dict:
     heads["axolotl"] = head_copy(ax_body, ahi, arm, "axolotl_head", shift, head_tree)
     bpy.data.objects.remove(ax_body)
     bpy.data.objects.remove(ax_arm)
+    gn = g2["neck"]
+    neck_full = {}
+    for k, (o, _) in heads.items():
+        neck_full[k] = neck_weights(o, d["ring_top_z"] + gn["neck_full_over_ring_top_cm"], gn["ramp_cm"])
+    neck_full["collar"] = neck_weights(objs["collar"], d["ring_bottom_z"] - gn["collar_full_under_ring_cm"],
+                                       gn["ramp_cm"], up=False)
+    log(f"all-Neck vertices {neck_full}")
     body.hide_render = True
     body.name = "bodyA"
     log(f"axolotl head shift cm {shift.round(2).tolist()}")
     rep = {"hem_z": hem, "guard_standoff": gs, "parts": {k: {"faces": len(parts.get(k, [])),
                                                             "verts": int(len(info[k]["verts"]))} for k in info},
-           "axolotl_shift_cm": shift.round(3).tolist(), "knee_cx": knee_cx}
-    for k in ("guard_front", "guard_back", "chest_plate", "side_insert", "hip_band", "belt"):
+           "axolotl_shift_cm": shift.round(3).tolist(), "knee_cx": knee_cx, "joint_sides": sides,
+           "neck_all_neck_vertices": neck_full, "tasset_hips_w": g2["tassets"]["hips_w"], "gate2": g2}
+    for k in ("tasset_FL", "tasset_BR", "chest_plate", "side_insert", "hip_band", "belt"):
         v = info[k]["verts"]
         log(f"{k}: x {v[:, 0].min():.1f}..{v[:, 0].max():.1f} y {v[:, 1].min():.1f}..{v[:, 1].max():.1f} "
             f"z {v[:, 2].min():.1f}..{v[:, 2].max():.1f} n {len(v)}")
+    info["_arm"] = {"trims": trims, "sides": sides, "arm_c": arm_c}
     rep["measured"] = measure(spec, d, lm, info, B, hem)
+    info.pop("_arm")
     rep["neck_rest"] = {k: neck_gap(info["neck_ring"]["ellipse"], v) for k, (o, v) in heads.items()}
     return rep, objs, heads, arm, (tint, dark, glow)
 
@@ -618,8 +779,11 @@ def measure(spec, d, lm, info, B, hem) -> dict:
     put(("chest_plate_standoff",), standoff)
     put(("plate_t",), lambda: float(np.median(np.linalg.norm(V("chest_plate", "outer") - V("chest_plate", "inner"),
                                                              axis=1))))
-    put(("side_insert_w", "side_insert_d"),
-        lambda: (lambda p: (span(p, 0), span(p, 1)))(left(sec("side_insert", 2, lm["armpit"] - 3.0))))
+    put(("side_insert_side_w", "side_insert_d"),
+        lambda: (lambda p: (span(p, 1), span(p, 1)))(left(sec("side_insert", 2, lm["armpit"] - 3.0))))
+    log("side insert in front view: %.2f wide" % span(left(sec("side_insert", 2, lm["armpit"] - 3.0)), 0))
+    TS = ["tasset_" + k for k in ("FL", "FR", "BL", "BR")]
+    FR, BK = TS[:2], TS[2:]
     bu = V("back_unit")
     put(("back_unit_top_z", "back_unit_bottom_z", "back_unit_w", "back_unit_t"),
         lambda: (bu[:, 2].max(), bu[:, 2].min(), span(bu, 0), bu[:, 1].max() - info["back_unit"]["back_y"]))
@@ -627,13 +791,13 @@ def measure(spec, d, lm, info, B, hem) -> dict:
     put(("belt_top_z", "belt_bottom_z", "belt_w"), lambda: (be[:, 2].max(), be[:, 2].min(), span(be, 0)))
     bk = V("buckle")
     put(("buckle_w", "buckle_h"), lambda: (span(bk, 0), span(bk, 2)))
-    g = np.concatenate([V("guard_front", "outer"), V("guard_back", "outer")])
+    g = np.concatenate([V(n, "outer") for n in TS])
     put(("guard_top_z", "guard_hem_z"), lambda: (g[:, 2].max(), g[:, 2].min()))
     zr = hem + 0.3
 
     def hem_row():
-        p = np.concatenate([sec("guard_front", 2, zr), sec("guard_back", 2, zr), sec("side_insert", 2, zr)])
-        q = np.concatenate([sec("guard_front", 2, zr), sec("guard_back", 2, zr)])
+        q = np.concatenate([sec(n, 2, zr) for n in TS])
+        p = np.concatenate([q, sec("side_insert", 2, zr)])
         return span(p, 0), span(q, 1)
     put(("guard_hem_w", "guard_hem_d"), hem_row)
     for z in (zr, lm["crotch"] + 1.0):
@@ -644,17 +808,26 @@ def measure(spec, d, lm, info, B, hem) -> dict:
     def guard_off():
         bs = section(B["co"], body_faces, 2, zr)
         bs = bs[np.abs(bs[:, 0]) < 4]
-        gi = np.concatenate([sec("guard_front", 2, zr, inner=True), sec("guard_back", 2, zr, inner=True)])
+        gi = np.concatenate([sec(n, 2, zr, inner=True) for n in FR + BK])
         gi = gi[np.abs(gi[:, 0]) < 4]
         return min(bs[:, 1].min() - gi[:, 1].min(), gi[:, 1].max() - bs[:, 1].max())
     put(("guard_standoff",), guard_off)
-    put(("hip_band_bottom_z",), lambda: V("hip_band")[:, 2].min())
+    # the hip band's visible bottom on the thighs' outsides (the crotch's under-faces move down with their normals)
+    put(("hip_band_bottom_z",), lambda: (lambda v: v[np.abs(v[:, 0]) >= 8.0][:, 2].min())(V("hip_band")))
     m["shoulder_band_in_x"] = d["shoulder_band_in_x"]
-    put(("shoulder_band_out_x",), lambda: left(V("shoulder_band"))[:, 0].max())
+    ia = info["_arm"]
+
+    def away(p, key):
+        """The left arm's points on the side away from a trim (the band's edge as the spec draws it)."""
+        keys, cen_ = ia["arm_c"]["L"]
+        k = np.clip(np.searchsorted(keys, np.round(np.abs(p[:, 0]))), 0, len(keys) - 1)
+        r = p[:, 1:3] - cen_[k]
+        return p[(r @ np.array(ia["sides"]["L"][key])) <= 0.0]
+    put(("shoulder_band_out_x",), lambda: away(left(V("shoulder_band")), "trunk")[:, 0].max())
     put(("upper_arm_shell_d", "upper_arm_shell_h"), lambda: (lambda p: (span(p, 1), span(p, 2)))(
         sec("upper_arm_L", 0, lm["shoulder_x"] + 0.4 * (lm["elbow_x"] - lm["shoulder_x"]))))
     put(("elbow_band_in_x", "elbow_band_out_x"),
-        lambda: (left(V("elbow_band"))[:, 0].min(), left(V("elbow_band"))[:, 0].max()))
+        lambda: (away(left(V("elbow_band")), "crook")[:, 0].min(), away(left(V("elbow_band")), "crook")[:, 0].max()))
     put(("forearm_shell_d", "forearm_shell_h"), lambda: (lambda p: (span(p, 1), span(p, 2)))(
         sec("forearm_L", 0, lm["elbow_x"] + 0.45 * (lm["hand_x"] - lm["elbow_x"]))))
     wr = V("wrist_ring_L")
@@ -716,7 +889,7 @@ def export(out: Path, arm, objs, heads) -> Path:
     suit = bpy.context.view_layer.objects.active
     suit.name = "suit"
     bpy.ops.object.select_all(action="DESELECT")
-    for o in (arm, suit, heads["axolotl"][0]):
+    for o in (arm, suit, heads["axolotl"][0], heads["chameleon"][0]):
         o.select_set(True)
     bpy.context.view_layer.objects.active = arm
     path = out / "suit_mesh.glb"
