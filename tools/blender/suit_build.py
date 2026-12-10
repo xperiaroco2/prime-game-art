@@ -1512,7 +1512,15 @@ def build(args) -> dict:
             prof.append((rr + r_ * math.cos(math.radians(a_)), z1 - rr + r_ * math.sin(math.radians(a_))))
         j0 = 2 + angs.index(g0_)
         glow_j = (j0, j0 + 1, j0 + 2)
-        prof += [(wall, z1 - rr - 0.3), (wall, z0 + 0.6), (wall - 0.5, z0), (0.3, z0), (0.0, z0 + 0.3)]
+        so_, sd_ = gv.get("ring_j_skirt_out_cm", 0.0), gv.get("ring_j_skirt_down_cm", 0.0)
+        if sd_ > 0:
+            # step J: the outer face a skirt, flaring so_ out from under the round to sd_ under the ring's bottom,
+            # over the collar and the shoulders' slope, so a side face shows under the glow line; its underside
+            # runs back in to the ring's bottom inside the collar
+            prof += [(wall, z1 - rr - 0.3), (wall + so_ * 0.35, z0 + 0.4), (wall + so_, z0 - sd_ + 0.25),
+                     (wall + so_ - 0.25, z0 - sd_), (wall - 0.4, z0 - 0.2), (0.3, z0), (0.0, z0 + 0.3)]
+        else:
+            prof += [(wall, z1 - rr - 0.3), (wall, z0 + 0.6), (wall - 0.5, z0), (0.3, z0), (0.0, z0 + 0.3)]
     rv, rf, rm = lathe((0.0, cy0), "z", a, b, prof, lambda j: 1 if j in glow_j else 0)
     objs["neck_ring"] = make_obj("neck_ring", rv, rf, arm, [dark, glow], face_mat=rm, bone="Neck")
     weld_outward(objs["neck_ring"])
@@ -1660,8 +1668,12 @@ def measure(spec, d, lm, info, B, E, hem, TP, zt, th, cy, legs, zl, arms, xs, si
     ring = info["neck_ring"]["verts"]
     cx, cy0, a, b, z0, z1 = info["neck_ring"]["ellipse"]
     inner = ring[np.abs((ring[:, 0] - cx) ** 2 / a ** 2 + (ring[:, 1] - cy0) ** 2 / b ** 2 - 1) < 1e-6]
-    m.update(ring_top_z=ring[:, 2].max(), ring_bottom_z=ring[:, 2].min(), ring_inner_w=span(inner, 0),
-             ring_inner_d=span(inner, 1), ring_outer_w=span(ring, 0), ring_outer_d=span(ring, 1))
+    wall_ = ring[ring[:, 2] >= z0 + 0.5]                         # step J: the ring's own wall, its skirt left out
+    m.update(ring_top_z=ring[:, 2].max(), ring_bottom_z=z0, ring_inner_w=span(inner, 0),
+             ring_inner_d=span(inner, 1), ring_outer_w=span(wall_, 0), ring_outer_d=span(wall_, 1))
+    if ring[:, 2].min() < z0 - 0.1:
+        how["ring_outer_w"] = (f"the wall over z0 + 0.5; its skirt (step J) reaches z {ring[:, 2].min():.2f}, "
+                               f"{span(ring, 0):.2f} x {span(ring, 1):.2f} across")
     m["collar_top_z"] = float(TP[:, :, 2].max())
     if "chest_plate" in info:
         co_ = info["chest_plate"]["outer"]
