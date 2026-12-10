@@ -139,5 +139,39 @@ class Sections(unittest.TestCase):
         _, give = L.flare_rows(2.0 * ring, 2.5 * ring, np.array([0.0, 0.5, 1.0]), (0.0, 0.0), [None, need, None])
         self.assertAlmostEqual(give, 0.5, 5)                       # the hem gives way to a wider row above it
 
+    def test_superellipse_radial_axes_and_fullness(self) -> None:
+        th = np.array([0.0, -math.pi / 2, math.pi / 2, -math.pi / 4])
+        r = L.superellipse_radial(th, 16.0, 15.0, 10.0, 2.6)
+        self.assertAlmostEqual(float(r[0]), 10.0)                 # the half-width across
+        self.assertAlmostEqual(float(r[1]), 16.0)                 # the toe (-y)
+        self.assertAlmostEqual(float(r[2]), 15.0)                 # the heel (+y)
+        e = L.superellipse_radial(th[3:], 16.0, 15.0, 10.0, 2.0)
+        self.assertGreater(float(r[3]), float(e[0]))              # fuller than the ellipse at the toe's corner
+
+    def test_boot_reach_tall_toe_box_and_instep(self) -> None:
+        z = np.array([0.0, 2.9, 4.5, 6.0, 8.5, 11.0, 15.0])
+        f, b = L.boot_reach(z, -20.0, 12.0, -5.0, 5.0, 6.0, 3.0, 11.0, 3.0)
+        self.assertEqual(float(f[0]), -20.0)                      # full reach at the sole ...
+        self.assertEqual(float(f[1]), -20.0)                      # ... up to the box less its nose
+        self.assertTrue(-20.0 < float(f[2]) < -17.0)              # the nose rounds
+        self.assertAlmostEqual(float(f[3]), -17.0)                # the box's top
+        self.assertTrue(-17.0 < float(f[4]) < -5.0)               # the instep rises ...
+        self.assertAlmostEqual(float(f[5]), -5.0)                 # ... to the shaft at the vamp
+        self.assertAlmostEqual(float(f[6]), -5.0)
+        self.assertTrue(np.all(np.diff(f) >= -1e-9))              # never reaches further forward going up
+        self.assertEqual(float(b[0]), 12.0)                       # the heel held ...
+        self.assertAlmostEqual(float(b[6]), 5.0)                  # ... then the shaft's back
+
+    def test_boot_section_clips_and_joins_the_shaft(self) -> None:
+        t = np.linspace(-math.pi, math.pi, 64, endpoint=False)
+        fp = np.stack([8 * np.cos(t), 16 * np.sin(t)], 1)
+        shaft = np.stack([5 * np.cos(t), 5 + 5 * np.sin(t)], 1)
+        sec = L.boot_section(fp, shaft, -6.0, 10.0, 0.0, 0.5)
+        self.assertAlmostEqual(float(sec[:, 1].min()), -6.0)      # clipped at the front
+        self.assertAlmostEqual(float(sec[:, 1].max()), 10.0)      # the shaft's back
+        self.assertAlmostEqual(float(np.abs(sec[:, 0]).max()), 5.0, 5)   # drawn in to the shaft's width
+        self.assertEqual(L.concave_points(sec), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

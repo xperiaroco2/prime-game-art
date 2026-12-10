@@ -19,6 +19,20 @@ SPEC = ROOT / "specs" / "suit_dims.toml"
 PACKAGE = ROOT / "assets" / "character" / "alien_chameleon" / "export" / "alien_chameleon.glb"
 
 
+class SpliceMaterials(unittest.TestCase):
+    def test_tint_comes_from_the_build(self) -> None:
+        own = [{"name": "suit_tint", "pbrMetallicRoughness": {"baseColorFactor": [0.4, 0.012, 0.01, 1.0],
+                                                              "roughnessFactor": 0.6}}]
+        m = S.suit_materials(own)
+        self.assertEqual(m["suit_tint"]["pbrMetallicRoughness"]["baseColorFactor"], [0.4, 0.012, 0.01, 1.0])
+        self.assertEqual(m["suit_tint"]["pbrMetallicRoughness"]["roughnessFactor"], 0.6)
+        self.assertEqual(m["suit_dark"], S.SUIT_MATERIALS["suit_dark"])
+        self.assertEqual(S.SUIT_MATERIALS["suit_tint"]["pbrMetallicRoughness"]["roughnessFactor"], 0.55)  # not mutated
+
+    def test_tint_falls_back_without_the_build_material(self) -> None:
+        self.assertEqual(S.suit_materials([]), S.SUIT_MATERIALS)
+
+
 class Gate2Section(unittest.TestCase):
     def setUp(self) -> None:
         self.spec = tomllib.loads(SPEC.read_text(encoding="utf-8"))

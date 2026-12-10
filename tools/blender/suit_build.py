@@ -100,12 +100,12 @@ def arrays(obj):
             "polys": [tuple(p.vertices) for p in me.polygons], "groups": groups}
 
 
-def material(name: str, rgb, emit=None):
+def material(name: str, rgb, emit=None, rough: float = 0.55):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     bsdf = m.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.55
+    bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = 0.0
     if emit:
         bsdf.inputs["Emission Color"].default_value = (*emit, 1.0)
@@ -646,7 +646,14 @@ def boot_chunky(B, E, d: dict, lm: dict, gv: dict):
     Hf, pw = gv["boot_g_dome_cm"], gv["boot_g_dome_pow"]
     sole, rimp = gv["boot_g_sole_cm"], gv["boot_g_rim_proud_cm"]
     cuffp = gv.get("boot_cuff_proud_cm", 0.3)
-    zs = sorted({0.0, 0.3, sole - 0.05, sole, sole + 0.25, cuff0 - 0.25, cuff0, top,
+    H = bool(gv.get("step_h"))
+    extra = []
+    if H:
+        sole, rimp = gv.get("boot_h_sole_cm", sole), gv.get("boot_h_rim_proud_cm", rimp)
+        Hf = gv["boot_h_vamp_cm"]
+        extra = [round(float(z), 3) for z in np.arange(gv["boot_h_box_cm"] - gv["boot_h_nose_cm"],
+                                                        gv["boot_h_box_cm"] + 0.01, 0.25)]
+    zs = sorted({0.0, 0.3, sole - 0.05, sole, sole + 0.25, cuff0 - 0.25, cuff0, top, *extra,
                  *[round(float(z), 3) for z in np.arange(0.6, sole - 0.1, 0.6)],
                  *[round(float(z), 3) for z in np.arange(sole + 0.6, Hf + 1.0, 0.5)],
                  *[round(float(z), 3) for z in np.arange(Hf + 1.5, cuff0 - 0.5, 1.5)],
@@ -666,7 +673,48 @@ def boot_chunky(B, E, d: dict, lm: dict, gv: dict):
         ca = ank.mean(axis=0)
         r_sh = max(rmin, float(L.radial(L.offset_hull(ank, clr), ca, th_b).max()))
         rings, need_min = [], []
-        for z in zs:
+        if H:
+            # step H: the concept's boot. The footprint a full superellipse round the foot (boot_h_pow) at least its
+            # hull + boot_h_end_clear_cm, rounded; in side view a tall round toe box (boot_h_box_cm, its nose
+            # boot_h_nose_cm), the instep rising to the shaft at boot_h_vamp_cm, the heel easing in over
+            # boot_h_heel_cm; across, the footprint drawn in to the shaft from half the box's height to the vamp.
+            # Each section the convex hull of the clipped footprint, the shaft's circle and the foot's own cut there +
+            # boot_h_foot_clear_cm (the toe check); then rounded, the sole's rim and the cuff added
+            dirs = np.stack([np.cos(th_b), np.sin(th_b)], axis=1)
+            raw = L.hull2(cut_at([0.35, 0.8, 1.2, 1.8, 2.4]))
+            ec, sc_ = gv["boot_h_end_clear_cm"], gv["boot_h_side_clear_cm"]
+            x0_, x1_ = float(raw[:, 0].min()), float(raw[:, 0].max())
+            y0_, y1_ = float(raw[:, 1].min()), float(raw[:, 1].max())
+            cfp = np.array([(x0_ + x1_) / 2, (y0_ + y1_) / 2])
+            hw = (x1_ - x0_) / 2 + sc_
+            rfp = L.superellipse_radial(th_b, (y1_ - y0_) / 2 + ec, (y1_ - y0_) / 2 + ec, hw, gv["boot_h_pow"])
+            rh_ = L.radial(L.offset_hull(raw, ec), cfp, th_b)
+            # H2: the full superellipse only over the toe (front) half, the heel the foot's own hull
+            wf_ = L.smoothstep(-np.sin(th_b) * gv.get("boot_h_front_sharp", 3.0))
+            rfp = rh_ + wf_ * np.maximum(rfp - rh_, 0.0)
+            hb_ = int(gv.get("boot_h_harmonics", gv["boot_g_harmonics"]))
+            rfp = L.smooth_round(rfp, hb_)
+            fp = cfp + rfp[:, None] * dirs
+            shaft = ca + r_sh * dirs
+            box, nose, vamp = gv["boot_h_box_cm"], gv["boot_h_nose_cm"], gv["boot_h_vamp_cm"]
+            fr, bk = L.boot_reach(zs, float(fp[:, 1].min()), float(fp[:, 1].max()), float(ca[1] - r_sh),
+                                  float(ca[1] + r_sh), box, nose, vamp, gv["boot_h_heel_cm"])
+            bumps = 0
+            for z, f_, b_ in zip(zs, fr, bk):
+                zw_ = gv.get("boot_h_draw_from_cm", box / 2)
+                ws = 1.0 - (1.0 - min(1.0, r_sh / hw)) * float(L.smoothstep((z - zw_) / (vamp - zw_)))
+                sec = L.boot_section(fp, shaft, float(f_), float(b_), float(ca[0]), ws)
+                if z > 0.4:
+                    own = cut_at([z])
+                    if len(own) >= 3:
+                        sec2 = L.hull2(np.vstack([sec, L.offset_hull(L.hull2(own), gv["boot_h_foot_clear_cm"])]))
+                        bumps += int(len(sec2) != len(sec) or not np.allclose(sec2, sec))
+                        sec = sec2
+                c = sec.mean(axis=0)
+                R_ = L.smooth_round(L.radial(sec, c, th_b), hb_)
+                R_ = R_ + (rimp if z <= sole + 1e-6 else 0.0) + (cuffp if z >= cuff0 - 1e-6 else 0.0)
+                rings.append(np.stack([c[0] + R_ * np.cos(th_b), c[1] + R_ * np.sin(th_b), np.full(nb_, z)], 1))
+        for z in ([] if H else zs):
             u = min(1.0, z / Hf)
             t = 1.0 - (1.0 - u ** pw) ** (1.0 / pw)             # 0 at the sole, 1 at the dome's top
             c = (1 - t) * cf + t * ca
@@ -694,7 +742,7 @@ def boot_chunky(B, E, d: dict, lm: dict, gv: dict):
         V += rings + [np.array([[R0[:, 0].mean(), R0[:, 1].mean(), 0.0]])]
         n0 = c0 + 1
         rep[s] = {"len": float(np.ptp(R0[:, 1])), "width": float(np.ptp(R0[:, 0])), "stations": len(zs),
-                  "shaft_r": r_sh}
+                  "shaft_r": r_sh, **({"foot_bumps": bumps} if H else {})}
     V = np.concatenate(V)
     a_ = L.smoothstep((V[:, 2] - (lm["ankle"] + gv["boot_g_leg_from_cm"])) /
                       (gv["boot_g_leg_to_cm"] - gv["boot_g_leg_from_cm"]))
@@ -726,7 +774,8 @@ def build(args) -> dict:
                         ((0, 0, d["boot_rim_h"]), (0, 0, 1)), ((0, 0, d["boot_top_z"] - d["boot_cuff_h"]), (0, 0, 1))])
     B = arrays(body)
     G = bool(gv.get("step_g", False))                        # step G: the concept image is the target
-    tint = material("suit_tint", tuple(gv["tint_rgb"]) if G and "tint_rgb" in gv else (0.42, 0.045, 0.04))
+    tint = material("suit_tint", tuple(gv["tint_rgb"]) if G and "tint_rgb" in gv else (0.42, 0.045, 0.04),
+                    rough=gv.get("tint_roughness", 0.55) if G else 0.55)
     dark = material("suit_dark", (0.051, 0.051, 0.058))
     glow = material("suit_glow", (0.95, 0.80, 0.46), emit=(0.95, 0.80, 0.46))
     co, cen = B["co"], B["cen"]
@@ -831,11 +880,14 @@ def build(args) -> dict:
     verts = [TP.reshape(-1, 3)]
     faces, fmat, zone = [], [], []
     side_cols = set()
+    tunic_cols = set()                                           # step H: wider on the tunic, seen from the front
     mid = (zt >= hem) & (zt <= lm["armpit"] + 4)
     for k in range(N):
         if G:
             if gv["side_sin_front"] <= math.sin(th[k]) <= gv["side_sin_back"]:
                 side_cols.add(k)
+            if gv.get("tunic_sin_front", gv["side_sin_front"]) <= math.sin(th[k]) <= gv["side_sin_back"]:
+                tunic_cols.add(k)
         elif np.median(np.abs(TP[mid, k, 1] - cy[mid])) <= d["side_insert_d"] / 2 + 0.5 and abs(math.cos(th[k])) > 0.5:
             side_cols.add(k)
     rib_rows = 0
@@ -860,13 +912,15 @@ def build(args) -> dict:
                 TP[i, :, :2] += np.stack([np.cos(th), np.sin(th)], axis=1) * lo_ * f_
         wk = np.array([1.0 if k in side_cols else 0.5 if ((k + 1) % N in side_cols or (k - 1) % N in side_cols)
                        else 0.0 for k in range(N)])
+        wkt = np.array([1.0 if k in tunic_cols else 0.5 if ((k + 1) % N in tunic_cols or (k - 1) % N in tunic_cols)
+                        else 0.0 for k in range(N)])
         dirs_ = np.stack([np.cos(th), np.sin(th)], axis=1)
         for i, z in enumerate(zt):
             if not (hem + 0.3 < z < d["chest_plate_top_z"] - 0.3) or d["belt_bottom_z"] - 0.3 < z < d["belt_top_z"] + 0.3:
                 continue
             e_ = min(1.0, (z - hem) / 1.0, (d["chest_plate_top_z"] - z) / 1.0)
             rib = 0.5 - 0.5 * math.cos(2 * math.pi * (z - hem) / gv["rib_pitch_cm"])
-            TP[i, :, :2] += dirs_ * (gv["rib_depth_cm"] * rib * e_ * wk)[:, None]
+            TP[i, :, :2] += dirs_ * (gv["rib_depth_cm"] * rib * e_ * (wkt if z < d["belt_bottom_z"] else wk))[:, None]
             rib_rows += 1
     verts[0] = TP.reshape(-1, 3).copy()                         # the ribbed rings
     # step F: the dark shoulder strap. Above the side inserts the trunk's columns that the arm's dark shoulder band
@@ -882,7 +936,8 @@ def build(args) -> dict:
             k2 = (k + 1) % N
             faces.append([i * N + k, i * N + k2, (i + 1) * N + k2, (i + 1) * N + k])
             if G:                                              # step G: red, the side panels and strap dark
-                sd_ = k in side_cols and k2 in side_cols and zm < d["chest_plate_top_z"] + 0.5
+                cols_ = tunic_cols if zm < d["belt_bottom_z"] else side_cols
+                sd_ = k in cols_ and k2 in cols_ and zm < d["chest_plate_top_z"] + 0.5
                 fmat.append(1 if sd_ else 0)
                 zone.append("collar" if zm > d["chest_plate_top_z"] else "side_insert" if sd_ and zm < lm["armpit"] + 4
                             else "guard" if zm < d["belt_bottom_z"] else "trunk")
@@ -1216,22 +1271,30 @@ def build(args) -> dict:
         G0 = lg["grid"][ii][:, order]
         zr = G0[:, 0, 2]
         zn = zr[0] + (zr[-1] - zr[0]) * (L.edge_spacing(45 if G else 17) + 1) / 2    # step E: rows every ~0.8 cm, denser at the rims
-        Gk = np.stack([np.stack([np.interp(-zn, -zr, G0[:, j, c]) for c in range(3)], axis=1)
-                      for j in range(G0.shape[1])], axis=1)
+        nc_ = G0.shape[1]
+        ZN = np.repeat(zn[:, None], nc_, 1)
+        if gv.get("step_h"):
+            # step H: an oval cap, not a band: each column's height drawn in toward the pad's middle by a
+            # superellipse across (knee_h_pow, never under knee_h_min_share), so its outline rounds at the sides
+            uj = (np.arange(nc_) - (nc_ - 1) / 2) / ((nc_ - 1) / 2)
+            sj = np.clip((1 - np.abs(uj) ** gv["knee_h_pow"]) ** (1 / gv["knee_h_pow"]), gv["knee_h_min_share"], 1.0)
+            zc_ = (zn[0] + zn[-1]) / 2
+            ZN = zc_ + (zn[:, None] - zc_) * sj[None, :]
+        Gk = np.stack([np.stack([np.interp(-ZN[:, j], -zr, G0[:, j, c]) for c in range(3)], axis=1)
+                      for j in range(nc_)], axis=1)
         hd = np.stack([np.cos(lg["phi"][order]), np.sin(lg["phi"][order]), np.zeros(len(order))], axis=1)
         arc_ = np.concatenate([np.zeros((len(zn), 1)), np.cumsum(np.linalg.norm(np.diff(Gk, axis=1), axis=2), axis=1)], 1)
-        dk = np.minimum(np.minimum(arc_, arc_[:, -1:] - arc_), np.minimum(zn[0] - zn, zn - zn[-1])[:, None])
+        dk = np.minimum(np.minimum(arc_, arc_[:, -1:] - arc_), np.minimum(ZN[:1] - ZN, ZN - ZN[-1:]))
         qk = L.rim_profile(dk, gv.get("knee_rim_cm", 1.0), 1.0, 0.0)
         tk = gv.get("rim_t_cm", 0.1) + (d["knee_pad_t"] - gv.get("rim_t_cm", 0.1)) * qk
         if G:
             # step G: a domed pad (an ellipsoid's cap over its arc and height, the rims rounded as before) with its
-            # upper knee_rib_cm ribbed
+            # upper knee_rib_cm ribbed (step H: along its rounded top edge)
             ua = (arc_ - arc_[:, -1:] / 2) / (arc_[:, -1:] / 2)
-            uz = ((zn - (zn[0] + zn[-1]) / 2) / ((zn[0] - zn[-1]) / 2))[:, None]
+            uz = (ZN - (zn[0] + zn[-1]) / 2) / ((zn[0] - zn[-1]) / 2)
             dome = np.sqrt(np.clip(1.0 - 0.75 * ua ** 2 - 0.75 * uz ** 2, 0.0, 1.0))
-            zz_ = np.repeat(zn[:, None], len(order), 1)
-            rib = np.where(zz_ > zn[0] - gv["knee_rib_cm"],
-                           0.5 - 0.5 * np.cos(2 * math.pi * (zn[0] - zz_) / gv["rib_pitch_cm"]), 0.0)
+            rib = np.where(ZN > ZN[:1] - gv["knee_rib_cm"],
+                           0.5 - 0.5 * np.cos(2 * math.pi * (ZN[:1] - ZN) / gv["rib_pitch_cm"]), 0.0)
             tk = gv.get("rim_t_cm", 0.1) + (gv["knee_dome_cm"] * dome + gv["rib_depth_cm"] * rib -
                                             gv.get("rim_t_cm", 0.1)) * qk
             tk = np.maximum(tk, gv.get("rim_t_cm", 0.1))
@@ -1263,6 +1326,21 @@ def build(args) -> dict:
         prof = [(0.0, z0 + 0.3), (0.0, z1 - 0.2), (0.2, z1), (wall - 0.3, z1), (wall + pg, z1 - 0.3), (wall + pg, zt0),
                 (wall, zt0), (wall, z0 + 0.6), (wall - 0.5, z0), (0.3, z0), (0.0, z0 + 0.3)]
         glow_j = (2, 3, 4)
+    if gv.get("step_h"):
+        # step H: a slimmer dark ring with a round top (a half-round of the wall's width, inner to outer) and the glow
+        # only a thin line round its upper outer edge (the round from ring_h_glow_from_deg to ring_h_glow_to_deg,
+        # standing ring_h_glow_proud_cm out); the outer face dark under it
+        wall = gv["ring_h_wall_cm"]
+        rr, pg_ = wall / 2, gv["ring_h_glow_proud_cm"]
+        g0_, g1_ = gv["ring_h_glow_from_deg"], gv["ring_h_glow_to_deg"]
+        angs = [a_ for a_ in range(165, int(g0_), -15)] + [g0_, (2 * g0_ + g1_) / 3, (g0_ + 2 * g1_) / 3, g1_]
+        prof = [(0.0, z0 + 0.3), (0.0, z1 - rr)]
+        for a_ in angs:
+            r_ = rr + (pg_ if g1_ <= a_ <= g0_ else 0.0)
+            prof.append((rr + r_ * math.cos(math.radians(a_)), z1 - rr + r_ * math.sin(math.radians(a_))))
+        j0 = 2 + angs.index(g0_)
+        glow_j = (j0, j0 + 1, j0 + 2)
+        prof += [(wall, z1 - rr - 0.3), (wall, z0 + 0.6), (wall - 0.5, z0), (0.3, z0), (0.0, z0 + 0.3)]
     rv, rf, rm = lathe((0.0, cy0), "z", a, b, prof, lambda j: 1 if j in glow_j else 0)
     objs["neck_ring"] = make_obj("neck_ring", rv, rf, arm, [dark, glow], face_mat=rm, bone="Neck")
     weld_outward(objs["neck_ring"])
@@ -1321,6 +1399,14 @@ def build(args) -> dict:
     log("trunk " + json.dumps(rep["trunk"]) + " chest plate " + json.dumps(rep["chest_plate_fit"]))
     rep["measured"] = measure(spec, d, lm, info, B, E, hem, TP, zt, th, cy, legs, zl, arms, xs, side_cols)
     rep["neck_rest"] = {k: neck_gap(info["neck_ring"]["ellipse"], v_) for k, (o_, v_) in heads.items()}
+    # step H: how much neck shows over the ring from the front: the chin's lowest point (the head in front of the
+    # ring's opening by 0.5 cm) over the ring's top
+    _, cy_, _, b_, _, z1_ = info["neck_ring"]["ellipse"]
+    rep["chin_over_ring_cm"] = {}
+    for k, (o_, v_) in heads.items():
+        fr_ = v_[(v_[:, 1] < cy_ - b_ - 0.5) & (v_[:, 2] > z1_ - 2.0)]
+        rep["chin_over_ring_cm"][k] = round(float(fr_[:, 2].min()) - z1_, 2) if len(fr_) else None
+    log("chin over the ring " + json.dumps(rep["chin_over_ring_cm"]))
     return rep, objs, heads, arm, (tint, dark, glow)
 
 

@@ -34,6 +34,19 @@ SUIT_MATERIALS = {
 HEAD_TAG = "_static_skin"
 
 
+def suit_materials(mesh_materials: list[dict]) -> dict[str, dict]:
+    """The spliced suit materials: SUIT_MATERIALS, with suit_tint's base colour and roughness taken from the build's
+    own export when it has them (step H: the spec's tint_rgb never reached the game GLB before)."""
+    mats = json.loads(json.dumps(SUIT_MATERIALS))
+    own = next((m for m in mesh_materials if m.get("name") == "suit_tint"), None)
+    pbr = (own or {}).get("pbrMetallicRoughness", {})
+    if "baseColorFactor" in pbr:
+        mats["suit_tint"]["pbrMetallicRoughness"]["baseColorFactor"] = [round(float(c), 6) for c in pbr["baseColorFactor"]]
+    if "roughnessFactor" in pbr:
+        mats["suit_tint"]["pbrMetallicRoughness"]["roughnessFactor"] = round(float(pbr["roughnessFactor"]), 6)
+    return mats
+
+
 def remap_weights(jts, wts, remap: list[int | None]) -> tuple[list, list]:
     """Joints mapped by name onto the package's skin; zero weights to joint 0; each row normalised."""
     new_j, new_w = [], []
@@ -127,8 +140,8 @@ def splice(pkg: Path, mesh_glb: Path, dst: Path, head: str, axolotl_glb: Path | 
     prims = g["meshes"][mi]["primitives"]
     hpi = next(i for i, p in enumerate(prims) if g["materials"][p["material"]].get("name", "").endswith(HEAD_TAG))
     mat_index: dict[str, int] = {}
-    for name, m in SUIT_MATERIALS.items():
-        g["materials"].append({"name": name, **json.loads(json.dumps(m))})
+    for name, m in suit_materials(mg.get("materials", [])).items():
+        g["materials"].append({"name": name, **m})
         mat_index[name] = len(g["materials"]) - 1
     used = g.setdefault("extensionsUsed", [])
     if "KHR_materials_emissive_strength" not in used:

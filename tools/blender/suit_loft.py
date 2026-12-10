@@ -272,3 +272,39 @@ def round_into(z: np.ndarray, z_top: float, r: float) -> np.ndarray:
     (the tube's straight side) to 1 at z_top (the belt), so the tube's top edge rolls into the belt."""
     u = np.clip((np.asarray(z, dtype=float) - (z_top - r)) / r, 0.0, 1.0)
     return 1.0 - np.sqrt(1.0 - u ** 2)
+
+
+def superellipse_radial(th: np.ndarray, a_front: float, a_back: float, b: float, n: float) -> np.ndarray:
+    """The radius of a superellipse |x/b|^n + |y/a|^n = 1 along (cos th, sin th): a the half-length toward -y
+    (a_front, the toe) or +y (a_back, the heel), b the half-width; n 2 an ellipse, larger a fuller box."""
+    c, s = np.abs(np.cos(th)), np.sin(th)
+    a = np.where(s < 0, a_front, a_back)
+    return 1.0 / ((c / b) ** n + (np.abs(s) / a) ** n) ** (1.0 / n)
+
+
+def boot_reach(z, y_toe: float, y_heel: float, y_shaft_f: float, y_shaft_b: float, box: float, nose: float,
+               vamp: float, heel_h: float):
+    """A step H boot's front and back reach (y, the toe toward -y) at heights z, from its side view: the toe box
+    stands at full reach y_toe up to box - nose, rounds over a quarter circle of radius nose to its top at box, then
+    the instep rises from the box's top (y_toe + nose) to the shaft's front y_shaft_f at vamp (a parabola in y,
+    level where it leaves the box); above vamp the shaft. The heel holds y_heel up to heel_h, then eases to the
+    shaft's back over heel_h more. Returns (front, back)."""
+    z = np.asarray(z, dtype=float)
+    zn = box - nose
+    u = np.clip(z - zn, 0.0, nose)
+    nose_y = y_toe + nose - np.sqrt(np.maximum(nose ** 2 - u ** 2, 0.0))
+    y0 = y_toe + nose
+    y1 = max(y_shaft_f, y0)
+    w = np.clip((z - box) / max(vamp - box, 1e-6), 0.0, 1.0)
+    front = np.where(z <= zn, y_toe, np.where(z <= box, nose_y, y0 + (y1 - y0) * np.sqrt(w)))
+    back = y_heel + (min(y_shaft_b, y_heel) - y_heel) * smoothstep((z - heel_h) / max(heel_h, 1e-6))
+    return front, back
+
+
+def boot_section(fp: np.ndarray, shaft: np.ndarray, front: float, back: float, x_c: float, w_scale: float):
+    """One level section of a step H boot: the footprint's points clipped to [front, back] in y and drawn in across
+    x toward x_c by w_scale, joined to the shaft's circle by their convex hull (a convex, rounded section)."""
+    p = np.asarray(fp, dtype=float).copy()
+    p[:, 1] = np.clip(p[:, 1], front, back)
+    p[:, 0] = x_c + (p[:, 0] - x_c) * w_scale
+    return hull2(np.vstack([p, shaft]))
