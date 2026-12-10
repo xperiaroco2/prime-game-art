@@ -16,6 +16,8 @@ extends SceneTree
 ## 'label@x,y,z[~Bone]/size/yaw[/pitch];...'` (~Bone: the rest point carried with that bone into the pose) at --closeup-clip's --closeup-time (default its first frame), orthographic,
 ## two per row, the light turned with each shot's yaw); light_turn_deg comes from `frames --yaw`. "video_camera" (one
 ## such shot, `frames --video-camera`): the video frames from that close-up camera instead of the clip sheet's.
+## A "closeups" entry with "cells_out" (`frames --closeup-cells`) also saves each close-up unlabelled at window size as
+## closeups/<label>.png (the likeness gate's renders, prime-game#1799).
 
 const Offscreen = preload("res://lib/offscreen.gd")
 const Character = preload("res://lib/character.gd")
@@ -155,7 +157,12 @@ func _run(scene_path: String, out_dir: String, spec: Dictionary) -> void:
 				Character.pose_at(_player, _skeleton, cu["clip"], float(cu["t"]))
 			cams.append(_point_frame(s))
 			_rig.rotation.y = deg_to_rad(float(s["light_turn_deg"]))
-			shots.append(await _shot(cu["clip"], float(cu["t"]), "%s   %s" % [spec["character"], s["label"]]))
+			var cells_out: bool = bool(cu.get("cells_out", false))
+			var text: String = "" if cells_out else "%s   %s" % [spec["character"], s["label"]]
+			var shot: Image = await _shot(cu["clip"], float(cu["t"]), text)
+			if cells_out:
+				_save(shot, "%s/closeups/%s.png" % [out_dir, s["label"]])
+			shots.append(shot)
 		_rig.rotation.y = deg_to_rad(float(spec.get("light_turn_deg", 0.0)))
 		var sheet: Image = await _sheet(shots, Vector2i(int(cu["cell"][0]), int(cu["cell"][1])), cu["title"],
 				int(cu["cols"]))

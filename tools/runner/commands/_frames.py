@@ -10,6 +10,18 @@ from .. import common
 OUT = common.OUT / "frames"
 SCRIPT = "res://frames/frames.gd"
 WINDOW = (480, 600)
+
+
+def parse_window(text: str) -> tuple[int, int]:
+    """'WxH' -> (w, h), each 64 to 4096 px (`frames --window`, the likeness gate's larger renders)."""
+    w, sep, h = text.lower().partition("x")
+    try:
+        size = (int(w), int(h))
+    except ValueError:
+        size = (0, 0)
+    if not sep or not all(64 <= v <= 4096 for v in size):
+        raise ValueError(f"--window takes WxH, each 64 to 4096 px: {text!r}")
+    return size
 CELL = (320, 400)
 YAW_DEG = 35.0  # the three-quarter view: from the front, turned toward the character's left (+X)
 PITCH_DEG = 8.0
