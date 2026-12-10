@@ -109,7 +109,7 @@ def material(name: str, rgb, emit=None):
     bsdf.inputs["Metallic"].default_value = 0.0
     if emit:
         bsdf.inputs["Emission Color"].default_value = (*emit, 1.0)
-        bsdf.inputs["Emission Strength"].default_value = 1.0
+        bsdf.inputs["Emission Strength"].default_value = 6.0     # step E: a real emitter (the splice's GLOW_STRENGTH)
     return m
 
 
@@ -431,6 +431,167 @@ def ring_slab(rings_in: list, rings_out: list):
 
 
 # ---------------------------------------------------------------------------------------------------------- build
+def glove_thin(arm, body, B, faces_idx, t: float, gv: dict):
+    """Step E: the glove's offset per vertex (in shell()'s vertex order): t, thinned to half the distance (less
+    0.02 cm) where some clip frame brings that part of the hand near another digit of the same hand, or a middle or end
+    segment near the palm, so two touching digits do not overlap by twice the offset (part-check's tips)."""
+    from mathutils.bvhtree import BVHTree
+    polys = [B["polys"][i] for i in faces_idx]
+    vids = np.array(sorted({v for p in polys for v in p}))
+    pos = {int(v): i for i, v in enumerate(vids)}
+    bones = arm.data.bones
+
+    def digit(name):
+        b, chain = bones.get(name), []
+        while b is not None and not b.name.endswith("Hand"):
+            chain.append(b.name)
+            b = b.parent
+        if b is None:
+            return "arm", 0
+        return (chain[-1], len(chain)) if chain else (b.name, 0)
+    dg_, sg_ = [], []
+    for v in vids:
+        g = B["groups"][int(v)]
+        k, n = digit(max(g, key=g.get)) if g else ("arm", 0)
+        dg_.append(k)
+        sg_.append(n)
+    keys = sorted(set(dg_) - {"arm"})
+    fall = {k: [] for k in keys}
+    ffar = {k: [] for k in keys}
+    for p in polys:
+        loc = [pos[int(v)] for v in p]
+        k = Counter(dg_[i] for i in loc).most_common(1)[0][0]
+        if k == "arm":
+            continue
+        fall[k].append(loc)
+        if min(sg_[i] for i in loc) >= 2:
+            ffar[k].append(loc)
+    side = {k: "L" if k.startswith("Left") else "R" for k in keys}
+    palms = {side[k]: k for k in keys if k.endswith("Hand")}
+    queries = []
+    for i, (k, n) in enumerate(zip(dg_, sg_)):
+        if k == "arm":
+            queries.append([])
+        elif n == 0:
+            queries.append([(o, "far") for o in keys if side[o] == side[k] and o != k and ffar[o]])
+        else:
+            q = [(o, "all") for o in keys if side[o] == side[k] and o != k and not o.endswith("Hand")]
+            if n >= 2 and side[k] in palms:
+                q.append((palms[side[k]], "all"))
+            queries.append(q)
+    near = gv.get("glove_near_cm", 0.6)
+    dmin = np.full(len(vids), np.inf)
+    sc = bpy.context.scene
+    ad = arm.animation_data or arm.animation_data_create()
+    frames = 0
+    for act in sorted(bpy.data.actions, key=lambda a: a.name):
+        ad.action = act
+        if hasattr(ad, "action_slot") and len(getattr(act, "slots", [])):
+            ad.action_slot = act.slots[0]
+        for f in range(int(act.frame_range[0]), int(act.frame_range[1]) + 1, int(gv.get("glove_step", 3))):
+            sc.frame_set(f)
+            ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            me = ev.to_mesh()
+            a = np.empty(len(me.vertices) * 3)
+            me.vertices.foreach_get("co", a)
+            ev.to_mesh_clear()
+            P = [tuple(x) for x in (a.reshape(-1, 3)[vids] / CM)]
+            trees = {}
+            for k in keys:
+                trees[(k, "all")] = BVHTree.FromPolygons(P, fall[k]) if fall[k] else None
+                trees[(k, "far")] = BVHTree.FromPolygons(P, ffar[k]) if ffar[k] else None
+            for i, q in enumerate(queries):
+                for key in q:
+                    tr = trees[key]
+                    if tr is None:
+                        continue
+                    hit = tr.find_nearest(P[i], near)
+                    if hit[0] is not None and hit[3] < dmin[i]:
+                        dmin[i] = hit[3]
+            frames += 1
+    ad.action = None
+    for pb in arm.pose.bones:
+        pb.matrix_basis = Matrix.Identity(4)
+    sc.frame_set(0)
+    off = np.minimum(t, np.maximum(0.0, dmin / 2 - 0.02))
+    nb = L.neighbours(len(vids), [[pos[int(v)] for v in p] for p in polys])
+    sm = off.copy()
+    for _ in range(3):
+        sm = np.array([np.mean(sm[x]) if x else sm[i] for i, x in enumerate(nb)])
+    off = np.minimum(off, sm)
+    return off, {"frames": frames, "digits": keys, "thinned": int((off < t - 1e-3).sum()), "vertices": len(vids),
+                 "min_cm": float(off.min()), "median_cm": float(np.median(off))}
+
+
+def boot_volume(B, E, body_faces, d: dict, lm: dict, gv: dict):
+    """Step E: the boots as their own volumes, one loft per foot from level sections: body A's convex hull at each
+    height + the clearance (so the toes sit in one smooth rounded toe box, no toe shape), smoothed round and along;
+    a flat sole at z 0 (the floor contact unchanged), a sole rim band boot_rim_h tall standing boot_rim_proud_cm
+    proud with a ledge over it, a cuff boot_cuff_h tall at the top standing boot_cuff_proud_cm proud, and a lip
+    turning in from the cuff's top down inside the leg. Weights transferred from body A (Foot, Toes, LowerLeg) and
+    relaxed a little over the foot, so the toe box blends Foot and Toes as one piece."""
+    co = B["co"]
+    top, rim = d["boot_top_z"], d["boot_rim_h"]
+    cuff0 = top - d["boot_cuff_h"]
+    clr0, shaft = gv.get("boot_clear_cm", 0.5), gv.get("boot_shaft_extra_cm", 0.4)
+    cuffp, rimp = gv.get("boot_cuff_proud_cm", 0.3), gv.get("boot_rim_proud_cm", 0.2)
+    zs = sorted({0.0, round(rim, 3), round(rim + 0.03, 3), round(cuff0 - 0.03, 3), round(cuff0, 3), round(top, 3),
+                 *[round(float(z), 3) for z in np.arange(0.6, 6.01, 0.6) if abs(z - rim) > 0.2],
+                 *[round(float(z), 3) for z in np.arange(7.0, cuff0 - 0.5, 1.5)],
+                 *[round(float(z), 3) for z in np.arange(cuff0 + 1.0, top - 0.5, 1.0)]})
+    zs = np.array(zs)
+    nb_ = int(gv.get("boot_angles", 96))
+    th_b = np.linspace(-math.pi, math.pi, nb_, endpoint=False)
+    V, F, rep = [], [], {}
+    n0 = 0
+    for s, sg in (("L", 1), ("R", -1)):
+        hs, cs = [], []
+        for z in list(zs) + [top - 2.0]:
+            # the sole and its rim band: the footprint (the foot's cuts up to 1.8 cm in one hull), a flat sole
+            zz = [0.35, 0.8, 1.2, 1.8] if z <= rim + 0.05 else [float(z)]
+            p = np.vstack([L.plane_cut(co, E, 2, z_)[:, :2] for z_ in zz])
+            p = p[(p[:, 0] * sg > 0) & (np.abs(p[:, 0]) < 30)]
+            hs.append(L.hull2(p))
+            cs.append(hs[-1].mean(axis=0))
+        lip_h, lip_c = hs.pop(), cs.pop()
+        cs = L.gauss_along(np.array(cs), 1.0)
+        base = clr0 + shaft * L.smoothstep((zs - lm["ankle"]) / 2.0)
+        need = np.array([L.radial(L.offset_hull(h, b), c, th_b) for h, b, c in zip(hs, base, cs)])
+        Rr = L.smooth_along(np.array([L.smooth_round(r, int(gv.get("boot_harmonics", 10))) for r in need]), need, 1.0)
+        Rr += (np.where(zs <= rim + 1e-6, rimp, 0.0) + np.where(zs >= cuff0 - 1e-6, cuffp, 0.0))[:, None]
+        rings = []
+        for i, z in enumerate(zs):
+            ring = np.stack([cs[i][0] + Rr[i] * np.cos(th_b), cs[i][1] + Rr[i] * np.sin(th_b), np.full(nb_, z)], 1)
+            rings.append(ring)
+        # the lip: the cuff's top turned in to the leg's hull + lip_clear_cm, then down boot_lip_cm inside the leg
+        lc = gv.get("boot_lip_clear_cm", 0.3)
+        r_top = L.radial(L.offset_hull(hs[-1], lc), cs[-1], th_b)
+        rings.append(np.stack([cs[-1][0] + r_top * np.cos(th_b), cs[-1][1] + r_top * np.sin(th_b), np.full(nb_, top)], 1))
+        r_lip = L.radial(L.offset_hull(lip_h, lc), lip_c, th_b)
+        rings.append(np.stack([lip_c[0] + r_lip * np.cos(th_b), lip_c[1] + r_lip * np.sin(th_b),
+                               np.full(nb_, top - 2.0)], 1))
+        for i in range(len(rings) - 1):
+            F += L.ring_faces(list(range(n0 + i * nb_, n0 + (i + 1) * nb_)),
+                              list(range(n0 + (i + 1) * nb_, n0 + (i + 2) * nb_)))
+        c0 = n0 + len(rings) * nb_
+        for k in range(nb_):
+            F.append([c0, n0 + (k + 1) % nb_, n0 + k])
+        V += rings + [np.array([[cs[0][0], cs[0][1], 0.0]])]
+        n0 = c0 + 1
+        R0 = rings[0]
+        rep[s] = {"len": float(np.ptp(R0[:, 1])), "width": float(np.ptp(R0[:, 0])), "stations": len(zs),
+                  "toe_box_min_clear_cm": float((Rr - need)[zs < 6].min() + clr0)}
+    V = np.concatenate(V)
+    rows = transfer(B, body_faces, V)
+    names = sorted({k for r in rows for k in r})
+    W = np.array([[r.get(k, 0.0) for k in names] for r in rows])
+    if int(gv.get("boot_relax_iters", 0)):
+        W = L.harmonic(W, L.neighbours(len(V), F), V[:, 2] < lm["ankle"] + 2.0, iters=int(gv["boot_relax_iters"]))
+    W = L.prune(W)
+    rep["rows"] = [{names[j]: float(W[i, j]) for j in np.nonzero(W[i])[0]} for i in range(len(W))]
+    return V, F, rep
+
+
 def build(args) -> dict:
     spec = tomllib.loads(args.spec.read_text(encoding="utf-8"))
     d = {k: v["cm"] for k, v in spec["dims"].items()}
@@ -465,6 +626,8 @@ def build(args) -> dict:
     cap = float(np.abs(ps[np.abs(ps[:, 0]) < 30, 0]).max())
     zt = np.array(stations(hem, d["collar_top_z"], gv["step_cm"],
                            [d["belt_bottom_z"], d["belt_top_z"], d["chest_plate_bottom_z"], d["chest_plate_top_z"],
+                            d["belt_bottom_z"] - gv.get("belt_round_cm", 1.5),
+                            d["belt_bottom_z"] - 0.5 * gv.get("belt_round_cm", 1.5),
                             lm["armpit"] + 4, cap_z, d["ring_bottom_z"] - 1.5]))
     # step D: each station body A's convex hull + the clearance, smoothed along the axis over sigma_cm (no pectoral or
     # shoulder-blade bump survives); the pelvis guard (belt bottom .. hem) one section, a straight tube; the belt's
@@ -492,6 +655,14 @@ def build(args) -> dict:
     wc = L.smoothstep((zt - (d["chest_plate_top_z"] - 3.0)) / 3.0)[:, None]
     R = np.where(up_in[:, None], (1 - wc) * R + wc * R0, R)
     R = np.maximum(R, R[:, (-np.arange(N)) % N])               # left and right the same
+    # step E: the belt a straight band, body A's hull over the belt's height + suit_t; the trunk tapers into its top
+    # (never wider than the band + belt_taper per cm above it), the tube's top edge rolls into its bottom (below)
+    hb = L.offset_hull(L.hull2(np.vstack([s_ for s_, b_ in zip(secs, belt_in) if b_])), st)
+    Rb = L.smooth_round(L.radial(hb, (0.0, float(cy[belt_in][0])), th), int(gv["trunk_harmonics"]))
+    Rb = np.maximum(Rb, Rb[(-np.arange(N)) % N])
+    R[belt_in] = Rb
+    for i in np.where(up_in)[0]:
+        R[i] = np.minimum(R[i], Rb + (zt[i] - btp) * gv.get("belt_taper", 0.6))
     TP = np.stack([R * np.cos(th)[None], cy[:, None] + R * np.sin(th)[None], np.repeat(zt[:, None], N, 1)], axis=2)
     inside_body = float(np.maximum(need[up_in] - R[up_in], 0).max())
     # front view: the half-width from the armpit down to the belt's top never grows; the tube no wider than the armpit
@@ -504,12 +675,25 @@ def build(args) -> dict:
     s_g = min(1.0, w_arm / float(W[g_in].max()))
     sx[g_in] = s_g
     TP[:, :, 0] *= sx[:, None]
+    sx[belt_in] = 1.0
+    TP[belt_in, :, 0] = (Rb * np.cos(th))[None]
     ib_ = np.where(belt_in)[0]
-    top_i, bot_i = int(ib_[np.argmax(zt[ib_])]), int(np.where(g_in)[0][np.argmax(zt[g_in])])
-    for i in ib_:                                             # the belt's rings: the cone from the trunk to the tube
-        t_ = (zt[top_i] - zt[i]) / (zt[top_i] - bb + 1e-9)
-        TP[i] = (1 - t_) * TP[top_i] + t_ * TP[bot_i]
-        TP[i, :, 2] = zt[i]
+    ib0 = int(ib_[np.argmin(zt[ib_])])
+    wr_ = L.round_into(zt, bb, gv.get("belt_round_cm", 1.5))
+    for i in np.where(g_in & (wr_ > 0))[0]:                   # the tube's top edge rolls into the belt (no cone)
+        TP[i, :, :2] = (1 - wr_[i]) * TP[i, :, :2] + wr_[i] * TP[ib0, :, :2]
+    # step E: the collar's rings under the neck ring pulled inside its outer wall less collar_margin_cm, fully from
+    # collar_clamp_full_cm under the ring's bottom, eased out by collar_clamp_from_cm: what rises into the ring's height
+    # in a fast clip stays inside it
+    cf, cfu = gv.get("collar_clamp_from_cm", 3.5), gv.get("collar_clamp_full_cm", 1.5)
+    ro_a = d["ring_outer_w"] / 2 - gv.get("collar_margin_cm", 0.5)
+    ro_b = d["ring_outer_d"] / 2 - gv.get("collar_margin_cm", 0.5)
+    collar_pulled = 0
+    for i in np.where(zt > d["ring_bottom_z"] - cf)[0]:
+        lim = 1.0 + 3.0 * (1.0 - float(L.smoothstep((zt[i] - (d["ring_bottom_z"] - cf)) / (cf - cfu))))
+        before = TP[i, :, :2].copy()
+        TP[i, :, :2] = L.ellipse_clamp(TP[i, :, :2], (0.0, spec["heads"]["ring_centre_y"]), ro_a, ro_b, lim)
+        collar_pulled += int((np.abs(TP[i, :, :2] - before).max(axis=1) > 1e-6).sum())
     S = len(zt)
     dents = sum(L.concave_points(TP[i, :, :2]) for i in range(S))
     verts = [TP.reshape(-1, 3)]
@@ -615,6 +799,12 @@ def build(args) -> dict:
             for k in range(N):
                 if math.sin(th[k]) < 0 and abs(TP[i, k, 0]) <= w2_:
                     held[i * N + k] = {"UpperChest": 1.0}
+    wb2 = d["back_unit_w"] / 2 + gv["plate_hold_margin_cm"]
+    for i, z in enumerate(zt):                                # step E: the back under the back unit, as the front
+        if d["back_unit_bottom_z"] - 1.0 <= z <= d["back_unit_top_z"] + 0.5:
+            for k in range(N):
+                if math.sin(th[k]) > 0 and abs(TP[i, k, 0]) <= wb2:
+                    held[i * N + k] = {"UpperChest": 1.0}
     rows = skin(B, body_faces, TV, faces, free, held)
     o = make_obj("trunk", TV, faces, arm, [tint, dark], face_mat=fmat, groups=rows, sharp=None)
     outward(o)
@@ -622,6 +812,7 @@ def build(args) -> dict:
     info["trunk"] = {"verts": TV, "zone": zone, "faces": faces}
     rep["trunk"] = {"stations": len(zt), "angles": N, "cap_x": cap, "dents": dents, "side_cols": sorted(side_cols),
                     "armpit_half_w": w_arm, "tube_squeeze_x": s_g, "inside_body_max_cm": inside_body,
+                    "belt_half_w": float((Rb * np.abs(np.cos(th))).max()), "collar_pulled": collar_pulled,
                     "knee_held_vertices": len(held),
                     "leg_stations": len(zl), "crotch_dip": dip}
 
@@ -685,19 +876,18 @@ def build(args) -> dict:
         obj, v, tags, src, fc = res
         objs[name] = obj
         info[name] = {"verts": v, "tags": tags, "src": src, "faces": fc}
-    add("glove", shell(B, "glove", glove, None, d["glove_t"], arm, dark))
-
-    def boot_off(P, N_):
-        e = np.where(P[:, 2] > lm["ankle"], 0.4, 0.0)
-        e += np.where(P[:, 2] > d["boot_top_z"] - d["boot_cuff_h"], 0.2, 0.0)
-        e += np.where(P[:, 2] < d["boot_rim_h"], 0.15, 0.0)
-        return e
-    add("boot", shell(B, "boot", boot, None, 0.5, arm, dark, off_fn=boot_off, floor=True))
+    goff, rep["glove_thin"] = glove_thin(arm, body, B, glove, d["glove_t"], gv)
+    add("glove", shell(B, "glove", glove, None, d["glove_t"], arm, dark, off_fn=lambda P, N_: goff - d["glove_t"]))
+    bv, bf, rep["boot"] = boot_volume(B, E, body_faces, d, lm, gv)
+    objs["boot"] = make_obj("boot", bv, bf, arm, [dark], groups=rep["boot"].pop("rows"), sharp=60.0)
+    outward(objs["boot"])
+    info["boot"] = {"verts": bv, "faces": bf}
 
     # ---- the chest plate: one smooth convex surface in front of the trunk's volume (one arc in side view)
     pt, w2 = d["plate_t"], d["chest_plate_w"] / 2
-    xg = np.linspace(-w2, w2, 23)
-    zg = np.linspace(d["chest_plate_bottom_z"], d["chest_plate_top_z"], 30)
+    npr, npc = 34, 31                                        # step E: rows and columns, denser at the rims
+    xg = w2 * L.edge_spacing(npc)
+    zg = d["chest_plate_bottom_z"] + (d["chest_plate_top_z"] - d["chest_plate_bottom_z"]) * (L.edge_spacing(npr) + 1) / 2
 
     def half_y(sel_back: bool, xq, zq):
         Y = []
@@ -716,40 +906,65 @@ def build(args) -> dict:
     wz = np.minimum(w2 - gv["plate_edge_in_cm"], gv["plate_side_share"] * half_w)
     cz = zg > zt_top - rc
     wz[cz] = np.minimum(wz[cz], wz[cz] - rc + np.sqrt(np.maximum(rc ** 2 - (zg[cz] - (zt_top - rc)) ** 2, 0.0)))
-    X = wz[:, None] * np.linspace(-1, 1, len(xg))[None]
+    X = wz[:, None] * L.edge_spacing(npc)[None]
     Z = np.repeat(zg[:, None], len(xg), 1)
-    Yf = np.array([half_y(False, X[i], [zg[i]])[0] for i in range(len(zg))])
-    Yf = L.gauss_z(zg, Yf, 1.5)
+    Yraw = np.array([half_y(False, X[i], [zg[i]])[0] for i in range(len(zg))])
+    # step E: the z smoothing eased out over the top plate_tuck_cm (the top rows on the collar itself)
+    wt_ = L.smoothstep((zg - (zt_top - gv["plate_tuck_cm"])) / gv["plate_tuck_cm"])[:, None]
+    Yf = (1 - wt_) * L.gauss_z(zg, Yraw, 1.5) + wt_ * Yraw
     gap = gv["plate_gap_cm"] - (gv["plate_gap_cm"] - gv["plate_top_gap_cm"]) * \
         L.smoothstep((zg - (zt_top - gv["plate_tuck_cm"])) / gv["plate_tuck_cm"])
-    Yi = Yf - gap[:, None]
+    # step E: the rim rounded onto the volume: gap and thickness fall to rim_gap_cm and rim_t_cm at the edge over
+    # plate_rim_cm, so seen from the side no rim stands off the trunk
+    rg, rt = gv.get("rim_gap_cm", 0.05), gv.get("rim_t_cm", 0.1)
+    drim = np.minimum(np.minimum(wz[:, None] - np.abs(X), Z - zg[0]), zt_top - Z)
+    q_ = L.rim_profile(drim, gv.get("plate_rim_cm", 1.5), 1.0, 0.0)
+    gapE = rg + (np.maximum(gap[:, None], rg) - rg) * q_
+    tE = rt + (pt - rt) * q_
+    Yi = Yf - gapE
     gy, gx = np.gradient(Yi, zg, axis=0), np.gradient(Yi, axis=1) / np.gradient(X, axis=1)
     nrm = np.stack([gx, -np.ones_like(X), gy], axis=2)
     nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
     inner = np.stack([X, Yi, Z], axis=2)
-    v, f = slab(inner, inner + nrm * pt)
-    objs["chest_plate"] = make_obj("chest_plate", v, f, arm, [tint], bone="UpperChest")
+    outer = inner + nrm * tE[..., None]
+    v, f = slab(inner, outer)
+    objs["chest_plate"] = make_obj("chest_plate", v, f, arm, [tint], bone="UpperChest", sharp=None)
     outward(objs["chest_plate"])
-    info["chest_plate"] = {"verts": v, "inner": inner, "outer": inner + nrm * pt}
+    info["chest_plate"] = {"verts": v, "inner": inner, "outer": outer, "core": q_ > 0.999}
+    rep["chest_plate_grid"] = [npr, npc]
     rep["chest_plate_fit"] = {"gap_top": float(gap[-1]), "gap": float(gap[0]), "top_half_w": float(wz[-1]),
                               "gap_min": float((gap[:, None] + 0 * X).min())}
     # ---- the back unit: on the trunk's back, flat across, one arc in side view, 2.0 at the spine
-    xb = np.linspace(-d["back_unit_w"] / 2, d["back_unit_w"] / 2, 17)
-    zb_ = np.linspace(d["back_unit_bottom_z"], d["back_unit_top_z"], 23)
-    Yb = half_y(True, xb, zb_)
-    # step D: the outer face follows the volume's back line (smoothed), its top included: no slab standing off
-    yo = L.gauss_z(zb_, Yb.max(axis=1)[:, None], 1.5)[:, 0] + d["back_unit_t"]
-    Xb, Zb = np.meshgrid(xb, zb_)
+    # step E: ON the volume's back: its inner face 0.2 inside the back all over, its outer face the back + back_unit_t
+    # along the surface's normal, the rim rounded down onto the back over back_rim_cm, the plan's corners rounded
+    # (back_corner_cm): no gap and no slab edge anywhere round it
+    # (the plan inset back_side_in_cm: the outer face, offset across the curved back, spreads its sides by about that)
+    rcb, wb = gv.get("back_corner_cm", 2.0), d["back_unit_w"] / 2 - gv.get("back_side_in_cm", 0.35)
+    zb_ = d["back_unit_bottom_z"] + (d["back_unit_top_z"] - d["back_unit_bottom_z"]) * (L.edge_spacing(29) + 1) / 2
+    dzb = np.minimum(zb_ - zb_[0], zb_[-1] - zb_)
+    wbz = wb - rcb + np.sqrt(np.maximum(rcb ** 2 - np.maximum(rcb - dzb, 0.0) ** 2, 0.0))
+    Xb = wbz[:, None] * L.edge_spacing(25)[None]
+    Zb = np.repeat(zb_[:, None], Xb.shape[1], 1)
+    Yb = np.array([half_y(True, Xb[i], [zb_[i]])[0] for i in range(len(zb_))])
+    by, bx = np.gradient(Yb, zb_, axis=0), np.gradient(Yb, axis=1) / np.gradient(Xb, axis=1)
+    nb = np.stack([-bx, np.ones_like(Xb), 0.0 * by], axis=2)       # across only: its top and bottom stay level
+    nb /= np.linalg.norm(nb, axis=2, keepdims=True)
+    drb = np.minimum(np.minimum(wbz[:, None] - np.abs(Xb), Zb - zb_[0]), zb_[-1] - Zb)
+    qb = L.rim_profile(drb, gv.get("back_rim_cm", 1.2), 1.0, 0.0)
+    tb = gv.get("rim_t_cm", 0.1) + (d["back_unit_t"] + 0.2 - gv.get("rim_t_cm", 0.1)) * qb
     inner = np.stack([Xb, Yb - 0.2, Zb], axis=2)
-    outer = np.stack([Xb, np.repeat(yo[:, None], len(xb), 1), Zb], axis=2)
+    outer = inner + nb * tb[..., None]
     v, f = slab(inner, outer)
-    objs["back_unit"] = make_obj("back_unit", v, f, arm, [tint], bone="UpperChest")
+    objs["back_unit"] = make_obj("back_unit", v, f, arm, [tint], bone="UpperChest", sharp=None)
     outward(objs["back_unit"])
-    info["back_unit"] = {"verts": v, "t_centre": float((yo - Yb[:, len(xb) // 2]).min())}
+    info["back_unit"] = {"verts": v, "t_centre": float(np.median((outer[..., 1] - Yb)[qb > 0.999])),
+                         "rim_out_max": float((outer[..., 1] - Yb)[drb < 1e-6].max())}
+    rep["back_unit_fit"] = {"t_centre": info["back_unit"]["t_centre"], "rim_out_max": info["back_unit"]["rim_out_max"],
+                            "bevel_cm": gv.get("back_rim_cm", 1.2)}
     # ---- the belt round the trunk's rings, the buckle on its front
     ib = [i for i, z in enumerate(zt) if d["belt_bottom_z"] - 1e-6 <= z <= d["belt_top_z"] + 1e-6]
     dirs = np.stack([np.cos(th), np.sin(th), np.zeros(N)], axis=1)
-    v, f = ring_slab([TP[i] + dirs * 0.1 for i in ib], [TP[i] + dirs * 0.7 for i in ib])
+    v, f = ring_slab([TP[i] + dirs * 0.05 for i in ib], [TP[i] + dirs * gv.get("belt_t_cm", 0.6) for i in ib])
     objs["belt"] = make_obj("belt", v, f, arm, [dark], bone="Hips")
     outward(objs["belt"])
     info["belt"] = {"verts": v}
@@ -769,14 +984,23 @@ def build(args) -> dict:
         Pk = lg["grid"][ik]
         kx = float(Pk[:, 0].mean())
         jj = [j for j in range(len(lg["phi"])) if math.sin(lg["phi"][j]) < -0.3 and
-              abs(Pk[j, 0] - kx) <= d["knee_pad_w"] / 2 - 1.2]
+              abs(Pk[j, 0] - kx) <= d["knee_pad_w"] / 2 - 0.6]
         order = sorted(jj, key=lambda j: Pk[j, 0])
-        G = lg["grid"][ii][:, order]
+        G0 = lg["grid"][ii][:, order]
+        zr = G0[:, 0, 2]
+        zn = zr[0] + (zr[-1] - zr[0]) * (L.edge_spacing(17) + 1) / 2    # step E: rows every ~0.8 cm, denser at the rims
+        G = np.stack([np.stack([np.interp(-zn, -zr, G0[:, j, c]) for c in range(3)], axis=1)
+                      for j in range(G0.shape[1])], axis=1)
         hd = np.stack([np.cos(lg["phi"][order]), np.sin(lg["phi"][order]), np.zeros(len(order))], axis=1)
-        v, f = slab(G + hd[None] * 0.1, G + hd[None] * (0.1 + d["knee_pad_t"]))
-        objs["knee_pad_" + s] = make_obj("knee_pad_" + s, v, f, arm, [dark], bone=side + "LowerLeg")
+        arc_ = np.concatenate([np.zeros((len(zn), 1)), np.cumsum(np.linalg.norm(np.diff(G, axis=1), axis=2), axis=1)], 1)
+        dk = np.minimum(np.minimum(arc_, arc_[:, -1:] - arc_), np.minimum(zn[0] - zn, zn - zn[-1])[:, None])
+        qk = L.rim_profile(dk, gv.get("knee_rim_cm", 1.0), 1.0, 0.0)
+        tk = gv.get("rim_t_cm", 0.1) + (d["knee_pad_t"] - gv.get("rim_t_cm", 0.1)) * qk
+        pin, pout = G + hd[None] * 0.1, G + hd[None] * (0.1 + tk[..., None])
+        v, f = slab(pin, pout)
+        objs["knee_pad_" + s] = make_obj("knee_pad_" + s, v, f, arm, [dark], bone=side + "LowerLeg", sharp=None)
         outward(objs["knee_pad_" + s])
-        info["knee_pad_" + s] = {"verts": v, "inner": G + hd[None] * 0.1, "outer": G + hd[None] * (0.1 + d["knee_pad_t"])}
+        info["knee_pad_" + s] = {"verts": v, "inner": pin, "outer": pout, "core": qk > 0.999}
 
     # ---- the neck ring, the wrist rings (step B)
     wall = (d["ring_outer_w"] - d["ring_inner_w"]) / 2
@@ -805,6 +1029,14 @@ def build(args) -> dict:
         objs["wrist_ring_" + s] = make_obj("wrist_ring_" + s, wv, wf, arm, [dark, glow], face_mat=wm,
                                            bone=side + "LowerArm")
         info["wrist_ring_" + s] = {"verts": wv, "centre": [yc, zc]}
+        # step E: what the ring covers: the arm's end and the glove inside its length (their extents round its axis)
+        AP_ = arms[s].reshape(-1, 3)
+        gl_ = info["glove"]["verts"]
+        under = np.vstack([AP_[np.abs(np.abs(AP_[:, 0]) - d["wrist_ring_x"]) <= d["wrist_ring_len"] / 2],
+                           gl_[(np.abs(np.abs(gl_[:, 0]) - d["wrist_ring_x"]) <= d["wrist_ring_len"] / 2) & (gl_[:, 0] * sg > 0)]])
+        rr_ = np.sqrt(((under[:, 1] - yc) / (d["wrist_ring_inner_d"] / 2)) ** 2 +
+                      ((under[:, 2] - zc) / (d["wrist_ring_inner_h"] / 2)) ** 2)
+        rep.setdefault("wrist_cover", {})[s] = {"under_max_share_of_inner": float(rr_.max()), "points": int(len(under))}
 
     # ---- the heads (step B), the neck rule on the heads and the collar (the trunk's top)
     ax_arm, ax_body = load(args.axolotl, keep_clips=False)
@@ -887,7 +1119,7 @@ def measure(spec, d, lm, info, B, E, hem, TP, zt, th, cy, legs, zl, arms, xs, si
     bs = bs[(np.abs(bs[:, 0]) < 8) & (bs[:, 1] < 0)]
     k = int(np.argmin(np.abs(ci[:, 0, 2] - lm["bust"])))
     m["chest_plate_standoff"] = float(bs[:, 1].min() - ci[k][np.abs(ci[k][:, 0]) < 8][:, 1].min())
-    m["plate_t"] = float(np.median(np.linalg.norm(co_ - ci, axis=2)))
+    m["plate_t"] = float(np.median(np.linalg.norm(co_ - ci, axis=2)[info["chest_plate"]["core"]]))
     r = ring_at(lm["armpit"] - 3.0)
     side = r[sorted(c for c in side_cols if math.cos(th[c]) > 0)]
     m["side_insert_side_w"] = m["side_insert_d"] = span(side, 1)
@@ -939,7 +1171,7 @@ def measure(spec, d, lm, info, B, E, hem, TP, zt, th, cy, legs, zl, arms, xs, si
     kp = info["knee_pad_L"]
     ko = kp["outer"].reshape(-1, 3)
     m.update(knee_pad_top_z=ko[:, 2].max(), knee_pad_bottom_z=ko[:, 2].min(), knee_pad_w=span(ko, 0),
-             knee_pad_t=float(np.median(np.linalg.norm(kp["outer"] - kp["inner"], axis=2))))
+             knee_pad_t=float(np.median(np.linalg.norm(kp["outer"] - kp["inner"], axis=2)[kp["core"]])))
     p = leg_at(lm["calf_z"])
     m.update(calf_shell_w=span(p, 0), calf_shell_d=span(p, 1))
     bo = info["boot"]["verts"]
@@ -948,14 +1180,17 @@ def measure(spec, d, lm, info, B, E, hem, TP, zt, th, cy, legs, zl, arms, xs, si
     m["boot_shaft_w"] = span(bo[np.abs(bo[:, 2] - lm["ankle"] - 4) < 0.6], 0)
     m.update(boot_l=span(bo[bo[:, 2] < 6], 1), boot_w=span(bo[bo[:, 2] < 6], 0))
     # the volume's standoff: its trunk rings between the belt and the plate, to body A's section at the same height
-    gaps = []
+    gaps, cont = [], []
     for i, z in enumerate(zt):
         if d["belt_top_z"] < z < d["chest_plate_bottom_z"]:
             bsx = body_at(z)[:, :2]
             dd = np.sqrt(((TP[i][:, None, :2] - bsx[None]) ** 2).sum(axis=2)).min(axis=1)
             gaps.append(np.median(dd))
+            cont.append(dd.min())
     m["suit_t"] = float(np.median(gaps)) if gaps else float("nan")
-    how["suit_t"] = "the trunk volume's median standoff from body A between the belt and the plate"
+    m["suit_t_contact"] = float(np.median(cont)) if cont else float("nan")
+    how["suit_t"] = ("the trunk volume's median standoff from body A between the belt and the plate; at the hull's "
+                     f"contact points (each ring's least) {m['suit_t_contact']:.2f}")
     by_construction = {"ring_glow_w", "wrist_glow_w", "boot_cuff_h", "boot_rim_h"}
     out = {}
     for k_, spec_d in spec["dims"].items():

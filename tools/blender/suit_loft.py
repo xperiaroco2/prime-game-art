@@ -219,3 +219,30 @@ def ring_faces(a: list[int], b: list[int]) -> list[list[int]]:
     """Quads between two closed rings of equal length (index lists)."""
     n = len(a)
     return [[a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]] for k in range(n)]
+
+
+def rim_profile(d, r: float, t0: float, t_edge: float):
+    """A part's thickness at distance d (cm) inside its rim: t_edge at the rim, rising on a quarter ellipse over r cm to
+    t0 (a rounded edge that tucks onto the surface under it; step E)."""
+    u = np.clip(np.asarray(d, dtype=float) / r, 0.0, 1.0)
+    return t_edge + (t0 - t_edge) * np.sqrt(1.0 - (1.0 - u) ** 2)
+
+
+def edge_spacing(n: int) -> np.ndarray:
+    """n parameters on [-1, 1], denser at both ends (a sine spacing), so a rounded rim gets its own rows."""
+    return np.sin(np.pi / 2 * np.linspace(-1.0, 1.0, n))
+
+
+def ellipse_clamp(xy: np.ndarray, c, a: float, b: float, lim: float) -> np.ndarray:
+    """Points (n x 2) pulled in radially from c onto the ellipse (half axes a*lim, b*lim) when outside it."""
+    p = np.asarray(xy, dtype=float) - np.asarray(c, dtype=float)
+    s = np.sqrt((p[:, 0] / a) ** 2 + (p[:, 1] / b) ** 2)
+    k = np.where(s > lim, lim / np.maximum(s, 1e-12), 1.0)
+    return np.asarray(c, dtype=float) + p * k[:, None]
+
+
+def round_into(z: np.ndarray, z_top: float, r: float) -> np.ndarray:
+    """The share (0..1) of the narrower ring at heights z under z_top: a quarter circle of radius r, 0 at z_top - r
+    (the tube's straight side) to 1 at z_top (the belt), so the tube's top edge rolls into the belt."""
+    u = np.clip((np.asarray(z, dtype=float) - (z_top - r)) / r, 0.0, 1.0)
+    return 1.0 - np.sqrt(1.0 - u ** 2)

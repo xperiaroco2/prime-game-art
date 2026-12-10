@@ -20,13 +20,16 @@ from . import _alien_hand4 as H
 from . import _alien_package as P
 from . import _ragdoll as R
 
+# the glow rings' emission (art #439, Gate 2 step E): a real emitter, read by Godot as its emission energy
+GLOW_STRENGTH = 6.0
 SUIT_MATERIALS = {
     "suit_tint": {"pbrMetallicRoughness": {"baseColorFactor": [0.42, 0.045, 0.04, 1.0], "metallicFactor": 0.0,
                                            "roughnessFactor": 0.55}},
     "suit_dark": {"pbrMetallicRoughness": {"baseColorFactor": [0.051, 0.051, 0.058, 1.0], "metallicFactor": 0.0,
                                            "roughnessFactor": 0.6}},
     "suit_glow": {"pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.80, 0.46, 1.0], "metallicFactor": 0.0,
-                                           "roughnessFactor": 0.4}, "emissiveFactor": [0.95, 0.80, 0.46]},
+                                           "roughnessFactor": 0.4}, "emissiveFactor": [1.0, 0.86, 0.55],
+                  "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": GLOW_STRENGTH}}},
 }
 HEAD_TAG = "_static_skin"
 
@@ -127,6 +130,9 @@ def splice(pkg: Path, mesh_glb: Path, dst: Path, head: str, axolotl_glb: Path | 
     for name, m in SUIT_MATERIALS.items():
         g["materials"].append({"name": name, **json.loads(json.dumps(m))})
         mat_index[name] = len(g["materials"]) - 1
+    used = g.setdefault("extensionsUsed", [])
+    if "KHR_materials_emissive_strength" not in used:
+        used.append("KHR_materials_emissive_strength")
     new_prims, report = [], {"head": head, "primitives": {}}
     by_node = {n.get("name"): n for n in mg["nodes"]}
     suit_mesh = mg["meshes"][by_node["suit"]["mesh"]]

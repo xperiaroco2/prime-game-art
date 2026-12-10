@@ -233,13 +233,16 @@ def main(argv) -> None:
     own_trunk = polys(body, lambda p: all(dom[i] in ("Hips", "Spine", "Chest", "UpperChest") and abs(bco[i, 0]) < 17
                                           for i in p.vertices))
     neck, hips = arm.pose.bones["Neck"], arm.pose.bones["Hips"]
+    # step E: body A's feet and ankles inside the boots (under the lip), and the boots' faces
+    foot_ids = np.where((bco[:, 2] < build["measured"]["boot_top_z"]["spec"] - 3.0) & (np.abs(bco[:, 0]) < 30))[0]
+    boot_f = polys(O["boot"])
     seen_parts = [n for n in ("trunk", "arm_L", "arm_R", "chest_plate", "back_unit", "belt", "buckle", "knee_pad_L",
                               "knee_pad_R", "neck_ring", "wrist_ring_L", "wrist_ring_R", "glove", "boot") if n in O]
     seen_f, off = [], 0
     for n in seen_parts:
         seen_f += [tuple(i + off for i in f) for f in polys(O[n])]
         off += len(rest[n])
-    pr, pc = 30, 23                                           # the chest plate's grid (suit_build: rows x columns)
+    pr, pc = build.get("chest_plate_grid", [30, 23])          # the chest plate's grid (suit_build: rows x columns)
     plate_top = [pr * pc + (pr - 1) * pc + j for j in range(pc)]
     pad_in = {s_: list(range(len(rest["knee_pad_" + s_]) // 2, len(rest["knee_pad_" + s_]))) for s_ in ("L", "R")}
     actions = sorted(bpy.data.actions, key=lambda x: x.name)
@@ -263,7 +266,7 @@ def main(argv) -> None:
              "self": {"groin": (0, None), "knee": (0, None), "elbow": (0, None)},
              "shoulder": {"L": 0.0, "R": 0.0}, "own_arm": {"L": 0.0, "R": 0.0}, "pad_out": (0.0, None),
              "vis": {"groin": (0, None), "knee": (0, None), "elbow": (0, None), "guard": (0, None)},
-             "plate_top_gap": (0.0, None), "pad_gap": (0.0, None)}
+             "plate_top_gap": (0.0, None), "pad_gap": (0.0, None), "toe_out": (0.0, None), "sole_dz": (0.0, None)}
         for f in range(f0, f1 + 1, args.step):
             sc.frame_set(f)
             dg = bpy.context.evaluated_depsgraph_get()
@@ -323,6 +326,18 @@ def main(argv) -> None:
             bt = tree(bc, own_trunk)
             for s in ("L", "R"):
                 r["own_arm"][s] = max(r["own_arm"][s], depth(bc[own_arm[s]], bt, 10.0))
+            bt_ = tree(cur["boot"], boot_f)                     # a toe (or the foot) out through its boot
+            to, tz = 0.0, None
+            for q in bc[foot_ids]:
+                loc, nrm, _, dist = bt_.find_nearest(Vector(q), 3.0)
+                if loc is not None and dist > 1e-6 and (Vector(q) - loc).dot(nrm) > 0 and dist > to:
+                    to, tz = dist, [round(float(x), 1) for x in q]
+            if to > r["toe_out"][0]:
+                r["toe_out"] = (to, f)
+                r["toe_out_at"] = tz
+            sd = float(cur["boot"][:, 2].min() - bc[foot_ids][:, 2].min())   # the boot's sole to the foot's
+            if abs(sd) > abs(r["sole_dz"][0]):
+                r["sole_dz"] = (sd, f)
         result[clip] = r
         log(f"{clip}: {r['frames']} frames, neck {', '.join(k + ' %.2f' % v['gap'] for k, v in r['neck'].items())}, "
             f"collar out {r['collar_out']}, hem off level {r['hem'][0]:.2f}, legs out through the guard "
@@ -331,7 +346,8 @@ def main(argv) -> None:
             f"{r['shoulder']['L']:.2f}/{r['shoulder']['R']:.2f} (own {r['own_arm']['L']:.2f}/{r['own_arm']['R']:.2f}), "
             f"out through a knee pad {r['pad_out'][0]:.2f}, visible groin/knee/elbow/guard "
             f"{r['vis']['groin'][0]}/{r['vis']['knee'][0]}/{r['vis']['elbow'][0]}/{r['vis']['guard'][0]}, plate top gap "
-            f"{r['plate_top_gap'][0]:.2f}, pad gap {r['pad_gap'][0]:.2f}, {time.time() - t0:.0f} s")
+            f"{r['plate_top_gap'][0]:.2f}, pad gap {r['pad_gap'][0]:.2f}, toe out {r['toe_out'][0]:.2f}, sole dz "
+            f"{r['sole_dz'][0]:.2f}, {time.time() - t0:.0f} s")
     ad.action = None
     (args.out / "motion.json").write_text(json.dumps(result, indent=1, default=str), encoding="utf-8", newline="\n")
     (args.out / "motion.md").write_text(table(result), encoding="utf-8", newline="\n")
@@ -343,8 +359,8 @@ def table(result: dict) -> str:
              "(cm, frame) | legs out through the guard (cm) / crossing edges | self-intersections groin / knee / "
              "elbow (face pairs) | arm into the trunk L / R (cm) | body A's own arm L / R (cm) | out through a knee "
              "pad (cm) | VISIBLE groin / knee / elbow / guard crossings (judged, 0) | plate top gap (cm, max 0.3) "
-             "| knee pad gap (cm) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| knee pad gap (cm) | out through a boot (cm, 0) | boot sole to the foot's (cm) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for clip, r in result.items():
         s, v = r["self"], r["vis"]
         lines.append(f"| {clip} | {r['frames']} | {r['neck']['chameleon']['gap']:.2f} | {r['neck']['axolotl']['gap']:.2f} "
@@ -354,7 +370,8 @@ def table(result: dict) -> str:
                      f"| {r['shoulder']['L']:.2f} / {r['shoulder']['R']:.2f} "
                      f"| {r['own_arm']['L']:.2f} / {r['own_arm']['R']:.2f} | {r['pad_out'][0]:.2f} "
                      f"| {v['groin'][0]} / {v['knee'][0]} / {v['elbow'][0]} / {v['guard'][0]} "
-                     f"| {r['plate_top_gap'][0]:.2f} ({r['plate_top_gap'][1]}) | {r['pad_gap'][0]:.2f} ({r['pad_gap'][1]}) |")
+                     f"| {r['plate_top_gap'][0]:.2f} ({r['plate_top_gap'][1]}) | {r['pad_gap'][0]:.2f} ({r['pad_gap'][1]}) "
+                     f"| {r['toe_out'][0]:.2f} ({r['toe_out'][1]}) | {r['sole_dz'][0]:.2f} ({r['sole_dz'][1]}) |")
     return "\n".join(lines) + "\n"
 
 

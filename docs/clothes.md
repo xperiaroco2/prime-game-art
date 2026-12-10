@@ -1124,3 +1124,14 @@ Gate 2 instead (`specs/suit_dims.toml`, its `[gate2]` section holds the parts an
   turnaround's 8 directions or a review close-up camera, every frame, whose first hit lies within 1 cm of it
   (`visible`); every crossing is still counted and reported. Also measured: the chest plate's top edge to the collar
   (at most 0.3 cm) and the knee pads' inner face to the leg (reported).
+- **Step E (2026-12-10).** The boots are their own volumes (`boot_volume`: one loft per foot from level sections,
+  body A's convex hull + 0.5 cm, so the toes sit in one rounded toe box; a flat sole from the footprint, a proud
+  sole rim band and cuff, a lip turned in under the cuff; weights transferred and relaxed over the foot). The plates'
+  rims round onto the surface under them (`suit_loft.rim_profile`: the chest plate, the back unit with a 1.2 cm
+  bevel, the knee pads), so no rim stands off the trunk or the leg; the back unit's inner face lies inside the back
+  all over and the trunk under it is 100 % UpperChest. The belt is a straight band round body A's hull over its
+  height; the trunk tapers into it, the guard tube's top edge rolls into its bottom (`round_into`). The collar's
+  rings are pulled inside the ring's outer wall less 0.5 cm under the ring (`ellipse_clamp`). `suit_glow` carries
+  `KHR_materials_emissive_strength` (the splice's `GLOW_STRENGTH`). The gloves' offset is thinned where a clip brings
+  another digit near (`glove_thin`, every third frame of every clip). New checks per clip: body A's foot out
+  through its boot (`toe_out`, 0) and the boot's sole to the foot's (`sole_dz`, reported).

@@ -99,5 +99,30 @@ class Sections(unittest.TestCase):
         self.assertEqual(w.tolist(), [15.0, 14.0, 14.0, 12.0, 12.0])
 
 
+    def test_rim_profile_rounds_the_edge(self) -> None:
+        t = L.rim_profile(np.array([0.0, 0.5, 1.0, 3.0]), 1.0, 2.0, 0.1)
+        self.assertAlmostEqual(float(t[0]), 0.1)
+        self.assertAlmostEqual(float(t[2]), 2.0)
+        self.assertAlmostEqual(float(t[3]), 2.0)
+        self.assertGreater(float(t[1]), 0.1 + 1.9 * 0.5)          # a round, not a chamfer
+
+    def test_edge_spacing_is_denser_at_the_ends(self) -> None:
+        s = L.edge_spacing(11)
+        self.assertAlmostEqual(float(s[0]), -1.0)
+        self.assertAlmostEqual(float(s[-1]), 1.0)
+        self.assertLess(float(s[1] - s[0]), float(s[6] - s[5]))
+
+    def test_ellipse_clamp_pulls_in_only_outside(self) -> None:
+        p = np.array([[10.0, 0.0], [1.0, 1.0]])
+        q = L.ellipse_clamp(p, (0.0, 0.0), 4.0, 2.0, 1.0)
+        self.assertAlmostEqual(float(q[0, 0]), 4.0)
+        self.assertEqual(q[1].tolist(), [1.0, 1.0])
+
+    def test_round_into_runs_from_tube_to_belt(self) -> None:
+        w = L.round_into(np.array([96.0, 98.0, 99.0, 100.0]), 100.0, 2.0)
+        self.assertEqual(float(w[0]), 0.0)
+        self.assertAlmostEqual(float(w[-1]), 1.0)
+        self.assertLess(float(w[2]), 0.5)                         # vertical at the tube, flat at the belt
+
 if __name__ == "__main__":
     unittest.main()

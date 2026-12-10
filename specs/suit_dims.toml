@@ -88,11 +88,11 @@ collar = """soft dark suit layer, UpperChest to Neck blend; never pokes through 
 2026-12-10): weighted, not widened: the collar from 1.5 cm (step D: 1.0, ramp 0.5, so the plate's top edge stays on it) under the ring's bottom up, and each head's neck from its cut up to the
 ring's top + 1.0 cm, are 100 % Neck (both heads), ramping over [gate2.neck] ramp_cm to their own weights; the ring
 (rigid on Neck) and the neck base then move together, so the axolotl's gap holds near its 0.38 cm rest"""
-chest_plate = "rigid on UpperChest: one smooth plate, one convex arc in side view, flat across in front view; no breast or pectoral shapes, no step at the centre; 0.4 cm off the skin at least. Step C (the art manager, 2026-12-10): fitted to the trunk volume's front (an elliptic paraboloid: one arc in z, one gentle curve in x, [gate2.volumes] plate_gap_cm in front of the volume), never to body A's chest Step D (the art manager, 2026-12-10): its inner face on the smoothed trunk volume's front, plate_gap_cm off it, the gap closing to plate_top_gap_cm over its top plate_tuck_cm so its top edge tucks on the collar under the ring's skirt (rule: that edge at most plate_top_gap_max_cm off the collar in every clip, measured); each row at most plate_side_share of the trunk's half-width, the top corners rounded (plate_corner_cm)"
+chest_plate = "rigid on UpperChest: one smooth plate, one convex arc in side view, flat across in front view; no breast or pectoral shapes, no step at the centre; 0.4 cm off the skin at least. Step C (the art manager, 2026-12-10): fitted to the trunk volume's front (an elliptic paraboloid: one arc in z, one gentle curve in x, [gate2.volumes] plate_gap_cm in front of the volume), never to body A's chest Step D (the art manager, 2026-12-10): its inner face on the smoothed trunk volume's front, plate_gap_cm off it, the gap closing to plate_top_gap_cm over its top plate_tuck_cm so its top edge tucks on the collar under the ring's skirt (rule: that edge at most plate_top_gap_max_cm off the collar in every clip, measured); each row at most plate_side_share of the trunk's half-width, the top corners rounded (plate_corner_cm) Step E (the art manager, 2026-12-10): its rim rounds onto the volume (gap and thickness fall to rim_gap_cm and rim_t_cm at the edge over plate_rim_cm, the z smoothing eased out over the top plate_tuck_cm), so seen from the side no rim stands off the trunk"
 midriff = "soft tint between the plate's hem and the belt. Step C (the art manager, 2026-12-10): the trunk volume (one smooth convex section per station, no waist dent: the column bridges body A's waist, so no hourglass), weights transferred from body A (Chest, Spine and Hips) Step D (the art manager, 2026-12-10): the concave envelope is dropped (it made a box). Each station is body A's convex hull + the clearance, smoothed along the axis (trunk_sigma_cm, over 8 cm), so a pectoral or shoulder-blade bump cannot survive in any profile; in front view the width never grows from the armpit down to the belt (the torso tapers to the belt, no pinched waist, no flared hips)"
-back_unit = "rigid on UpperChest, slim (2.0 cm at the spine line); tint. Step C (the art manager, 2026-12-10): its inner face on the trunk volume's back (no gap), its outer face flat across and one arc in side view Step D (the art manager, 2026-12-10): its outer face follows the volume's back line (smoothed), its top included, so it sits on the volume with no gap"
+back_unit = "rigid on UpperChest, slim (2.0 cm at the spine line); tint. Step C (the art manager, 2026-12-10): its inner face on the trunk volume's back (no gap), its outer face flat across and one arc in side view Step D (the art manager, 2026-12-10): its outer face follows the volume's back line (smoothed), its top included, so it sits on the volume with no gap Step E (the art manager, 2026-12-10): ON the volume's back: its inner face 0.2 inside the back all over, its outer face the back + back_unit_t across the surface, its rim rounded down onto the back over back_rim_cm (the bevel), its plan's corners back_corner_cm; the trunk under it 100 % UpperChest, as under the chest plate"
 side_inserts = "soft dark ribbed strips from the armpit down the trunk's sides to the guard's hem: they stretch when the arms rise and fold when the trunk bends"
-belt = "a stiff ring on Hips; the buckle plate rigid on it, centre front"
+belt = "a stiff ring on Hips; the buckle plate rigid on it, centre front Step E (the art manager, 2026-12-10): a straight band, body A's hull over the belt's height + suit_t, belt_t_cm thick; the trunk tapers into its top (belt_taper), the guard tube's top edge rolls into its bottom over belt_round_cm (no cone)"
 guard = """Step C (the art manager, 2026-12-10): the guard is the pelvis volume's lower part, from the belt
 down to a level hem at 85.0 (a plate band in look: tint, the hem the edge to the dark hip band on the legs); one closed
 smooth volume with the legs: under the hem a smooth bridge between the thighs at x 0 (its lowest point 1.2 cm under
@@ -118,18 +118,27 @@ cut back further on the joint's inner side (the elbow's crook, the upper arm's s
 from the clips), and each band weighted as its joint's blend (the shoulder: the body's own to UpperArm; the elbow:
 UpperArm to LowerArm). Rule: no shell shows through another shell or the trunk's suit, 0 mm, every clip; the depth
 measured to 10 cm (was capped at 3)"""
-wrist_ring = "rigid on LowerArm, thin metal; the glove's cuff slides inside it as the wrist turns, at least 0.2 cm clear"
+wrist_ring = "rigid on LowerArm, thin metal; the glove's cuff slides inside it as the wrist turns, at least 0.2 cm clear Step E (the art manager, 2026-12-10): its glow band a real emitter (the GLB's suit_glow: emissive factor and KHR_materials_emissive_strength); the arm's end and the glove inside its length lie within its inner face (build.json wrist_cover)"
 glove = """the glove IS the hand: the v8 four-digit hand's surface (thumb and three fingers, art#431) moved out 0.15 cm along
 its normals, with the same bones and the same weights, so the fist, the tucked thumb, the grip, the Hand socket and the
 wrist aim carry over; each finger keeps the v8 hand's own taper (its radius shares 0.76 / 1.0 / 0.96 / 0.88 from the root
 to the tip, specs/alien_hand_dims.toml): every station 0.3 cm wider and deeper (the offset only, nothing more); no seams across the
-fingers; part-check (tip clearance) passes as on v8"""
+fingers; part-check (tip clearance) passes as on v8
+Step E (the art manager, 2026-12-10): the offset thinned per vertex where a clip brings another digit (or, for a
+middle or end segment, the palm) within glove_near_cm: half that distance less 0.02 cm, so touching digits do not
+overlap by twice the offset"""
 thigh_shell = "Step C (the art manager, 2026-12-10): the leg's volume, continuous with the pelvis (no separate shell): tint from the hip band to the knee band; 0.8 off the leg's hull; weights transferred, relaxed across the hip and knee bands; no self-intersection behind the knee (0 face pairs)"
 knee = "the knee pad rigid on LowerLeg, its front 1.5 cm off the knee, its top over the thigh's end; the knee band soft round the knee behind and above it Step D (the art manager, 2026-12-10): the leg's front under the pad is 100 % LowerLeg from the pad's bottom to its top + knee_hold_cm, so the surface turns with the pad, and the knee's blend runs behind it and above it up to knee_blend_above_cm past the band's top; the pad's inner face to the leg reported per clip (pad_gap)"
 shin_shell = "Step C (the art manager, 2026-12-10): the leg's volume from the knee band into the boot (it ends 1.5 cm inside the cuff, 0.45 off its hull there)"
 boot = """built around its own splayed foot (31.9 cm long, 19.8 wide): the foot's surface + 0.5 cm, the toes in one rounded
 toe box; Foot and Toes as its skin; the sole stays at its sole plane (z 0 at rest, the clips' floor contact unchanged):
-the rim is a dark 1.2 cm band round the bottom edge, never a thickness under the foot"""
+the rim is a dark 1.2 cm band round the bottom edge, never a thickness under the foot
+Step E (the art manager, 2026-12-10): the boot is its own volume, one loft per foot from level sections: body A's
+convex hull at each height + boot_clear_cm (so the toes sit in one smooth toe box, no toe shape), smoothed round and
+along; the sole and its rim band from the footprint (a flat sole at z 0), the rim boot_rim_proud_cm proud, the cuff
+boot_cuff_proud_cm proud, a lip turning in from the cuff's top down inside the leg; weights transferred from body A
+and relaxed over the foot (the toe box blends Foot and Toes). Rules: nothing of body A's foot out through it (0 cm,
+toe_out), its sole on the foot's (sole_dz, reported)"""
 
 [body.landmarks_cm]
 sole = 0.0
@@ -659,6 +668,29 @@ thigh_tuck_cm = 1.0              # the thigh shell's top inside the hip band
 # Step C (the art manager, 2026-12-10): the suit's own smooth volumes, skinned by transfer (tools/blender/suit_loft.py)
 step_cm = 2.0                    # a section every this along a segment, plus every zone edge
 trunk_angles = 96                # points round a trunk ring (k 0 the front centre)
+# Step E (the art manager, 2026-12-10): the belt band, the rims, the collar under the ring, the boots, the gloves
+belt_round_cm = 1.5              # the guard tube's top edge rolls into the belt's bottom over this (a quarter circle)
+belt_taper = 0.6                 # above the belt the trunk is at most the belt's band + this per cm (tapers into it)
+belt_t_cm = 0.6                  # the belt band's thickness off the trunk
+collar_margin_cm = 0.5           # the collar's rings at most the neck ring's outer wall less this ...
+collar_clamp_full_cm = 1.5       # ... fully from this under the ring's bottom ...
+collar_clamp_from_cm = 3.5       # ... eased out by this under it
+plate_rim_cm = 1.5               # the chest plate's rim rounds onto the trunk over this
+rim_gap_cm = 0.05                # a rounded rim's gap to the surface under it at the edge
+rim_t_cm = 0.1                   # a rounded rim's thickness at the edge
+back_rim_cm = 1.2                # the back unit's rim rounds onto the back over this (its bevel radius)
+back_corner_cm = 2.0             # the back unit's plan corners
+knee_rim_cm = 1.0                # the knee pads' rims round onto the leg over this
+boot_clear_cm = 0.5              # the boot off the foot's convex hull (the toe box)
+boot_shaft_extra_cm = 0.1        # the shaft's extra clearance over the ankle
+boot_cuff_proud_cm = 0.3         # the cuff band's step out
+boot_rim_proud_cm = 0.15         # the sole rim band's step out
+boot_lip_clear_cm = 0.3          # the cuff's lip turns in to the leg's hull + this, 2 cm down inside the leg
+boot_harmonics = 16
+boot_relax_iters = 8             # the toe box's weights relaxed this many passes (0: body A's at the nearest point; 0 gave toe out 3.0 cm, 8 gave 1.1)
+back_side_in_cm = 0.35           # the back unit's plan inset (its outer face spreads the sides by about this)
+glove_near_cm = 0.6              # the gloves: a digit's offset thinned where a clip brings another within this
+glove_step = 3                   # the gloves: every n-th frame of every clip searched
 trunk_harmonics = 8              # Fourier terms kept round a section (then lifted to enclose the hull)
 guard_clear_cm = 1.2             # the pelvis tube off the union of body A's convex hulls from the belt down to the hem
 trunk_sigma_cm = 4.0             # step D: the trunk's stations smoothed along the axis (a Gaussian, about 9.4 cm wide at half height)
@@ -682,7 +714,7 @@ crotch_points = 13               # the bridge under the hem, between the legs
 crotch_clear_cm = 1.2            # the bridge's lowest point under body A's crotch
 blend_cm = 6.0                   # the legs' rings turn from the hem's shape to their own over this
 hip_blend_below_cm = 4.0         # the hip's weights blend from the belt down to the hip band's bottom - this
-plate_gap_cm = 0.4               # the chest plate's inner face in front of the trunk's volume
+plate_gap_cm = 0.3               # the chest plate's inner face in front of the trunk's volume
 
 [gate2.parts]
 # part = [behaviour, bone ("" for a soft part with transferred or body A's own weights), material]
