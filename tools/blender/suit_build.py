@@ -830,6 +830,11 @@ def boot_i(B, E, d: dict, lm: dict, gv: dict, arm):
         y_inst_end = float(shaft_c(vamp)[1]) - ay
         hp = L.boot_side_top(ys, y_toe, box, nose, y_toe + gv["boot_i_box_len"] * Lb, gv["boot_i_box_rise_cm"],
                              y_inst_end, vamp)
+        # I5: the instep narrows to the shaft (a smoothstep from the box's end to the shaft's front), so the box's top
+        # is not a wide shelf running back to the shaft
+        t_in = L.smoothstep((ys - (y_toe + gv["boot_i_box_len"] * Lb)) / max(y_inst_end - y_toe -
+                                                                             gv["boot_i_box_len"] * Lb, 1e-6))
+        hw = hw + (np.minimum(hw, max(ax, w_heel)) - hw) * t_in
         ell = np.stack([ax * np.cos(th_b), ay * np.sin(th_b)], 1)
         rings = []
         for z in zs:
