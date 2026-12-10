@@ -20,7 +20,7 @@ engineer_words = """2026-12-09: one suit, the neutral sexless cut, no masculine 
 on the chameleon package's skeleton; the axolotl is the same suit with the axolotl head in the neck ring; the player
 colour changes at runtime: one tint zone recoloured from one colour parameter, at least half of the suit's visible
 area; the dark joints keep a fixed colour."""
-gate2 = "the [gate2] section (clips, parts, joins, flat and stiff parts, stations, tolerances) waits for Gate 2"
+gate2 = "the [gate2] section: the rough build's parts, clips and motion limits (tools/run.py suit --build --check)"
 
 [body]
 id = "A"
@@ -593,3 +593,52 @@ what = "the arm and leg shells' wall; their inner face 0.2 off the skin, their o
 cm = 0.6
 tol_cm = 0.15
 
+[gate2]
+# The rough build (Gate 2): tools/run.py suit --build (tools/blender/suit_build.py, then the splice into the package's
+# GLB, tools/runner/commands/_suit.py) measures every size above on the build; --check (tools/blender/suit_check.py)
+# plays every clip of the package, every frame, and holds the limits below. The garment `gate2` command's parts and
+# stations are a worn garment's (a concept's silhouette over a dressed body); the suit replaces the body, so its
+# checks are these.
+package = "assets/character/alien_chameleon/export/alien_chameleon.glb"
+clips = "all"                    # every clip of the package (18 at version 8)
+step = 1                         # every frame at the clips' 24 keys a second
+materials = ["suit_tint", "suit_dark", "suit_glow"]
+neck_gap_min_cm = 0.1            # [heads] clearance: each head's least gap to the ring's inner wall, every frame
+neck_through_max = 0             # head points outside the ring's opening within its height
+collar_out_max = 0               # collar points outside the ring's outer wall within its height
+guard_depth_max_cm = 0.0         # [behaviour] guard: the thigh shell never enters a plate
+hip_band_over_own_max_cm = 0.3   # the thigh shell behind the hip band, past body A's own thigh behind its belly
+joint_depth_max_cm = 0.0         # [behaviour] arm_bands: a shell never enters the next shell or the trunk
+hem_step_cm = 1.0                # a failing guard rule raises the hem by this, toward hem_max_z
+hem_max_z = 88.8                 # the hip joint's line
+
+[gate2.parts]
+# part = [behaviour, bone ("" for a soft part on body A's own weights), material]
+collar = ["soft", "", "suit_dark"]
+trunk_tint = ["soft", "", "suit_tint"]
+side_insert = ["soft", "", "suit_dark"]
+hip_band = ["soft", "", "suit_dark"]
+shoulder_band = ["soft", "", "suit_dark"]
+elbow_band = ["soft", "", "suit_dark"]
+knee_band = ["soft", "", "suit_dark"]
+glove = ["soft", "", "suit_dark"]
+boot = ["soft", "", "suit_dark"]
+neck_ring = ["rigid", "Neck", "suit_dark"]
+chest_plate = ["rigid", "UpperChest", "suit_tint"]
+back_unit = ["rigid", "UpperChest", "suit_tint"]
+belt = ["rigid", "Hips", "suit_dark"]
+buckle = ["rigid", "Hips", "suit_dark"]
+guard_front = ["rigid", "Hips", "suit_tint"]
+guard_back = ["rigid", "Hips", "suit_tint"]
+upper_arm_L = ["rigid", "LeftUpperArm", "suit_tint"]
+upper_arm_R = ["rigid", "RightUpperArm", "suit_tint"]
+forearm_L = ["rigid", "LeftLowerArm", "suit_tint"]
+forearm_R = ["rigid", "RightLowerArm", "suit_tint"]
+wrist_ring_L = ["rigid", "LeftLowerArm", "suit_dark"]
+wrist_ring_R = ["rigid", "RightLowerArm", "suit_dark"]
+thigh_L = ["rigid", "LeftUpperLeg", "suit_tint"]
+thigh_R = ["rigid", "RightUpperLeg", "suit_tint"]
+knee_pad_L = ["rigid", "LeftLowerLeg", "suit_dark"]
+knee_pad_R = ["rigid", "RightLowerLeg", "suit_dark"]
+shin_L = ["rigid", "LeftLowerLeg", "suit_tint"]
+shin_R = ["rigid", "RightLowerLeg", "suit_tint"]

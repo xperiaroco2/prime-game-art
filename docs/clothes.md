@@ -1074,3 +1074,29 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   concept | the build with the spec's lines at 5 px/cm (`garment_drawing.view_sheet` on the build's probe), the
   overlays, the tables, and the front close-up Walk and Jog videos (`frames --video-camera`, copied in as
   `closeup_<clip>.mp4`). The verdict is PASS only with every number measured and within tolerance and both videos.
+
+## The suit: a full-body replacement (art #439)
+
+The suit is not worn over a body: it replaces body A's skin on the chameleon package's skeleton (version 8), so the
+garment `gate2` command (a concept's silhouette over a dressed body) does not apply. `tools/run.py suit` does its
+Gate 2 instead (`specs/suit_dims.toml`, its `[gate2]` section holds the parts and the motion limits):
+
+- `--build`: `tools/blender/suit_build.py` cuts body A's surface along every height and arm station of the spec
+  (`bisect_plane`; weights and UVs interpolated), so each part's edge lies on its number, then gives each face to a
+  part by its centre on the T-pose rest (the drawing's zone rules, `suit_drawing.zone_at`): soft parts are the
+  faces moved out along their welded normals with body A's own weights; rigid parts are closed slabs between two
+  offsets on one bone at 100 %; the guard's plates move out across only, so the hem stays level; the neck ring, the
+  wrist rings, the buckle and the back unit are made from the numbers. A plate's faces stop 1.0 cm (the knee pad's
+  1.5) inside its width: the offset along the normals adds that back. Every spec size is measured on the build,
+  widths and depths on sections (`build.json`). Three flat materials: `suit_tint`, `suit_dark`, `suit_glow`.
+- The splice (`tools/runner/commands/_suit.py`, plain Python) writes `suit_chameleon.glb` (the package's own head
+  primitive kept) and `suit_axolotl.glb` (the axolotl's head surface moved up by its cut to body A's, at its own x
+  and y, re-bound to Neck and Head, with the axolotl package's head material and textures) on the package's own
+  nodes, skin and clips, and `same_rig` proves the joints, the inverse bind matrices and all 18 clips' keys
+  unchanged.
+- `--check`: `tools/blender/suit_check.py` plays every clip frame by frame (and the rest first, as the baseline):
+  each head's least gap to the ring's inner wall in the ring's own frame (a point outside the opening but inside the
+  outer wall is through the ring; one outside the outer wall, a chin under the lip's height, is clear), the collar
+  outside the ring, the thigh shells in the guard's plates (depth and crossing edges), the thigh shell's front behind
+  the hip band beside body A's own thigh behind its belly, and the shells' depths at the shoulder, elbow and knee
+  (`motion.json`, `motion.md`).
