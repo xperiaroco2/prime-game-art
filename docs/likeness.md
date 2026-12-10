@@ -17,15 +17,30 @@ concept and keep arriving at a maximally raw simplification; build something so 
   and their model, the failures before a route change, the render and sheet settings, the route options.
 
 ## The command
+`render` runs Godot and can pass 180 s: start it in the background with a log and read the log with `wait`
+(`CLAUDE.md`, the 180 s rule):
 ```
 tools/run.sh likeness render --piece <id> --concept <concept.png> --build <build.glb|.blend> \
-    --desc "<one line: what the piece is and is meant to be>" --commit <the commit the build was made from>
+    --desc "<one line: what the piece is and is meant to be>" --commit <the commit the build was made from> \
+    > tools/out/likeness/render.log 2>&1; echo "exit=$?" >> tools/out/likeness/render.log
+tools/run.sh wait tools/out/likeness/render.log
 ```
-- **Renders** the build through `frames` (an off-screen Godot window, `--look high` by default: the look the review
-  pages show) in the pose of `[render] clip` at the concept's views: `[render] views` are `frames --closeups` shots,
-  one per figure in the concept, left to right (default: the front and the three-quarter at yaw 35). `--views` and
-  `--concept-boxes` (each figure's `x,y,w,h` in the concept, when its figures do not stand in equal strips) match
-  another concept's framing.
+- **Checks first**, in seconds and before any render: the concept and its boxes, the views, and `--commit`, resolved
+  to its full SHA in this repo (it must exist here: push or fetch it first). The verdict is for that commit, and a
+  PR's verdict must name the PR's full head.
+- **Renders** a skinned character's build through `frames` (an off-screen Godot window, `--look high` by default:
+  the look the review pages show) in the pose of `[render] clip` at the concept's views: `[render] views` are `frames
+  --closeups` shots, one per figure in the concept, left to right (default: the front and the three-quarter at yaw
+  35, 2.4 m tall around 1.05 m). The views look level (pitch 0): a pitched camera sees the floor around the figure.
+  `--views` and `--concept-boxes` (each figure's `x,y,w,h` in the concept, when its figures do not stand in equal
+  strips) match another concept's framing. A `.blend` is exported first; a baked or textured one with `--textured`,
+  or its colours are lost and the critics judge clay.
+- **A prop, a room or a field**, which `frames` cannot pose: render it yourself at the concept's views in the review
+  look on a plain background (`shot`) and give the PNGs with `--build-images 'front.png;three-quarter.png'` (one per
+  view, in the views' order; `--views` still names the views). `--build` is then the file the renders show; its hash
+  goes into the verdict.
+- **A cut figure is refused:** a build figure that touches the edge of its render cannot be scaled as a whole; give
+  the view a larger size.
 - **Sheets.** Per view, the concept's figure (labelled REFERENCE) and the build's (BUILD), cut from their plain
   backgrounds and scaled to one figure height (`[sheet] figure_h`): `sheets/<view>.png`, each under the critic
   protocol's 1568 px; all views on one sheet, `sheet.png`, for the engineer and the PR.
@@ -56,11 +71,14 @@ tools/run.sh likeness record <round folder> --comment pr:<n> [--comment issue:<n
   machine block `<!-- likeness-verdict {...} -->` with the piece, the status, the score, the threshold, the commit
   (`head`) and the build's and the sheet's SHA-256. The sheet goes to the engineer as a private artifact page
   (`--page`), never committed.
-- Exit codes: 0 pass, 1 fail, 2 no verdict, 3 the loop stops.
+- A round is recorded once: `record` refuses a folder that has a `verdict.json` (a verdict is never rewritten), a
+  folder with no answers, two answers from one critic, and a malformed `--comment` before it writes anything.
+- Exit codes: 0 pass, 1 fail (`check`: refused), 2 no verdict, 3 the loop stops, 4 the tool could not do its work
+  (a bad input, gh or git failed); 4 never changes a verdict.
 
 ## Two failures change the route
-The piece's history, `<raw>/likeness/<piece>/history.json`, counts failed verdicts since its last route change. At
-`max_fails` (2), `record` and the next `render` stop the loop (exit 3) and print the route options of
+The piece's history, `<raw>/likeness/<piece>/history.json`, counts the builds that failed since its last route
+change (one build judged again counts once: a round run again after a tool fix is no new attempt). At `max_fails` (2), `record` and the next `render` stop the loop (exit 3) and print the route options of
 `tools/likeness.toml`: another modelling method, a base model, or image-to-3D (which costs money and needs the
 engineer's yes). The session asks the director with the sheets and the differences; `render --route <id> --route-ref
 <the answer's link>` starts the new route. This is the asset gates' rule "two steps on one kind of defect mean a
@@ -68,12 +86,18 @@ change of route" (`docs/decisions/2026-10-31-asset-pipeline-gates.md`), made aut
 
 ## The PR gate
 `tools/run.sh likeness check --pr <n>` passes (exit 0) when the PR's newest likeness verdict for its current head
-commit passed, or when its body says `Likeness: not a player-facing piece (<why>)` (code with no build of its own,
-docs, research, concept batches). Every new commit needs a new verdict: the verdict's `head` must equal the PR's head.
+commit passed, or when its body says `Likeness: not a player-facing piece (<why>)` with a real reason (code with no
+build of its own, docs, research, concept batches) and no verdict was ever posted on it: a PR that went through the
+critics is a player-facing piece. Every new commit needs a new verdict: the verdict's `head` must equal the PR's head,
+so a rebase or a docs commit on a player-facing PR costs a new round (a render and two critics). Push the build's
+last commit, run the gate, then leave the branch alone until it merges.
 - A player-facing art PR leaves draft (`gh pr ready`) only after `likeness check` passes.
 - The game repo's merge gate (`tools\run.cmd merge <pr> --repo art --base main`, run by the director) reads the same
   block from GitHub and refuses an art PR without it (prime-game `tools/runner/merge_art.py`).
 
 ## The first run: the suit (art#439)
 The suit's build of e20fe9b5 (`<raw>/439-suit/gate2/buildE2/suit_chameleon.glb`) against its Gate 1 concept
-(`<raw>/2026-12-09-suit-abstract/neutral_a/image-0.png`); the verdict is on art#439.
+(`<raw>/2026-12-09-suit-abstract/neutral_a/image-0.png`): FAIL 3/10, the decoy 1 and 1; the verdict and the
+differences (the hip drum, the unlit collar and wrist rings, the slipper boots, the blocky torso) are on art#439. Its
+first round framed the views 2.0 m tall and cut the crown of the head; the cut-figure check came from it, and the
+second round (`<raw>/likeness/suit/20261210T154010Z/`) is the one that counts.

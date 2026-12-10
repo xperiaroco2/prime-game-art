@@ -2,16 +2,21 @@
 decoy, labels), its settings, the critics' answers, the verdict, the route stop and the PR check, all without Godot,
 Blender or the network."""
 
+import argparse
 import json
 import struct
+import subprocess
 import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
+from runner import common
 from runner.commands import _frames
 from runner.commands import _likeness as lk
 from runner.commands import _likeness_img as im
+from runner.commands import likeness
 
 GREY = (192, 192, 192)
 
@@ -48,6 +53,24 @@ def filtered_png(rows: list[bytes], width: int, filt: int, bpp: int = 3) -> byte
 
     head = struct.pack(">IIBBBBB", width, len(rows), 8, 2, 0, 0, 0)
     return im.SIGNATURE + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def _chunk(kind: bytes, body: bytes) -> bytes:
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+
+def png(colour: int, width: int, rows: list[bytes], extra: tuple[tuple[bytes, bytes], ...] = ()) -> bytes:
+    """An 8-bit PNG of colour type colour (0 grey, 2 RGB, 3 palette, 4 grey+alpha, 6 RGBA), rows unfiltered."""
+    raw = b"".join(b"\x00" + r for r in rows)
+    head = struct.pack(">IIBBBBB", width, len(rows), 8, colour, 0, 0, 0)
+    return (im.SIGNATURE + _chunk(b"IHDR", head) + b"".join(_chunk(k, b) for k, b in extra)
+            + _chunk(b"IDAT", zlib.compress(raw)) + _chunk(b"IEND", b""))
+
+
+def raw_answer(front: float, tq: float, decoy: float, verdict: str = "fail") -> str:
+    files = {"i01.png": tq, "i02.png": decoy, "i03.png": front}
+    return json.dumps({"images": [{"file": f, "score": s, "verdict": verdict if f != "i02.png" else "fail",
+                                   "differences": []} for f, s in files.items()]})
 
 
 CFG = {"threshold": 8, "decoy_max": 4, "critics": 2, "critic_model": "opus", "max_fails": 2,
@@ -268,6 +291,198 @@ class PrCheckTest(unittest.TestCase):
     def test_an_exemption_needs_its_reason(self) -> None:
         self.assertTrue(lk.pr_check(self.HEAD, "Likeness: not a player-facing piece (docs only)", [])[0])
         self.assertFalse(lk.pr_check(self.HEAD, "Likeness: not a player-facing piece", [])[0])
+
+
+class AlphaTest(unittest.TestCase):
+    """Godot's closeups and generated concepts often carry alpha: every kind is composited over white."""
+
+    def read(self, data: bytes) -> list[tuple[int, int, int]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a.png"
+            path.write_bytes(data)
+            img = im.read_png(path)
+        return [tuple(img.px[i:i + 3]) for i in range(0, len(img.px), 3)]
+
+    def test_rgba(self) -> None:
+        row = bytes([200, 0, 0, 255, 0, 0, 0, 0, 100, 100, 100, 128])
+        self.assertEqual(self.read(png(6, 3, [row])), [(200, 0, 0), (255, 255, 255), (177, 177, 177)])
+
+    def test_grey_with_alpha(self) -> None:
+        self.assertEqual(self.read(png(4, 2, [bytes([50, 255, 50, 0])])), [(50, 50, 50), (255, 255, 255)])
+
+    def test_palette_with_and_without_trns(self) -> None:
+        plte = (b"PLTE", bytes([10, 20, 30, 0, 0, 0]))
+        self.assertEqual(self.read(png(3, 2, [bytes([0, 1])], (plte,))), [(10, 20, 30), (0, 0, 0)])
+        trns = (b"tRNS", bytes([255, 0]))
+        self.assertEqual(self.read(png(3, 2, [bytes([0, 1])], (plte, trns))), [(10, 20, 30), (255, 255, 255)])
+
+    def test_grey_and_rgb_with_a_transparent_colour(self) -> None:
+        self.assertEqual(self.read(png(0, 2, [bytes([0, 90])], ((b"tRNS", bytes([0, 0])),))),
+                         [(255, 255, 255), (90, 90, 90)])
+        key = (b"tRNS", bytes([0, 1, 0, 2, 0, 3]))
+        self.assertEqual(self.read(png(2, 2, [bytes([1, 2, 3, 4, 5, 6])], (key,))), [(255, 255, 255), (4, 5, 6)])
+
+
+class AnswerAndBlockTest(unittest.TestCase):
+    def test_braces_in_the_prose_and_a_twice_answered_file(self) -> None:
+        good = raw_answer(5, 5, 2)
+        self.assertEqual(len(lk.parse_answer("The {hem} differs.\n" + good + "\nAll {done}.", sorted(KEY))), 3)
+        twice = json.loads(good)
+        twice["images"].append(dict(twice["images"][0]))
+        with self.assertRaises(ValueError) as e:
+            lk.parse_answer(json.dumps(twice), sorted(KEY))
+        self.assertIn("two answers for i01.png", str(e.exception))
+
+    def test_a_missing_decoy_score_is_named(self) -> None:
+        ans = lk.parse_answer(raw_answer(9, 9, 2, "pass"), sorted(KEY))
+        no_decoy = {f: a for f, a in ans.items() if f != "i02.png"}
+        verdict = lk.judge({"a": no_decoy, "b": ans}, KEY, CFG)
+        self.assertEqual(verdict["status"], "no-verdict")
+        self.assertIn("critic a did not score the decoy", verdict["reasons"][0])
+
+    def test_blocks_skip_broken_and_other_versions(self) -> None:
+        text = ('<!-- likeness-verdict {not json} -->\n<!-- likeness-verdict {"v": 2, "status": "pass"} -->\n'
+                '<!-- likeness-verdict {"v": 1, "status": "fail"} -->')
+        self.assertEqual([b["status"] for b in lk.blocks(text)], ["fail"])
+
+
+class ExemptionTest(unittest.TestCase):
+    HEAD = "a" * 40
+
+    def test_a_placeholder_or_blank_reason_is_no_exemption(self) -> None:
+        for body in ("Likeness: not a player-facing piece (<why>)", "Likeness: not a player-facing piece ( )",
+                     "see: Likeness: not a player-facing piece (docs)"):
+            with self.subTest(body):
+                self.assertFalse(lk.pr_check(self.HEAD, body, [])[0])
+
+    def test_a_piece_with_a_verdict_cannot_be_exempted(self) -> None:
+        fail = lk.comment(PrCheckTest().verdict("fail", self.HEAD))
+        passed, why = lk.pr_check(self.HEAD, "Likeness: not a player-facing piece (docs only)", [fail])
+        self.assertFalse(passed)
+        self.assertIn("carry a likeness verdict", why)
+
+
+class RouteOrderTest(unittest.TestCase):
+    def test_a_fail_in_the_same_second_as_its_route_change_counts(self) -> None:
+        at = "2026-12-10T10:00:00Z"
+        h = {"routes": [{"id": "method", "ref": "https://x", "at": at}],
+             "rounds": [{"status": "fail", "at": "2026-12-09T10:00:00Z"},
+                        {"status": "fail", "at": "2026-12-09T11:00:00Z"},
+                        {"status": "fail", "at": at, "route_index": 1}]}
+        self.assertEqual(lk.fails_on_route(h), 1)
+        h["rounds"].append({"status": "fail", "at": at, "route_index": 1})
+        self.assertIn("route change", lk.route_stop("suit", h, CFG))
+
+    def test_one_build_judged_twice_fails_once(self) -> None:
+        h = {"routes": [], "rounds": [{"status": "fail", "build_sha256": "b" * 64},
+                                      {"status": "fail", "build_sha256": "b" * 64}]}
+        self.assertEqual(lk.fails_on_route(h), 1)
+        h["rounds"].append({"status": "fail", "build_sha256": "c" * 64})
+        self.assertEqual(lk.fails_on_route(h), 2)
+
+    def test_an_older_round_takes_its_builds_hash_from_its_verdict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            r1 = Path(tmp) / "r1"
+            r1.mkdir()
+            (r1 / "verdict.json").write_text(json.dumps({"build": {"sha256": "b" * 64}}), encoding="utf-8")
+            path = Path(tmp) / "history.json"
+            path.write_text(json.dumps({"routes": [], "rounds": [{"status": "fail", "dir": r1.as_posix()}]}),
+                            encoding="utf-8")
+            h = lk.load_history(path)
+        self.assertEqual(h["rounds"][0]["build_sha256"], "b" * 64)
+
+
+def done(stdout: str, rc: int = 0) -> subprocess.CompletedProcess:
+    return subprocess.CompletedProcess([], rc, stdout, "error" if rc else "")
+
+
+class CommandTest(unittest.TestCase):
+    """record, check and the commit's resolution with the raw folder in a temp dir and git or gh stubbed."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        patch = mock.patch.object(common, "raw_dir", return_value=root)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.home = root / "likeness" / "suit"
+        self.round = self.home / "r1"
+        (self.round / "answers").mkdir(parents=True)
+        at = "2026-12-10T10:00:00Z"
+        sha = {"sha256": "b" * 64}
+        (self.round / "round.json").write_text(json.dumps({
+            "piece": "suit", "made_at": at, "head": "a" * 40, "route": "method", "route_index": 1,
+            "concept": {"path": "c.png", **sha}, "build": {"path": "b.glb", **sha}, "sheet": {"path": "s.png", **sha},
+        }), encoding="utf-8")
+        (self.round / "key.json").write_text(json.dumps(KEY), encoding="utf-8")
+        (self.home / "history.json").write_text(json.dumps({
+            "routes": [{"id": "method", "ref": "https://x", "at": at}], "rounds": []}), encoding="utf-8")
+
+    def record(self, *comments: str) -> int:
+        return likeness.record(argparse.Namespace(dir=self.round, comment=list(comments), page=""), CFG)
+
+    def test_record_refuses_what_it_cannot_do_before_writing(self) -> None:
+        with self.assertRaises(common.Failure) as e:
+            self.record()
+        self.assertIn("no answers", str(e.exception))
+        (self.round / "answers" / "a.json").write_text(raw_answer(3, 3, 2), encoding="utf-8")
+        with self.assertRaises(common.Failure) as e:
+            self.record("pr:x")
+        self.assertIn("issue:<n> or pr:<n>", str(e.exception))
+        (self.round / "answers" / "a.txt").write_text(raw_answer(3, 3, 2), encoding="utf-8")
+        with self.assertRaises(common.Failure) as e:
+            self.record()
+        self.assertIn("two answers from critic 'a'", str(e.exception))
+        self.assertFalse((self.round / "verdict.json").exists())
+        self.assertEqual(lk.load_history(self.home / "history.json")["rounds"], [])
+
+    def test_a_fail_counts_on_its_route_and_is_never_rewritten(self) -> None:
+        for critic in "ab":
+            (self.round / "answers" / f"{critic}.json").write_text(raw_answer(3, 3, 2), encoding="utf-8")
+        self.assertEqual(self.record(), likeness.EXIT["fail"])
+        history = lk.load_history(self.home / "history.json")
+        self.assertEqual(lk.fails_on_route(history), 1)
+        self.assertEqual(history["rounds"][0]["dir"], self.round.resolve().as_posix())
+        (self.round / "answers" / "b.json").write_text(raw_answer(9, 9, 2, "pass"), encoding="utf-8")
+        with self.assertRaises(common.Failure) as e:
+            self.record()
+        self.assertIn("recorded already", str(e.exception))
+        self.assertEqual(json.loads((self.round / "verdict.json").read_text(encoding="utf-8"))["status"], "fail")
+
+    def test_check_reads_comments_by_their_time(self) -> None:
+        head = "a" * 40
+        ok = {"body": lk.comment(PrCheckTest().verdict("pass", head)), "createdAt": "2026-12-10T10:00:00Z"}
+        late = {"body": lk.comment(PrCheckTest().verdict("fail", head)), "createdAt": "2026-12-10T11:00:00Z"}
+        for comments, code in (([late, ok], 1), ([ok], 0)):
+            answer = json.dumps({"headRefOid": head, "body": "", "comments": comments, "state": "OPEN"})
+            with self.subTest(code=code), mock.patch.object(common, "run", return_value=done(answer)):
+                self.assertEqual(likeness.check(7), code)
+        with mock.patch.object(common, "run", return_value=done("", 1)):
+            self.assertEqual(likeness.run(argparse.Namespace(action="check", pr=7)), likeness.TOOL_EXIT)
+
+    def test_the_commit_resolves_to_its_full_sha(self) -> None:
+        with mock.patch.object(common, "run", return_value=done("e" * 40 + "\n")):
+            self.assertEqual(likeness.resolve_commit("eeeeeee"), "e" * 40)
+        for stdout, rc in (("", 1), ("eeee\n", 0)):
+            with self.subTest(stdout=stdout), mock.patch.object(common, "run", return_value=done(stdout, rc)):
+                with self.assertRaises(common.Failure):
+                    likeness.resolve_commit("eeeeeee")
+        with self.assertRaises(common.Failure):
+            likeness.resolve_commit(" ")
+
+    def test_a_cut_figure_is_refused(self) -> None:
+        src = figure()
+        refs = [(src, im.figure_box(src), (0, 0, src.w, src.h))]
+        whole = im.write_png(self.round / "whole.png", figure())
+        files, sheet = likeness.sheets(self.round / "out", refs, {"front": whole}, "suit", CFG)
+        self.assertTrue(sheet.is_file() and files["decoy"].is_file())
+        cut = figure()
+        im.fill_rect(cut, (15, 20, 25, cut.h), (200, 40, 40))
+        with self.assertRaises(common.Failure) as e:
+            likeness.sheets(self.round / "out2", refs, {"front": im.write_png(self.round / "cut.png", cut)}, "suit",
+                            CFG)
+        self.assertIn("touches the edge", str(e.exception))
 
 
 if __name__ == "__main__":

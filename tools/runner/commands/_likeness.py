@@ -19,7 +19,7 @@ CONFIG = Path(__file__).resolve().parents[2] / "likeness.toml"
 VERSION = 1
 BLOCK_RE = re.compile(r"<!--\s*likeness-verdict\s+(\{.*?\})\s*-->", re.S)
 # An art PR that is no player-facing piece says so in its body, with the reason in brackets.
-EXEMPT_RE = re.compile(r"(?im)^\s*Likeness:\s*not a player-facing piece\s*\((?P<why>[^)]+)\)")
+EXEMPT_RE = re.compile(r"(?im)^\s*Likeness:\s*not a player-facing piece\s*\((?P<why>[^)]*)\)")
 SEVERITIES = ("blocker", "visible", "minor")
 PAPER = (246, 246, 246)
 INK = (30, 30, 34)
@@ -191,13 +191,25 @@ One entry per image file, in file order. A difference names one region; list eve
 def parse_answer(text: str, files: list[str]) -> dict[str, dict[str, Any]]:
     """A critic's answer -> {file: {score, verdict, differences}}; the JSON may sit in a code fence or after words.
     Raises ValueError for an answer that misses a file, scores outside 1-10 or lacks its fields."""
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        raise ValueError("no JSON object in the answer")
-    data = json.loads(text[start:end + 1])
+    data = None
+    decoder = json.JSONDecoder()
+    at = text.find("{")
+    while at >= 0:
+        try:
+            found, _ = decoder.raw_decode(text, at)
+        except ValueError:
+            found = None
+        if isinstance(found, dict) and "images" in found:
+            data = found
+            break
+        at = text.find("{", at + 1)
+    if data is None:
+        raise ValueError('no JSON object with "images" in the answer')
     out: dict[str, dict[str, Any]] = {}
-    for entry in data.get("images", []):
+    for entry in data.get("images") or []:
         name = str(entry.get("file", ""))
+        if name in out:
+            raise ValueError(f"two answers for {name}")
         score = entry.get("score")
         verdict = str(entry.get("verdict", "")).lower()
         if name not in files:
@@ -247,8 +259,11 @@ def judge(answers: dict[str, dict[str, dict[str, Any]]], key: dict[str, str], cf
         reasons.append(f"{len(per)} critic answer{'s' if len(per) != 1 else ''}, the settings ask for {need}")
     for critic in lenient:
         got = next(p["decoy_score"] for p in per if p["critic"] == critic)
-        reasons.append(f"critic {critic} scored the decoy {got} (at most {decoy_max} counts): too lenient, its scores "
-                       "do not count; change the images or the prompt and run the round again")
+        if got is None:
+            reasons.append(f"critic {critic} did not score the decoy: its scores do not count; run the round again")
+            continue
+        reasons.append(f"critic {critic} scored the decoy {got:g} (at most {decoy_max} counts): too lenient, its "
+                       "scores do not count; change the images or the prompt and run the round again")
     if reasons:
         status = "no-verdict"
     elif score >= threshold and all(p["passed"] for p in per):
@@ -263,15 +278,29 @@ def judge(answers: dict[str, dict[str, dict[str, Any]]], key: dict[str, str], cf
 
 
 def load_history(path: Path) -> dict[str, Any]:
-    if path.is_file():
-        return json.loads(path.read_text(encoding="utf-8"))
-    return {"rounds": [], "routes": []}
+    """The piece's history; a round recorded before its build's hash went into the history gets it from its
+    verdict.json."""
+    if not path.is_file():
+        return {"rounds": [], "routes": []}
+    history = json.loads(path.read_text(encoding="utf-8"))
+    for r in history.get("rounds", []):
+        if r.get("build_sha256") or not r.get("dir"):
+            continue
+        try:
+            verdict = json.loads((Path(r["dir"]) / "verdict.json").read_text(encoding="utf-8"))
+            r["build_sha256"] = verdict["build"]["sha256"]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return history
 
 
 def fails_on_route(history: dict[str, Any]) -> int:
-    """Failed verdicts since the latest route change (a no-verdict round counts for nothing)."""
-    since = history["routes"][-1]["at"] if history.get("routes") else ""
-    return sum(1 for r in history.get("rounds", []) if r.get("status") == "fail" and r.get("at", "") > since)
+    """The builds that failed on the current route (a no-verdict round counts for nothing; one build judged again
+    counts once). Each round carries the number of route changes before it (`route_index`, render writes it), so a
+    round made in the same second as its route change still counts on the new route."""
+    current = len(history.get("routes") or [])
+    return len({r.get("build_sha256") or f"round {i}" for i, r in enumerate(history.get("rounds", []))
+                if r.get("status") == "fail" and int(r.get("route_index", 0)) == current})
 
 
 def route_stop(piece: str, history: dict[str, Any], cfg: dict[str, Any]) -> str:
@@ -280,10 +309,10 @@ def route_stop(piece: str, history: dict[str, Any], cfg: dict[str, Any]) -> str:
     if fails < int(cfg["max_fails"]):
         return ""
     options = "\n".join(f"  - {r['id']}: {r['text']}" for r in cfg["routes"])
-    return (f"likeness: {piece} failed {fails} likeness verdicts on its current route; the loop stops here (two failed "
-            "steps on one defect change the route). Ask the director for a route change, with the sheets and the "
-            f"differences, choosing one of:\n{options}\nThen run `likeness render ... --route <id> --route-ref <the "
-            "director's or the engineer's answer, a link>`.")
+    return (f"likeness: {piece} failed the likeness gate with {fails} builds on its current route; the loop stops "
+            "here (two failed steps on one defect change the route). Ask the director for a route change, with the "
+            f"sheets and the differences, choosing one of:\n{options}\nThen run `likeness render ... --route <id> "
+            "--route-ref <the director's or the engineer's answer, a link>`.")
 
 
 def now() -> str:
@@ -335,16 +364,30 @@ def blocks(text: str) -> list[dict[str, Any]]:
     return out
 
 
+def exemption(body: str) -> str:
+    """The reason in the body's `Likeness: not a player-facing piece (<why>)` line; "" when there is none, it is blank
+    or it is still the placeholder. The game repo's merge gate reads it the same way."""
+    for m in EXEMPT_RE.finditer(body or ""):
+        why = m.group("why").strip()
+        if why and why != "<why>":
+            return why
+    return ""
+
+
 def pr_check(head: str, body: str, comments: list[str]) -> tuple[bool, str]:
     """Whether an art PR may leave draft and merge: its body says it is no player-facing piece (EXEMPT_RE, with the
-    reason), or its newest likeness verdict for its current head passed. comments in posting order."""
-    exempt = EXEMPT_RE.search(body or "")
-    if exempt:
-        return True, f"not a player-facing piece ({exempt.group('why').strip()}): no likeness verdict needed"
+    reason) and no verdict was ever posted on it, or its newest likeness verdict for its current head passed.
+    comments in posting order."""
     found = [b for c in comments for b in blocks(c)]
+    why = exemption(body)
+    if why and found:
+        return False, (f"its body says it is not a player-facing piece ({why}), but its comments carry a likeness "
+                       "verdict: a piece that went through the critics merges on a pass for its head")
+    if why:
+        return True, f"not a player-facing piece ({why}): no likeness verdict needed"
     if not found:
-        return False, ("no likeness verdict: run `likeness render` and `likeness record --comment pr:<n>` on its build, "
-                       "or say in the body `Likeness: not a player-facing piece (<why>)`")
+        return False, ("no likeness verdict: run `likeness render` and `likeness record --comment pr:<n>` on its "
+                       "build, or say in the body `Likeness: not a player-facing piece (<why>)`")
     mine = [b for b in found if b.get("head") == head]
     if not mine:
         return False, (f"no likeness verdict for its head {head[:10]} (the newest is for "

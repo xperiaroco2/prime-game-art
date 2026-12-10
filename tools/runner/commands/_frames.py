@@ -10,6 +10,20 @@ from .. import common
 OUT = common.OUT / "frames"
 SCRIPT = "res://frames/frames.gd"
 WINDOW = (480, 600)
+CELL = (320, 400)
+YAW_DEG = 35.0  # the three-quarter view: from the front, turned toward the character's left (+X)
+PITCH_DEG = 8.0
+FPS = 24
+PREFIX = "CharacterArmature|"
+VIDEO = ("Idle", "Walk", "Run", "Wave", "Punch_Right", "Interact")
+
+# Godot and Blender agree on a joint's position within this on a whole frame. With Godot's animation optimizer off
+# (_godot.PLAYER_OPTIONS) every joint of every clip agrees within 0.02 mm (the JSON's 0.01 mm rounding); a wrong pose
+# (a channel left from another action, a wrong rest, a dropped key) differs by millimetres to decimetres.
+JOINT_TOLERANCE_M = 0.001
+# A cycle is closed when its last key repeats its first within these (the pack's closed cycles: under 0.05 deg).
+SEAM_MM = 0.5
+SEAM_DEG = 0.5
 
 
 def parse_window(text: str) -> tuple[int, int]:
@@ -22,19 +36,6 @@ def parse_window(text: str) -> tuple[int, int]:
     if not sep or not all(64 <= v <= 4096 for v in size):
         raise ValueError(f"--window takes WxH, each 64 to 4096 px: {text!r}")
     return size
-CELL = (320, 400)
-YAW_DEG = 35.0  # the three-quarter view: from the front, turned toward the character's left (+X)
-PITCH_DEG = 8.0
-FPS = 24
-PREFIX = "CharacterArmature|"
-VIDEO = ("Idle", "Walk", "Run", "Wave", "Punch_Right", "Interact")
-# Godot and Blender agree on a joint's position within this on a whole frame. With Godot's animation optimizer off
-# (_godot.PLAYER_OPTIONS) every joint of every clip agrees within 0.02 mm (the JSON's 0.01 mm rounding); a wrong pose
-# (a channel left from another action, a wrong rest, a dropped key) differs by millimetres to decimetres.
-JOINT_TOLERANCE_M = 0.001
-# A cycle is closed when its last key repeats its first within these (the pack's closed cycles: under 0.05 deg).
-SEAM_MM = 0.5
-SEAM_DEG = 0.5
 
 
 def label(name: str) -> str:

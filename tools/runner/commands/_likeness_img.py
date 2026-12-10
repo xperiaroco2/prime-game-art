@@ -69,11 +69,11 @@ def _unfilter(raw: bytes, height: int, stride: int, bpp: int) -> list[bytearray]
 
 
 def read_png(path: Path) -> Img:
-    """Any 8-bit, non-interlaced PNG as RGB; alpha is composited over white (the likeness gate's images are opaque)."""
+    """Any 8-bit, non-interlaced PNG as RGB; alpha (an alpha channel or tRNS) is composited over white."""
     data = Path(path).read_bytes()
     if data[:8] != SIGNATURE:
         raise ValueError(f"{path} is not a PNG")
-    pos, idat, palette = 8, bytearray(), b""
+    pos, idat, palette, trns = 8, bytearray(), b"", b""
     width = height = depth = colour = interlace = 0
     while pos < len(data):
         n = struct.unpack(">I", data[pos:pos + 4])[0]
@@ -82,6 +82,8 @@ def read_png(path: Path) -> Img:
             width, height, depth, colour, _, _, interlace = struct.unpack(">IIBBBBB", body[:13])
         elif kind == b"PLTE":
             palette = body
+        elif kind == b"tRNS":
+            trns = body
         elif kind == b"IDAT":
             idat += body
         elif kind == b"IEND":
@@ -93,6 +95,15 @@ def read_png(path: Path) -> Img:
     if channels is None:
         raise ValueError(f"{path}: PNG colour type {colour}")
     rows = _unfilter(zlib.decompress(bytes(idat)), height, width * channels, channels)
+    if colour == 3:  # tRNS: an alpha per palette entry, the rest opaque; composited over white like colour type 6
+        alphas = trns + b"\xff" * (len(palette) // 3 - len(trns))
+        palette = b"".join(bytes((palette[3 * i + c] * a + 255 * (255 - a)) // 255 for c in range(3))
+                           for i, a in enumerate(alphas[:len(palette) // 3]))
+    key = None  # tRNS of a grey or RGB image: the one colour that is fully transparent
+    if colour == 0 and len(trns) >= 2:
+        key = bytes([struct.unpack(">H", trns[:2])[0] & 0xFF] * 3)
+    elif colour == 2 and len(trns) >= 6:
+        key = bytes(struct.unpack(">H", trns[i:i + 2])[0] & 0xFF for i in (0, 2, 4))
     px = bytearray(3 * width * height)
     out = 0
     for line in rows:
@@ -115,6 +126,10 @@ def read_png(path: Path) -> Img:
             px[out:out + 3 * width] = rgb
         else:
             px[out:out + 3 * width] = b"".join(palette[3 * i:3 * i + 3] for i in line)
+        if key is not None:
+            for x in range(width):
+                if px[out + 3 * x:out + 3 * x + 3] == key:
+                    px[out + 3 * x:out + 3 * x + 3] = b"\xff\xff\xff"
         out += 3 * width
     return Img(width, height, px)
 

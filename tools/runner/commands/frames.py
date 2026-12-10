@@ -54,7 +54,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
                         help="the close-ups' time in --closeup-clip in seconds (default 0, its first frame)")
     parser.add_argument("--closeup-cells", action="store_true",
                         help="also save each close-up unlabelled at window size as closeups/<label>.png (the likeness "
-                             "gate's renders, prime-game#1799)")
+                             "gate's renders, prime-game#1799); sheets/closeups.png is then unlabelled too")
     parser.add_argument("--window", default="",
                         help="the off-screen window WxH (default %dx%d); the close-ups keep their view height, so keep "
                              "the 4:5 aspect for the same framing" % _frames.WINDOW)

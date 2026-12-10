@@ -19,7 +19,9 @@ look = "high"
 clip = "Idle"
 time = 0.0
 # The default views, in the concept's order left to right: frames --closeups shots (label@x,y,z/size/yaw[/pitch]).
-views = "front@0,0.92,0/2.0/0;three-quarter@0,0.92,0/2.0/35"
+# 2.4 m tall around 1.05 m: a margin above the tallest head and below the feet (render refuses a figure that
+# touches its render's edge; at 2.0 m around 0.92 the suit's crown touched it).
+views = "front@0,1.05,0/2.4/0;three-quarter@0,1.05,0/2.4/35"
 
 [sheet]
 # Every figure is scaled to this height in px (one scale for concept and build); a critic's image stays under its
