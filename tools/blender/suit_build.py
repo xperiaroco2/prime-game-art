@@ -359,9 +359,14 @@ def transfer(B, body_faces, pts) -> list[dict]:
     return rows
 
 
-def skin(B, body_faces, verts, faces, free) -> list[dict]:
-    """Transferred weights, relaxed on the free vertices (the bands), four influences each."""
+def skin(B, body_faces, verts, faces, free, fixed=None) -> list[dict]:
+    """Transferred weights, relaxed on the free vertices (the bands), four influences each; `fixed` (vertex -> row)
+    sets and holds some vertices' rows (the leg's front under a knee pad: its own bone)."""
     rows = transfer(B, body_faces, verts)
+    free = np.asarray(free, dtype=bool).copy()
+    for i, r in (fixed or {}).items():
+        rows[i] = dict(r)
+        free[i] = False
     names = sorted({k for r in rows for k in r})
     W = np.array([[r.get(k, 0.0) for k in names] for r in rows])
     W = L.harmonic(W, L.neighbours(len(verts), faces), np.asarray(free, dtype=bool))
@@ -461,22 +466,50 @@ def build(args) -> dict:
     zt = np.array(stations(hem, d["collar_top_z"], gv["step_cm"],
                            [d["belt_bottom_z"], d["belt_top_z"], d["chest_plate_bottom_z"], d["chest_plate_top_z"],
                             lm["armpit"] + 4, cap_z, d["ring_bottom_z"] - 1.5]))
-    hulls = []
+    # step D: each station body A's convex hull + the clearance, smoothed along the axis over sigma_cm (no pectoral or
+    # shoulder-blade bump survives); the pelvis guard (belt bottom .. hem) one section, a straight tube; the belt's
+    # rings the cone from the trunk's ring at the belt's top to the tube; in front view the trunk never wider going
+    # down from the armpit to the belt, the tube no wider than the trunk at the armpit (its x squeezed, reported).
+    secs = []
     for z in zt:
         p = L.plane_cut(co, E, 2, z)[:, :2]
         p = p[np.abs(p[:, 0]) <= (30.0 if z < cap_z else cap)]
-        p = np.vstack([p, p * [-1, 1]])                       # symmetric
-        clr = gv["guard_clear_cm"] if z < d["belt_bottom_z"] else st
-        hulls.append(L.offset_hull(L.hull2(p), clr))
-    cy = L.gauss_along(np.array([(h[:, 1].min() + h[:, 1].max()) / 2 for h in hulls]), 1.5)
+        secs.append(np.vstack([p, p * [-1, 1]]))              # symmetric
+    bb, btp = d["belt_bottom_z"], d["belt_top_z"]
+    g_in = zt < bb - 1e-6
+    belt_in = (zt >= bb - 1e-6) & (zt <= btp + 1e-6)
+    up_in = zt > btp + 1e-6
+    tube = L.offset_hull(L.hull2(np.vstack([s_ for s_, g_ in zip(secs, g_in) if g_])), gv["guard_clear_cm"])
+    hulls = [tube if g_ else L.offset_hull(L.hull2(s_), st) for s_, g_ in zip(secs, g_in)]
+    cy = np.array([(h[:, 1].min() + h[:, 1].max()) / 2 for h in hulls])
+    cy[up_in] = L.gauss_z(zt[up_in], cy[up_in, None], gv["trunk_sigma_cm"])[:, 0]
+    cy[belt_in | g_in] = cy[g_in][0]
     need = np.array([L.radial(h, (0.0, c), th) for h, c in zip(hulls, cy)])
     R0 = np.array([L.smooth_round(r, int(gv["trunk_harmonics"])) for r in need])
-    low = zt <= cap_z
-    for k in range(N):                                        # no waist, no buttock, no pectoral along the axis
-        R0[low, k] = L.concave_envelope(zt[low], R0[low, k])
-    R = L.smooth_along(R0, need, 1.0)
+    R = R0.copy()
+    R[up_in] = L.smooth_lift(zt[up_in], R0[up_in], need[up_in], gv["trunk_sigma_cm"])
+    # the collar keeps its own sections (inside the ring's outer wall): the smoothing eases out over the plate's top 3 cm
+    wc = L.smoothstep((zt - (d["chest_plate_top_z"] - 3.0)) / 3.0)[:, None]
+    R = np.where(up_in[:, None], (1 - wc) * R + wc * R0, R)
     R = np.maximum(R, R[:, (-np.arange(N)) % N])               # left and right the same
     TP = np.stack([R * np.cos(th)[None], cy[:, None] + R * np.sin(th)[None], np.repeat(zt[:, None], N, 1)], axis=2)
+    inside_body = float(np.maximum(need[up_in] - R[up_in], 0).max())
+    # front view: the half-width from the armpit down to the belt's top never grows; the tube no wider than the armpit
+    W = TP[:, :, 0].max(axis=1)
+    ia = int(np.argmin(np.abs(zt - lm["armpit"])))
+    run = np.where(up_in & (zt <= zt[ia] + 1e-6))[0][::-1]          # from the armpit down
+    sx = np.ones(len(zt))
+    sx[run] = L.monotone_width(W[run]) / W[run]
+    w_arm = float(W[ia])
+    s_g = min(1.0, w_arm / float(W[g_in].max()))
+    sx[g_in] = s_g
+    TP[:, :, 0] *= sx[:, None]
+    ib_ = np.where(belt_in)[0]
+    top_i, bot_i = int(ib_[np.argmax(zt[ib_])]), int(np.where(g_in)[0][np.argmax(zt[g_in])])
+    for i in ib_:                                             # the belt's rings: the cone from the trunk to the tube
+        t_ = (zt[top_i] - zt[i]) / (zt[top_i] - bb + 1e-9)
+        TP[i] = (1 - t_) * TP[top_i] + t_ * TP[bot_i]
+        TP[i, :, 2] = zt[i]
     S = len(zt)
     dents = sum(L.concave_points(TP[i, :, :2]) for i in range(S))
     verts = [TP.reshape(-1, 3)]
@@ -520,6 +553,7 @@ def build(args) -> dict:
             (list(range(N // 2, N)) + [0] + arc_id[::-1])
         allv = np.concatenate(verts)
         top = allv[loop]
+        is_arc = np.array([v >= S * N for v in loop])
         hs, cs = [], []
         for z in zl[1:]:
             p = L.plane_cut(co, E, 2, z)[:, :2]
@@ -540,10 +574,12 @@ def build(args) -> dict:
         for i, z in enumerate(zl[1:]):
             Rj = np.interp(phi, fine, Rl[i], period=2 * math.pi)
             sec = np.stack([cs[i][0] + Rj * np.cos(phi), cs[i][1] + Rj * np.sin(phi), np.full(K, z)], axis=1)
+            # the tube's squeeze (s_g) carried down the thighs, easing out over leg_squeeze_cm under the hem
+            sec[:, 0] *= 1.0 - (1.0 - s_g) * float(L.smoothstep((z - (hem - gv["leg_squeeze_cm"])) / gv["leg_squeeze_cm"]))
             t = float(L.smoothstep((hem - z) / gv["blend_cm"]))
             P = (1 - t) * top + t * sec
-            P[:, 2] = np.minimum(P[:, 2], top[:, 2] - (hem - z) * 0.3)      # the bridge keeps falling: no fold
-            P[:, 2] = np.where(t >= 1.0, z, P[:, 2])
+            # the rings stay at their stations (the hip band a full 3 cm); the bridge's points keep falling: no fold
+            P[:, 2] = np.where(is_arc, np.minimum(P[:, 2], grid[-1][:, 2] - 0.3), z)
             P[:, 0] = sg * np.maximum(sg * P[:, 0], min(0.5, (hem - z) * 0.15))   # the legs part under the bridge
             ids = list(range(nv, nv + K))
             nv += K
@@ -561,13 +597,32 @@ def build(args) -> dict:
     TV = np.concatenate(verts)
     vz = np.concatenate(vz)
     free = ((vz > d["hip_band_bottom_z"] - gv["hip_blend_below_cm"]) & (vz < d["belt_bottom_z"])) | \
-           ((vz > d["knee_band_bottom_z"]) & (vz < d["knee_band_top_z"]) & (vz < hem - 1))
-    rows = skin(B, body_faces, TV, faces, free)
+           ((vz > d["knee_band_bottom_z"]) & (vz < d["knee_band_top_z"] + gv["knee_blend_above_cm"]) & (vz < hem - 1))
+    # the leg's front under each knee pad, from the pad's bottom to the knee + knee_hold_cm: 100 % LowerLeg (the pad
+    # is rigid on it), so the surface under the pad turns with it and the band's blend runs above and behind
+    held = {}
+    for s, side in (("L", "Left"), ("R", "Right")):
+        for i, z in enumerate(zl):
+            if d["knee_pad_bottom_z"] - 1.0 <= z <= d["knee_pad_top_z"] + gv["knee_hold_cm"]:
+                for j, vid in enumerate(legs[s]["rings"][i]):
+                    if math.sin(legs[s]["phi"][j]) < -0.1:
+                        held[vid] = {side + "LowerLeg": 1.0}
+    # the trunk's front under the chest plate (rigid on UpperChest): 100 % UpperChest, so the plate's edges, its top
+    # corners by the shoulders included, stay on the volume
+    w2_ = d["chest_plate_w"] / 2 + gv["plate_hold_margin_cm"]
+    for i, z in enumerate(zt):
+        if d["chest_plate_bottom_z"] + gv["plate_hold_from_cm"] <= z <= d["chest_plate_top_z"] + 0.5:
+            for k in range(N):
+                if math.sin(th[k]) < 0 and abs(TP[i, k, 0]) <= w2_:
+                    held[i * N + k] = {"UpperChest": 1.0}
+    rows = skin(B, body_faces, TV, faces, free, held)
     o = make_obj("trunk", TV, faces, arm, [tint, dark], face_mat=fmat, groups=rows, sharp=None)
     outward(o)
     objs["trunk"] = o
     info["trunk"] = {"verts": TV, "zone": zone, "faces": faces}
     rep["trunk"] = {"stations": len(zt), "angles": N, "cap_x": cap, "dents": dents, "side_cols": sorted(side_cols),
+                    "armpit_half_w": w_arm, "tube_squeeze_x": s_g, "inside_body_max_cm": inside_body,
+                    "knee_held_vertices": len(held),
                     "leg_stations": len(zl), "crotch_dip": dip}
 
     # ---- the arms: one loft each, from inside the trunk into the wrist ring
@@ -653,29 +708,37 @@ def build(args) -> dict:
             Y.append(np.interp(xq, x_[o_], y_[o_]))
         Y = np.array(Y)
         return np.array([[np.interp(z, zt, Y[:, j]) for j in range(len(xq))] for z in zq])
-    Yf = half_y(False, xg, zg)
-    kap = float(((Yf - Yf[:, [len(xg) // 2]]) * xg[None] ** 2).sum() / max((xg[None] ** 4).sum() * len(zg), 1e-9))
-    g = (Yf - kap * xg[None] ** 2).min(axis=1) - gv["plate_gap_cm"]
-    p2 = np.polyfit(zg, g, 2)
-    a2 = max(p2[0], 1e-4)
-    zm = -p2[1] / (2 * p2[0]) if p2[0] > 1e-4 else float(zg.mean())
-    a0 = float((g - a2 * (zg - zm) ** 2).min())
-    X, Z = np.meshgrid(xg, zg)
-    Yi = a0 + a2 * (Z - zm) ** 2 + kap * X ** 2
-    nrm = np.stack([2 * kap * X, -np.ones_like(X), 2 * a2 * (Z - zm)], axis=2)
+    # step D: the plate's inner face on the (smoothed) trunk volume's front, plate_gap_cm off it, the gap closing to
+    # plate_top_gap_cm over the top plate_tuck_cm (its top edge tucked on the collar under the ring); each row no wider
+    # than plate_side_share of the volume's front half there, the top corners rounded (radius plate_corner_cm)
+    zt_top, rc = d["chest_plate_top_z"], gv["plate_corner_cm"]
+    half_w = np.array([float(np.interp(z, zt, TP[:, :, 0].max(axis=1))) for z in zg])
+    wz = np.minimum(w2 - gv["plate_edge_in_cm"], gv["plate_side_share"] * half_w)
+    cz = zg > zt_top - rc
+    wz[cz] = np.minimum(wz[cz], wz[cz] - rc + np.sqrt(np.maximum(rc ** 2 - (zg[cz] - (zt_top - rc)) ** 2, 0.0)))
+    X = wz[:, None] * np.linspace(-1, 1, len(xg))[None]
+    Z = np.repeat(zg[:, None], len(xg), 1)
+    Yf = np.array([half_y(False, X[i], [zg[i]])[0] for i in range(len(zg))])
+    Yf = L.gauss_z(zg, Yf, 1.5)
+    gap = gv["plate_gap_cm"] - (gv["plate_gap_cm"] - gv["plate_top_gap_cm"]) * \
+        L.smoothstep((zg - (zt_top - gv["plate_tuck_cm"])) / gv["plate_tuck_cm"])
+    Yi = Yf - gap[:, None]
+    gy, gx = np.gradient(Yi, zg, axis=0), np.gradient(Yi, axis=1) / np.gradient(X, axis=1)
+    nrm = np.stack([gx, -np.ones_like(X), gy], axis=2)
     nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
     inner = np.stack([X, Yi, Z], axis=2)
     v, f = slab(inner, inner + nrm * pt)
     objs["chest_plate"] = make_obj("chest_plate", v, f, arm, [tint], bone="UpperChest")
     outward(objs["chest_plate"])
     info["chest_plate"] = {"verts": v, "inner": inner, "outer": inner + nrm * pt}
-    rep["chest_plate_fit"] = {"kappa": kap, "a2": a2, "z_mid": zm, "a0": a0,
-                              "gap_min": float((Yf - Yi).min()), "gap_max": float((Yf - Yi).max())}
+    rep["chest_plate_fit"] = {"gap_top": float(gap[-1]), "gap": float(gap[0]), "top_half_w": float(wz[-1]),
+                              "gap_min": float((gap[:, None] + 0 * X).min())}
     # ---- the back unit: on the trunk's back, flat across, one arc in side view, 2.0 at the spine
     xb = np.linspace(-d["back_unit_w"] / 2, d["back_unit_w"] / 2, 17)
     zb_ = np.linspace(d["back_unit_bottom_z"], d["back_unit_top_z"], 23)
     Yb = half_y(True, xb, zb_)
-    yo = L.concave_envelope(zb_, L.gauss_along(Yb.max(axis=1), 1.5)) + d["back_unit_t"]
+    # step D: the outer face follows the volume's back line (smoothed), its top included: no slab standing off
+    yo = L.gauss_z(zb_, Yb.max(axis=1)[:, None], 1.5)[:, 0] + d["back_unit_t"]
     Xb, Zb = np.meshgrid(xb, zb_)
     inner = np.stack([Xb, Yb - 0.2, Zb], axis=2)
     outer = np.stack([Xb, np.repeat(yo[:, None], len(xb), 1), Zb], axis=2)
@@ -760,7 +823,7 @@ def build(args) -> dict:
     neck_full = {k: neck_weights(o_, d["ring_top_z"] + gn["neck_full_over_ring_top_cm"], gn["ramp_cm"])
                  for k, (o_, _) in heads.items()}
     neck_full["collar"] = neck_weights(objs["trunk"], d["ring_bottom_z"] - gn["collar_full_under_ring_cm"],
-                                       gn["ramp_cm"], up=False)
+                                       gn.get("collar_ramp_cm", gn["ramp_cm"]), up=False)
     body.hide_render = True
     body.name = "bodyA"
     rep.update({"hem_z": hem, "axolotl_shift_cm": shift.round(3).tolist(), "neck_all_neck_vertices": neck_full,

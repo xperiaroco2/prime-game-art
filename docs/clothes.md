@@ -1086,19 +1086,28 @@ Gate 2 instead (`specs/suit_dims.toml`, its `[gate2]` section holds the parts an
   motion). `tools/blender/suit_loft.py` (numpy only, tested in `test_suit_build_loft.py` where numpy exists):
   body A is sectioned every 2 cm along a segment and at every zone edge; each section's convex hull is grown by the
   clearance (`[gate2.volumes]`), read as a radius per angle, low-passed to a few Fourier terms and lifted to enclose
-  the hull, then smoothed along the segment; the trunk's columns take their concave envelope from the hem to the
-  armpit, so no waist, pectoral or buttock dent survives (no hourglass). The trunk, the pelvis and both legs are ONE
+  the hull, then smoothed along the segment. Step D (2026-12-10) dropped the trunk's concave envelope (it made a box
+  as wide at the waist as at the chest): each trunk station is body A's convex hull + the clearance, smoothed along
+  the axis by a Gaussian (`trunk_sigma_cm`, over 8 cm, then lifted by a smoothed deficit, `smooth_lift`), so no
+  pectoral or shoulder-blade bump survives; in front view the trunk never grows wider from the armpit down to the belt
+  (it tapers, `monotone_width`); the pelvis guard (belt bottom to hem) is a straight tube, every station the union of
+  body A's hulls there + `guard_clear_cm`, no wider than the trunk at the armpit (its x squeezed, the squeeze eased
+  out down the thighs over `leg_squeeze_cm`); the belt's rings are the cone between. The trunk, the pelvis and both legs are ONE
   surface: under the level hem ring (85.0) a smooth bridge at x 0 between the thighs, and each leg's loft starts on
   the hem ring's half and the bridge, so a thigh can never pass out through a separate guard, only fold. The arms are
   one loft each, from inside the trunk into the wrist ring. Zones are face materials on station rings and columns
   (clean straight edges): tint, the dark collar, side inserts, hip, knee, shoulder and elbow bands. Weights are body
   A's at each vertex's nearest body point (interpolated), relaxed across each band (`harmonic`: the joint blends over
-  the band's length), four influences. Rigid: the neck ring, the chest plate (an elliptic paraboloid in front of the
-  trunk's volume: one arc in side view), the back unit (on the volume's back, flat across), the belt and buckle, the
-  wrist rings and the knee pads; the gloves and boots stay body A's surface moved out. Every spec size is measured on
+  the band's length), four influences. Rigid: the neck ring, the chest plate (step D: its inner face on the smoothed
+  volume's front, 0.4 off it, closing to 0.05 over its top 3 cm so its top edge tucks on the collar under the ring;
+  rounded top corners), the back unit (on the volume's back, flat across, its outer face following the back line), the belt and buckle, the
+  wrist rings and the knee pads (step D: the leg's front under a pad is 100 % LowerLeg up to the pad's top, the knee's blend 6 cm past the band,
+  so the surface turns with the pad); the gloves and boots stay body A's surface moved out. Every spec size is measured on
   the build (`build.json`).
 - Gate 2's neck rule (`[gate2.neck]`): the collar (the trunk volume's top) from 1.5 cm under the ring and each head's
-  neck up to the ring's top + 1.0 cm are 100 % Neck, ramping to their own weights over 2 cm.
+  neck up to the ring's top + 1.0 cm are 100 % Neck, ramping to their own weights over 2 cm (step D: the collar from
+  1.0 cm under the ring, ramping over 0.5 cm, so under the chest plate's top it stays UpperChest's; the trunk's
+  front under the plate is 100 % UpperChest, as the plate).
 - The splice (`tools/runner/commands/_suit.py`, plain Python) writes `suit_chameleon.glb` (its own head surface,
   re-weighted at the neck, with the package's head material) and `suit_axolotl.glb` (the axolotl's head surface moved up by its cut to body A's, at its own x
   and y, re-bound to Neck and Head, with the axolotl package's head material and textures) on the package's own
@@ -1110,4 +1119,8 @@ Gate 2 instead (`specs/suit_dims.toml`, its `[gate2]` section holds the parts an
   Hips frame (reported); the legs out through the guard (edges crossing the guard seed a walk over the leg points in
   front of it; on one surface a crossing is a fold); self-intersections (face pairs sharing no vertex) at the groin,
   the knee and the elbow; the arm volume behind the trunk's surface at the shoulder (to 10 cm, beside body A's own
-  arm into its trunk); the legs out through the knee pads (`motion.json`, `motion.md`).
+  arm into its trunk); the legs out through the knee pads (`motion.json`, `motion.md`). Step D: a crossing (a fold
+  at the groin, the knee or the elbow, the legs through the guard) is judged only where it is seen: a ray from the
+  turnaround's 8 directions or a review close-up camera, every frame, whose first hit lies within 1 cm of it
+  (`visible`); every crossing is still counted and reported. Also measured: the chest plate's top edge to the collar
+  (at most 0.3 cm) and the knee pads' inner face to the leg (reported).

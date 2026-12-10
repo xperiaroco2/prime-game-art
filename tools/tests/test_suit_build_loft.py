@@ -77,6 +77,27 @@ class Sections(unittest.TestCase):
         self.assertEqual(len(p), 4)
         self.assertTrue(np.allclose(p[:, 2], 0.5))
 
+    def test_gauss_z_flattens_a_short_bump(self) -> None:
+        z = np.arange(0.0, 40.0, 2.0)
+        r = np.full((len(z), 1), 10.0)
+        r[10] = 13.0                                   # a 2 cm bump (a pectoral's profile)
+        s = L.gauss_z(z, r, 4.0)
+        self.assertLess(s[10, 0] - s[0, 0], 0.7)
+        self.assertAlmostEqual(float(L.gauss_z(z, np.full((len(z), 1), 5.0), 4.0)[3, 0]), 5.0)
+
+    def test_smooth_lift_is_broad_and_nearly_encloses(self) -> None:
+        z = np.arange(0.0, 40.0, 2.0)
+        need = np.full((len(z), 24), 10.0)
+        need[9:12, 3:6] = 11.0
+        R = L.smooth_lift(z, need.copy(), need, 4.0)
+        self.assertLess(float((need - R).max()), 0.35)
+        self.assertGreater(float(R[0, 4] - 10.0), -1e-6)
+        self.assertLess(float(np.abs(np.diff(R[:, 4])).max()), 0.5)   # no step along the axis
+
+    def test_monotone_width_never_grows_downward(self) -> None:
+        w = L.monotone_width([15.0, 14.0, 14.5, 12.0, 13.0])
+        self.assertEqual(w.tolist(), [15.0, 14.0, 14.0, 12.0, 12.0])
+
 
 if __name__ == "__main__":
     unittest.main()

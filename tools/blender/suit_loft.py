@@ -124,6 +124,43 @@ def gauss_along(a: np.ndarray, sigma: float, axis: int = 0) -> np.ndarray:
     return np.moveaxis(out, 0, axis)
 
 
+def gauss_z(z: np.ndarray, R: np.ndarray, sigma_cm: float) -> np.ndarray:
+    """Rows of R (one per station at z, in cm, any spacing) smoothed along z by a Gaussian of sigma_cm, the ends
+    renormalised (no padding): a bump shorter than about 2.4 sigma along the axis is spread flat."""
+    z = np.asarray(z, dtype=float)
+    w = np.exp(-0.5 * ((z[:, None] - z[None, :]) / sigma_cm) ** 2)
+    w /= w.sum(axis=1, keepdims=True)
+    return w @ R
+
+
+def circ_smooth(R: np.ndarray, sigma: float) -> np.ndarray:
+    """Rows of R (stations x angles, a closed ring each) smoothed round the ring by a Gaussian of sigma samples."""
+    k = int(math.ceil(3 * sigma))
+    w = np.exp(-0.5 * (np.arange(-k, k + 1) / sigma) ** 2)
+    w /= w.sum()
+    return sum(w[i] * np.roll(R, i - k, axis=1) for i in range(2 * k + 1))
+
+
+def smooth_lift(z: np.ndarray, R: np.ndarray, need: np.ndarray, sigma_cm: float, ring_sigma: float = 3.0,
+                iters: int = 8) -> np.ndarray:
+    """Radii smoothed along z (gauss_z), then lifted toward `need` by a smoothed deficit (along z and round each
+    ring), so a local bump of the body (a pectoral, a shoulder blade) raises a broad gentle swell, never its own shape.
+    The result may stay a little inside `need` where the bump was sharp; the caller reports that residual."""
+    S = gauss_z(z, R, sigma_cm)
+    for _ in range(iters):
+        dfc = np.maximum(need - S, 0.0)
+        if dfc.max() < 1e-3:
+            break
+        S = S + 1.5 * circ_smooth(gauss_z(z, dfc, sigma_cm), ring_sigma)
+    return S
+
+
+def monotone_width(W: np.ndarray) -> np.ndarray:
+    """Half-widths from the top station down (index 0 the top): each at most the one above it (never wider going
+    down)."""
+    return np.minimum.accumulate(np.asarray(W, dtype=float))
+
+
 def smooth_along(R: np.ndarray, need: np.ndarray, sigma: float) -> np.ndarray:
     """Radii (stations x angles) smoothed along the stations, never under `need` (the enclosing radii)."""
     return np.maximum(gauss_along(R, sigma, 0), need)

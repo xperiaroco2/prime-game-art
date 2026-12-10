@@ -8,7 +8,8 @@ Per frame, in cm:
 - the hem: how far the guard's hem ring leaves its level line (85.0), in the Hips bone's frame (reported, no limit);
 - the guard: the legs' surface out through the guard (the pelvis volume under the belt): its edges crossing the guard
   seed a walk over the leg points in front of it (0 mm judged); one surface, so a crossing is a fold;
-- self-intersections: the trunk volume's faces crossing its own non-neighbouring faces, at the groin (rest z 66-95)
+- self-intersections (step D: judged only where a ray from a turnaround direction or a close-up camera
+  reaches them, `visible`; every pair still counted): the trunk volume's faces crossing its own non-neighbouring faces, at the groin (rest z 66-95)
   and at the knee (rest z 40-66), and each arm's at the elbow (rest x 30-53): pairs of faces (0 judged);
 - joints: the arm volume (rest |x| >= 20) behind the trunk volume's surface (the shoulder; body A's own arm into its
   trunk beside it), the legs out through the knee pads' outer faces.
@@ -67,9 +68,10 @@ def depth(points: np.ndarray, t: BVHTree, cap: float) -> float:
     return worst
 
 
-def out_through(verts: np.ndarray, edges, adj, outer: BVHTree, cap: float = 8.0) -> tuple[float, int]:
+def out_through(verts: np.ndarray, edges, adj, outer: BVHTree, cap: float = 8.0, where=None) -> tuple[float, int]:
     """How far a surface comes out through another's outer face (cm): its edges crossing that face seed a walk over
-    its vertices in front of the face (along the face's normal); the deepest of them, and the crossing count."""
+    its vertices in front of the face (along the face's normal); the deepest of them, and the crossing count. `where`
+    (a list) collects the crossing points."""
     seeds = []
     for a, b in edges:
         pa, pb = Vector(verts[a]), Vector(verts[b])
@@ -80,6 +82,8 @@ def out_through(verts: np.ndarray, edges, adj, outer: BVHTree, cap: float = 8.0)
         hit = outer.ray_cast(pa, d / ln, ln)
         if hit[0] is not None:
             seeds.append(b if (pb - hit[0]).dot(hit[1]) > 0 else a)
+            if where is not None:
+                where.append(np.array(hit[0][:]))
     seen, stack, worst = set(seeds), list(seeds), 0.0
     while stack:
         v = stack.pop()
@@ -97,9 +101,10 @@ def out_through(verts: np.ndarray, edges, adj, outer: BVHTree, cap: float = 8.0)
     return worst, len(seeds)
 
 
-def self_hits(verts: np.ndarray, faces, region: dict) -> dict:
+def self_hits(verts: np.ndarray, faces, region: dict, where: dict | None = None) -> dict:
     """Pairs of faces of one surface that cross each other and share no vertex, counted per region (a face's
-    region mask by its rest position)."""
+    region mask by its rest position). `where` (region -> list) collects each pair's point (the mean of the two
+    faces' centres)."""
     t = tree(verts, faces)
     out = {k: 0 for k in region}
     fs = [set(f) for f in faces]
@@ -109,7 +114,44 @@ def self_hits(verts: np.ndarray, faces, region: dict) -> dict:
         for k, m in region.items():
             if m[i] or m[j]:
                 out[k] += 1
+                if where is not None:
+                    where.setdefault(k, []).append((verts[list(faces[i])].mean(axis=0) + verts[list(faces[j])].mean(axis=0)) / 2)
     return out
+
+
+def cameras(arm) -> list[np.ndarray]:
+    """The viewpoints a defect is judged from (cm): the turnaround's 8 directions (far points, 45 degrees apart, at the
+    hips' and the knees' height and level), and the review close-ups' cameras (frames --video-camera: the front at
+    1.25 m from 1.0 m on Hips, the hips at 0.7 m from 0.85 m on Hips turned 30 degrees, the neck at 0.32 m from 1.45 m
+    on Neck turned 30 degrees), each following its bone's posed head. The front is -y."""
+    out = []
+    for k in range(8):                                        # parallel rays: an orthographic turnaround view
+        a = math.radians(45 * k)
+        out.append(("dir", np.array([math.sin(a), -math.cos(a), 0.0])))
+    for bone, h, dist, yaw in (("Hips", 100.0, 125.0, 0.0), ("Hips", 85.0, 70.0, 30.0), ("Hips", 85.0, 70.0, -30.0),
+                               ("Neck", 145.0, 32.0, 30.0)):
+        pb = arm.pose.bones[bone]
+        moved = (np.array(pb.head[:]) - np.array(pb.bone.head_local[:])) / CM
+        a = math.radians(yaw)
+        out.append(("pos", np.array([dist * math.sin(a), -dist * math.cos(a), h]) + moved))
+    return out
+
+
+def visible(points, scene: BVHTree, cams, near: float = 1.0) -> int:
+    """How many points a ray from some camera reaches: the first surface hit on the way lies within `near` cm of the
+    point (so the defect itself, not something in front of it, is what the camera sees)."""
+    n = 0
+    for p in points:
+        P = Vector(p)
+        for kind, c in cams:
+            C = P + Vector(c) * 800.0 if kind == "dir" else Vector(c)
+            d = P - C
+            ln = d.length
+            hit = scene.ray_cast(C, d / ln, ln + near)
+            if hit[0] is None or (hit[0] - P).length <= near:
+                n += 1
+                break
+    return n
 
 
 def ring_gap(ell, wall, pts) -> tuple[float, int]:
@@ -191,6 +233,15 @@ def main(argv) -> None:
     own_trunk = polys(body, lambda p: all(dom[i] in ("Hips", "Spine", "Chest", "UpperChest") and abs(bco[i, 0]) < 17
                                           for i in p.vertices))
     neck, hips = arm.pose.bones["Neck"], arm.pose.bones["Hips"]
+    seen_parts = [n for n in ("trunk", "arm_L", "arm_R", "chest_plate", "back_unit", "belt", "buckle", "knee_pad_L",
+                              "knee_pad_R", "neck_ring", "wrist_ring_L", "wrist_ring_R", "glove", "boot") if n in O]
+    seen_f, off = [], 0
+    for n in seen_parts:
+        seen_f += [tuple(i + off for i in f) for f in polys(O[n])]
+        off += len(rest[n])
+    pr, pc = 30, 23                                           # the chest plate's grid (suit_build: rows x columns)
+    plate_top = [pr * pc + (pr - 1) * pc + j for j in range(pc)]
+    pad_in = {s_: list(range(len(rest["knee_pad_" + s_]) // 2, len(rest["knee_pad_" + s_]))) for s_ in ("L", "R")}
     actions = sorted(bpy.data.actions, key=lambda x: x.name)
     want = set(args.clips.split(",")) if args.clips else None
     result = {}
@@ -210,11 +261,21 @@ def main(argv) -> None:
         r = {"frames": 0, "neck": {k: {"gap": float("inf"), "frame": None, "through": 0} for k in heads},
              "collar_out": 0, "hem": (0.0, None), "guard_out": (0.0, None), "guard_cross": 0,
              "self": {"groin": (0, None), "knee": (0, None), "elbow": (0, None)},
-             "shoulder": {"L": 0.0, "R": 0.0}, "own_arm": {"L": 0.0, "R": 0.0}, "pad_out": (0.0, None)}
+             "shoulder": {"L": 0.0, "R": 0.0}, "own_arm": {"L": 0.0, "R": 0.0}, "pad_out": (0.0, None),
+             "vis": {"groin": (0, None), "knee": (0, None), "elbow": (0, None), "guard": (0, None)},
+             "plate_top_gap": (0.0, None), "pad_gap": (0.0, None)}
         for f in range(f0, f1 + 1, args.step):
             sc.frame_set(f)
             dg = bpy.context.evaluated_depsgraph_get()
             r["frames"] += 1
+            cur = {n: coords(O[n], dg) for n in seen_parts}
+            scene = tree(np.concatenate([cur[n] for n in seen_parts]), seen_f)
+            cams = cameras(arm)
+            where = {}
+
+            def keep(key, n):
+                if n > r["vis"][key][0]:
+                    r["vis"][key] = (n, f)
             for k, o in heads.items():
                 g, through = ring_gap(ell, wall, back(neck, coords(o, dg)[near[k]]))
                 if g < r["neck"][k]["gap"]:
@@ -228,19 +289,32 @@ def main(argv) -> None:
             hm = float(np.abs(back(hips, tc[hem_ring])[:, 2] - hem).max())
             if hm > r["hem"][0]:
                 r["hem"] = (hm, f)
-            go, nx = out_through(tc, leg_edges, adj, tree(tc, guard_f))
+            gw = []
+            go, nx = out_through(tc, leg_edges, adj, tree(tc, guard_f), where=gw)
+            keep("guard", visible(gw, scene, cams))
             r["guard_cross"] = max(r["guard_cross"], nx)
             if go > r["guard_out"][0]:
                 r["guard_out"] = (go, f)
-            for k, n in self_hits(tc, tf, region).items():
+            for k, n in self_hits(tc, tf, region, where).items():
                 if n > r["self"][k][0]:
                     r["self"][k] = (n, f)
+                keep(k, visible(where.get(k, []), scene, cams))
             tt = tree(tc, trunk_up)
+            ttall = tree(tc, tf)
+            pg = max(ttall.find_nearest(Vector(q))[3] for q in cur["chest_plate"][plate_top])
+            if pg > r["plate_top_gap"][0]:
+                r["plate_top_gap"] = (pg, f)
+            for s_ in ("L", "R"):
+                kg = max(ttall.find_nearest(Vector(q))[3] for q in cur["knee_pad_" + s_][pad_in[s_]])
+                if kg > r["pad_gap"][0]:
+                    r["pad_gap"] = (kg, f)
             for s in ("L", "R"):
                 ac = coords(O["arm_" + s], dg)
-                n = self_hits(ac, arm_f[s], elbow[s])["elbow"]
+                ew = {}
+                n = self_hits(ac, arm_f[s], elbow[s], ew)["elbow"]
                 if n > r["self"]["elbow"][0]:
                     r["self"]["elbow"] = (n, f)
+                keep("elbow", visible(ew.get("elbow", []), scene, cams))
                 r["shoulder"][s] = max(r["shoulder"][s], depth(ac[arm_pts[s]], tt, 10.0))
                 po, _ = out_through(tc, leg_edges, adj, tree(coords(O["knee_pad_" + s], dg), pad_out[s]))
                 if po > r["pad_out"][0]:
@@ -255,7 +329,9 @@ def main(argv) -> None:
             f"{r['guard_out'][0]:.2f} ({r['guard_cross']} edges), self groin/knee/elbow "
             f"{r['self']['groin'][0]}/{r['self']['knee'][0]}/{r['self']['elbow'][0]}, shoulder L/R "
             f"{r['shoulder']['L']:.2f}/{r['shoulder']['R']:.2f} (own {r['own_arm']['L']:.2f}/{r['own_arm']['R']:.2f}), "
-            f"out through a knee pad {r['pad_out'][0]:.2f}, {time.time() - t0:.0f} s")
+            f"out through a knee pad {r['pad_out'][0]:.2f}, visible groin/knee/elbow/guard "
+            f"{r['vis']['groin'][0]}/{r['vis']['knee'][0]}/{r['vis']['elbow'][0]}/{r['vis']['guard'][0]}, plate top gap "
+            f"{r['plate_top_gap'][0]:.2f}, pad gap {r['pad_gap'][0]:.2f}, {time.time() - t0:.0f} s")
     ad.action = None
     (args.out / "motion.json").write_text(json.dumps(result, indent=1, default=str), encoding="utf-8", newline="\n")
     (args.out / "motion.md").write_text(table(result), encoding="utf-8", newline="\n")
@@ -266,16 +342,19 @@ def table(result: dict) -> str:
     lines = ["| Clip | frames | neck gap chameleon (cm) | neck gap axolotl (cm) | through | collar out | hem off level "
              "(cm, frame) | legs out through the guard (cm) / crossing edges | self-intersections groin / knee / "
              "elbow (face pairs) | arm into the trunk L / R (cm) | body A's own arm L / R (cm) | out through a knee "
-             "pad (cm) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "pad (cm) | VISIBLE groin / knee / elbow / guard crossings (judged, 0) | plate top gap (cm, max 0.3) "
+             "| knee pad gap (cm) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for clip, r in result.items():
-        s = r["self"]
+        s, v = r["self"], r["vis"]
         lines.append(f"| {clip} | {r['frames']} | {r['neck']['chameleon']['gap']:.2f} | {r['neck']['axolotl']['gap']:.2f} "
                      f"| {max(v['through'] for v in r['neck'].values())} | {r['collar_out']} "
                      f"| {r['hem'][0]:.2f} ({r['hem'][1]}) | {r['guard_out'][0]:.2f} / {r['guard_cross']} "
                      f"| {s['groin'][0]} / {s['knee'][0]} / {s['elbow'][0]} "
                      f"| {r['shoulder']['L']:.2f} / {r['shoulder']['R']:.2f} "
-                     f"| {r['own_arm']['L']:.2f} / {r['own_arm']['R']:.2f} | {r['pad_out'][0]:.2f} |")
+                     f"| {r['own_arm']['L']:.2f} / {r['own_arm']['R']:.2f} | {r['pad_out'][0]:.2f} "
+                     f"| {v['groin'][0]} / {v['knee'][0]} / {v['elbow'][0]} / {v['guard'][0]} "
+                     f"| {r['plate_top_gap'][0]:.2f} ({r['plate_top_gap'][1]}) | {r['pad_gap'][0]:.2f} ({r['pad_gap'][1]}) |")
     return "\n".join(lines) + "\n"
 
 

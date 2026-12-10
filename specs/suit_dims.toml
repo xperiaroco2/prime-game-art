@@ -85,12 +85,12 @@ mask = "one material slot or one vertex-colour channel marks the tint; the shade
 # Rigid parts carry one bone at 100 %; soft parts carry the blend between two. The skeleton and its rest never change.
 neck_ring = "rigid on Neck (it tilts with the neck, so the gap to both necks holds); hard, round; its top lip level at rest; its lower edge overlaps the soft collar, which rises 1.5 cm up inside it (no gap shows in any clip)"
 collar = """soft dark suit layer, UpperChest to Neck blend; never pokes through the ring. Gate 2 (the art manager,
-2026-12-10): weighted, not widened: the collar from 1.5 cm under the ring's bottom up, and each head's neck from its cut up to the
+2026-12-10): weighted, not widened: the collar from 1.5 cm (step D: 1.0, ramp 0.5, so the plate's top edge stays on it) under the ring's bottom up, and each head's neck from its cut up to the
 ring's top + 1.0 cm, are 100 % Neck (both heads), ramping over [gate2.neck] ramp_cm to their own weights; the ring
 (rigid on Neck) and the neck base then move together, so the axolotl's gap holds near its 0.38 cm rest"""
-chest_plate = "rigid on UpperChest: one smooth plate, one convex arc in side view, flat across in front view; no breast or pectoral shapes, no step at the centre; 0.4 cm off the skin at least. Step C (the art manager, 2026-12-10): fitted to the trunk volume's front (an elliptic paraboloid: one arc in z, one gentle curve in x, [gate2.volumes] plate_gap_cm in front of the volume), never to body A's chest"
-midriff = "soft tint between the plate's hem and the belt. Step C (the art manager, 2026-12-10): the trunk volume (one smooth convex section per station, no waist dent: the column bridges body A's waist, so no hourglass), weights transferred from body A (Chest, Spine and Hips)"
-back_unit = "rigid on UpperChest, slim (2.0 cm at the spine line); tint. Step C (the art manager, 2026-12-10): its inner face on the trunk volume's back (no gap), its outer face flat across and one arc in side view"
+chest_plate = "rigid on UpperChest: one smooth plate, one convex arc in side view, flat across in front view; no breast or pectoral shapes, no step at the centre; 0.4 cm off the skin at least. Step C (the art manager, 2026-12-10): fitted to the trunk volume's front (an elliptic paraboloid: one arc in z, one gentle curve in x, [gate2.volumes] plate_gap_cm in front of the volume), never to body A's chest Step D (the art manager, 2026-12-10): its inner face on the smoothed trunk volume's front, plate_gap_cm off it, the gap closing to plate_top_gap_cm over its top plate_tuck_cm so its top edge tucks on the collar under the ring's skirt (rule: that edge at most plate_top_gap_max_cm off the collar in every clip, measured); each row at most plate_side_share of the trunk's half-width, the top corners rounded (plate_corner_cm)"
+midriff = "soft tint between the plate's hem and the belt. Step C (the art manager, 2026-12-10): the trunk volume (one smooth convex section per station, no waist dent: the column bridges body A's waist, so no hourglass), weights transferred from body A (Chest, Spine and Hips) Step D (the art manager, 2026-12-10): the concave envelope is dropped (it made a box). Each station is body A's convex hull + the clearance, smoothed along the axis (trunk_sigma_cm, over 8 cm), so a pectoral or shoulder-blade bump cannot survive in any profile; in front view the width never grows from the armpit down to the belt (the torso tapers to the belt, no pinched waist, no flared hips)"
+back_unit = "rigid on UpperChest, slim (2.0 cm at the spine line); tint. Step C (the art manager, 2026-12-10): its inner face on the trunk volume's back (no gap), its outer face flat across and one arc in side view Step D (the art manager, 2026-12-10): its outer face follows the volume's back line (smoothed), its top included, so it sits on the volume with no gap"
 side_inserts = "soft dark ribbed strips from the armpit down the trunk's sides to the guard's hem: they stretch when the arms rise and fold when the trunk bends"
 belt = "a stiff ring on Hips; the buckle plate rigid on it, centre front"
 guard = """Step C (the art manager, 2026-12-10): the guard is the pelvis volume's lower part, from the belt
@@ -101,7 +101,15 @@ Its weights are body A's at the nearest point, relaxed from the belt down to the
 ([gate2.volumes] hip_blend_below_cm), so it bends with the thighs as a firm skin. Gate 2 judges: the legs' surface
 never out through the guard (0 mm) and no self-intersection at the groin (0 face pairs); it reports the hem's departure
 from its level line per clip (no limit yet: the engineer judges the look). The four tassets (step B) and the two plates
-before them are retired: the thigh shells crossed them in every moving clip and the tassets opened 4-8 cm."""
+before them are retired: the thigh shells crossed them in every moving clip and the tassets opened 4-8 cm.
+Step D (the art manager, 2026-12-10): the pelvis guard from the belt's bottom to the hem is a straight tube, every
+station one section (the union of body A's hulls in that range + guard_clear_cm), so no buttock or groin shape shows
+in front, side or back; its front-view width no wider than the trunk's at the armpit (its x squeezed when body A's
+hips are wider, the squeeze eased out down the thighs over leg_squeeze_cm); the belt's rings the cone from the
+trunk's ring at the belt's top to the tube. The leg's rings stay at their stations (the hip band a full 3 cm, 82-85).
+A fold counts only where it is seen: a crossing at the groin, the knee or the elbow, and the legs' surface crossing
+the guard, are defects only where a ray from outside reaches them ([gate2] visible_rays); every crossing is still
+reported."""
 arm_shells = "Step C (the art manager, 2026-12-10): one smooth volume per arm from inside the trunk (13 cm out) into the wrist ring, 0.8 off the arm's hull (0.25 at the wrist), weights transferred from body A; tint between the bands"
 arm_bands = """shoulder band (17-26 cm out) and elbow band (36-47) soft dark ribbed: the joints bend inside them; a shell never
 enters the next shell or the trunk. Gate 2 (the art manager, 2026-12-10): the bands widened 2 cm toward the shells, the
@@ -117,7 +125,7 @@ wrist aim carry over; each finger keeps the v8 hand's own taper (its radius shar
 to the tip, specs/alien_hand_dims.toml): every station 0.3 cm wider and deeper (the offset only, nothing more); no seams across the
 fingers; part-check (tip clearance) passes as on v8"""
 thigh_shell = "Step C (the art manager, 2026-12-10): the leg's volume, continuous with the pelvis (no separate shell): tint from the hip band to the knee band; 0.8 off the leg's hull; weights transferred, relaxed across the hip and knee bands; no self-intersection behind the knee (0 face pairs)"
-knee = "the knee pad rigid on LowerLeg, its front 1.5 cm off the knee, its top over the thigh's end; the knee band soft round the knee behind and above it"
+knee = "the knee pad rigid on LowerLeg, its front 1.5 cm off the knee, its top over the thigh's end; the knee band soft round the knee behind and above it Step D (the art manager, 2026-12-10): the leg's front under the pad is 100 % LowerLeg from the pad's bottom to its top + knee_hold_cm, so the surface turns with the pad, and the knee's blend runs behind it and above it up to knee_blend_above_cm past the band's top; the pad's inner face to the leg reported per clip (pad_gap)"
 shin_shell = "Step C (the art manager, 2026-12-10): the leg's volume from the knee band into the boot (it ends 1.5 cm inside the cuff, 0.45 off its hull there)"
 boot = """built around its own splayed foot (31.9 cm long, 19.8 wide): the foot's surface + 0.5 cm, the toes in one rounded
 toe box; Foot and Toes as its skin; the sole stays at its sole plane (z 0 at rest, the clips' floor contact unchanged):
@@ -621,8 +629,12 @@ materials = ["suit_tint", "suit_dark", "suit_glow"]
 neck_gap_min_cm = 0.1            # [heads] clearance: each head's least gap to the ring's inner wall, every frame
 neck_through_max = 0             # head points outside the ring's opening within its height
 collar_out_max = 0               # collar points outside the ring's outer wall within its height
-guard_out_max_cm = 0.0           # [behaviour] guard: the legs' surface out through the guard (one volume: a fold)
-self_hits_max = 0                # face pairs of a volume crossing its own at the groin, the knee and the elbow
+guard_out_max_cm = 0.0           # [behaviour] guard: the legs' surface out through the guard, judged only where VISIBLE (step D: crossings a ray reaches, 0); the depth reported
+self_hits_max = 0                # VISIBLE face pairs of a volume crossing its own at the groin, the knee and the elbow (step D)
+self_hits_total = "reported"     # step D: every crossing pair, seen or hidden, reported as information
+visible_rays = "the turnaround's 8 directions (parallel rays, 45 degrees apart) and the close-up cameras (front 1.25 m on Hips; hips 0.7 m on Hips at +-30 degrees; neck 0.32 m on Neck at 30 degrees), every frame; a defect is seen when the first surface a ray meets lies within 1 cm of it"
+plate_top_gap_max_cm = 0.3       # step D: the chest plate's top edge to the collar, every clip
+pad_gap = "reported"             # step D: the knee pad's inner face to the leg's surface, the largest per clip
 hem_off_level = "reported"       # the hem ring's departure from 85.0 in the Hips frame, per clip (no limit yet)
 joint_depth_max_cm = 0.0         # [behaviour] arm_bands: the arm volume never behind the trunk's surface
 joint_depth_cap_cm = 10.0        # the shoulder's depth measured this deep
@@ -633,7 +645,8 @@ joint_depth_cap_cm = 10.0        # the shoulder's depth measured this deep
 [gate2.neck]
 neck_full_over_ring_top_cm = 1.0 # heads: 100 % Neck from the cut up to the ring's top + this
 ramp_cm = 2.0                    # then to the head's own weights over this
-collar_full_under_ring_cm = 1.5  # the collar 100 % Neck from this under the ring's bottom up, ramping over ramp_cm below
+collar_full_under_ring_cm = 1.0  # the collar 100 % Neck from this under the ring's bottom up, ramping over collar_ramp_cm below
+collar_ramp_cm = 0.5             # step D (was 1.5 and ramp_cm 2.0): the collar under the chest plate's top stays UpperChest's, so the plate's top edge stays on it
 
 [gate2.arms]
 shell_tuck_cm = 1.0              # a shell's end runs this far inside its band
@@ -647,7 +660,18 @@ thigh_tuck_cm = 1.0              # the thigh shell's top inside the hip band
 step_cm = 2.0                    # a section every this along a segment, plus every zone edge
 trunk_angles = 96                # points round a trunk ring (k 0 the front centre)
 trunk_harmonics = 8              # Fourier terms kept round a section (then lifted to enclose the hull)
-guard_clear_cm = 1.7             # the pelvis (the guard) off body A's convex hull, under the belt
+guard_clear_cm = 1.2             # the pelvis tube off the union of body A's convex hulls from the belt down to the hem
+trunk_sigma_cm = 4.0             # step D: the trunk's stations smoothed along the axis (a Gaussian, about 9.4 cm wide at half height)
+leg_squeeze_cm = 14.0            # step D: the tube's front-view squeeze eases out down the thighs over this
+knee_hold_cm = 0.0               # step D: the leg's front under a knee pad is 100 % LowerLeg up to the pad's top + this
+knee_blend_above_cm = 6.0        # step D: the knee's weight blend runs from the knee band up this far past its top
+plate_corner_cm = 2.5            # step D: the chest plate's top corners rounded with this radius
+plate_edge_in_cm = 0.6           # step D: the plate's inner face this much narrower than chest_plate_w (its curved edge adds it)
+plate_hold_from_cm = 3.0         # step D: the trunk under the plate is 100 % UpperChest from the plate's hem + this to its top
+plate_hold_margin_cm = 1.5       # step D: ... and this far past the plate's sides
+plate_side_share = 0.85          # step D: the plate's half-width at most this share of the trunk's there
+plate_top_gap_cm = 0.05          # step D: the plate's top edge this far off the collar (tucked)
+plate_tuck_cm = 3.0              # step D: the plate's gap closes from plate_gap_cm to plate_top_gap_cm over its top this
 leg_clear_cm = 0.8               # the legs off their hulls (0.45 inside the boot)
 leg_harmonics = 6
 arm_clear_cm = 0.8               # the arms off their hulls (0.25 at the wrist, inside the ring)
