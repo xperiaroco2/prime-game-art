@@ -1,0 +1,41 @@
+# The likeness gate's settings (prime-game#1799, docs/likeness.md). One place for every number the gate judges by.
+
+# A verdict passes at this likeness score (1 to 10) or above: the lowest score any critic gave any real view.
+threshold = 8
+# The decoy (the build's own front view flattened to one grey silhouette) must score at most this from every critic;
+# a critic that scores it higher is too lenient and the round gives no verdict (the critic protocol's calibration).
+decoy_max = 4
+# Independent fresh-context critics per round (the critic protocol, rule 4: two or three).
+critics = 2
+# The critics' model: the gate exists because lenient reviews let raw simplifications through, so the stricter eye.
+critic_model = "opus"
+# Failed verdicts on one route before the gate stops the loop and asks the director for a route change.
+max_fails = 2
+
+[render]
+# The build's renders: frames' off-screen window (4:5, the close-ups keep their view height), its look and pose.
+window = "960x1200"
+look = "high"
+clip = "Idle"
+time = 0.0
+# The default views, in the concept's order left to right: frames --closeups shots (label@x,y,z/size/yaw[/pitch]).
+views = "front@0,0.92,0/2.0/0;three-quarter@0,0.92,0/2.0/35"
+
+[sheet]
+# Every figure is scaled to this height in px (one scale for concept and build); a critic's image stays under its
+# long-side limit (the critic protocol, rule 2).
+figure_h = 900
+long_side_max = 1568
+# A pixel belongs to the figure when a channel differs from the background by more than this (0-255).
+tolerance = 28
+
+# The route options the gate offers after max_fails failures (prime-game#1799; image-to-3D costs money).
+[[routes]]
+id = "method"
+text = "another modelling method (a different builder, lofts or sculpted volumes instead of the failing one)"
+[[routes]]
+id = "base"
+text = "a base model to start from (an approved mesh of ours or a licensed one, under the licence rules)"
+[[routes]]
+id = "image-to-3d"
+text = "image-to-3D from the concept (costs money: needs the engineer's yes)"
