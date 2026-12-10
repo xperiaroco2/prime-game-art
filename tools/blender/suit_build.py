@@ -810,7 +810,9 @@ def boot_i(B, E, d: dict, lm: dict, gv: dict, arm):
         cx = (x0_ + x1_) / 2
         y_toe, y_heel = float(raw[:, 1].min()) - gv["boot_i_end_cm"], float(raw[:, 1].max()) + gv["boot_i_end_cm"]
         Lb = y_heel - y_toe
-        w_ball = (x1_ - x0_) / 2 + gv["boot_i_wall_cm"]
+        # I4: no wider than the concept's boot (boot_i_max_half_w_cm): the alien foot (about 20 cm) is wider than the
+        # concept's boot; it is hidden inside and does not render
+        w_ball = min((x1_ - x0_) / 2 + gv["boot_i_wall_cm"], gv["boot_i_max_half_w_cm"])
         w_heel = w_ball * gv["boot_i_heel_share"]
         y_ball = y_toe + gv["boot_i_ball_share"] * Lb
         # the shaft: a straight ellipse along the shin's axis
