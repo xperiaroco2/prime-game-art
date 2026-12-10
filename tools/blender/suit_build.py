@@ -757,7 +757,7 @@ def boot_chunky(B, E, d: dict, lm: dict, gv: dict):
     return V, F, rep
 
 
-def boot_i(B, E, d: dict, lm: dict, gv: dict):
+def boot_i(B, E, d: dict, lm: dict, gv: dict, arm):
     """Step I: each boot its own closed mesh lofted from the concept's profiles, not derived from the foot's shape
     (the foot is hidden inside; nothing of it shows). Scaled to the foot: its length is the foot's hull + boot_i_end_cm
     at the toe and the heel, its plan a rounded toe no wider than the ball (the hull's half-width + boot_i_wall_cm),
@@ -767,7 +767,9 @@ def boot_i(B, E, d: dict, lm: dict, gv: dict):
     boot_i_round_cm. The shaft a straight ellipse round the shin's axis (body A's cuts at the ankle + 2 and the top - 2,
     their half-sizes + boot_i_shaft_clear_cm), from the sole to the top; each level section the hull of the foot part
     and the shaft. A sole band (boot_h_sole_cm, its lip boot_h_rim_proud_cm), a cuff band and the lip turning in at the
-    top. Weights as step G (rigid on Foot, the shaft blended to LowerLeg)."""
+    top. Weights as step G (rigid on Foot, the shaft blended to LowerLeg). I2: each boot is drawn in its foot's own
+    frame (the Foot joint to the Toes joint on the floor its forward axis), so a toed-out foot gets a boot along it,
+    not a wide world-aligned blob."""
     co = B["co"]
     top, cuff_h = d["boot_top_z"], d["boot_cuff_h"]
     cuff0 = top - cuff_h
@@ -788,9 +790,21 @@ def boot_i(B, E, d: dict, lm: dict, gv: dict):
     V, F, rep = [], [], {}
     n0 = 0
     for s, sg in (("L", 1), ("R", -1)):
+        side = "Left" if sg > 0 else "Right"
+        o_ = np.array(arm.data.bones[side + "Foot"].head_local[:2]) / CM
+        fw = np.array(arm.data.bones[side + "Toes"].head_local[:2]) / CM - o_
+        e2 = -fw / np.linalg.norm(fw)                   # the foot's back (+y in its frame), the toe toward -y
+        e1 = np.array([e2[1], -e2[0]])
+
+        def to_l(P):
+            return np.stack([(P - o_) @ e1, (P - o_) @ e2], axis=1)
+
+        def to_w(P):
+            return o_ + P[:, :1] * e1 + P[:, 1:2] * e2
+
         def cut_at(zz):
             p = np.vstack([L.plane_cut(co, E, 2, z_)[:, :2] for z_ in zz])
-            return p[(p[:, 0] * sg > 0) & (np.abs(p[:, 0]) < 30)]
+            return to_l(p[(p[:, 0] * sg > 0) & (np.abs(p[:, 0]) < 30)])
         raw = L.hull2(cut_at([0.35, 0.8, 1.2, 1.8, 2.4]))
         x0_, x1_ = float(raw[:, 0].min()), float(raw[:, 0].max())
         cx = (x0_ + x1_) / 2
@@ -823,13 +837,15 @@ def boot_i(B, E, d: dict, lm: dict, gv: dict):
             R_ = L.smooth_round(L.radial(sec, c, th_b), hb_)
             R_ = R_ + (rimp if z <= sole + 1e-6 else 0.0) + (cuffp if z >= cuff0 - 1e-6 else 0.0)
             R_ = R_ - (gv.get("boot_i_bottom_in_cm", 0.25) if z < 1e-6 else 0.0)
-            rings.append(np.stack([c[0] + R_ * np.cos(th_b), c[1] + R_ * np.sin(th_b), np.full(nb_, z)], 1))
+            xy_ = to_w(np.stack([c[0] + R_ * np.cos(th_b), c[1] + R_ * np.sin(th_b)], 1))
+            rings.append(np.column_stack([xy_, np.full(nb_, z)]))
         # the lip: the cuff's top turned in to the leg's hull + 0.3, then 2 cm down inside the leg
         for zc_ in (top, top - 2.0):
             lh = L.offset_hull(L.hull2(cut_at([zc_])), gv.get("boot_lip_clear_cm", 0.3))
             lc = lh.mean(axis=0)
             r_ = L.radial(lh, lc, th_b)
-            rings.append(np.stack([lc[0] + r_ * np.cos(th_b), lc[1] + r_ * np.sin(th_b), np.full(nb_, zc_)], 1))
+            xy_ = to_w(np.stack([lc[0] + r_ * np.cos(th_b), lc[1] + r_ * np.sin(th_b)], 1))
+            rings.append(np.column_stack([xy_, np.full(nb_, zc_)]))
         for i in range(len(rings) - 1):
             F += L.ring_faces(list(range(n0 + i * nb_, n0 + (i + 1) * nb_)),
                               list(range(n0 + (i + 1) * nb_, n0 + (i + 2) * nb_)))
@@ -840,7 +856,8 @@ def boot_i(B, E, d: dict, lm: dict, gv: dict):
         V += rings + [np.array([[R0[:, 0].mean(), R0[:, 1].mean(), 0.0]])]
         n0 = c0 + 1
         rep[s] = {"len": round(Lb, 2), "ball_half_w": round(w_ball, 2), "shaft_half": [round(ax, 2), round(ay, 2)],
-                  "stations": len(zs), "y_toe": round(y_toe, 2), "y_heel": round(y_heel, 2)}
+                  "stations": len(zs), "y_toe": round(y_toe, 2), "y_heel": round(y_heel, 2),
+                  "toe_out_deg": round(math.degrees(math.atan2(-fw[0] * sg, -fw[1])), 1)}
     V = np.concatenate(V)
     a_ = L.smoothstep((V[:, 2] - (lm["ankle"] + gv["boot_g_leg_from_cm"])) /
                       (gv["boot_g_leg_to_cm"] - gv["boot_g_leg_from_cm"]))
@@ -862,7 +879,7 @@ def neck_fit(B, E, d: dict, gv: dict, cy0: float) -> dict:
     than the spec's (lower down the collar fills the ring, and the shoulders' slope passes under it); the outer wall
     kept as wide. Returns the new dims and the centre y."""
     z1 = d["ring_top_z"]
-    z0 = z1 - gv["ring_i_skin_cm"]
+    z0 = z1 - gv["ring_i_skin_cm"] - gv.get("ring_i_fit_below_cm", 1.0)     # the skin's lowest faces reach under it
     pts = np.vstack([L.plane_cut(B["co"], E, 2, float(z))[:, :2] for z in np.linspace(z0, z1, 7)])
     pts = pts[np.abs(pts[:, 0]) < 12.0]
     hull = L.hull2(pts)
@@ -1296,7 +1313,7 @@ def build(args) -> dict:
         info[name] = {"verts": v, "tags": tags, "src": src, "faces": fc}
     goff, rep["glove_thin"] = glove_thin(arm, body, B, glove, d["glove_t"], gv)
     add("glove", shell(B, "glove", glove, None, d["glove_t"], arm, dark, off_fn=lambda P, N_: goff - d["glove_t"]))
-    bv, bf, rep["boot"] = ((boot_i(B, E, d, lm, gv) if I else boot_chunky(B, E, d, lm, gv)) if G else
+    bv, bf, rep["boot"] = ((boot_i(B, E, d, lm, gv, arm) if I else boot_chunky(B, E, d, lm, gv)) if G else
                            boot_volume(B, E, body_faces, d, lm, gv, arm))
     objs["boot"] = make_obj("boot", bv, bf, arm, [dark], groups=rep["boot"].pop("rows"), sharp=60.0)
     outward(objs["boot"])

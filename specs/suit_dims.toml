@@ -738,7 +738,7 @@ hem_lip_h_cm = 1.2               # ... from hem + 0.25 to hem + this, eased back
 step_h = true                    # false: the step G build
 tint_roughness = 0.6             # suit_tint's roughness (was 0.55)
 tunic_sin_front = -0.78          # the tunic's dark side panels (under the belt): columns with sin(angle) in [this, side_sin_back], about a fifth of its front width each
-ring_h_wall_cm = 1.5             # the neck ring's wall (outer width = inner + 2 x this), its top a half-round of this width
+ring_h_wall_cm = 2.0             # (step I; H 1.5) the neck ring's wall (outer width = inner + 2 x this), its top a half-round of this width
 ring_h_glow_from_deg = 35.0      # the glow: a thin line on the round's outer upper edge, from this angle (0 the outer face, 90 the top) ...
 ring_h_glow_to_deg = -5.0        # ... to this (about 0.5 cm tall)
 ring_h_glow_proud_cm = 0.06
@@ -761,8 +761,8 @@ knee_h_min_share = 0.7           # ... never under this share of the middle's (H
 # foot hidden inside), the ring lowered so the neck shows (body A's own neck skin between the ring and the head's
 # cut), the knee pads centred on the knee joint and larger. The spec's dims stay; the build overrides them (reported)
 step_i = true                    # false: the step H build
-ring_i_top_z = 143.0             # the ring's top (spec 146.1): on the shoulders' slope, the neck showing over it
-ring_i_h_cm = 3.6                # the ring's height (spec 4.5); the collar rises as far inside it as the spec's
+ring_i_top_z = 143.4             # the ring's top (spec 146.1): on the shoulders' slope, the neck showing over it
+ring_i_h_cm = 4.0                # the ring's height (spec 4.5); the collar rises as far inside it as the spec's
 ring_i_gap_cm = 0.5              # the opening scaled up until body A's neck from ring_i_skin_cm under its top is this inside it
 ring_i_skin_cm = 2.0             # body A's neck skin shows from this under the ring's top up to the head's cut (the collar under it)
 ring_i_recentre = true           # the opening centred (y) on body A's neck over the ring's height
@@ -779,7 +779,7 @@ boot_i_box_rise_cm = 0.8         # ... its top rising this much ...
 boot_i_box_len = 0.34            # ... to this share of the length behind the toe
 boot_i_vamp_cm = 12.5            # the instep eases up to this at the shaft's front
 boot_i_round_cm = 2.6            # across, the foot part's top edges rounded by this radius
-boot_i_shaft_clear_cm = 1.3      # the shaft: an ellipse round the shin's axis, body A's half-sizes at the top - 2 + this
+boot_i_shaft_clear_cm = 2.0      # the shaft: an ellipse round the shin's axis, body A's half-sizes at the top - 2 + this
 boot_i_harmonics = 16            # each section rounded by this many terms
 boot_i_bottom_in_cm = 0.25       # the sole's bottom edge drawn in by this (a rounded edge)
 plate_edge_in_cm = 0.6           # step D: the plate's inner face this much narrower than chest_plate_w (its curved edge adds it)
