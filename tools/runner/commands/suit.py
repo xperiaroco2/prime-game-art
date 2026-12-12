@@ -45,7 +45,7 @@ def run(args: argparse.Namespace) -> int:
         raise common.Failure("pass --build and/or --check")
     if args.build:
         cmd = ["--glb", str(PACKAGE), "--axolotl", str(AXOLOTL), "--spec", str(SPEC), "--out", str(out),
-               "--guard-extra", str(args.guard_extra)]
+               "--guard-extra", str(args.guard_extra), "--raw", str(common.raw_dir())]
         if args.hem is not None:
             cmd += ["--hem", str(args.hem)]
         res = blender.run_script("suit_build.py", cmd, timeout=900)

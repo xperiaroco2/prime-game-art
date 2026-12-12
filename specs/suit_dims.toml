@@ -825,3 +825,40 @@ wrist_ring_L = ["rigid", "LeftLowerArm", "suit_dark"]
 wrist_ring_R = ["rigid", "RightLowerArm", "suit_dark"]
 knee_pad_L = ["rigid", "LeftLowerLeg", "suit_dark"]
 knee_pad_R = ["rigid", "RightLowerLeg", "suit_dark"]
+
+[gate2.rigid]
+# Step K (route A, the engineer's decision of 2026-12-12, art#439 comment 7648966371): the rigid parts are Meshy
+# image-to-3D meshes from the concept (batch 2026-12-12-suit-rigid-parts), fitted to the scripted parts' boxes by
+# tools/blender/suit_rigid.py. route = "scripted" keeps step J's parts. Per part: glb (under the batch's raw folder),
+# budget (triangles), smooth (passes), glow (the band's shares of the height, outer faces), scale and offset_cm on
+# the fitted box; a boot's shaft (from, to: the shear's ramp; top: the share whose centre and width are matched).
+route = "meshy"
+batch = "2026-12-12-suit-rigid-parts"
+
+[gate2.rigid.parts.ring]
+glb = "ring/image_to_3d-model.glb"
+budget = 2400
+smooth = 2
+glow = [0.40, 0.62]
+
+[gate2.rigid.parts.cuff]
+glb = "cuff/image_to_3d-model.glb"
+budget = 1200
+smooth = 2
+glow = [0.38, 0.62]
+
+[gate2.rigid.parts.kneepad]
+glb = "kneepad/image_to_3d-model.glb"
+budget = 1600
+smooth = 1
+
+[gate2.rigid.parts.boot]
+glb = "boot/image_to_3d-model.glb"
+budget = 3000
+smooth = 1
+shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0 }
+
+[gate2.rigid.parts.belt]
+glb = "belt/image_to_3d-model.glb"
+budget = 1600
+smooth = 1

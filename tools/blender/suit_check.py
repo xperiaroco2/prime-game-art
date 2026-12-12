@@ -237,8 +237,10 @@ def main(argv) -> None:
     elbow = {s: {"elbow": (np.abs(arm_c[s][:, 0]) > 30) & (np.abs(arm_c[s][:, 0]) < 53)} for s in ("L", "R")}
     arm_pts = {s: np.where(np.abs(rest["arm_" + s][:, 0]) >= 20)[0][::2] for s in ("L", "R")}
     trunk_up = [f for f in tf if all(T[i, 2] > belt_bottom for i in f)]
-    pad_out = {s: polys(O["knee_pad_" + s], lambda p, s=s: all(i < len(rest["knee_pad_" + s]) // 2
-                                                             for i in p.vertices)) for s in ("L", "R")}
+    # step K: a Meshy pad (its "meshy" property) is one closed mesh: all of it is its outside and its inside
+    meshy_pad = {s: bool(O["knee_pad_" + s].get("meshy")) for s in ("L", "R")}
+    pad_out = {s: polys(O["knee_pad_" + s], lambda p, s=s: meshy_pad[s] or all(i < len(rest["knee_pad_" + s]) // 2
+                                                                              for i in p.vertices)) for s in ("L", "R")}
     body = O["bodyA"]
     vg = {g.index: g.name for g in body.vertex_groups}
     bco = rest["bodyA"]
@@ -264,7 +266,8 @@ def main(argv) -> None:
         off += len(rest[n])
     pr, pc = build.get("chest_plate_grid", [30, 23])          # the chest plate's grid (suit_build: rows x columns)
     plate_top = [pr * pc + (pr - 1) * pc + j for j in range(pc)]
-    pad_in = {s_: list(range(len(rest["knee_pad_" + s_]) // 2, len(rest["knee_pad_" + s_]))) for s_ in ("L", "R")}
+    pad_in = {s_: list(range(0 if meshy_pad[s_] else len(rest["knee_pad_" + s_]) // 2, len(rest["knee_pad_" + s_])))
+              for s_ in ("L", "R")}
     actions = sorted(bpy.data.actions, key=lambda x: x.name)
     want = set(args.clips.split(",")) if args.clips else None
     result = {}

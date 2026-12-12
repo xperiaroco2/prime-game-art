@@ -1815,9 +1815,14 @@ def main(argv) -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--hem", type=float, default=None, help="the guard's hem z (cm), default the spec's")
     ap.add_argument("--guard-extra", type=float, default=0.0, help="cm added to the guard's standoff")
+    ap.add_argument("--raw", type=Path, default=None, help="the raw root (the Meshy rigid parts of step K)")
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    rep, objs, heads, arm, _ = build(args)
+    rep, objs, heads, arm, mats = build(args)
+    rigid = tomllib.loads(args.spec.read_text(encoding="utf-8"))["gate2"].get("rigid", {})
+    if rigid.get("route") == "meshy":                       # step K (route A): the Meshy rigid parts
+        import suit_rigid
+        rep["rigid"] = suit_rigid.replace(objs, {}, arm, mats, rigid, args.raw / rigid["batch"], make_obj, log)
     bad = {k: v for k, v in rep["measured"].items() if v["ok"] is False}
     log(f"measured {len(rep['measured'])} sizes, {len(bad)} outside tolerance: " +
         ", ".join(f"{k} {v['built']} (spec {v['spec']} +-{v['tol']})" for k, v in bad.items()))
