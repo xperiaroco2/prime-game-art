@@ -39,6 +39,15 @@ def load_config(path: Path = CONFIG) -> dict[str, Any]:
         problems.append("threshold is a score from 1 to 10")
     if not 1 <= int(cfg.get("decoy_max", 0)) < int(cfg.get("threshold", 0)):
         problems.append("decoy_max is at least 1 and under the threshold")
+    d = cfg.get("decoy", {})
+    try:
+        if not (0.2 <= float(d["keep"]) <= 0.7 and 90 <= float(d["hue_turn_deg"]) <= 270
+                and 0 < float(d["grey_below"]) < 1 and 0 <= float(d["grey_hue_deg"]) < 360
+                and 0.3 <= float(d["grey_sat"]) <= 1 and 0.5 <= float(d["min_unlike"]) < 1):
+            problems.append("[decoy]: keep 0.2 to 0.7, hue_turn_deg 90 to 270, grey_below 0 to 1, grey_hue_deg 0 to 360, "
+                            "grey_sat 0.3 to 1, min_unlike 0.5 to 1")
+    except (KeyError, TypeError, ValueError) as e:
+        problems.append(f"[decoy] needs keep, hue_turn_deg, grey_below, grey_hue_deg, grey_sat, min_unlike: {e}")
     if not 2 <= int(cfg.get("critics", 0)) <= 3:
         problems.append("critics is 2 or 3 (the critic protocol, rule 4)")
     if int(cfg.get("max_fails", 0)) < 1:

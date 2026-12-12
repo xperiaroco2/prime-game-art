@@ -79,6 +79,8 @@ CFG = {"threshold": 8, "decoy_max": 4, "critics": 2, "critic_model": "opus", "ma
        "routes": [{"id": "method", "text": "another method"}, {"id": "base", "text": "a base model"},
                   {"id": "image-to-3d", "text": "image-to-3D (costs money)"}]}
 KEY = {"i01.png": "three-quarter", "i02.png": "decoy", "i03.png": "front"}
+CFG["decoy"] = {"keep": 0.45, "hue_turn_deg": 180, "grey_below": 0.15, "grey_hue_deg": 120, "grey_sat": 0.6,
+                "min_unlike": 0.8}
 
 
 def answer(front: float, tq: float, decoy: float, verdict: str = "fail") -> dict:
@@ -123,11 +125,34 @@ class ImagesTest(unittest.TestCase):
         big = im.scale(im.Img.blank(4, 4, (10, 20, 30)), 9, 9)
         self.assertEqual(big.get(8, 8), (10, 20, 30))
 
-    def test_the_decoy_keeps_the_outline_and_loses_the_detail(self) -> None:
+    def test_the_silhouette_keeps_the_outline_and_loses_the_detail(self) -> None:
         flat = im.silhouette(figure())
         self.assertEqual(im.figure_box(flat), (15, 20, 25, 50))
         self.assertEqual(flat.get(20, 25), flat.get(20, 32))  # the band is gone
         self.assertEqual(flat.get(2, 2), GREY)
+
+    def test_the_decoy_differs_from_the_build(self) -> None:
+        # the lower part gone, the red turned cyan, the dark band coloured: unlike the build however good it is
+        d = lk.load_config()["decoy"]
+        build = figure()
+        broken = im.decoy(build, d["keep"], d["hue_turn_deg"], d["grey_below"], d["grey_hue_deg"], d["grey_sat"])
+        self.assertEqual(im.figure_box(broken), (15, 20, 25, 20 + round(d["keep"] * 30)))
+        self.assertEqual(broken.get(20, 40), GREY)  # the legs are background
+        r, g, b = broken.get(20, 22)
+        self.assertTrue(r < 80 and g > 150 and b > 150, (r, g, b))  # red turned cyan
+        r, g, b = broken.get(20, 31)
+        self.assertTrue(g > r + 10 and g > b + 10, (r, g, b))  # the grey band coloured green
+        self.assertGreaterEqual(im.unlike(build, broken), d["min_unlike"])
+        self.assertEqual(im.unlike(build, build), 0.0)
+
+    def test_a_build_the_decoy_cannot_change_is_refused(self) -> None:
+        black = im.Img.blank(40, 60, GREY)
+        im.fill_rect(black, (15, 20, 25, 50), (4, 4, 4))
+        refs = [(figure(), im.figure_box(figure()), (0, 0, 40, 60))]
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(common.Failure) as e:
+            likeness.sheets(Path(tmp) / "out", refs, {"front": im.write_png(Path(tmp) / "black.png", black)},
+                            "suit", CFG)
+        self.assertIn("the decoy keeps too much", str(e.exception))
 
     def test_labels_print_in_the_box_they_claim(self) -> None:
         img = im.Img.blank(200, 40, (255, 255, 255))

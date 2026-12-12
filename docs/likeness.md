@@ -52,10 +52,22 @@ tools/run.sh wait tools/out/likeness/render.log
 - **Sheets.** Per view, the concept's figure (labelled REFERENCE) and the build's (BUILD), cut from their plain
   backgrounds and scaled to one figure height (`[sheet] figure_h`): `sheets/<view>.png`, each under the critic
   protocol's 1568 px; all views on one sheet, `sheet.png`, for the engineer and the PR.
-- **The decoy:** the build's own front view flattened to one grey silhouette, its outline kept and every detail gone,
-  beside the same reference: the "raw simplification" made literal. It goes to the critics among the real images
-  under a neutral name. A critic that scores it above `decoy_max` (4) is too lenient: its round gives no verdict.
-  This is the critic protocol's calibration (prime-game `docs/critic/README.md`, rule 5) for a likeness question.
+- **The decoy:** the build's own front render with its design broken (`[decoy]`), beside the same reference:
+  - only the top 45 % of the figure is kept and the rest is background, so parts are missing; on the sheet the kept
+    part is scaled to the figure's height, which gives a different silhouette class;
+  - every colour's hue is turned 180°, and a grey part is coloured green, so no part keeps its colour;
+  - the render's light, shading and finish stay, so it still looks like a real build and a lenient critic still
+    rates its polish.
+
+  It goes to the critics among the real images under a neutral name. A critic that scores it above `decoy_max` (4)
+  is too lenient, and its round gives no verdict. This is the critic protocol's calibration (prime-game
+  `docs/critic/README.md`, rule 5) for a likeness question. The decoy stays unlike the concept however good the build
+  gets.
+
+  The first decoy, the build's front flattened to a grey silhouette, did not. Once the suit's outline was close (step
+  P, 88f80b13: 6 and 5), the silhouette earned outline credit (7 and 6), and the gate could give no verdict on a good
+  build. A build that the decoy cannot change enough is refused, because it cannot calibrate the critics: under
+  `min_unlike` (0.8) of the build's figure gone or recoloured, an all-black build for example.
 - **The critics' folder** `critic/`: the sheets and the decoy as `i01.png ...`, shuffled by the build's hash;
   `prompt.md` beside it (not in it): the protocol's open question in an art lead's role, asked against the reference,
   with only the one-line description; never the build notes, the history or a known defect. `key.json` maps the
@@ -83,6 +95,18 @@ tools/run.sh likeness record <round folder> --comment pr:<n> [--comment issue:<n
   folder with no answers, two answers from one critic, and a malformed `--comment` before it writes anything.
 - Exit codes: 0 pass, 1 fail (`check`: refused), 2 no verdict, 3 the loop stops, 4 the tool could not do its work
   (a bad input, gh or git failed); 4 never changes a verdict.
+
+## Probes: a round that is not recorded
+A probe is a round that is rendered and scored but never recorded. Use it to check the tool, its light or its decoy
+against a build, or to try a build that is not yet a step. A probe leaves the piece's history and its PR alone:
+- `render --piece probe-<what> --out <a folder under tools/out/likeness/>`. A `probe-` piece keeps its own history
+  folder, which `render` reads only for the route stop. `--out` keeps the round out of the piece's raw folder.
+- `--build-images` takes renders that already exist, such as a round's `render/closeups/<view>.png`. The build is
+  then judged on the same pixels without a new Godot render.
+- The critics get `prompt.md` exactly as for a real round, and their answers go to `answers/`. Read the scores
+  against `key.json`, or run `lk.judge` in a script, but never run `record`: it writes the verdict, the history and
+  the comment.
+- Say in the PR or the issue that it was a probe, with its folder and scores; a probe is never a verdict.
 
 ## Two failures change the route
 The piece's history, `<raw>/likeness/<piece>/history.json`, counts the builds that failed since its last route
