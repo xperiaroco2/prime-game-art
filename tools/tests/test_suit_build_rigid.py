@@ -504,7 +504,7 @@ class StepT(unittest.TestCase):
         self.assertLessEqual(ring["band"]["tube_cm"], 0.32)          # step U: back to about 0.3
         self.assertGreaterEqual(ring["wall_cm"], 3.0)
         from tools.runner.commands import _suit
-        self.assertLess(_suit.GLOW_STRENGTH, 6.0)
+        self.assertLessEqual(_suit.GLOW_STRENGTH, 6.0)       # step W: 6 with a thin band
 
 
 @unittest.skipIf(np is None, "numpy (Blender's) is missing")
@@ -660,3 +660,54 @@ class StepV(unittest.TestCase):
         r0, r1 = np.hypot(P[:, 0], P[:, 1]), np.hypot(Q[:, 0], Q[:, 1])
         self.assertAlmostEqual(float((r0 - r1)[n:2 * n].mean()), 0.25, delta=0.02)
         self.assertAlmostEqual(float(np.abs(r0 - r1)[:n].max()), 0.0, places=6)
+
+
+@unittest.skipIf(np is None, "numpy (Blender's) is missing")
+class StepW(unittest.TestCase):
+    """Step W: the knee pad's two pieces only over the front, domed; the boot's toe straightened; the side panels'
+    ribs only at the hip and the seam rows blended (the spec and the build's source)."""
+
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def test_front_pads_are_narrow_domes_the_upper_lobe_smaller(self) -> None:
+        L = StepR.leg(tilt=0.0)
+        V, F, nu, _ = RF.knee_split(L, 59.0, 2.0, {"h": 11.0, "t": 1.45, "arc_deg": 125.0},
+                                    {"h": 4.5, "t": 1.2, "arc_deg": 110.0}, 0.2, t_edge=0.3, turn_deg=0.0)
+        up, cap = V[:nu], V[nu:]
+        for P, arc in ((up, 110.0), (cap, 125.0)):
+            ang = (np.degrees(np.arctan2(P[:, 1] - 1.0, P[:, 0] - 9.0)) + 90.0 + 180.0) % 360.0 - 180.0
+            self.assertLess(ang.max() - ang.min(), arc + 15.0)    # the front only, not round the sides
+            self.assertGreater(ang.max() - ang.min(), arc - 15.0)
+        self.assertLess(np.ptp(up[:, 2]) * np.ptp(up[:, 0]), np.ptp(cap[:, 2]) * np.ptp(cap[:, 0]))
+        r = np.hypot(cap[:, 0] - 9.0, cap[:, 1] - 1.0)
+        self.assertAlmostEqual(float(r.max()), 6.0 + 0.2 + 1.45, delta=0.1)   # thickest in the middle
+        self.assertGreaterEqual(float(r.min()), 6.0 + 0.2 - 0.05)
+
+    def test_toe_straight_moves_the_toe_onto_the_heels_line(self) -> None:
+        V, F = StepU.foot()
+        V = V.copy()
+        front = V[:, 1] < -10.0
+        V[front, 0] += 0.3 * (-10.0 - V[front, 1])                  # a toe splayed outward (+x) toward the tip
+        W = RF.boot_reshape(V, F, 1.6, 1.6, toe_straight=1.0)
+        tip0, tip1 = V[V[:, 1] < -19.0, 0].mean(), W[V[:, 1] < -19.0, 0].mean()
+        heel = V[:, 1] > 5.0
+        self.assertLess(abs(tip1 - 11.0), abs(tip0 - 11.0) / 2)      # the tip nearer the heel's centre line
+        self.assertAlmostEqual(float(np.abs(W[heel] - V[heel]).max()), 0.0, places=6)   # the heel kept
+
+    def test_spec_and_build_carry_the_step_w_changes(self) -> None:
+        import tomllib
+        with open(self.ROOT / "specs/suit_dims.toml", "rb") as f:
+            g = tomllib.load(f)["gate2"]
+        sp = g["rigid"]["parts"]["kneepad"]["split"]
+        self.assertLessEqual(sp["low"]["arc_deg"], 130.0)
+        self.assertLess(sp["top"]["arc_deg"], sp["low"]["arc_deg"])
+        self.assertGreater(sp["blend_cm"], 0.0)
+        def find(d, key):
+            return d.get(key) if key in d else next((r for v in d.values() if isinstance(v, dict)
+                                                     for r in [find(v, key)] if r is not None), None)
+        rz = find(g, "rib_zones")
+        self.assertIsNotNone(rz)
+        self.assertLessEqual(rz["above_belt_cm"], 5.0)                # a short section over the belt, smooth above
+        src = (self.ROOT / "tools/blender/suit_build.py").read_text(encoding="utf-8")
+        self.assertIn('sp.get("blend_cm"', src)
+        self.assertIn('gv.get("rib_zones")', src)
