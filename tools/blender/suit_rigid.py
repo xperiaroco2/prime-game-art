@@ -241,7 +241,9 @@ def boot_one(Vf, F, cfg, tv, trows, objs, log):
                                                 cuff_proud=float(tb.get("cuff_proud_cm", 0.35)),
                                                 lip_clear=float(tb.get("lip_clear_cm", 0.2)),
                                                 straight=bool(one.get("straight", False)),
-                                                open_w=float(one.get("open_w", 0.0)))
+                                                open_w=float(one.get("open_w", 0.0)),
+                                                taper=float(one.get("taper_cm", 0.0)),
+                                                top_clear=one.get("top_clear_cm"))
     ang = np.arctan2(Vc[rim, 1] - c[1], Vc[rim, 0] - c[0])
     o = np.argsort(ang)
     rim_s = [rim[i] for i in o]
@@ -289,6 +291,15 @@ def boot_one(Vf, F, cfg, tv, trows, objs, log):
         lo_, hi_ = b0 + u * (bf0 - b0), b1 + u * (bf1 - b1)
         t = float(RF.smoothstep((p[2] - lo_) / (hi_ - lo_)))
         rows.append(blend_rows(dict(trows[kdf.find(p)[1]]), leg, t))
+    tg = one.get("tongue")
+    if tg:                                                      # step T: a tongue over the instep, rigid on LowerLeg
+        Vt, Ft = RF.tongue(Vs[:nwall // len(th) * len(th) + len(th)], th, c, float(tg["z"][0]), float(tg["z"][1]),
+                           float(tg.get("arc_deg", 80.0)), float(tg.get("proud_cm", 0.3)), float(tg.get("t_cm", 0.45)))
+        Fall = Fall + [[i + len(V) for i in f] for f in Ft]
+        V = np.vstack([V, Vt])
+        top_row = rows[nv + nwall - 1]                          # the shaft's top: its LowerLeg bone
+        bone = max((k for k in top_row if k.endswith("LowerLeg")), key=lambda k: top_row[k])
+        rows += [{bone: 1.0}] * len(Vt)
     rep = {"remesh_tris": nr, "foot_tris": nfoot, "rim_points": len(rim), "shaft_rows": len(Vs) // len(th),
            "join_tris": len(zt), "axis": [round(x, 2) for x in c], "blend_z": [b0, b1], "blend_front_z": [bf0, bf1],
            "hold_share": round(float((hold >= 1.0).mean()), 3)}
@@ -403,9 +414,11 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vf, Fl, prep["opening"] = fit_ring(V, objs, {k: v for k, v in cfg.items() if not (meshy and k == "lathe")})
             if Fl is not None:
                 F = Fl
+            tilt = math.tan(math.radians(float(cfg.get("tilt_deg", 0.0))))
+            drop = tilt * float(max(0.0, float(prep["opening"]["cy"]) - Vf[:, 1].min()))
             if cfg.get("snug"):                                # step P: the collar tucked inside the snug ring
                 sn, op = cfg["snug"], prep["opening"]
-                zb = float(op["z"][0])
+                zb = float(op["z"][0]) - drop                  # step T: under the tilted ring's front
                 tr = objs["trunk"]
                 TV2, moved = RF.tuck_collar(obj_verts(tr), float(op["cy"]), zb, op["inner_bottom"],
                                          float(sn.get("margin_cm", 0.3)), float(sn.get("from_cm", 3.5)),
@@ -482,6 +495,11 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             fm = np.concatenate([fm, np.zeros(len(kf), dtype=np.int32)])
             Vf = np.vstack([Vf, kv])
         prep["glow_faces"] = int(fm.sum())
+        if part == "ring" and cfg.get("tilt_deg"):              # step T: tilted with the shoulders, its front lower
+            cy_ = float(prep["opening"]["cy"])
+            Vf = Vf.copy()
+            Vf[:, 2] += tilt * np.minimum(Vf[:, 1] - cy_, 0.0)    # the back kept: the necks' fit holds there
+            prep["tilt"] = {"deg": float(cfg["tilt_deg"]), "front_drop_cm": round(drop, 2)}
         sides = [(Vf, F)]
         if part in ("cuff", "kneepad", "boot"):
             Vm = Vf * np.array([-1.0, 1.0, 1.0])
@@ -523,6 +541,20 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vf, F = sides[0]
             fm = np.zeros(len(F), dtype=np.int32)
             prep["shield"] = {"outline": [round(float(np.ptp(Vf[:, k])), 2) for k in range(3)]}
+        elif part == "kneepad" and cfg.get("snug"):               # step T: each pad's back fitted onto its suit leg
+            TV = obj_verts(objs["trunk"])
+            sn = cfg["snug"]
+            pz0, pz1 = min(s_[0][:, 2].min() for s_ in sides) - 2, max(s_[0][:, 2].max() for s_ in sides) + 2
+            prep["snug"] = []
+            for k_, (Vs_, Fs_) in enumerate(sides):
+                sg = 1.0 if Vs_[:, 0].mean() > 0 else -1.0
+                leg = TV[(sg * TV[:, 0] > 1.0) & (TV[:, 2] > pz0) & (TV[:, 2] < pz1)]
+                Vp, mv, g = RF.snug_back(Vs_, Fs_, leg, float(sn["clear_cm"]), smooth=int(sn.get("smooth", 20)),
+                                         dz=float(sn.get("dz_cm", 1.0)), dang=float(sn.get("dang_deg", 8.0)))
+                sides[k_] = (Vp, Fs_)
+                prep["snug"].append({"moved_cm": round(mv, 2), "back_gap_cm": round(g, 2)})
+            if cfg.get("rgb"):
+                prep["material"] = pad_material(dark, cfg["rgb"], cfg.get("rough"))
         elif part == "kneepad" and cfg.get("push"):               # step M: each pad bent forward off its own knee
             TV = obj_verts(objs["trunk"])
             pz0, pz1 = min(s_[0][:, 2].min() for s_ in sides) - 3, max(s_[0][:, 2].max() for s_ in sides) + 3
@@ -563,8 +595,25 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
                 erows += rt
                 fm = np.concatenate([fm, np.zeros(len(Ft), dtype=np.int32)])
             sides, names = [(Vb, Fb)], ["boot"]
+        bt = cfg.get("blend_top") if part == "kneepad" else None
+        if bt:                                                  # step T: the pad's top eased onto the leg's own rows
+            TV_, TR_ = obj_verts(objs["trunk"]), obj_rows(objs["trunk"])
+            kdt = KDTree(len(TV_))
+            for i, p in enumerate(TV_):
+                kdt.insert(p, i)
+            kdt.balance()
         for (Vs, Fs), n in zip(sides, names):
             rows = [dict(trows[kd.find(p)[1]]) for p in Vs]
+            if bt:
+                z0, z1 = (float(x) for x in bt["z"])
+                for i, p in enumerate(Vs):
+                    t = float(RF.smoothstep((p[2] - z0) / (z1 - z0))) * float(bt.get("max", 1.0))
+                    if t > 0:
+                        leg_ = {}
+                        for _, j, _ in kdt.find_n(p, 4):
+                            for g_, w_ in TR_[j].items():
+                                leg_[g_] = leg_.get(g_, 0.0) + w_ / 4
+                        rows[i] = blend_rows(rows[i], leg_, t)
             if part == "boot" and extra:
                 nfoot = len(Vs) - len(erows)
                 rows = rows[:nfoot] + erows

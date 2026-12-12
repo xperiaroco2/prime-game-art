@@ -758,14 +758,17 @@ def zipper(a, b) -> list[list[tuple[int, int]]]:
 
 def boot_shaft(legs, loop: np.ndarray, z_loop: float, top: float, bridge: float, lift: float = 0.5,
                dz: float = 0.5, n: int = 72, cuff_h: float = 2.0, cuff_proud: float = 0.35, lip_clear: float = 0.2,
-               lip_depth: float = 1.0, straight: bool = False, open_w: float = 0.0):
+               lip_depth: float = 1.0, straight: bool = False, open_w: float = 0.0, taper: float = 0.0,
+               top_clear: float | None = None):
     """Step O: a boot's shaft grown out of its foot's top opening (one mesh: no cut, no overlap, no step). The
     opening `loop` (its points at z_loop) gives the first row's radius per angle round the shaft's axis, `lift` above
     it; over the rows up to z_loop + bridge the radius eases (smoothstep) to the shaft's: from there to `top` each
     level's radius per angle is the legs' outermost + their clear, rounded, never narrower below than above (as
     shaft_tube). The top cuff_h stands cuff_proud proud, and a lip turns in to the legs' outermost + lip_clear and down
     lip_depth. Faces wind outward. Returns (verts, quad faces, the first shaft row (from z_loop + bridge), the wall's
-    face count (rows up to the top, before the lip), the axis (x, y), the angles).
+    face count (rows up to the top, before the lip), the axis (x, y), the angles). Step T: `taper` > 0 draws the
+    rows from cuff_h + taper under the top in to the suit leg (the last of `legs`) + top_clear (body A's + 0.3 at
+    least), so the cuff hugs the ankle instead of flaring like a bucket.
     Step P: `straight`: every shaft row one section, upright from the bridge's top to the cuff (a boot's straight
     shaft, not a bootie's taper): per angle the widest the rows need, widened toward the opening by `open_w` (0: the
     legs' need only, 1: the opening's own radius) so the bridge below eases in without a ledge."""
@@ -793,6 +796,15 @@ def boot_shaft(legs, loop: np.ndarray, z_loop: float, top: float, bridge: float,
         Rs = Rn.max(axis=0)
         Rs = _round(np.maximum(Rs, Rs + open_w * (Rl - Rs)), th)
         Rn = np.tile(Rs, (len(up), 1))
+    if taper > 0 and top_clear is not None:                       # step T: the top drawn in to a snug ankle cuff
+        zc_ = top - cuff_h / 2
+        rt = [radial(np.asarray(legs[-1][0], float), c, zc_, 1.0, th) + top_clear,
+              radial(np.asarray(legs[0][0], float), c, zc_, 1.0, th) + 0.3]
+        Rt = np.nanmax(np.vstack(rt), axis=0)
+        Rt = _round(np.where(np.isnan(Rt), Rn[-1], Rt), th)
+        for k, z in enumerate(up):
+            t = float(smoothstep((z - (ztop - taper)) / taper))
+            Rn[k] = Rn[k] + t * (np.minimum(Rt, Rn[k]) - Rn[k])
     z1 = z_loop + lift
     nbr = max(2, int(np.ceil((zb - z1) / dz)))
     rows = [(z1 + (zb - z1) * k / nbr, Rl + (Rn[0] - Rl) * smoothstep(k / nbr)) for k in range(nbr)]
@@ -828,3 +840,126 @@ def tuck_collar(TV, cy: float, zb: float, opening, margin: float, from_cm: float
     k = np.where(r > lim, lim / np.maximum(r, 1e-12), 1.0)
     TV[sel, :2] = np.array([0.0, cy]) + p * k[:, None]
     return TV, int((k < 1.0).sum())
+
+
+def snug_back(V: np.ndarray, F, leg: np.ndarray, clear: float, smooth: int = 20, dz: float = 1.0,
+              dang: float = 8.0, max_in: float = 4.0, max_out: float = 1.0):
+    """Step T (both critics, every probe: a flat disc standing off the leg with a gap): a pad's back fitted onto the
+    leg row by row. Round the leg's axis (one centre per row of height dz, the mean of the leg points there), on a grid
+    of rows dz apart and angles dang apart: the leg's outermost radius per cell and the pad's innermost vertex within
+    one cell either side; the grid's wanted move (the leg + `clear` - that vertex) filled across empty cells,
+    interpolated to every vertex (so the front keeps its thickness), clamped to max_in inward and max_out outward and
+    smoothed over the mesh `smooth` times; every vertex moves along its radius. Returns (V, the largest move in cm,
+    the back's largest gap after, cm)."""
+    V = np.asarray(V, float)
+    P = np.asarray(leg, float)
+    zs = np.arange(V[:, 2].min() - dz, V[:, 2].max() + 2 * dz, dz)
+    cen = np.array([P[np.abs(P[:, 2] - z) < dz, :2].mean(0) if (np.abs(P[:, 2] - z) < dz).sum() >= 8
+                    else [np.nan, np.nan] for z in zs])
+    okz = ~np.isnan(cen[:, 0])
+    cen[:, 0] = np.interp(zs, zs[okz], cen[okz, 0])
+    cen[:, 1] = np.interp(zs, zs[okz], cen[okz, 1])
+    cv = np.stack([np.interp(V[:, 2], zs, cen[:, 0]), np.interp(V[:, 2], zs, cen[:, 1])], 1)
+    cp = np.stack([np.interp(P[:, 2], zs, cen[:, 0]), np.interp(P[:, 2], zs, cen[:, 1])], 1)
+    av = np.arctan2(V[:, 1] - cv[:, 1], V[:, 0] - cv[:, 0])
+    rv = np.hypot(V[:, 0] - cv[:, 0], V[:, 1] - cv[:, 1])
+    ap = np.arctan2(P[:, 1] - cp[:, 1], P[:, 0] - cp[:, 0])
+    rp = np.hypot(P[:, 0] - cp[:, 0], P[:, 1] - cp[:, 1])
+    a0 = float(np.median(av))
+    da = np.radians(dang)
+    wv = (av - a0 + np.pi) % (2 * np.pi) - np.pi
+    wp = (ap - a0 + np.pi) % (2 * np.pi) - np.pi
+    gz = np.round((V[:, 2] - zs[0]) / dz).astype(int)
+    ga = np.round(wv / da).astype(int)
+    amin, amax = ga.min(), ga.max()
+    pz = np.round((P[:, 2] - zs[0]) / dz).astype(int)
+    pa = np.round(wp / da).astype(int)
+    G = np.full((len(zs), amax - amin + 1), np.nan)
+    for zi in range(len(zs)):
+        for ai in range(amin, amax + 1):
+            mv_ = (np.abs(gz - zi) <= 1) & (np.abs(ga - ai) <= 1)
+            mp_ = (np.abs(pz - zi) <= 1) & (np.abs(pa - ai) <= 1)
+            if mv_.any() and mp_.any():
+                G[zi, ai - amin] = rp[mp_].max() + clear - rv[mv_].min()
+    for _ in range(G.size):                                   # fill the empty cells from their neighbours
+        nan = np.isnan(G)
+        if not nan.any() or nan.all():
+            break
+        Gp = np.pad(G, 1, constant_values=np.nan)
+        nb = np.stack([Gp[:-2, 1:-1], Gp[2:, 1:-1], Gp[1:-1, :-2], Gp[1:-1, 2:]])
+        cnt = (~np.isnan(nb)).sum(0)
+        fill = np.where(cnt > 0, np.nansum(nb, 0) / np.maximum(cnt, 1), np.nan)
+        G = np.where(nan, fill, G)
+    G = np.nan_to_num(G)
+    fz = np.clip((V[:, 2] - zs[0]) / dz, 0, len(zs) - 1.001)
+    fa = np.clip(wv / da - amin, 0, G.shape[1] - 1.001)
+    z0_, a0_ = fz.astype(int), fa.astype(int)
+    tz, ta = fz - z0_, fa - a0_
+    a1_ = np.minimum(a0_ + 1, G.shape[1] - 1)
+    move = (G[z0_, a0_] * (1 - tz) * (1 - ta) + G[z0_ + 1, a0_] * tz * (1 - ta) +
+            G[z0_, a1_] * (1 - tz) * ta + G[z0_ + 1, a1_] * tz * ta)
+    move = np.clip(move, -max_in, max_out)
+    n = len(V)
+    nbr = [set() for _ in range(n)]
+    for f in F:
+        for a_, b_ in zip(f, list(f[1:]) + [f[0]]):
+            nbr[a_].add(b_)
+            nbr[b_].add(a_)
+    nbl = [list(x) for x in nbr]
+    for _ in range(int(smooth)):
+        move = np.array([0.5 * move[i] + 0.5 * move[nbl[i]].mean() if nbl[i] else move[i] for i in range(n)])
+    out = V.copy()
+    out[:, :2] += np.stack([np.cos(av), np.sin(av)], 1) * move[:, None]
+    r2 = rv + move
+    back = []
+    for zi in range(len(zs)):
+        for ai in range(amin, amax + 1):
+            m_ = (gz == zi) & (ga == ai)
+            mp_ = (pz == zi) & (pa == ai)
+            if m_.any() and mp_.any():
+                back.append(float(r2[m_].min() - rp[mp_].max()))
+    return out, float(np.abs(move).max()), float(np.percentile(back, 90)) if back else 0.0
+
+
+def tongue(Vs: np.ndarray, th: np.ndarray, c, z0: float, z1: float, arc_deg: float, proud: float, t: float,
+           front: float = -np.pi / 2, na: int = 17, nz: int = 12):
+    """Step T (rule (b), the critics: a gap at the ankle): a boot's tongue, a separate curved plate over the shaft's
+    front from z0 to z1 and arc_deg round it, `proud` off the shaft's rest surface and `t` thick, its rim rounded by
+    easing the thickness to a third at the edges. Vs: the shaft's rows (len(th) vertices each, bottom up). Returns
+    (verts, quads)."""
+    n = len(th)
+    R = np.asarray(Vs, float).reshape(-1, n, 3)
+    zr = R[:, 0, 2]
+    rr = np.hypot(R[:, :, 0] - c[0], R[:, :, 1] - c[1])
+    a = front + np.radians(arc_deg) / 2 * np.linspace(-1, 1, na)
+    zs = np.linspace(z0, z1, nz)
+    out, inn = [], []
+    for z in zs:
+        k = int(np.clip(np.searchsorted(zr, z), 1, len(zr) - 1))
+        w = (z - zr[k - 1]) / max(zr[k] - zr[k - 1], 1e-9)
+        rz = rr[k - 1] * (1 - w) + rr[k] * w
+        r = np.interp(a, th, rz, period=2 * np.pi) + proud
+        e = np.minimum(np.abs(np.linspace(-1, 1, na)), 1.0)
+        ez = abs((z - z0) / (z1 - z0) * 2 - 1)
+        tk = t * (1 - (2 / 3) * np.maximum(e, ez) ** 4)
+        out.append(np.stack([c[0] + (r + tk) * np.cos(a), c[1] + (r + tk) * np.sin(a), np.full(na, z)], 1))
+        inn.append(np.stack([c[0] + r * np.cos(a), c[1] + r * np.sin(a), np.full(na, z)], 1))
+    V = np.vstack(out + inn)
+    m = nz * na
+    F = []
+    for s_, flip in ((0, False), (m, True)):
+        for k in range(nz - 1):
+            for i in range(na - 1):
+                q = [s_ + k * na + i, s_ + k * na + i + 1, s_ + (k + 1) * na + i + 1, s_ + (k + 1) * na + i]
+                F.append(q[::-1] if flip else q)
+    ring = [k * na for k in range(nz)][::-1] + [i for i in range(na)] + \
+           [k * na + na - 1 for k in range(nz)] + [(nz - 1) * na + i for i in range(na)][::-1]
+    seen, loop = set(), []
+    for v in ring:
+        if v not in seen:
+            seen.add(v)
+            loop.append(v)
+    for i in range(len(loop)):
+        a_, b_ = loop[i], loop[(i + 1) % len(loop)]
+        F.append([a_, b_, b_ + m, a_ + m])
+    return V, F

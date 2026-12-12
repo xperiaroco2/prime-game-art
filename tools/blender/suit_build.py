@@ -114,7 +114,41 @@ def material(name: str, rgb, emit=None, rough: float = 0.55):
 
 
 # ---------------------------------------------------------------------------------------------------------- objects
-def make_obj(name, verts_cm, faces, arm, mats, face_mat=None, bone=None, groups=None, sharp=40.0):
+def crisp_edges(me, face_mat, dark: int, deg: float) -> int:
+    """Step T (both critics: the ribs read as a blurry painted stripe): the normals split at every panel border (two
+    faces of different materials) and, inside the `dark` panels, wherever two faces turn more than `deg` (the ribs'
+    grooves), so the borders and the ribs shade crisp. Returns the sharp edges."""
+    nf = len(me.polygons)
+    fn = np.zeros(nf * 3)
+    me.polygons.foreach_get("normal", fn)
+    fn = fn.reshape(-1, 3)
+    fm = np.asarray(face_mat, dtype=np.int64)
+    ne = len(me.edges)
+    ls = np.zeros(nf, dtype=np.int64)
+    lt = np.zeros(nf, dtype=np.int64)
+    me.polygons.foreach_get("loop_start", ls)
+    me.polygons.foreach_get("loop_total", lt)
+    le = np.zeros(len(me.loops), dtype=np.int64)
+    me.loops.foreach_get("edge_index", le)
+    owner = np.repeat(np.arange(nf), lt)
+    a, b = np.full(ne, -1), np.full(ne, -1)
+    for e, f in zip(le, owner):
+        if a[e] < 0:
+            a[e] = f
+        elif b[e] < 0:
+            b[e] = f
+    two = (a >= 0) & (b >= 0)
+    sharp = np.zeros(ne, dtype=bool)
+    ia, ib = a[two], b[two]
+    cos = np.einsum("ij,ij->i", fn[ia], fn[ib])
+    sharp[two] = (fm[ia] != fm[ib]) | ((fm[ia] == dark) & (fm[ib] == dark) & (cos < math.cos(math.radians(deg))))
+    att = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+    att.data.foreach_set("value", sharp.tolist())
+    me.update()
+    return int(sharp.sum())
+
+
+def make_obj(name, verts_cm, faces, arm, mats, face_mat=None, bone=None, groups=None, sharp=40.0, crisp=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v * CM) for v in verts_cm], [], [tuple(f) for f in faces])
     me.update()
@@ -125,6 +159,8 @@ def make_obj(name, verts_cm, faces, arm, mats, face_mat=None, bone=None, groups=
     me.shade_smooth()
     if sharp:
         me.set_sharp_from_angle(angle=math.radians(sharp))
+    if crisp and crisp[1] and face_mat is not None:
+        me["crisp_edges"] = crisp_edges(me, face_mat, int(crisp[0]), float(crisp[1]))
     obj = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(obj)
     obj.parent = arm
@@ -1256,7 +1292,8 @@ def build(args) -> dict:
                 if math.sin(th[k]) > 0 and abs(TP[i, k, 0]) <= wb2:
                     held[i * N + k] = {"UpperChest": 1.0}
     rows = skin(B, body_faces, TV, faces, free, held)
-    o = make_obj("trunk", TV, faces, arm, [tint, dark], face_mat=fmat, groups=rows, sharp=None)
+    o = make_obj("trunk", TV, faces, arm, [tint, dark], face_mat=fmat, groups=rows, sharp=None,
+                 crisp=(1, gv.get("crisp_deg")))
     outward(o)
     objs["trunk"] = o
     info["trunk"] = {"verts": TV, "zone": zone, "faces": faces}
@@ -1340,7 +1377,7 @@ def build(args) -> dict:
         free = ((ax_ > d["shoulder_band_in_x"]) & (ax_ < d["shoulder_band_out_x"])) | \
                ((ax_ > d["elbow_band_in_x"]) & (ax_ < d["elbow_band_out_x"]))
         o = make_obj("arm_" + s, av, af, arm, [tint, dark], face_mat=am, groups=skin(B, body_faces, av, af, free),
-                     sharp=None)
+                     sharp=None, crisp=(1, gv.get("crisp_deg")))
         outward(o)
         objs["arm_" + s] = o
         info["arm_" + s] = {"verts": av, "faces": af}

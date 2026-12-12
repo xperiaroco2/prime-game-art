@@ -714,13 +714,15 @@ step_g = true                    # false: the step F build (chest plate, dark co
 side_sin_front = -0.30           # the dark side panels: the trunk's columns with sin(angle) in [front, back] (0 the side; step J, I -0.42: a narrow panel about 5 cm wide)
 side_sin_back = 0.14             # (step J; I 0.22)
 rib_pitch_cm = 1.6               # the ribs on the side panels, the shoulder strap and the elbow band: one every this
-rib_depth_cm = 0.3               # ... standing this far out (geometry, four rings a rib)
+rib_depth_cm = 0.55              # step T (both critics: a blurry painted stripe; R 0.3) ... standing this far out (geometry, four rings a rib)
 elbow_rib_in_x = 35.5            # the arm's dark ribbed band just below the elbow (the arm red elsewhere)
 elbow_rib_out_x = 46.5            # step Q: twice as tall, centred on the elbow (41.2; P: 41.0 to 47.5)
-arm_rib_depth_cm = 0.4            # step Q: P 0.25
+arm_rib_depth_cm = 0.55           # step T (S 0.4); step Q: P 0.25
+crisp_deg = 50.0                 # step T: the trunk's and arms' normals split at every panel border and at the dark ribs' grooves (faces turning over this; T1's 30 faceted the side panels' uneven rows)
 rib_crisp = true                 # step Q: flat-topped ribs with a narrow V groove each pitch (the critics: faint, strobing)
 side_snap = true                 # step Q: the side panel's edge snapped to a smooth curve, faces split on it (no saw)
-shoulder_strip = { x_cm = 25.0, sin = 0.88, pitch_cm = 0.8, depth_share = 0.5 }   # step R: a narrow strip (sin 0.88: about 4.5 cm on the arm) with fine shallow ribs (the critics: a broad yoke, coarse ribs, ribs out of the outline)   # Q2 0.45: a wide dark cap   # step Q: a dark ribbed strip over the shoulder cap: the arm's faces up to x_cm with sin(angle) over sin
+shoulder_strip = { x_cm = 25.0, sin = 0.88, pitch_cm = 1.2, depth_share = 1.0 }   # step T: deeper, coarser ribs (S: 0.8, 0.5)
+#   # step R: a narrow strip (sin 0.88: about 4.5 cm on the arm) with fine shallow ribs (the critics: a broad yoke, coarse ribs, ribs out of the outline)   # Q2 0.45: a wide dark cap   # step Q: a dark ribbed strip over the shoulder cap: the arm's faces up to x_cm with sin(angle) over sin
 knee_dome_cm = 2.4               # the knee pad domed to this at its centre (rims rim_t_cm)
 knee_rib_cm = 2.0                # the pad's upper part ribbed over this (step H: only its top edge; was 4.5)
 knee_wrap_sin = -0.25            # the pad's columns: sin(phi) under this (was -0.3)
@@ -867,9 +869,11 @@ h_cm = 6.0        # step S: down onto the neckline (R: 4.4)
 # h_cm = 4.4        # step Q: rounded and shorter (P: 5.5; Q2 3.9 read as a thin washer in three-quarter)
 # h_cm = 5.5        # step M: 4.5 (L) read as a thin washer: its lower half a sloped skirt; N: 4.4 as a lathe ring; O: 5.5, over the turtleneck as in the concept
 gap_cm = 0.5
-wall_cm = 3.0     # step S (R: 2.75); step R: a thick ring, 2.5-3 in section (the critics: a thin flat disc); step Q: 1.5 (the round section); M2: 2.4 read as a wide flat disc in the close-up; P: 1.6 to 1.3, the snug ring
+wall_cm = 3.4     # step T: a little wider (S 3.0); step S (R: 2.75); step R: a thick ring, 2.5-3 in section (the critics: a thin flat disc); step Q: 1.5 (the round section); M2: 2.4 read as a wide flat disc in the close-up; P: 1.6 to 1.3, the snug ring
 upright = false   # step S: the Meshy ring's own flared base (R: true); step M: each height band's outermost wall_cm out: an upright outer face, a thick band
-band = { at = 0.84, tube_cm = 0.32, proud_cm = -0.12, slab_cm = 0.3 }   # step R: along its top, on its radius there (R2: slab 0.66 took the wider radius below: a halo over the ring); step Q: near its top, thicker (P: at 0.443, tube 0.32, proud -0.08)   # step N: the middle of the upright outer face
+tilt_deg = 8.0    # step T (the critics: sits high, floating): tilted with the shoulders, its front lower (the back kept)
+band = { at = 0.84, tube_cm = 0.55, proud_cm = -0.2, slab_cm = 0.3 }   # step T: a wider, rounded soft band (S: tube 0.32, proud -0.12)
+#   # step R: along its top, on its radius there (R2: slab 0.66 took the wider radius below: a halo over the ring); step Q: near its top, thicker (P: at 0.443, tube 0.32, proud -0.08)   # step N: the middle of the upright outer face
 # step N: a scripted lathe ring (RF.lathe_ring) on the fitted opening instead of the remapped Meshy ring (drop the
 # table to get the Meshy ring back): the outer face one upright ellipse, the opening's largest + wall_cm, its top
 # edge rounded r_top_cm, the inner top r_in_cm, the outer bottom chamfer_cm
@@ -909,8 +913,14 @@ budget = 2000
 smooth = 1        # S1: 3 smoothed its crease away
 rgb = [0.05, 0.05, 0.054]
 rough = 0.45
-scale = [1.0, 0.45, 1.093]    # S1 (0.91, 0.6): a small deep cup standing off the knee in side view: wider, flatter
-offset_cm = [0.0, -1.6, 5.2]
+scale = [1.15, 0.45, 1.2]     # step T: larger, the whole front of the knee (S: 1.0, 0.45, 1.093)
+# scale = [1.0, 0.45, 1.093]    # S1 (0.91, 0.6): a small deep cup standing off the knee in side view: wider, flatter
+offset_cm = [-1.0, -1.6, 5.6]   # step T: 1 cm toward the body's middle (S: 0, -1.6, 5.2)
+# step T (both critics, every probe: a flat disc standing off the leg, a gap): its back fitted onto the suit leg row by
+# row at clear_cm (RF.snug_back, before push), and its top eased onto the leg's own rows (UpperLeg) from z[0] to z[1], up
+# to max
+snug = { clear_cm = 0.3, smooth = 20, dz_cm = 1.0, dang_deg = 8.0 }   # T1 (per-vertex cells, 0.6 cm, 12 deg): a spiky, torn pad
+blend_top = { z = [60.5, 67.0], max = 0.7 }
 # scale = [1.0, 1.0, 1.25]    # step M: 20 % larger (1.2, 1.2); N: narrower and taller, the concept's tall shield
 # offset_cm = [0.0, 0.0, 2.0] # step M: centred 2 cm higher on the knee
 push = { clear_cm = 0.4, rad_cm = 1.0, smooth = 6, bilinear = true }   # step M2: each pad's back and rims hollowed to clear_cm in front of its own knee (M1 bent the whole pad forward 5.4 cm)
@@ -944,7 +954,7 @@ shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0, clear_cm = 0.7, 
 # step M: the shaft replaced: the Meshy foot cut at cut_z, a scripted tube round the lower leg to top_z (the spec's
 # boot top) clear_cm off body A's leg and suit_clear_cm off the suit's, flaring over ramp_cm to cover the cut rim,
 # overlap_cm down inside the foot, a cuff band cuff_h_cm tall cuff_proud_cm proud, its lip lip_clear_cm off the leg
-tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_cm = 3.0, overlap_cm = 1.5, cuff_h_cm = 2.6, cuff_proud_cm = 0.9, lip_clear_cm = 0.2, leg_from_cut = true }
+tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_cm = 3.0, overlap_cm = 1.5, cuff_h_cm = 2.6, cuff_proud_cm = 0.5, lip_clear_cm = 0.2, leg_from_cut = true }
 # step N: leg_from_cut: the tube wholly the leg's from cut_z up, blended to the foot only over the overlap below it
 # step O (the manager's change of route): ONE continuous mesh per boot (drop the table for step N's tube): the Meshy
 # foot voxel-remeshed (voxel_cm), Taubin-smoothed `passes` times with its creases (faces turning over crease_deg) and
@@ -960,7 +970,9 @@ tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_
 # P1 (10.5-18): Jump_Land 131 / 120 seen, Jump_Start 97 / 92, the strafes 39 / 39, and the leg's end out 2.6 cm: P2
 # blends 10.5-19.5 (the front, front_cm ahead of the axis, 9.5-21) and ties the leg's end to the shaft (tie_leg: under
 # the boot's top - full_cm the nearest boot vertex's weights, eased to its own over ramp_cm)
-one = { cut_z = 10.0, bridge_cm = 3.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 1.6, passes = 40, budget = 6000, join_passes = 30, join_cm = 3.0, blend_z = [10.5, 19.5], blend_front_z = [9.5, 21.0], front_cm = 4.0, straight = true, open_w = 0.25, tie_leg = { full_cm = 1.0, ramp_cm = 3.0 } }
+one = { cut_z = 10.0, bridge_cm = 3.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 1.6, passes = 40, budget = 6000, join_passes = 30, join_cm = 3.0, blend_z = [10.5, 19.5], blend_front_z = [9.5, 21.0], front_cm = 4.0, straight = true, open_w = 0.25, tie_leg = { full_cm = 1.0, ramp_cm = 3.0 }, taper_cm = 4.0, top_clear_cm = 0.4, tongue = { z = [11.0, 18.0], arc_deg = 80.0, proud_cm = 0.3, t_cm = 0.45 } }
+# step T (both critics: the cuff flares like a bucket round the shin, a gap): the shaft drawn in over taper_cm under the cuff
+# to the suit leg + top_clear_cm, the cuff band 0.5 proud (S: 0.9); a tongue over the instep, rigid on LowerLeg (rule (b))
 
 [gate2.rigid.parts.belt]
 glb = "belt/image_to_3d-model.glb"
