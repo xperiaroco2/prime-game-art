@@ -598,7 +598,11 @@ def knee_wrap(leg: np.ndarray, cz: float, h: float, arc_deg: float, t: float, t_
     phf = -np.pi / 2 - sg * np.radians(turn_deg)                # front (-y), turned toward x 0
     th = np.linspace(-np.pi, np.pi, 144, endpoint=False)
     zg = np.arange(cz - h / 2 - 2.0, cz + h / 2 + 2.01, 0.5)
-    R = np.array([_round(radial(L, ax(z), z, 0.6, th), th, dil=2, smooth=3) for z in zg])
+    R = np.array([_round(radial(L, ax(z), z, 1.0, th), th, dil=2, smooth=3) for z in zg])
+    ok = ~np.isnan(R).any(axis=1)                                # the suit leg's rings lie about 1.75 cm apart:
+    if not ok.any():                                             # a level between them takes its neighbours'
+        raise ValueError("knee_wrap: no leg points round the knee")
+    R = np.array([np.interp(zg, zg[ok], R[ok, j]) for j in range(len(th))]).T
     w = int(round(z_max_cm / 0.5))
     Rp = np.pad(R, ((w, w), (0, 0)), mode="edge")
     R = np.max([Rp[w + a:w + a + len(zg)] for a in range(-w, w + 1)], axis=0)
