@@ -29,6 +29,11 @@ below; where they differ, this section wins:
 | 4 | The defect hunt: close-ups, two or three calibrated blind critics by the critic protocol (`docs/agents.md`) given the spec and the concept, the numbers table; every sheet and video viewed <!-- see prime-game#1789 --> | after steps 10 and 11 | its checks |
 | 5 | His look, then the PR | step 12 | the engineer |
 
+**The likeness gate** (prime-game#1799, `docs/likeness.md`) runs at Gates 2 to 5: after each build step that
+changes the shape or the look, the build beside its approved concept at the concept's views, scored by two fresh
+critics; pass at 8 of 10 (`tools/likeness.toml`). Nothing goes to the engineer, and no PR leaves draft or merges,
+without a passing verdict for its current head; two failed verdicts stop the loop for a route change.
+
 Which tool makes what: gpt-image the concepts and their translation onto the body, never measurements; Meshy the soft
 organic forms (trouser folds, soft props) or a retexture of our mesh, always on the final body; code the flat,
 structural, measured parts (bibs, straps, bands, cuffs, shoes, props from drawings). A garment is made per body, never
