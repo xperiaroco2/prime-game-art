@@ -1,9 +1,11 @@
 """Images for the likeness gate (prime-game#1799), standard library only: read any 8-bit non-interlaced PNG (grey, RGB,
 palette, with or without alpha; every row filter), write RGB PNGs, find a figure on a plain background, crop, scale,
-paste, flatten a figure to its silhouette and print labels in a small bitmap font. An image is RGB, row-major."""
+paste, flatten a figure to its silhouette, make the decoy and print labels in a small bitmap font. An image is RGB,
+row-major."""
 
 from __future__ import annotations
 
+import colorsys
 import struct
 import zlib
 from dataclasses import dataclass
@@ -288,6 +290,56 @@ def silhouette(img: Img, tol: int = 8, fill: tuple[int, int, int] = (128, 128, 1
         if not bg:
             out.px[3 * i:3 * i + 3] = colour
     return out
+
+
+def decoy(img: Img, keep: float, hue_turn_deg: float, grey_below: float, grey_hue_deg: float, grey_sat: float,
+          tol: int = 8) -> Img:
+    """The build's render with its design broken, so it stays unlike the concept however good the build gets: only the
+    top `keep` of the figure's height is kept (the rest is background: parts missing, and on a sheet, scaled to the
+    figure's height, a different silhouette class), every colour's hue is turned by hue_turn_deg, and a grey part
+    is coloured grey_hue_deg at grey_sat, blended in as the saturation falls under grey_below (a wrong colour scheme;
+    the figure's anti-aliased edge keeps its colour). The render's light,
+    shading and finish stay, so it looks like a real build: a lenient critic still rates its polish."""
+    bg = background(img)
+    out_ = outside(img, tol)
+    x0, y0, x1, y1 = figure_box(img, tol)
+    cut = y0 + max(1, round(keep * (y1 - y0)))
+    out = Img(img.w, img.h, bytearray(img.px))
+    turn = hue_turn_deg / 360.0
+    for i, is_bg in enumerate(out_):
+        if is_bg:
+            continue
+        if i // img.w >= cut:
+            out.px[3 * i:3 * i + 3] = bytes(bg)
+            continue
+        src = img.px[3 * i:3 * i + 3]
+        h, l, s = colorsys.rgb_to_hls(*(c / 255.0 for c in src))
+        turned = colorsys.hls_to_rgb((h + turn) % 1.0, l, s)
+        grey = colorsys.hls_to_rgb(grey_hue_deg / 360.0, l, grey_sat)
+        # blended, never switched: a part's colour moves smoothly from turned to grey_hue as it greys, so a pale skin
+        # near the limit gets no blotches, and an anti-aliased edge (near the background) keeps its own colour, so the
+        # outline gets no halo
+        w = max(0.0, 1.0 - s / grey_below)
+        edge = min(1.0, max(abs(src[c] - bg[c]) for c in range(3)) / 48.0)
+        out.px[3 * i:3 * i + 3] = bytes(
+            round(255 * ((1 - edge) * src[c] / 255.0 + edge * ((1 - w) * turned[c] + w * grey[c]))) for c in range(3))
+    return out
+
+
+def unlike(build: Img, other: Img, tol: int = 8, step: int = 24) -> float:
+    """The share of the build's figure pixels that other no longer shows: gone to its background, or a channel moved by
+    more than step. 1.0: nothing of the build's look is left; 0.0: the same picture."""
+    out_ = outside(build, tol)
+    bg = background(other)
+    total = changed = 0
+    for i, is_bg in enumerate(out_):
+        if is_bg:
+            continue
+        total += 1
+        a, b = build.px[3 * i:3 * i + 3], other.px[3 * i:3 * i + 3]
+        if tuple(b) == bg or max(abs(a[c] - b[c]) for c in range(3)) > step:
+            changed += 1
+    return changed / total if total else 0.0
 
 
 # ---------------------------------------------------------------- labels

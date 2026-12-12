@@ -2,8 +2,8 @@
 
 # A verdict passes at this likeness score (1 to 10) or above: the lowest score any critic gave any real view.
 threshold = 8
-# The decoy (the build's own front view flattened to one grey silhouette) must score at most this from every critic;
-# a critic that scores it higher is too lenient and the round gives no verdict (the critic protocol's calibration).
+# The decoy (the build's own front with its design broken, [decoy]) must score at most this from every critic; a
+# critic that scores it higher is too lenient and the round gives no verdict (the critic protocol's calibration).
 decoy_max = 4
 # Independent fresh-context critics per round (the critic protocol, rule 4: two or three).
 critics = 2
@@ -38,6 +38,24 @@ glow_intensity = 0.5
 glow_hdr_threshold = 1.2
 glow_hdr_scale = 1.5
 glow_hdr_luminance_cap = 6.0
+
+# The decoy: the build's own front render with its design broken, so it stays unlike the concept however good the build
+# gets, while its light, shading and finish still look like a real build (a lenient critic rates the polish). The
+# grey silhouette before it earned outline credit once a build's outline was close: the suit's step P (88f80b13)
+# scored 6 and 5, its silhouette 7 and 6, and the gate could give no verdict on a good build.
+[decoy]
+# The top share of the figure's height kept; the rest is background (parts missing; on the sheet the kept part is
+# scaled to the figure's height, a different silhouette class).
+keep = 0.45
+# Every colour's hue turned by this (a red suit cyan, a teal head red); a grey part (saturation under grey_below)
+# coloured grey_hue_deg at grey_sat: no part keeps its colour.
+hue_turn_deg = 180
+grey_below = 0.15
+grey_hue_deg = 120
+grey_sat = 0.6
+# The share of the build's figure the decoy must change (gone, or a channel moved by more than 24); a build it cannot
+# change enough (all black, say) gets no decoy and no round.
+min_unlike = 0.8
 
 [sheet]
 # Every figure is scaled to this height in px (one scale for concept and build); a critic's image stays under its
