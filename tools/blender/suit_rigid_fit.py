@@ -683,6 +683,34 @@ def knee_wrap_pair(leg: np.ndarray, cz: float, h_top: float, h_low: float, gap: 
     return np.vstack([V1, V2]), F1 + [[i + len(V1) for i in f] for f in F2]
 
 
+def knee_split(leg: np.ndarray, seam: float, overlap: float, low: dict, top: dict, clear: float, **kw):
+    """Step V (both critics: flat plain ovals stuck on, no segment line; the single pad rigid on LowerLeg lifted 7 cm
+    off the thigh as the knee bent): the knee pad as TWO rigid pieces on one leg axis, each a knee_wrap shell round the
+    front and both sides with its back `clear` off the suit leg: an upper segment (top: h, t, arc_deg) whose bottom
+    sits overlap / 2 under the seam, rigid on UpperLeg, and a lower cap (low: h, t, arc_deg) whose top sits overlap / 2
+    over it, rigid on LowerLeg. top["extra_cm"] stands the upper segment that much further out (over the cap's rim).
+    Returns (verts, faces, the upper segment's vertex count, (the upper's bottom z, the cap's top z))."""
+    L = np.asarray(leg, float)
+    up_bot, cap_top = seam - overlap / 2, seam + overlap / 2
+    t_edge = float(kw.pop("t_edge"))
+    ax = leg_axis(L, cap_top - float(low["h"]) - 3.0, up_bot + float(top["h"]) + 3.0)
+    Vu, Fu = knee_wrap(L, up_bot + float(top["h"]) / 2, float(top["h"]) - t_edge, float(top["arc_deg"]), float(top["t"]),
+                       t_edge, clear + float(top.get("extra_cm", 0.0)), axis=ax, **kw)
+    Vl, Fl = knee_wrap(L, cap_top - float(low["h"]) / 2, float(low["h"]) - t_edge, float(low["arc_deg"]),
+                       float(low["t"]), t_edge, clear, axis=ax, **kw)
+    return np.vstack([Vu, Vl]), Fu + [[i + len(Vu) for i in f] for f in Fl], len(Vu), (up_bot, cap_top)
+
+
+def split_rows(rows: list[dict], n_upper: int) -> list[dict]:
+    """Step V: each knee pad piece rigid on one bone: the first n_upper vertices (the upper segment) all on the leg's
+    UpperLeg, the rest (the cap) all on its LowerLeg; the side from the rows' own LowerLeg or UpperLeg group."""
+    names = [k for r in rows for k in r if k.endswith("LowerLeg") or k.endswith("UpperLeg")]
+    if not names:
+        raise ValueError("split_rows: no leg bone in the pad's rows")
+    side = max(set(names), key=names.count).replace("LowerLeg", "").replace("UpperLeg", "")
+    return [{side + ("UpperLeg" if i < n_upper else "LowerLeg"): 1.0} for i in range(len(rows))]
+
+
 def neighbours(F, n: int) -> list[np.ndarray]:
     """Step O: each vertex's neighbours along the polygons' edges."""
     nb = [set() for _ in range(n)]
@@ -978,13 +1006,17 @@ def vertex_normals(V: np.ndarray, F) -> np.ndarray:
 
 
 def boot_reshape(V: np.ndarray, F, sole_from: float, sole_to: float, sole_proud: float = 0.0, toe_share: float = 0.35,
-                 toe_lift: float = 0.0, toe_narrow: float = 0.0) -> np.ndarray:
+                 toe_lift: float = 0.0, toe_narrow: float = 0.0, heel_share: float = 0.0, heel_lift: float = 0.0,
+                 arch_share: float = 0.25) -> np.ndarray:
     """Step U (the director: a wide flat slab, a flattened splayed toe, a soft sole): the Meshy foot (front at -y, the
     sole at z 0) reshaped before its remesh. The sole band (z under sole_from) is stretched to sole_to and everything
     above it lifted by the difference, so the sole is thicker; the band pushed sole_proud out along its horizontal
     normals, a crisp edge standing out of the upper. Over the front toe_share of the length (eased from the ball to the
     tip) the toe box's upper is raised by toe_lift at its top (scaled by height over the sole, the sole kept on the
-    floor) and drawn in toward the foot's centre line by toe_narrow (a share of its half width)."""
+    floor) and drawn in toward the foot's centre line by toe_narrow (a share of its half width). Step V (both critics: a
+    soft lumpy sole edge with no heel step): with heel_lift, the sole's underside under the arch (from the heel block's
+    front, heel_share of the length from the back, forward over arch_share of it, eased out toward the ball) is raised
+    by heel_lift, the sole's top kept: a distinct heel block with a step under the arch."""
     V = np.array(V, float)
     N = vertex_normals(V, F)
     z = V[:, 2].copy()
@@ -1004,4 +1036,25 @@ def boot_reshape(V: np.ndarray, F, sole_from: float, sole_to: float, sole_proud:
     if toe_narrow:
         xc = float(np.median(V[s > 0.5, 0])) if np.any(s > 0.5) else float(V[:, 0].mean())
         V[:, 0] = xc + (V[:, 0] - xc) * (1.0 - toe_narrow * s)
+    if heel_lift:
+        L_ = y1 - y0
+        hf = y1 - heel_share * L_                                  # the heel block's front edge (the back is +y)
+        a = np.clip((hf - V[:, 1]) / 0.3, 0.0, 1.0)                # the step: full within 0.3 cm of the edge
+        a *= smoothstep((V[:, 1] - (hf - arch_share * L_)) / max(0.4 * arch_share * L_, 1e-6))   # eased out forward
+        low = V[:, 2] < sole_to
+        V[low, 2] += heel_lift * a[low] * (1.0 - V[low, 2] / sole_to)
+    return V
+
+
+def welt_groove(V: np.ndarray, F, zc: float, depth: float, h: float) -> np.ndarray:
+    """Step V (both critics: a soft sole edge, no welt): a groove line round the sole's side, centred at zc, h tall,
+    `depth` deep at its middle (a cosine bump): the side vertices (normals within 50 degrees of level) moved in along
+    their level normals. Run after the smoothing, so the line stays crisp."""
+    V = np.array(V, float)
+    N = vertex_normals(V, F)
+    nh = np.linalg.norm(N[:, :2], axis=1)
+    hd = N[:, :2] / np.maximum(nh, 1e-9)[:, None]
+    u = np.clip(np.abs(V[:, 2] - zc) / (h / 2), 0.0, 1.0)
+    w = depth * 0.5 * (1.0 + np.cos(np.pi * u)) * (nh > 0.64)
+    V[:, :2] -= hd * w[:, None]
     return V

@@ -218,13 +218,18 @@ def boot_one(Vf, F, cfg, tv, trows, objs, log):
     if rs:                                                      # step U: a thicker sole, a raised narrower toe
         Vf = RF.boot_reshape(Vf, F, float(rs["sole_from"]), float(rs["sole_to"]), float(rs.get("sole_proud_cm", 0.0)),
                              float(rs.get("toe_share", 0.35)), float(rs.get("toe_lift_cm", 0.0)),
-                             float(rs.get("toe_narrow", 0.0)))
+                             float(rs.get("toe_narrow", 0.0)), float(rs.get("heel_share", 0.0)),
+                             float(rs.get("heel_lift_cm", 0.0)), float(rs.get("arch_share", 0.25)))
     Vr, Fr = _evaluate(Vf, F, [{"type": "REMESH", "mode": "VOXEL", "voxel_size": float(one["voxel_cm"]),
                                 "use_smooth_shade": True}, {"type": "TRIANGULATE"}])
     hold = RF.crease_hold(Vr, Fr, float(one["crease_deg"]))
     sole = float(one["sole_z"])
     hold = np.maximum(hold, RF.smoothstep((sole + 0.6 - Vr[:, 2]) / 0.6))   # the sole band kept crisp
     Vr = RF.taubin(Vr, Fr, int(one["passes"]), hold=hold)
+    if rs and rs.get("welt"):                                   # step V: a crisp groove line round the sole's side
+        wl = rs["welt"]
+        Vr = RF.welt_groove(Vr, Fr, float(wl["z_share"]) * float(rs["sole_to"]), float(wl["depth_cm"]),
+                            float(wl["h_cm"]))
     nr = len(Fr)
     Vr, Fr = _evaluate(Vr, Fr, [{"type": "DECIMATE", "ratio": min(1.0, int(one["budget"]) / nr)},
                                 {"type": "TRIANGULATE"}])
@@ -510,7 +515,30 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vm = Vf * np.array([-1.0, 1.0, 1.0])
             Fm = [f[::-1] for f in F]
             sides.append((Vm, Fm))
-        if part == "kneepad" and cfg.get("wrap") and not meshy:               # step R: a shell round the leg's axis, two segments
+        split_n = None
+        if part == "kneepad" and cfg.get("split"):               # step V: two rigid pieces, UpperLeg over LowerLeg
+            sp = cfg["split"]
+            TV = obj_verts(objs["trunk"])
+            seam, ov = float(sp["seam_z"]), float(sp["overlap_cm"])
+            zr = (seam - ov / 2 - float(sp["low"]["h"]) - 4.0, seam + ov / 2 + float(sp["top"]["h"]) + 4.0)
+            split_n, prep["split"] = [], {"seam": None, "outline": []}
+            for k_, (Vs_, _) in enumerate(sides):
+                sg = 1.0 if Vs_[:, 0].mean() > 0 else -1.0
+                leg = TV[(sg * TV[:, 0] > 1.0) & (TV[:, 2] > zr[0]) & (TV[:, 2] < zr[1])]
+                Vp, Fp, nu, sz = RF.knee_split(leg, seam, ov, sp["low"], sp["top"], float(sp.get("clear_cm", 0.3)),
+                                               t_edge=float(sp.get("t_edge_cm", 0.45)), p=float(sp.get("p", 2.3)),
+                                               turn_deg=float(sp.get("turn_deg", 0.0)),
+                                               z_max_cm=float(sp.get("z_max_cm", 1.0)),
+                                               dome_pow=float(sp.get("dome_pow", 2.0)), smooth=int(sp.get("smooth", 8)))
+                sides[k_] = (Vp, Fp)
+                split_n.append(nu)
+                prep["split"]["seam"] = [round(float(x), 2) for x in sz]
+                prep["split"]["outline"].append([round(float(np.ptp(Vp[:, j])), 2) for j in range(3)])
+            Vf, F = sides[0]
+            fm = np.zeros(len(F), dtype=np.int32)
+            if cfg.get("rgb"):
+                prep["material"] = pad_material(dark, cfg["rgb"], cfg.get("rough"))
+        elif part == "kneepad" and cfg.get("wrap") and not meshy:               # step R: a shell round the leg's axis, two segments
             wr = cfg["wrap"]
             TV = obj_verts(objs["trunk"])
             cz = float(wr["cz"])
@@ -607,8 +635,10 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             for i, p in enumerate(TV_):
                 kdt.insert(p, i)
             kdt.balance()
-        for (Vs, Fs), n in zip(sides, names):
+        for k_, ((Vs, Fs), n) in enumerate(zip(sides, names)):
             rows = [dict(trows[kd.find(p)[1]]) for p in Vs]
+            if split_n is not None:                              # step V: each piece rigid on its own leg bone
+                rows = RF.split_rows(rows, split_n[k_])
             if bt:
                 z0, z1 = (float(x) for x in bt["z"])
                 for i, p in enumerate(Vs):
@@ -625,6 +655,9 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             pmats = [bpy.data.materials["suit_pad"], glow] if prep.get("material") == "suit_pad" else [dark, glow]
             o = make_obj(n, Vs, Fs, arm, pmats, face_mat=fm, groups=rows, sharp=None)
             o["meshy"] = part
+            if split_n is not None:                              # step V: the check's piece split and seam zone
+                o["pad_upper_n"] = int(split_n[k_])
+                o["pad_seam"] = prep["split"]["seam"]
             if walls:
                 o["tube_wall"] = walls                         # [first, end) face ranges of the tubes' walls
             objs[n] = o

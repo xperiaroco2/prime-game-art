@@ -285,6 +285,33 @@ def main(argv) -> None:
     pad_out = {s: ([f[::-1] for f in polys(O["knee_pad_" + s], lambda p: p.normal.y > 0.3)] if meshy_pad[s] else
                    polys(O["knee_pad_" + s], lambda p, s=s: all(i < len(rest["knee_pad_" + s]) // 2 for i in p.vertices)))
                for s in ("L", "R")}
+    # step V: a two-piece pad (pad_upper_n: the upper segment's vertex count) wraps the sides too: its back is every
+    # face turned toward the suit leg's own axis (the leg's middle at the face's height), not only the +y ones; the
+    # seam zone is the suit leg's front (within 80 degrees of -y round its axis) from 1 cm under the upper segment's
+    # bottom to 1 cm over the cap's top, hidden at rest: a point of it seen from the knee's front is red showing between
+    split = {s: O["knee_pad_" + s].get("pad_upper_n") is not None for s in ("L", "R")}
+    seam_pts, pad_ends = {}, {}
+    for s in ("L", "R"):
+        if not split[s]:
+            continue
+        sg = 1.0 if rest["knee_pad_" + s][:, 0].mean() > 0 else -1.0
+        lo_, hi_ = (float(x) for x in O["knee_pad_" + s]["pad_seam"])
+        legr = T[(sg * T[:, 0] > 1.0) & (T[:, 2] > lo_ - 12.0) & (T[:, 2] < hi_ + 12.0)]
+
+        def leg_mid(z, legr=legr):
+            q = legr[np.abs(legr[:, 2] - z) < 1.5]
+            return q[:, :2].mean(axis=0) if len(q) else legr[:, :2].mean(axis=0)
+        me_ = O["knee_pad_" + s].data
+        pad_out[s] = [tuple(p.vertices)[::-1] for p in me_.polygons
+                      if float(np.dot(np.array(p.normal[:2]), leg_mid(p.center[2] / CM) - np.array(p.center[:2]) / CM))
+                      > 0.3 * float(np.linalg.norm(leg_mid(p.center[2] / CM) - np.array(p.center[:2]) / CM))]
+        zs = (T[:, 2] > lo_ - 1.0) & (T[:, 2] < hi_ + 1.0) & (sg * T[:, 0] > 1.0)
+        ids = np.where(zs)[0]
+        mid = np.array([leg_mid(z) for z in T[ids, 2]])
+        ang = np.degrees(np.arctan2(T[ids, 1] - mid[:, 1], T[ids, 0] - mid[:, 0]))
+        seam_pts[s] = ids[np.abs(((ang + 90.0) + 180.0) % 360.0 - 180.0) < 80.0]
+        nu, nv = int(O["knee_pad_" + s]["pad_upper_n"]), len(rest["knee_pad_" + s])
+        pad_ends[s] = (0, nu - 1, nu, nv - 1)                  # each piece's front and back pole (knee_wrap)
     body = O["bodyA"]
     vg = {g.index: g.name for g in body.vertex_groups}
     bco = rest["bodyA"]
@@ -353,7 +380,8 @@ def main(argv) -> None:
              "shoulder": {"L": 0.0, "R": 0.0}, "own_arm": {"L": 0.0, "R": 0.0}, "pad_out": (0.0, None),
              "vis": {"groin": (0, None), "knee": (0, None), "elbow": (0, None), "guard": (0, None)},
              "plate_top_gap": (0.0, None), "pad_gap": (0.0, None), "toe_out": (0.0, None), "sole_dz": (0.0, None),
-             "leg_out": (0.0, None), "leg_seen": (0, None), "boot_fold": (0, None), "boot_cross": 0}
+             "leg_out": (0.0, None), "leg_seen": (0, None), "boot_fold": (0, None), "boot_cross": 0,
+             "seam_seen": (0, None), "pad_piece_gap": {"upper": 0.0, "lower": 0.0}}
         for f in range(f0, f1 + 1, args.step):
             sc.frame_set(f)
             dg = bpy.context.evaluated_depsgraph_get()
@@ -398,9 +426,11 @@ def main(argv) -> None:
                 pg = max(ttall.find_nearest(Vector(q))[3] for q in cur["chest_plate"][plate_top])
                 if pg > r["plate_top_gap"][0]:
                     r["plate_top_gap"] = (pg, f)
+            pq_all = {}
             for s_ in ("L", "R"):
                 pq_ = cur["knee_pad_" + s_][pad_in[s_]]
                 dg_ = np.array([ttall.find_nearest(Vector(q))[3] for q in pq_])
+                pq_all[s_] = dg_
                 kg = float(dg_.max())
                 if kg > r["pad_gap"][0]:
                     r["pad_gap"] = (kg, f)
@@ -412,6 +442,22 @@ def main(argv) -> None:
                                           "p50": round(float(np.median(dg_)), 2),
                                           "p90": round(float(np.percentile(dg_, 90)), 2),
                                           "over_0.5": round(float((dg_ > 0.5).mean()), 3), "n": int(len(dg_))}
+            for s_ in seam_pts:                                  # step V: red seen between the pad's two pieces
+                pc_ = cur["knee_pad_" + s_]
+                a0, a1, b0, b1 = pad_ends[s_]
+                du, dl = pc_[a0] - pc_[a1], pc_[b0] - pc_[b1]
+                du, dl = du / np.linalg.norm(du), dl / np.linalg.norm(dl)
+                db = (du + dl) / np.linalg.norm(du + dl)
+                ns = visible(tc[seam_pts[s_]], scene, [("dir", du), ("dir", dl), ("dir", db),
+                                                       ("dir", np.array([0.0, -1.0, 0.0]))], near=0.15)
+                if ns > r["seam_seen"][0]:
+                    r["seam_seen"] = (ns, f)
+                pg_ = {"upper": [], "lower": []}
+                for i_, q in zip(pad_in[s_], pq_all[s_]):
+                    pg_["upper" if i_ < pad_ends[s_][2] else "lower"].append(q)
+                for k_, v_ in pg_.items():
+                    if v_:
+                        r["pad_piece_gap"][k_] = max(r["pad_piece_gap"][k_], max(v_))
             for s in ("L", "R"):
                 ac = coords(O["arm_" + s], dg)
                 ew = {}
@@ -485,7 +531,7 @@ def main(argv) -> None:
             f"{r['shoulder']['L']:.2f}/{r['shoulder']['R']:.2f} (own {r['own_arm']['L']:.2f}/{r['own_arm']['R']:.2f}), "
             f"out through a knee pad {r['pad_out'][0]:.2f}, visible groin/knee/elbow/guard "
             f"{r['vis']['groin'][0]}/{r['vis']['knee'][0]}/{r['vis']['elbow'][0]}/{r['vis']['guard'][0]}, plate top gap "
-            f"{r['plate_top_gap'][0]:.2f}, pad gap {r['pad_gap'][0]:.2f} {r.get('pad_gap_where', {})}, toe out {r['toe_out'][0]:.2f}, sole dz "
+            f"{r['plate_top_gap'][0]:.2f}, pad gap {r['pad_gap'][0]:.2f} {r.get('pad_gap_where', {})} (upper/lower {r['pad_piece_gap']['upper']:.2f}/{r['pad_piece_gap']['lower']:.2f}), pad seam seen {r['seam_seen'][0]} ({r['seam_seen'][1]}), toe out {r['toe_out'][0]:.2f}, sole dz "
             f"{r['sole_dz'][0]:.2f}, leg end out {r['leg_out'][0]:.2f} (seen {r['leg_seen'][0]}), boot ankle crossings "
             f"{r['boot_cross']} (seen {r['boot_fold'][0]}), {time.time() - t0:.0f} s")
     ad.action = None
@@ -500,8 +546,9 @@ def table(result: dict) -> str:
              "elbow (face pairs) | arm into the trunk L / R (cm) | body A's own arm L / R (cm) | out through a knee "
              "pad (cm) | VISIBLE groin / knee / elbow / guard crossings (judged, 0) | plate top gap (cm, max 0.3) "
              "| knee pad gap (cm) | out through a boot (cm, 0; retired in step O) | boot sole to the foot's (cm) "
-             "| leg end out through the shaft (cm, 0) / seen (0) | boot ankle crossings / seen (0) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| leg end out through the shaft (cm, 0) / seen (0) | boot ankle crossings / seen (0) "
+             "| knee pad upper / lower gap (cm, 0.5) | knee pad seam seen (0) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for clip, r in result.items():
         s, v = r["self"], r["vis"]
         lines.append(f"| {clip} | {r['frames']} | {r['neck']['chameleon']['gap']:.2f} | {r['neck']['axolotl']['gap']:.2f} "
@@ -514,7 +561,9 @@ def table(result: dict) -> str:
                      f"| {r['plate_top_gap'][0]:.2f} ({r['plate_top_gap'][1]}) | {r['pad_gap'][0]:.2f} ({r['pad_gap'][1]}) "
                      f"| {r['toe_out'][0]:.2f} ({r['toe_out'][1]}) | {r['sole_dz'][0]:.2f} ({r['sole_dz'][1]}) "
                      f"| {r['leg_out'][0]:.2f} ({r['leg_out'][1]}) / {r['leg_seen'][0]} "
-                     f"| {r['boot_cross']} / {r['boot_fold'][0]} ({r['boot_fold'][1]}) |")
+                     f"| {r['boot_cross']} / {r['boot_fold'][0]} ({r['boot_fold'][1]}) "
+                     f"| {r['pad_piece_gap']['upper']:.2f} / {r['pad_piece_gap']['lower']:.2f} "
+                     f"| {r['seam_seen'][0]} ({r['seam_seen'][1]}) |")
     return "\n".join(lines) + "\n"
 
 

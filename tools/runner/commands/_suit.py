@@ -21,7 +21,8 @@ from . import _alien_package as P
 from . import _ragdoll as R
 
 # the glow rings' emission (art #439, Gate 2 step E): a real emitter, read by Godot as its emission energy
-GLOW_STRENGTH = 3.0   # step U (the director: the ring's glow a thin line, not a hard white band; E-T: 6.0)
+GLOW_STRENGTH = 4.5   # step V (both critics: "a thin white line, no glow, trim not a light"): a warm light that
+#                       blooms a little under the likeness glow, between U's 3.0 and T's 6.0 (E-T: 6.0)
 SUIT_MATERIALS = {
     "suit_tint": {"pbrMetallicRoughness": {"baseColorFactor": [0.42, 0.045, 0.04, 1.0], "metallicFactor": 0.0,
                                            "roughnessFactor": 0.55}},
@@ -31,8 +32,8 @@ SUIT_MATERIALS = {
                                             "roughnessFactor": 0.6}},
     "suit_pad": {"pbrMetallicRoughness": {"baseColorFactor": [0.05, 0.05, 0.054, 1.0], "metallicFactor": 0.0,
                                           "roughnessFactor": 0.5}},
-    "suit_glow": {"pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.80, 0.46, 1.0], "metallicFactor": 0.0,
-                                           "roughnessFactor": 0.4}, "emissiveFactor": [1.0, 0.86, 0.55],
+    "suit_glow": {"pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.76, 0.42, 1.0], "metallicFactor": 0.0,
+                                           "roughnessFactor": 0.4}, "emissiveFactor": [1.0, 0.78, 0.45],
                   "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": GLOW_STRENGTH}}},
 }
 HEAD_TAG = "_static_skin"

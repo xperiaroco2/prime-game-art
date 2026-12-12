@@ -579,10 +579,10 @@ tol_cm = 0.6
 [dims.boot_top_z]
 what = "the boot's top (its cuff's top edge); the shin shell ends 1.5 cm inside it"
 between = ["ankle", "knee"]
-ratio = 0.239
-cm = 23.0
+ratio = 0.1885
+cm = 21.0
 tol_cm = 0.6
-note = "the concept's cuff top (866 px) reads 21.1 on its; step U: 23.0, 2 cm taller by the director's order (the critics read a lower shaft over the alien's tall foot)"
+note = "the concept's cuff top (866 px) reads 21.1 on its; step U: 23.0 (the director); step V: back to 21.0, the taller shaft caused U's ankle crossings (rule (b))"
 
 [dims.boot_cuff_h]
 what = "the boot's dark cuff band"
@@ -925,6 +925,16 @@ offset_cm = [-1.0, -1.6, 5.6]   # step T: 1 cm toward the body's middle (S: 0, -
 # to max
 snug = { clear_cm = 0.3, smooth = 20, dz_cm = 1.0, dang_deg = 8.0 }   # T1 (per-vertex cells, 0.6 cm, 12 deg): a spiky, torn pad
 # blend_top = { z = [60.5, 67.0], max = 0.7 }   # step U: dropped (it folded the pad's top into a wedge at Jump_Land)
+# step V (both critics: flat plain ovals stuck on, no segment line, no side wrap; the single pad's top lifted 7 cm off
+# the thigh as the knee bent): TWO rigid pieces (RF.knee_split; drop the table for step U's single pad): an upper
+# segment `top` (h tall, t thick in its middle, arc_deg round the leg) rigid on UpperLeg, its bottom overlap_cm / 2
+# under seam_z, and a lower cap `low` over the kneecap and the shin's top rigid on LowerLeg, its top overlap_cm / 2 over
+# seam_z; each wraps the front and both sides with its back clear_cm off the suit leg, a domed face (dome_pow), a half
+# round rim t_edge_cm thick, turned turn_deg toward the body's middle
+split = { seam_z = 59.0, overlap_cm = 2.0, clear_cm = 0.3, t_edge_cm = 0.45, p = 2.3, dome_pow = 2.0, smooth = 8, turn_deg = 8.0, z_max_cm = 0.5, hold_sin = 0.25, low = { h = 11.0, t = 1.4, arc_deg = 200.0 }, top = { h = 4.5, t = 1.0, arc_deg = 190.0, extra_cm = 0.15 } }
+# V1 (overlap 1, z_max 1, the leg under both pieces LowerLeg): the upper segment 3-4 cm off its leg in motion and the
+# seam zone all seen; V2: the leg under the upper segment UpperLeg (hold_sin: round the sides too, suit_build), the
+# overlap 2 cm with the upper segment extra_cm further out over the cap's rim
 # scale = [1.0, 1.0, 1.25]    # step M: 20 % larger (1.2, 1.2); N: narrower and taller, the concept's tall shield
 # offset_cm = [0.0, 0.0, 2.0] # step M: centred 2 cm higher on the knee
 push = { clear_cm = 0.4, rad_cm = 1.0, smooth = 6, bilinear = true }   # step M2: each pad's back and rims hollowed to clear_cm in front of its own knee (M1 bent the whole pad forward 5.4 cm)
@@ -958,7 +968,7 @@ shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0, clear_cm = 0.7, 
 # step M: the shaft replaced: the Meshy foot cut at cut_z, a scripted tube round the lower leg to top_z (the spec's
 # boot top) clear_cm off body A's leg and suit_clear_cm off the suit's, flaring over ramp_cm to cover the cut rim,
 # overlap_cm down inside the foot, a cuff band cuff_h_cm tall cuff_proud_cm proud, its lip lip_clear_cm off the leg
-tube = { cut_z = 14.0, top_z = 23.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_cm = 3.0, overlap_cm = 1.5, cuff_h_cm = 3.2, cuff_proud_cm = 0.5, lip_clear_cm = 0.2, leg_from_cut = true }
+tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_cm = 3.0, overlap_cm = 1.5, cuff_h_cm = 2.6, cuff_proud_cm = 0.5, lip_clear_cm = 0.2, leg_from_cut = true }
 # step N: leg_from_cut: the tube wholly the leg's from cut_z up, blended to the foot only over the overlap below it
 # step O (the manager's change of route): ONE continuous mesh per boot (drop the table for step N's tube): the Meshy
 # foot voxel-remeshed (voxel_cm), Taubin-smoothed `passes` times with its creases (faces turning over crease_deg) and
@@ -974,7 +984,14 @@ tube = { cut_z = 14.0, top_z = 23.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_
 # P1 (10.5-18): Jump_Land 131 / 120 seen, Jump_Start 97 / 92, the strafes 39 / 39, and the leg's end out 2.6 cm: P2
 # blends 10.5-19.5 (the front, front_cm ahead of the axis, 9.5-21) and ties the leg's end to the shaft (tie_leg: under
 # the boot's top - full_cm the nearest boot vertex's weights, eased to its own over ramp_cm)
-one = { cut_z = 10.0, bridge_cm = 3.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 2.4, passes = 40, budget = 6000, join_passes = 30, join_cm = 3.0, blend_z = [10.5, 21.5], blend_front_z = [9.5, 23.0], front_cm = 4.0, straight = true, open_w = 0.25, tie_leg = { full_cm = 1.0, ramp_cm = 3.0 }, taper_cm = 4.0, top_clear_cm = 0.4, reshape = { sole_from = 1.6, sole_to = 2.4, sole_proud_cm = 0.25, toe_share = 0.35, toe_lift_cm = 1.0, toe_narrow = 0.05 } }
+one = { cut_z = 10.0, bridge_cm = 3.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 2.4, passes = 40, budget = 6000, join_passes = 30, join_cm = 3.0, blend_z = [10.5, 19.5], blend_front_z = [9.5, 21.0], front_cm = 4.0, straight = true, open_w = 0.25, tie_leg = { full_cm = 1.0, ramp_cm = 3.0 }, taper_cm = 4.0, top_clear_cm = 0.4, reshape = { sole_from = 1.6, sole_to = 2.4, sole_proud_cm = 0.25, toe_share = 0.35, toe_lift_cm = 1.0, toe_narrow = 0.12, heel_share = 0.28, heel_lift_cm = 0.9, arch_share = 0.25, welt = { z_share = 0.68, depth_cm = 0.25, h_cm = 0.45 } } }
+# step V (both critics: a broad flattened splayed toe, a soft lumpy sole edge, no welt, no heel step; rule (b) worse in U):
+# one change at a time on the V pads (tools/out/s439v/chainV1.log): A, U's reshape at S's shaft (top 21, cuff 2.6,
+# blends 10.5-19.5 / 9.5-21): ankle crossings / seen Jump_Land 125 / 94, Jump_Start 113 / 88, Strafe_Left 9, Jog_Fwd 0,
+# Crouch_Fwd 0 (S: 123 / 99, 116 / 75, 8-10, 0, 3); B, U's taller shaft without the reshape: 155 / 136, 139 / 124, 71,
+# 13, 20. The taller shaft caused it: back to 21. The toe drawn in 12 % (U 5 %), the sole's underside under the arch
+# stepped up heel_lift_cm from the heel block's front (heel_share of the length from the back) over arch_share, and a
+# welt groove (RF.welt_groove, after the smoothing) round the sole's side at z_share of its height
 # step U (the director: a wide flat slab, a lower shaft, a flattened toe, a soft sole; the tongue broke rule (b) in every
 # clip: dropped): the shaft 2 cm taller (top_z 23, the cuff 3.2), the Meshy foot reshaped before its remesh: the sole band
 # 1.6 -> 2.4 cm and 0.25 proud (a crisp edge), the toe box raised 1 cm and drawn in 5 % over the front 35 %; the blend

@@ -1272,8 +1272,23 @@ def build(args) -> dict:
     # the leg's front under each knee pad, from the pad's bottom to the knee + knee_hold_cm: 100 % LowerLeg (the pad
     # is rigid on it), so the surface under the pad turns with it and the band's blend runs above and behind
     held = {}
+    # step V: a two-piece pad (rigid.parts.kneepad.split): the leg under the cap is LowerLeg up to the seam, under the
+    # upper segment UpperLeg from the seam to its top + 1 cm, round the front and both sides (the pieces wrap them)
+    sp = g2.get("rigid", {}).get("parts", {}).get("kneepad", {}).get("split")
+    if sp:
+        seam = float(sp["seam_z"])
+        z_lo = seam - float(sp["overlap_cm"]) / 2 - float(sp["low"]["h"]) - 1.0
+        z_hi = seam + float(sp["overlap_cm"]) / 2 + float(sp["top"]["h"]) + 1.0
+        for s, side in (("L", "Left"), ("R", "Right")):
+            for i, z in enumerate(zl):
+                if z_lo <= z <= z_hi:
+                    for j, vid in enumerate(legs[s]["rings"][i]):
+                        if math.sin(legs[s]["phi"][j]) < float(sp.get("hold_sin", 0.25)):
+                            held[vid] = {side + ("LowerLeg" if z <= seam else "UpperLeg"): 1.0}
     for s, side in (("L", "Left"), ("R", "Right")):
         for i, z in enumerate(zl):
+            if sp:
+                break
             if d["knee_pad_bottom_z"] - 1.0 <= z <= d["knee_pad_top_z"] + gv["knee_hold_cm"]:
                 for j, vid in enumerate(legs[s]["rings"][i]):
                     if math.sin(legs[s]["phi"][j]) < -0.1:
