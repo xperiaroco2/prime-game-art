@@ -99,5 +99,59 @@ class Fit(unittest.TestCase):
         self.assertTrue(np.all((cz[out == 1] >= 1.6) & (cz[out == 1] <= 2.4)))
 
 
+@unittest.skipIf(np is None, "numpy (Blender's Python) is missing")
+class StepL(unittest.TestCase):
+    """Step L: the ring's own opening, the glowing tube, the shaft pushed out, the buckle block."""
+
+    def test_ellipse_fit_holds_every_point_with_the_gap(self) -> None:
+        a = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+        P = np.stack([5.0 * np.cos(a), 2.0 + 4.0 * np.sin(a), np.zeros(48)], axis=1)
+        ax, by = RF.ellipse_fit(P, 2.0, 0.5)
+        self.assertAlmostEqual(ax, 5.5, places=6)
+        self.assertAlmostEqual(by, 4.5, places=6)
+
+    def test_ring_remap_puts_the_inner_face_on_the_opening(self) -> None:
+        V = []
+        for z in (0.0, 1.0, 2.0):
+            for r in (8.0, 12.0):
+                for i in range(36):
+                    t = 2 * np.pi * i / 36
+                    V.append((r * np.cos(t), r * np.sin(t), z))
+        W = RF.ring_remap(np.array(V), 1.0, 140.0, 144.0, (6.0, 6.0), (6.0, 6.0), 3.0)
+        self.assertAlmostEqual(W[:, 2].min(), 140.0)
+        self.assertAlmostEqual(W[:, 2].max(), 144.0)
+        r = np.hypot(W[:, 0], W[:, 1] - 1.0)
+        self.assertAlmostEqual(r.min(), 6.0, places=6)
+        self.assertAlmostEqual(r.max(), 9.0, places=6)
+
+    def test_band_loop_is_an_even_tube_round_the_middle(self) -> None:
+        V, _ = ring(10.0, 10.0, 4.0, n=48, rows=9)
+        bv, bf = RF.band_loop(V, 2, 0.5, 0.3, 0.0, n=72, m=8)
+        self.assertEqual(len(bv), 72 * 8)
+        self.assertEqual(len(bf), 72 * 8)
+        self.assertTrue(np.all(np.abs(bv[:, 2] - 2.0) <= 0.3 + 1e-9))
+        r = np.hypot(bv[:, 0], bv[:, 1])
+        self.assertTrue(np.all((r >= 9.7 - 1e-6) & (r <= 10.3 + 1e-6)))
+
+    def test_push_out_clears_the_leg(self) -> None:
+        a = np.linspace(-np.pi, np.pi, 72, endpoint=False)
+        leg = np.vstack([np.stack([3 * np.cos(a), 3 * np.sin(a), np.full(72, z)], axis=1) for z in np.arange(0, 10.5, 0.5)])
+        boot = np.vstack([np.stack([2.5 * np.cos(a), 2.5 * np.sin(a), np.full(72, z)], axis=1) for z in (2.0, 5.0, 8.0)])
+        boot = np.vstack([boot, [[0.0, 4.0, 12.0]]])                    # above z1: left alone
+        W, worst = RF.push_out(boot, leg, 1.0, 9.0, 0.5)
+        r = np.hypot(W[:-1, 0], W[:-1, 1])
+        self.assertTrue(np.all(r >= 3.5 - 1e-6))
+        self.assertAlmostEqual(worst, 1.0, places=6)
+        self.assertTrue(np.allclose(W[-1], [0.0, 4.0, 12.0]))
+
+    def test_buckle_box_stands_proud_of_the_belt(self) -> None:
+        belt = np.array([[x, y, z] for x in (-10.0, 0.0, 10.0) for y in (-8.0, 8.0) for z in (103.0, 108.0)])
+        kv, kf = RF.buckle_box(belt, 5.0, 4.0, 0.6)
+        self.assertAlmostEqual(kv[:, 1].min(), -8.6)
+        self.assertAlmostEqual(kv[:, 1].max(), -7.6)
+        self.assertAlmostEqual((kv[:, 2].min() + kv[:, 2].max()) / 2, 105.5)
+        self.assertEqual(len(kf), 6)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -95,6 +95,26 @@ def obj_rows(o) -> list[dict]:
     return [{names[g.group]: g.weight for g in v.groups if g.weight > 0} for v in o.data.vertices]
 
 
+def fit_ring(V, objs, cfg) -> tuple[np.ndarray, dict]:
+    """Step L: the ring's height to top_z - h_cm .. top_z and its opening drawn in to the necks: both heads' and body
+    A's neck skin within its height (and the collar rising inside its lower half), gap_cm inside the opening's
+    ellipse, its lower and upper halves each their own ellipse; the wall wall_cm out from it (RF.ring_remap)."""
+    zt, h = float(cfg["top_z"]), float(cfg["h_cm"])
+    zb, gap = zt - h, float(cfg.get("gap_cm", 0.5))
+    N = np.vstack([obj_verts(bpy.data.objects[n]) for n in ("head_chameleon", "axolotl_head", "neck_skin")
+                   if n in bpy.data.objects])
+    N = N[(N[:, 2] >= zb) & (N[:, 2] <= zt + 0.3) & (np.abs(N[:, 0]) < float(cfg.get("neck_max_x", 9.0)))]
+    T = obj_verts(objs["trunk"])
+    col = T[T[:, 2] >= zb - 0.2]
+    cy = float((N[:, 1].min() + N[:, 1].max()) / 2)
+    low, up = N[N[:, 2] < zb + h / 2], N[N[:, 2] >= zb + h / 2]
+    ib = RF.ellipse_fit(np.vstack([low, col]) if len(col) else low, cy, gap)
+    it = RF.ellipse_fit(up, cy, gap)
+    W = RF.ring_remap(V, cy, zb, zt, ib, it, float(cfg.get("wall_cm", 3.0)))
+    return W, {"cy": round(cy, 2), "inner_bottom": [round(x, 2) for x in ib], "inner_top": [round(x, 2) for x in it],
+               "collar_pts": int(len(col)), "z": [round(zb, 2), round(zt, 2)]}
+
+
 def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj, log) -> dict:
     """Swaps the scripted rigid parts in `objs` for the fitted Meshy parts; returns the report."""
     tint, dark, glow = mats
@@ -116,12 +136,34 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
         lo, hi = tv1.min(0), tv1.max(0)
         Vf = RF.fit_box(V, lo, hi, cfg.get("scale", [1.0, 1.0, 1.0]), cfg.get("offset_cm", [0.0, 0.0, 0.0]))
         prep = {"tris_in": tris_in, "tris": len(F), "box_target": [round(float(x), 2) for x in (*lo, *hi)]}
+        if part == "ring" and cfg.get("top_z") is not None:   # step L: its own opening, drawn in to the necks
+            Vf, prep["opening"] = fit_ring(V, objs, cfg)
         if part == "boot":
             shaft = cfg.get("shaft", {})
             Vf, prep["shaft"] = RF.fit_shaft(Vf, tv1, float(shaft.get("from", 0.35)), float(shaft.get("to", 0.75)),
                                              float(shaft.get("top", 0.85)), float(shaft.get("open_scale", 1.0)))
+            if shaft.get("clear_cm") is not None:            # step L: the shaft's rows out to the shin + clearance
+                leg = obj_verts(bpy.data.objects["bodyA"])
+                leg = leg[(leg[:, 0] > 2.0) & (leg[:, 2] > float(shaft["leg_from_z"])) & (leg[:, 2] < lo[2] + (hi[2] - lo[2]) + 4)]
+                Vf, prep["shaft"]["pushed_cm"] = RF.push_out(Vf, leg, float(shaft["leg_from_z"]), float(Vf[:, 2].max()) + 1,
+                                                             float(shaft["clear_cm"]))
         axis = 0 if part == "cuff" else 2
-        fm = RF.glow_faces(Vf, F, axis, cfg.get("glow")) if cfg.get("glow") else np.zeros(len(F), dtype=np.int32)
+        if cfg.get("band"):                                    # step L: one clean scripted glowing tube, no glow faces
+            bd = cfg["band"]
+            bv, bf = RF.band_loop(Vf, axis, float(bd.get("at", 0.5)), float(bd["tube_cm"]), float(bd.get("proud_cm", 0.0)))
+            F = F + [[i + len(Vf) for i in f] for f in bf]
+            fm = np.concatenate([np.zeros(len(F) - len(bf), dtype=np.int32), np.ones(len(bf), dtype=np.int32)])
+            Vf = np.vstack([Vf, bv])
+        elif cfg.get("glow"):
+            fm = RF.glow_faces(Vf, F, axis, cfg.get("glow"))
+        else:
+            fm = np.zeros(len(F), dtype=np.int32)
+        if part == "belt" and cfg.get("buckle"):                # step L: a raised buckle block on the belt's front
+            bk = cfg["buckle"]
+            kv, kf = RF.buckle_box(Vf, float(bk["w_cm"]), float(bk["h_cm"]), float(bk["proud_cm"]))
+            F = F + [[i + len(Vf) for i in f] for f in kf]
+            fm = np.concatenate([fm, np.zeros(len(kf), dtype=np.int32)])
+            Vf = np.vstack([Vf, kv])
         prep["glow_faces"] = int(fm.sum())
         sides = [(Vf, F)]
         if part in ("cuff", "kneepad", "boot"):

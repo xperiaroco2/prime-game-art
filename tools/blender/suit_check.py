@@ -186,6 +186,34 @@ def ring_gap(ell, wall, pts) -> tuple[float, int]:
     return gap, int(in_wall.sum())
 
 
+def mesh_ring_gap(t: BVHTree, z0: float, z1: float, pts) -> tuple[float, int]:
+    """Step L: against the ring's own mesh (a Meshy ring), in its frame: the points within its height (+-0.5 cm): their
+    least distance to its surface, and how many lie inside its solid (a ray each way along x crosses it an odd number
+    of times both ways); a point inside makes the gap negative (its depth)."""
+    p = pts[(pts[:, 2] >= z0 - 0.5) & (pts[:, 2] <= z1 + 0.5)]
+    gap, n_in, deep = float("inf"), 0, 0.0
+    for q in p:
+        loc, _, _, dist = t.find_nearest(Vector(q), 20.0)
+        if loc is None:
+            continue
+        odd = []
+        for d in ((1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)):
+            o, dv, n = Vector(q), Vector(d), 0
+            while n < 64:
+                hit = t.ray_cast(o, dv)
+                if hit[0] is None:
+                    break
+                n += 1
+                o = hit[0] + dv * 1e-4
+            odd.append(n % 2 == 1)
+        if all(odd):
+            n_in += 1
+            deep = max(deep, dist)
+        else:
+            gap = min(gap, dist)
+    return (-deep if n_in else gap), n_in
+
+
 def back(bone, pts):
     """Posed points (cm) into a bone's rest frame (its pose undone)."""
     m = np.array((bone.matrix @ bone.bone.matrix_local.inverted()).inverted())
@@ -213,6 +241,8 @@ def main(argv) -> None:
     outer = (0.0, cy, meas["ring_outer_w"]["built"] / 2, meas["ring_outer_d"]["built"] / 2, z0, z1)
     wall = (meas["ring_outer_w"]["built"] - meas["ring_inner_w"]["built"]) / 2
     rest = {o.name: np.array([v.co[:] for v in o.data.vertices]) / CM for o in O if o.type == "MESH"}
+    # step L: a Meshy ring is measured against its own mesh (rigid on Neck: its rest is its frame)
+    ring_t = tree(rest["neck_ring"], polys(O["neck_ring"])) if O["neck_ring"].get("meshy") else None
     # step I: body A's own neck skin (shared by both heads) sits in the lowered ring under each head
     heads = {k: [O[n]] + ([O["neck_skin"]] if "neck_skin" in O else [])
              for k, n in (("chameleon", "head_chameleon"), ("axolotl", "axolotl_head"))}
@@ -239,8 +269,11 @@ def main(argv) -> None:
     trunk_up = [f for f in tf if all(T[i, 2] > belt_bottom for i in f)]
     # step K: a Meshy pad (its "meshy" property) is one closed mesh: all of it is its outside and its inside
     meshy_pad = {s: bool(O["knee_pad_" + s].get("meshy")) for s in ("L", "R")}
-    pad_out = {s: polys(O["knee_pad_" + s], lambda p, s=s: meshy_pad[s] or all(i < len(rest["knee_pad_" + s]) // 2
-                                                                              for i in p.vertices)) for s in ("L", "R")}
+    # step L: only the pad's back (its faces turned to the knee, normal +y), turned round: how far the leg passes
+    # through them into the pad
+    pad_out = {s: ([f[::-1] for f in polys(O["knee_pad_" + s], lambda p: p.normal.y > 0.3)] if meshy_pad[s] else
+                   polys(O["knee_pad_" + s], lambda p, s=s: all(i < len(rest["knee_pad_" + s]) // 2 for i in p.vertices)))
+               for s in ("L", "R")}
     body = O["bodyA"]
     vg = {g.index: g.name for g in body.vertex_groups}
     bco = rest["bodyA"]
@@ -266,8 +299,8 @@ def main(argv) -> None:
         off += len(rest[n])
     pr, pc = build.get("chest_plate_grid", [30, 23])          # the chest plate's grid (suit_build: rows x columns)
     plate_top = [pr * pc + (pr - 1) * pc + j for j in range(pc)]
-    pad_in = {s_: list(range(0 if meshy_pad[s_] else len(rest["knee_pad_" + s_]) // 2, len(rest["knee_pad_" + s_])))
-              for s_ in ("L", "R")}
+    pad_in = {s_: (sorted({i for f in pad_out[s_] for i in f}) if meshy_pad[s_] else
+                   list(range(len(rest["knee_pad_" + s_]) // 2, len(rest["knee_pad_" + s_])))) for s_ in ("L", "R")}
     actions = sorted(bpy.data.actions, key=lambda x: x.name)
     want = set(args.clips.split(",")) if args.clips else None
     result = {}
@@ -303,8 +336,8 @@ def main(argv) -> None:
                 if n > r["vis"][key][0]:
                     r["vis"][key] = (n, f)
             for k, o in heads.items():
-                g, through = ring_gap(ell, wall, back(neck, np.concatenate([coords(o_, dg)[near[o_.name]]
-                                                                             for o_ in o])))
+                pts_ = back(neck, np.concatenate([coords(o_, dg)[near[o_.name]] for o_ in o]))
+                g, through = mesh_ring_gap(ring_t, z0, z1, pts_) if ring_t else ring_gap(ell, wall, pts_)
                 if g < r["neck"][k]["gap"]:
                     r["neck"][k].update(gap=g, frame=f)
                 r["neck"][k]["through"] = max(r["neck"][k]["through"], through)

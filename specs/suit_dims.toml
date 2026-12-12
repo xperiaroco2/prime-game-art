@@ -634,7 +634,7 @@ tol_cm = 0.15
 package = "assets/character/alien_chameleon/export/alien_chameleon.glb"
 clips = "all"                    # every clip of the package (18 at version 8)
 step = 1                         # every frame at the clips' 24 keys a second
-materials = ["suit_tint", "suit_dark", "suit_glow"]
+materials = ["suit_tint", "suit_dark", "suit_glove", "suit_glow"]
 neck_gap_min_cm = 0.1            # [heads] clearance: each head's least gap to the ring's inner wall, every frame
 neck_through_max = 0             # head points outside the ring's opening within its height
 collar_out_max = 0               # collar points outside the ring's outer wall within its height
@@ -761,7 +761,15 @@ knee_h_min_share = 0.7           # ... never under this share of the middle's (H
 # foot hidden inside), the ring lowered so the neck shows (body A's own neck skin between the ring and the head's
 # cut), the knee pads centred on the knee joint and larger. The spec's dims stay; the build overrides them (reported)
 step_i = true                    # false: the step H build
-ring_i_top_z = 143.4             # the ring's top (spec 146.1): on the shoulders' slope, the neck showing over it
+ring_i_top_z = 146.1             # the ring's top (step L: back at the spec's 146.1, about 3 cm of the chameleon's neck showing; I-K 143.4)
+yoke_x_in_cm = 11.0              # step L: the shoulder yokes: above the armpit the trunk dark from this front-view x out (the concept's strip 11-14 cm off the middle)
+yoke_arm_x_cm = 14.5             # ... and the arm's loft up to this x (over the shoulder's top)
+side_front_w_cm = 2.4            # step L: the side panels from the front: the station's outline less this (dark), armpit to belt
+tunic_front_w_cm = 2.4           # ... and on the tunic, belt to hem
+yoke_ease_below_cm = 3.0         # the yoke eases into the side panel from the armpit less this ...
+yoke_ease_above_cm = 2.0         # ... to the armpit plus this
+glove_rgb = [0.016, 0.016, 0.018]  # step L: suit_glove, the gloves' charcoal (at suit_dark's value they read lighter than the boots)
+glove_rough = 0.75
 ring_i_h_cm = 4.0                # the ring's height (spec 4.5); the collar rises as far inside it as the spec's
 ring_i_gap_cm = 0.5              # the opening scaled up until body A's neck from ring_i_skin_cm under its top is this inside it
 ring_i_skin_cm = 2.0             # body A's neck skin shows from this under the ring's top up to the head's cut (the collar under it)
@@ -814,7 +822,7 @@ plate_gap_cm = 0.3               # the chest plate's inner face in front of the 
 trunk = ["soft", "", "suit_tint"]          # trunk, collar, side inserts, pelvis (guard), bridge, legs, hip and knee bands
 arm_L = ["soft", "", "suit_tint"]          # shoulder band, upper arm, elbow band, forearm
 arm_R = ["soft", "", "suit_tint"]
-glove = ["soft", "", "suit_dark"]
+glove = ["soft", "", "suit_glove"]       # step L: its own charcoal (it read lighter than the boots)
 boot = ["soft", "", "suit_dark"]
 neck_ring = ["rigid", "Neck", "suit_dark"]
 chest_plate = ["rigid", "UpperChest", "suit_tint"]
@@ -840,12 +848,20 @@ glb = "ring/image_to_3d-model.glb"
 budget = 2400
 smooth = 4
 glow = [0.46, 0.60]
+# step L: the ring's own fit (not the scripted box): top_z, h_cm, its opening drawn in to the necks + gap_cm, the wall
+# wall_cm out; the glow one scripted tube round the outer face's middle (band: share at, tube_cm, proud_cm)
+top_z = 146.1
+h_cm = 4.5
+gap_cm = 0.5
+wall_cm = 3.4
+band = { at = 0.5, tube_cm = 0.32, proud_cm = -0.08 }
 
 [gate2.rigid.parts.cuff]
 glb = "cuff/image_to_3d-model.glb"
 budget = 1200
 smooth = 4
 glow = [0.36, 0.64]
+band = { at = 0.5, tube_cm = 0.30, proud_cm = -0.06 }   # step L: one clean tube round the cuff's middle
 scale = [2.2, 1.0, 1.0]   # K1: 1.6 cm along the arm read as a thin wire; the concept's cuff is a thick band
 
 [gate2.rigid.parts.kneepad]
@@ -857,9 +873,10 @@ smooth = 1
 glb = "boot/image_to_3d-model.glb"
 budget = 3000
 smooth = 1
-shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0 }
+shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0, clear_cm = 0.7, leg_from_z = 14.5 }  # step L: clear_cm: the rows out to body A's shin + this from leg_from_z up
 
 [gate2.rigid.parts.belt]
 glb = "belt/image_to_3d-model.glb"
 budget = 1600
 smooth = 1
+buckle = { w_cm = 5.6, h_cm = 4.2, proud_cm = 0.6 }   # step L: a raised block on the belt's front

@@ -909,6 +909,7 @@ def build(args) -> dict:
     tint = material("suit_tint", tuple(gv["tint_rgb"]) if G and "tint_rgb" in gv else (0.42, 0.045, 0.04),
                     rough=gv.get("tint_roughness", 0.55) if G else 0.55)
     dark = material("suit_dark", (0.032, 0.032, 0.036))
+    glove_m = material("suit_glove", tuple(gv.get("glove_rgb", (0.032, 0.032, 0.036))), rough=gv.get("glove_rough", 0.6))
     glow = material("suit_glow", (0.95, 0.80, 0.46), emit=(0.95, 0.80, 0.46))
     co, cen = B["co"], B["cen"]
     is_body = B["mat"] != head_mi
@@ -1073,12 +1074,25 @@ def build(args) -> dict:
         wkt = np.array([1.0 if k in tunic_cols else 0.5 if ((k + 1) % N in tunic_cols or (k - 1) % N in tunic_cols)
                         else 0.0 for k in range(N)])
         dirs_ = np.stack([np.cos(th), np.sin(th)], axis=1)
+        if gv.get("yoke_x_in_cm") is not None:
+            # step L: the shoulder yokes and the side panels by their front-view x: above the armpit every face from
+            # yoke_x_in_cm out (a dark strip framing the chest, over the shoulder to the collar), below it the
+            # station's outline - side_front_w_cm (tunic_front_w_cm under the belt), eased over the armpit
+            xe_ = np.abs(TP[:, :, 0]).max(axis=1)
+            ap0, ap1 = lm["armpit"] - gv.get("yoke_ease_below_cm", 3.0), lm["armpit"] + gv.get("yoke_ease_above_cm", 2.0)
+            lowx = xe_ - np.where(zt < d["belt_bottom_z"], gv["tunic_front_w_cm"], gv["side_front_w_cm"])
+            ez = np.clip((zt - ap0) / (ap1 - ap0), 0.0, 1.0)
+            xthr = (1 - ez) * lowx + ez * gv["yoke_x_in_cm"]
+            ymask = np.abs(TP[:, :, 0]) >= xthr[:, None]
+        else:
+            xthr, ymask = None, np.zeros(TP.shape[:2], dtype=bool)
         for i, z in enumerate(zt):
             if not (hem + 0.3 < z < d["chest_plate_top_z"] - 0.3) or d["belt_bottom_z"] - 0.3 < z < d["belt_top_z"] + 0.3:
                 continue
             e_ = min(1.0, (z - hem) / 1.0, (d["chest_plate_top_z"] - z) / 1.0)
             rib = 0.5 - 0.5 * math.cos(2 * math.pi * (z - hem) / gv["rib_pitch_cm"])
-            TP[i, :, :2] += dirs_ * (gv["rib_depth_cm"] * rib * e_ * (wkt if z < d["belt_bottom_z"] else wk))[:, None]
+            TP[i, :, :2] += dirs_ * (gv["rib_depth_cm"] * rib * e_ * np.maximum(wkt if z < d["belt_bottom_z"] else wk,
+                                                                                   ymask[i]))[:, None]
             rib_rows += 1
     verts[0] = TP.reshape(-1, 3).copy()                         # the ribbed rings
     # step F: the dark shoulder strap. Above the side inserts the trunk's columns that the arm's dark shoulder band
@@ -1096,6 +1110,9 @@ def build(args) -> dict:
             if G:                                              # step G: red, the side panels and strap dark
                 cols_ = tunic_cols if zm < d["belt_bottom_z"] else side_cols
                 sd_ = k in cols_ and k2 in cols_ and zm < d["chest_plate_top_z"] + 0.5
+                if xthr is not None and hem - 0.1 < zm and \
+                        abs(TP[i:i + 2, [k, k2], 0].mean()) >= (xthr[i] + xthr[i + 1]) / 2:
+                    sd_ = True                                 # step L: the yoke and the front-view edge
                 fmat.append(1 if sd_ else 0)
                 zone.append("collar" if zm > d["chest_plate_top_z"] else "side_insert" if sd_ and zm < lm["armpit"] + 4
                             else "guard" if zm < d["belt_bottom_z"] else "trunk")
@@ -1265,7 +1282,7 @@ def build(args) -> dict:
             for f in L.ring_faces(list(range(i * Na, i * Na + Na)), list(range((i + 1) * Na, (i + 1) * Na + Na))):
                 af.append(f)
                 if G:                                           # step G: red, one dark band just below the elbow
-                    am.append(1 if e0 < xm < e1 else 0)
+                    am.append(1 if e0 < xm < e1 or xm < gv.get("yoke_arm_x_cm", 0.0) else 0)
                     continue
                 am.append(1 if xm < d["shoulder_band_out_x"] or d["elbow_band_in_x"] < xm < d["elbow_band_out_x"]
                           else 0)
@@ -1306,7 +1323,7 @@ def build(args) -> dict:
         objs[name] = obj
         info[name] = {"verts": v, "tags": tags, "src": src, "faces": fc}
     goff, rep["glove_thin"] = glove_thin(arm, body, B, glove, d["glove_t"], gv)
-    add("glove", shell(B, "glove", glove, None, d["glove_t"], arm, dark, off_fn=lambda P, N_: goff - d["glove_t"]))
+    add("glove", shell(B, "glove", glove, None, d["glove_t"], arm, glove_m if gv.get("glove_rgb") else dark, off_fn=lambda P, N_: goff - d["glove_t"]))
     bv, bf, rep["boot"] = ((boot_i(B, E, d, lm, gv, arm) if I else boot_chunky(B, E, d, lm, gv)) if G else
                            boot_volume(B, E, body_faces, d, lm, gv, arm))
     objs["boot"] = make_obj("boot", bv, bf, arm, [dark], groups=rep["boot"].pop("rows"), sharp=60.0)
