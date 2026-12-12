@@ -25,7 +25,7 @@ GLOW_STRENGTH = 6.0
 SUIT_MATERIALS = {
     "suit_tint": {"pbrMetallicRoughness": {"baseColorFactor": [0.42, 0.045, 0.04, 1.0], "metallicFactor": 0.0,
                                            "roughnessFactor": 0.55}},
-    "suit_dark": {"pbrMetallicRoughness": {"baseColorFactor": [0.051, 0.051, 0.058, 1.0], "metallicFactor": 0.0,
+    "suit_dark": {"pbrMetallicRoughness": {"baseColorFactor": [0.032, 0.032, 0.036, 1.0], "metallicFactor": 0.0,
                                            "roughnessFactor": 0.6}},
     "suit_glow": {"pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.80, 0.46, 1.0], "metallicFactor": 0.0,
                                            "roughnessFactor": 0.4}, "emissiveFactor": [1.0, 0.86, 0.55],

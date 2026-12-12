@@ -730,7 +730,7 @@ boot_g_rim_proud_cm = 0.4
 boot_g_harmonics = 8
 boot_g_leg_from_cm = 2.0         # the boot's weights: Foot up to the ankle + this, LowerLeg from the ankle + boot_g_leg_to_cm
 boot_g_leg_to_cm = 6.0
-tint_rgb = [0.40, 0.012, 0.010]  # suit_tint's base (linear), the concept's deeper red under --look high (step H: the splice now takes it; step G's value never reached the GLB)
+tint_rgb = [0.24, 0.010, 0.012]  # step K: deeper, less orange under --look high (J: [0.40, 0.012, 0.010]); suit_tint's base (linear), the concept's deeper red under --look high (step H: the splice now takes it; step G's value never reached the GLB)
 trunk_z_sigma_cm = 1.2           # the trunk's dense rings smoothed along z over this (no ripples on the chest; step H: was 0.7)
 hem_lip_cm = 0.6                 # the tunic's hem: a lip this far out ...
 hem_lip_h_cm = 1.2               # ... from hem + 0.25 to hem + this, eased back over 1 cm above
@@ -838,14 +838,15 @@ batch = "2026-12-12-suit-rigid-parts"
 [gate2.rigid.parts.ring]
 glb = "ring/image_to_3d-model.glb"
 budget = 2400
-smooth = 2
-glow = [0.40, 0.62]
+smooth = 4
+glow = [0.46, 0.60]
 
 [gate2.rigid.parts.cuff]
 glb = "cuff/image_to_3d-model.glb"
 budget = 1200
-smooth = 2
-glow = [0.38, 0.62]
+smooth = 4
+glow = [0.36, 0.64]
+scale = [2.2, 1.0, 1.0]   # K1: 1.6 cm along the arm read as a thin wire; the concept's cuff is a thick band
 
 [gate2.rigid.parts.kneepad]
 glb = "kneepad/image_to_3d-model.glb"

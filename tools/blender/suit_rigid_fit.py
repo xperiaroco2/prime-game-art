@@ -25,8 +25,8 @@ def orient(part: str, V: np.ndarray, F=None) -> np.ndarray:
     - ring, belt: the thinnest axis up; the ring's wider end down (its skirt); the belt's long axis x, its buckle
       (the side where the mass leans) to the front;
     - cuff: the thinnest axis along x (the arm);
-    - kneepad: the thinnest axis y, the tallest z, the dome (the side whose farthest point is nearest the middle
-      of the pad) to the front;
+    - kneepad: the tallest axis z; the dome (of the four sides across, the one whose outermost points lie nearest
+      the middle of the pad) to the front;
     - boot: z up as imported, the long axis y, the shaft (its top 40 %) to the back, so the toe points -y."""
     V = np.asarray(V, dtype=float)
     V = V - (V.min(0) + V.max(0)) / 2
@@ -48,17 +48,21 @@ def orient(part: str, V: np.ndarray, F=None) -> np.ndarray:
         if part == "cuff":
             V = _rot_to(V, 2, 0)
     elif part == "kneepad":
-        V = _rot_to(V, int(np.argmin(ext)), 1)
-        e = V.max(0) - V.min(0)
-        if e[0] > e[2]:
-            V = _rot_to(V, 0, 2)
-        mid = (V.min(0) + V.max(0)) / 2
-        half = (V.max(0) - V.min(0)) / 2
-
-        def central(i: int) -> float:
-            p = V[i]
-            return float(np.hypot((p[0] - mid[0]) / half[0], (p[2] - mid[2]) / half[2]))
-        if central(int(np.argmax(V[:, 1]))) < central(int(np.argmin(V[:, 1]))):
+        V = _rot_to(V, int(np.argmax(ext)), 2)
+        mid, half = (V.min(0) + V.max(0)) / 2, np.maximum((V.max(0) - V.min(0)) / 2, 1e-9)
+        best = None
+        for ax in (0, 1):
+            for sg in (1.0, -1.0):
+                d = sg * V[:, ax]
+                cap = V[d >= d.max() - 0.03 * (d.max() - d.min())].mean(0)   # the points nearest that side
+                o = 1 - ax
+                c = float(np.hypot((cap[o] - mid[o]) / half[o], (cap[2] - mid[2]) / half[2]))
+                if best is None or c < best[0]:
+                    best = (c, ax, sg)
+        _, ax, sg = best                                     # the dome: the side whose cap is most central
+        if ax == 0:
+            V = _rot_to(V, 0, 1)
+        if sg > 0:
             V = _turn180(V)
     elif part == "boot":
         e = V.max(0) - V.min(0)
@@ -104,7 +108,7 @@ def fit_shaft(V: np.ndarray, T: np.ndarray, z_from: float, z_to: float, z_top: f
 
 def glow_faces(V: np.ndarray, F, axis: int, band) -> np.ndarray:
     """Material index 1 for the faces whose centre lies in the band (lo, hi: shares of the part's extent along
-    `axis`) and whose normal points out from the axis (its radial part over 0.5 of it, outward); 0 for the rest."""
+    `axis`) and whose normal points out from the axis (outward, its share along the axis under 0.6); 0 for the rest."""
     lo, hi = band
     a0, a1 = V[:, axis].min(), V[:, axis].max()
     c = (V.min(0) + V.max(0)) / 2
@@ -125,6 +129,6 @@ def glow_faces(V: np.ndarray, F, axis: int, band) -> np.ndarray:
         rl = np.linalg.norm(rad)
         if rl < 1e-9:
             continue
-        if float(np.dot(n[other], rad / rl)) > 0.5:
+        if abs(float(n[axis])) < 0.6 and float(np.dot(n[other], rad / rl)) > 0.0:
             out[j] = 1
     return out

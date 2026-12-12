@@ -908,7 +908,7 @@ def build(args) -> dict:
     G = bool(gv.get("step_g", False))                        # step G: the concept image is the target
     tint = material("suit_tint", tuple(gv["tint_rgb"]) if G and "tint_rgb" in gv else (0.42, 0.045, 0.04),
                     rough=gv.get("tint_roughness", 0.55) if G else 0.55)
-    dark = material("suit_dark", (0.051, 0.051, 0.058))
+    dark = material("suit_dark", (0.032, 0.032, 0.036))
     glow = material("suit_glow", (0.95, 0.80, 0.46), emit=(0.95, 0.80, 0.46))
     co, cen = B["co"], B["cen"]
     is_body = B["mat"] != head_mi
