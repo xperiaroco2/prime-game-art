@@ -29,7 +29,7 @@ SUIT_MATERIALS = {
                                            "roughnessFactor": 0.6}},
     "suit_glove": {"pbrMetallicRoughness": {"baseColorFactor": [0.032, 0.032, 0.036, 1.0], "metallicFactor": 0.0,
                                             "roughnessFactor": 0.6}},
-    "suit_pad": {"pbrMetallicRoughness": {"baseColorFactor": [0.09, 0.09, 0.095, 1.0], "metallicFactor": 0.0,
+    "suit_pad": {"pbrMetallicRoughness": {"baseColorFactor": [0.05, 0.05, 0.054, 1.0], "metallicFactor": 0.0,
                                           "roughnessFactor": 0.5}},
     "suit_glow": {"pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.80, 0.46, 1.0], "metallicFactor": 0.0,
                                            "roughnessFactor": 0.4}, "emissiveFactor": [1.0, 0.86, 0.55],

@@ -436,7 +436,8 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
         axis = 0 if part == "cuff" else 2
         if cfg.get("band"):                                    # step L: one clean scripted glowing tube, no glow faces
             bd = cfg["band"]
-            bv, bf = RF.band_loop(Vf, axis, float(bd.get("at", 0.5)), float(bd["tube_cm"]), float(bd.get("proud_cm", 0.0)))
+            bv, bf = RF.band_loop(Vf, axis, float(bd.get("at", 0.5)), float(bd["tube_cm"]), float(bd.get("proud_cm", 0.0)),
+                                  slab=bd.get("slab_cm"))
             F = F + [[i + len(Vf) for i in f] for f in bf]
             fm = np.concatenate([np.zeros(len(F) - len(bf), dtype=np.int32), np.ones(len(bf), dtype=np.int32)])
             Vf = np.vstack([Vf, bv])
@@ -469,7 +470,8 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
                                               float(wr["arc_deg"]), float(wr["t_cm"]), float(wr["t_edge_cm"]),
                                               float(wr.get("clear_cm", 0.4)), p=float(wr.get("p", 3.5)),
                                               turn_deg=float(wr.get("turn_deg", 0.0)),
-                                              z_max_cm=float(wr.get("z_max_cm", 1.0)))
+                                              z_max_cm=float(wr.get("z_max_cm", 1.0)),
+                                              dome_pow=float(wr.get("dome_pow", 4.0)), smooth=int(wr.get("smooth", 3)))
             Vf, F = sides[0]
             fm = np.zeros(len(F), dtype=np.int32)
             prep["wrap"] = {"outline": [round(float(np.ptp(Vf[:, k])), 2) for k in range(3)]}

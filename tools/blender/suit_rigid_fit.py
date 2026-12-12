@@ -238,17 +238,18 @@ def lathe_ring(cy: float, z_bot: float, z_top: float, inner_bot, inner_top, wall
 
 
 def band_loop(V: np.ndarray, axis: int, at: float, tube: float, proud: float = 0.0, n: int = 72, m: int = 8,
-              smooth: int = 3):
+              smooth: int = 3, slab=None):
     """Step L: a clean glowing band round a part: a tube of radius `tube` whose centre line runs round the part's
     outer face at the share `at` of its extent along `axis` (the part's outermost radius per angle within one tube
     width of that plane, circularly smoothed `smooth` times, + `proud`), so it reads as one even line. Returns
-    (verts, quad faces)."""
+    (verts, quad faces). Step R: `slab` (cm) the plane's reach instead (a round ring's top: its radius there, not the
+    wider one below it)."""
     V = np.asarray(V, float)
     o = [i for i in range(3) if i != axis]
     c = (V.min(0) + V.max(0)) / 2
     a0, a1 = V[:, axis].min(), V[:, axis].max()
     x = a0 + at * (a1 - a0)
-    sl = V[np.abs(V[:, axis] - x) <= max(tube, 0.15 * (a1 - a0))]
+    sl = V[np.abs(V[:, axis] - x) <= (max(tube, 0.15 * (a1 - a0)) if slab is None else float(slab))]
     q = sl[:, o] - c[o]
     ang, rad = np.arctan2(q[:, 1], q[:, 0]), np.hypot(q[:, 0], q[:, 1])
     th = np.linspace(-np.pi, np.pi, n, endpoint=False)
@@ -585,7 +586,7 @@ def leg_axis(leg: np.ndarray, z0: float, z1: float, dz: float = 1.0):
 
 def knee_wrap(leg: np.ndarray, cz: float, h: float, arc_deg: float, t: float, t_edge: float, clear: float,
               p: float = 3.5, turn_deg: float = 0.0, n: int = 64, m: int = 10, k: int = 6, z_max_cm: float = 1.0,
-              axis=None):
+              axis=None, dome_pow: float = 4.0, smooth: int = 3):
     """Step R (the critics: flat black plates standing off the knee, a blocker): a knee shell as a section of a
     cylinder round the leg's own axis (leg_axis), not a plate: its outline a superellipse (exponent p) arc_deg round
     the axis and h tall, centred on the leg's front (-y) turned turn_deg toward the body's middle, at height cz; its
@@ -598,7 +599,7 @@ def knee_wrap(leg: np.ndarray, cz: float, h: float, arc_deg: float, t: float, t_
     phf = -np.pi / 2 - sg * np.radians(turn_deg)                # front (-y), turned toward x 0
     th = np.linspace(-np.pi, np.pi, 144, endpoint=False)
     zg = np.arange(cz - h / 2 - 2.0, cz + h / 2 + 2.01, 0.5)
-    R = np.array([_round(radial(L, ax(z), z, 1.0, th), th, dil=2, smooth=3) for z in zg])
+    R = np.array([_round(radial(L, ax(z), z, 1.0, th), th, dil=2, smooth=smooth) for z in zg])
     ok = ~np.isnan(R).any(axis=1)                                # the suit leg's rings lie about 1.75 cm apart:
     if not ok.any():                                             # a level between them takes its neighbours'
         raise ValueError("knee_wrap: no leg points round the knee")
@@ -633,7 +634,7 @@ def knee_wrap(leg: np.ndarray, cz: float, h: float, arc_deg: float, t: float, t_
         return np.stack([c[:, 0] + r * np.cos(ph), c[:, 1] + r * np.sin(ph), z], axis=1)
 
     def dome(u):
-        return t_edge + (t - t_edge) * np.sqrt(np.clip(1 - u ** 4, 0, 1))
+        return t_edge + (t - t_edge) * np.sqrt(np.clip(1 - u ** dome_pow, 0, 1))
 
     rows = [pt(u, out=dome(u)) for u in np.linspace(1.0 / m, 1.0, m)]
     for ph_ in np.linspace(0.0, np.pi, k + 1)[1:-1]:              # the rim's half round, outside to inside
