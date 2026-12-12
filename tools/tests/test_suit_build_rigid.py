@@ -504,7 +504,7 @@ class StepT(unittest.TestCase):
         self.assertLessEqual(ring["band"]["tube_cm"], 0.32)          # step U: back to about 0.3
         self.assertGreaterEqual(ring["wall_cm"], 3.0)
         from tools.runner.commands import _suit
-        self.assertLessEqual(_suit.GLOW_STRENGTH, 6.0)       # step W: 6 with a thin band
+        self.assertLessEqual(_suit.GLOW_STRENGTH, 10.0)      # step X: 8 with a 0.55 band (W: 6 with 0.44)
 
 
 @unittest.skipIf(np is None, "numpy (Blender's) is missing")
@@ -705,9 +705,55 @@ class StepW(unittest.TestCase):
         def find(d, key):
             return d.get(key) if key in d else next((r for v in d.values() if isinstance(v, dict)
                                                      for r in [find(v, key)] if r is not None), None)
-        rz = find(g, "rib_zones")
-        self.assertIsNotNone(rz)
-        self.assertLessEqual(rz["above_belt_cm"], 5.0)                # a short section over the belt, smooth above
+        self.assertIsNone(find(g, "rib_zones"))                       # step X: ribbed along the whole panel again
         src = (self.ROOT / "tools/blender/suit_build.py").read_text(encoding="utf-8")
         self.assertIn('sp.get("blend_cm"', src)
         self.assertIn('gv.get("rib_zones")', src)
+
+
+@unittest.skipIf(np is None, "numpy (Blender's) is missing")
+class StepX(unittest.TestCase):
+    """Step X: one tall knee pad (a rigid dome, a skinned grooved top), the spec's switches."""
+
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def test_one_pad_covers_the_front_with_grooves_cut_into_its_top(self) -> None:
+        L = StepR.leg(tilt=0.0)
+        kw = dict(t_edge=0.3, clear=0.3, n=72, m=26, turn_deg=0.0)
+        V0, F0 = RF.knee_one(L, 45.0, 61.0, 150.0, 1.4, kw["t_edge"], kw["clear"], n=72, m=26, turn_deg=0.0)
+        V1, F1 = RF.knee_one(L, 45.0, 61.0, 150.0, 1.4, kw["t_edge"], kw["clear"], grooves=[58.4], groove_cm=0.25,
+                             groove_w_cm=0.5, n=72, m=26, turn_deg=0.0)
+        self.assertEqual(len(F0), len(F1))                            # one closed piece, the grooves only move it
+        self.assertAlmostEqual(float(V0[:, 2].min()), 45.0, delta=0.2)
+        self.assertAlmostEqual(float(V0[:, 2].max()), 61.0, delta=0.2)
+        ang = (np.degrees(np.arctan2(V0[:, 1] - 1.0, V0[:, 0] - 9.0)) + 90.0 + 180.0) % 360.0 - 180.0
+        self.assertAlmostEqual(float(ang.max() - ang.min()), 150.0, delta=15.0)
+        r0, r1 = np.hypot(V0[:, 0] - 9.0, V0[:, 1] - 1.0), np.hypot(V1[:, 0] - 9.0, V1[:, 1] - 1.0)
+        self.assertAlmostEqual(float(r0.max()), 6.0 + 0.3 + 1.4, delta=0.1)
+        self.assertGreaterEqual(float(r0.min()), 6.0 + 0.3 - 0.05)   # its back 0.3 off the leg
+        cut = r0 - r1
+        self.assertAlmostEqual(float(cut.max()), 0.25, delta=0.03)   # the groove cut in on the front
+        self.assertGreaterEqual(float(cut.min()), -1e-9)             # never out
+        far = np.abs(V0[:, 2] - 58.4) > 1.5
+        self.assertAlmostEqual(float(np.abs(cut[far]).max()), 0.0, places=3)
+        self.assertGreaterEqual(float(r1.min()), 6.0 + 0.3 - 0.05)   # the back untouched
+
+    def test_spec_and_build_carry_the_step_x_changes(self) -> None:
+        import tomllib
+        with open(self.ROOT / "specs/suit_dims.toml", "rb") as f:
+            g = tomllib.load(f)["gate2"]
+        on = g["rigid"]["parts"]["kneepad"]["one"]
+        knee = 53.16
+        self.assertLessEqual(on["z_bot"], knee - 6.0)                 # down onto the shin's top (the sheet: higher than 8 cm under)
+        self.assertGreaterEqual(on["z_top"], knee + 4.0)
+        self.assertTrue(on["z_bot"] < on["soft_z"][0] < on["soft_z"][1] <= on["z_top"])
+        self.assertTrue(all(on["soft_z"][0] < z < on["z_top"] for z in on["grooves"]))   # the grooves on the top
+        self.assertLessEqual(on["clear_cm"], 0.35)
+        self.assertGreaterEqual(on["hold_sin"], 0.0)                  # the leg held round the whole arc
+        self.assertEqual(g["rigid"]["parts"]["cuff"]["band"]["tube_cm"] * 2, 0.55)
+        self.assertEqual(g["rigid"]["parts"]["ring"]["band"]["tube_cm"] * 2, 0.55)
+        rig = (self.ROOT / "tools/blender/suit_rigid.py").read_text(encoding="utf-8")
+        self.assertIn("RF.knee_one(", rig)
+        self.assertIn('o["pad_soft_z"]', rig)
+        self.assertIn('"pad_soft_z"', (self.ROOT / "tools/blender/suit_check.py").read_text(encoding="utf-8"))
+        self.assertIn('one_.get("hold_sin"', (self.ROOT / "tools/blender/suit_build.py").read_text(encoding="utf-8"))
