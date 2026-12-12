@@ -1007,7 +1007,7 @@ def vertex_normals(V: np.ndarray, F) -> np.ndarray:
 
 def boot_reshape(V: np.ndarray, F, sole_from: float, sole_to: float, sole_proud: float = 0.0, toe_share: float = 0.35,
                  toe_lift: float = 0.0, toe_narrow: float = 0.0, heel_share: float = 0.0, heel_lift: float = 0.0,
-                 arch_share: float = 0.25) -> np.ndarray:
+                 arch_share: float = 0.25, toe_straight: float = 0.0) -> np.ndarray:
     """Step U (the director: a wide flat slab, a flattened splayed toe, a soft sole): the Meshy foot (front at -y, the
     sole at z 0) reshaped before its remesh. The sole band (z under sole_from) is stretched to sole_to and everything
     above it lifted by the difference, so the sole is thicker; the band pushed sole_proud out along its horizontal
@@ -1036,6 +1036,12 @@ def boot_reshape(V: np.ndarray, F, sole_from: float, sole_to: float, sole_proud:
     if toe_narrow:
         xc = float(np.median(V[s > 0.5, 0])) if np.any(s > 0.5) else float(V[:, 0].mean())
         V[:, 0] = xc + (V[:, 0] - xc) * (1.0 - toe_narrow * s)
+    if toe_straight:
+        # step W (a critic: a splayed toe): the toe's centre line moved toward the heel's, toe_straight of the way at
+        # the tip, eased from the ball, so the toe points straight forward
+        xb = float(np.median(V[s < 0.02, 0])) if np.any(s < 0.02) else float(V[:, 0].mean())
+        xt = float(np.median(V[s > 0.5, 0])) if np.any(s > 0.5) else xb
+        V[:, 0] += toe_straight * (xb - xt) * s
     if heel_lift:
         L_ = y1 - y0
         hf = y1 - heel_share * L_                                  # the heel block's front edge (the back is +y)

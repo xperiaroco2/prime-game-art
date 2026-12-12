@@ -1143,6 +1143,18 @@ def build(args) -> dict:
             if not (hem + 0.3 < z < d["chest_plate_top_z"] - 0.3) or d["belt_bottom_z"] - 0.3 < z < d["belt_top_z"] + 0.3:
                 continue
             e_ = min(1.0, (z - hem) / 1.0, (d["chest_plate_top_z"] - z) / 1.0)
+            rz_ = gv.get("rib_zones")
+            if rz_:
+                # step W (both critics: ribbed along their whole length; the concept's panels are mostly smooth): the
+                # trunk's ribs only from the hem to above_belt_cm over the belt (the lower flank and hip) and over the
+                # top below_top_cm under the chest plate's top (0: none, the arm's shoulder strip carries the cap's
+                # ribs), eased over 1 cm; smooth in between
+                zw_ = float(L.smoothstep((d["belt_top_z"] + float(rz_["above_belt_cm"]) - z) / 1.0))
+                if float(rz_.get("below_top_cm", 0.0)) > 0:
+                    zw_ = max(zw_, float(L.smoothstep((z - (d["chest_plate_top_z"] - float(rz_["below_top_cm"]))) / 1.0)))
+                if zw_ <= 0.0:
+                    continue
+                e_ *= zw_
             rib = L.rib_profile((z - hem) / gv["rib_pitch_cm"], gv.get("rib_crisp", False)) - rin_
             TP[i, :, :2] += dirs_ * (gv["rib_depth_cm"] * rib * e_ * np.maximum(wkt if z < d["belt_bottom_z"] else wk,
                                                                                    ymask[i]))[:, None]
@@ -1279,12 +1291,18 @@ def build(args) -> dict:
         seam = float(sp["seam_z"])
         z_lo = seam - float(sp["overlap_cm"]) / 2 - float(sp["low"]["h"]) - 1.0
         z_hi = seam + float(sp["overlap_cm"]) / 2 + float(sp["top"]["h"]) + 1.0
+        # step W (V's knee self-intersections: the hard UpperLeg / LowerLeg split folded the suit at the seam): the
+        # rows within blend_cm of the seam take both bones, LowerLeg's share eased from 1 under it to 0 over it
+        bl_ = float(sp.get("blend_cm", 0.0))
+        bz_ = float(sp.get("blend_z", seam))                    # W1 (blend round the seam): the cap's gap 3.1 in motion
         for s, side in (("L", "Left"), ("R", "Right")):
             for i, z in enumerate(zl):
                 if z_lo <= z <= z_hi:
+                    wl_ = float(L.smoothstep((bz_ + bl_ - z) / (2 * bl_))) if bl_ > 0 else float(z <= seam)
+                    hw_ = {k_: v_ for k_, v_ in ((side + "LowerLeg", wl_), (side + "UpperLeg", 1.0 - wl_)) if v_ > 1e-4}
                     for j, vid in enumerate(legs[s]["rings"][i]):
                         if math.sin(legs[s]["phi"][j]) < float(sp.get("hold_sin", 0.25)):
-                            held[vid] = {side + ("LowerLeg" if z <= seam else "UpperLeg"): 1.0}
+                            held[vid] = dict(hw_)
     for s, side in (("L", "Left"), ("R", "Right")):
         for i, z in enumerate(zl):
             if sp:

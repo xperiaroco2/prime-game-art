@@ -309,7 +309,10 @@ def main(argv) -> None:
         ids = np.where(zs)[0]
         mid = np.array([leg_mid(z) for z in T[ids, 2]])
         ang = np.degrees(np.arctan2(T[ids, 1] - mid[:, 1], T[ids, 0] - mid[:, 0]))
-        seam_pts[s] = ids[np.abs(((ang + 90.0) + 180.0) % 360.0 - 180.0) < 80.0]
+        # step W: the pieces cover only the front (pad_arc, the narrower's): the zone is that arc less 5 degrees a side
+        # (outside it the red leg is the suit's own side, not a gap between the pieces); V's 190-degree wraps: 80
+        half_ = min(80.0, float(O["knee_pad_" + s].get("pad_arc", 200.0)) / 2 - 5.0)
+        seam_pts[s] = ids[np.abs(((ang + 90.0) + 180.0) % 360.0 - 180.0) < half_]
         nu, nv = int(O["knee_pad_" + s]["pad_upper_n"]), len(rest["knee_pad_" + s])
         pad_ends[s] = (0, nu - 1, nu, nv - 1)                  # each piece's front and back pole (knee_wrap)
     body = O["bodyA"]

@@ -219,7 +219,8 @@ def boot_one(Vf, F, cfg, tv, trows, objs, log):
         Vf = RF.boot_reshape(Vf, F, float(rs["sole_from"]), float(rs["sole_to"]), float(rs.get("sole_proud_cm", 0.0)),
                              float(rs.get("toe_share", 0.35)), float(rs.get("toe_lift_cm", 0.0)),
                              float(rs.get("toe_narrow", 0.0)), float(rs.get("heel_share", 0.0)),
-                             float(rs.get("heel_lift_cm", 0.0)), float(rs.get("arch_share", 0.25)))
+                             float(rs.get("heel_lift_cm", 0.0)), float(rs.get("arch_share", 0.25)),
+                             float(rs.get("toe_straight", 0.0)))
     Vr, Fr = _evaluate(Vf, F, [{"type": "REMESH", "mode": "VOXEL", "voxel_size": float(one["voxel_cm"]),
                                 "use_smooth_shade": True}, {"type": "TRIANGULATE"}])
     hold = RF.crease_hold(Vr, Fr, float(one["crease_deg"]))
@@ -658,6 +659,7 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             if split_n is not None:                              # step V: the check's piece split and seam zone
                 o["pad_upper_n"] = int(split_n[k_])
                 o["pad_seam"] = prep["split"]["seam"]
+                o["pad_arc"] = min(float(cfg["split"]["top"]["arc_deg"]), float(cfg["split"]["low"]["arc_deg"]))
             if walls:
                 o["tube_wall"] = walls                         # [first, end) face ranges of the tubes' walls
             objs[n] = o

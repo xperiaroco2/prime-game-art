@@ -721,6 +721,7 @@ elbow_rib_out_x = 46.5            # step Q: twice as tall, centred on the elbow 
 arm_rib_depth_cm = 0.28           # step U: shallow and flush (T's elbow bands flared)
 # arm_rib_depth_cm = 0.55           # step T (S 0.4); step Q: P 0.25
 crisp_deg = 50.0                 # step T: the trunk's and arms' normals split at every panel border and at the dark ribs' grooves (faces turning over this; T1's 30 faceted the side panels' uneven rows)
+rib_zones = { above_belt_cm = 3.2, below_top_cm = 0.0 }   # step W (both critics: ribbed along their whole length): the trunk's ribs from the hem to 2 ribs over the belt only (with the tunic's, about 7), none up top: the arm's shoulder strip carries the cap's ribs
 rib_inset = true                 # step U: the ribs' grooves cut into the shell, their crests on it: every rib inside the torso's, the shoulder's and the sleeve's outline
 rib_crisp = true                 # step Q: flat-topped ribs with a narrow V groove each pitch (the critics: faint, strobing)
 side_snap = true                 # step Q: the side panel's edge snapped to a smooth curve, faces split on it (no saw)
@@ -775,7 +776,7 @@ ring_i_top_z = 146.1             # the ring's top (step L: back at the spec's 14
 yoke_x_in_cm = 13.2              # step R: 13.2 (Q: 12.2, a broad dark yoke); step L: the shoulder yokes: above the armpit the trunk dark from this front-view x out (L1 11.0 read as a wide dark block; the concept's strip 11-14 cm off its wider middle)
 yoke_arm_x_cm = 14.2             # ... and the arm's loft up to this x (over the shoulder's top)
 red_front = { belt_x_cm = 8.4, top_x_cm = 9.4, min_side_cm = 1.0 }   # step R (the critics: the red V read as an hourglass, a blocker): the red front's half-width one straight line from the belt's top to the yoke's ease, never nearer the outline than min_side_cm
-side_front_w_cm = 2.4            # step L: the side panels from the front: the station's outline less this (dark), armpit to belt
+side_front_w_cm = 2.0            # step W: a little narrower (V 2.4); step L: the side panels from the front: the station's outline less this (dark), armpit to belt
 tunic_front_w_cm = 1.8           # ... and on the tunic, belt to hem
 yoke_ease_below_cm = 3.0         # the yoke eases into the side panel from the armpit less this ...
 yoke_ease_above_cm = 2.0         # ... to the armpit plus this
@@ -875,7 +876,8 @@ gap_cm = 0.5
 wall_cm = 3.4     # step T: a little wider (S 3.0); step S (R: 2.75); step R: a thick ring, 2.5-3 in section (the critics: a thin flat disc); step Q: 1.5 (the round section); M2: 2.4 read as a wide flat disc in the close-up; P: 1.6 to 1.3, the snug ring
 upright = false   # step S: the Meshy ring's own flared base (R: true); step M: each height band's outermost wall_cm out: an upright outer face, a thick band
 tilt_deg = 8.0    # step T (the critics: sits high, floating): tilted with the shoulders, its front lower (the back kept)
-band = { at = 0.84, tube_cm = 0.3, proud_cm = -0.12, slab_cm = 0.3 }   # step U (the director: one thin glow line, not a hard white band; T 0.55, -0.2)
+band = { at = 0.84, tube_cm = 0.22, proud_cm = 0.0, slab_cm = 0.3 }   # step W (V's line at 4.5 too weak): one clean band 0.44 tall, at strength 6 (_suit.GLOW_STRENGTH)
+# band = { at = 0.84, tube_cm = 0.3, proud_cm = -0.12, slab_cm = 0.3 }   # step U (the director: one thin glow line, not a hard white band; T 0.55, -0.2)
 # band = { at = 0.84, tube_cm = 0.55, proud_cm = -0.2, slab_cm = 0.3 }   # step T: a wider, rounded soft band (S: tube 0.32, proud -0.12)
 #   # step R: along its top, on its radius there (R2: slab 0.66 took the wider radius below: a halo over the ring); step Q: near its top, thicker (P: at 0.443, tube 0.32, proud -0.08)   # step N: the middle of the upright outer face
 # step N: a scripted lathe ring (RF.lathe_ring) on the fitted opening instead of the remapped Meshy ring (drop the
@@ -900,7 +902,8 @@ budget = 1200
 smooth = 4
 glow = [0.36, 0.64]
 # step S (both critics: two white lines): a narrower band standing just proud, so it reads as one line (R: 0.30, -0.06)
-band = { at = 0.5, tube_cm = 0.2, proud_cm = 0.04 }   # step L: one clean tube round the cuff's middle
+band = { at = 0.5, tube_cm = 0.22, proud_cm = 0.1, slab_cm = 0.3 }   # step W: one band 0.44 tall on the cuff's own radius at its plane (W1 without slab, 0.06 proud: two white edge lines; V: 0.2, 0.04)
+# band = { at = 0.5, tube_cm = 0.2, proud_cm = 0.04 }   # step L: one clean tube round the cuff's middle
 scale = [2.4, 1.12, 1.12]   # step S: thicker (R: 2.2, 1, 1); K1: 1.6 cm along the arm read as a thin wire; the concept's cuff is a thick band
 
 [gate2.rigid.parts.kneepad]
@@ -931,7 +934,15 @@ snug = { clear_cm = 0.3, smooth = 20, dz_cm = 1.0, dang_deg = 8.0 }   # T1 (per-
 # under seam_z, and a lower cap `low` over the kneecap and the shin's top rigid on LowerLeg, its top overlap_cm / 2 over
 # seam_z; each wraps the front and both sides with its back clear_cm off the suit leg, a domed face (dome_pow), a half
 # round rim t_edge_cm thick, turned turn_deg toward the body's middle
-split = { seam_z = 59.0, overlap_cm = 2.0, clear_cm = 0.3, t_edge_cm = 0.45, p = 2.3, dome_pow = 2.0, smooth = 8, turn_deg = 8.0, z_max_cm = 0.5, hold_sin = 0.25, low = { h = 11.0, t = 1.4, arc_deg = 200.0 }, top = { h = 4.5, t = 1.0, arc_deg = 190.0, extra_cm = 0.15 } }
+# step W (both critics: two-piece cylindrical cuffs with a strap ring on top, tubes in profile): each piece only over
+# the FRONT (arc 110-125, not 190-200), a dome thickest in its middle (t 1.2-1.45) thinning to a thin rim (t_edge 0.3), the
+# upper lobe smaller than the cap; the leg under them held only round the front (hold_sin -0.3), and the rows within
+# blend_cm of blend_z on both bones (V: the hard split folded the suit at the seam); W1 (blend 1.8 round the seam 59): the
+# knee through 0.25 at most, knee self-hits down a third, but the cap's gap 3.14 in motion: W2 blends one row over the cap's top (60)
+split = { seam_z = 59.0, overlap_cm = 3.0, clear_cm = 0.2, t_edge_cm = 0.3, p = 2.3, dome_pow = 2.0, smooth = 8, turn_deg = 8.0, z_max_cm = 0.5, hold_sin = -0.3, blend_cm = 0.9, blend_z = 60.5, low = { h = 11.0, t = 1.45, arc_deg = 125.0 }, top = { h = 5.0, t = 1.2, arc_deg = 95.0, extra_cm = 0.35 } }
+# W1 (overlap 2, top 4.5 x 110 deg, extra 0.15): two separate bars with red between them on the sheets; W2: the upper
+# lobe narrower (95), 5 tall, 3 cm over the cap and 0.35 further out, so its lower rim lies on the cap's dome
+# split = { seam_z = 59.0, overlap_cm = 2.0, clear_cm = 0.3, t_edge_cm = 0.45, p = 2.3, dome_pow = 2.0, smooth = 8, turn_deg = 8.0, z_max_cm = 0.5, hold_sin = 0.25, low = { h = 11.0, t = 1.4, arc_deg = 200.0 }, top = { h = 4.5, t = 1.0, arc_deg = 190.0, extra_cm = 0.15 } }   # step V
 # V1 (overlap 1, z_max 1, the leg under both pieces LowerLeg): the upper segment 3-4 cm off its leg in motion and the
 # seam zone all seen; V2: the leg under the upper segment UpperLeg (hold_sin: round the sides too, suit_build), the
 # overlap 2 cm with the upper segment extra_cm further out over the cap's rim
@@ -984,7 +995,10 @@ tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_
 # P1 (10.5-18): Jump_Land 131 / 120 seen, Jump_Start 97 / 92, the strafes 39 / 39, and the leg's end out 2.6 cm: P2
 # blends 10.5-19.5 (the front, front_cm ahead of the axis, 9.5-21) and ties the leg's end to the shaft (tie_leg: under
 # the boot's top - full_cm the nearest boot vertex's weights, eased to its own over ramp_cm)
-one = { cut_z = 10.0, bridge_cm = 3.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 2.4, passes = 40, budget = 6000, join_passes = 30, join_cm = 3.0, blend_z = [10.5, 19.5], blend_front_z = [9.5, 21.0], front_cm = 4.0, straight = true, open_w = 0.25, tie_leg = { full_cm = 1.0, ramp_cm = 3.0 }, taper_cm = 4.0, top_clear_cm = 0.4, reshape = { sole_from = 1.6, sole_to = 2.4, sole_proud_cm = 0.25, toe_share = 0.35, toe_lift_cm = 1.0, toe_narrow = 0.12, heel_share = 0.28, heel_lift_cm = 0.9, arch_share = 0.25, welt = { z_share = 0.68, depth_cm = 0.25, h_cm = 0.45 } } }
+one = { cut_z = 10.0, bridge_cm = 3.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 2.1, passes = 40, budget = 6000, join_passes = 30, join_cm = 3.0, blend_z = [10.5, 19.5], blend_front_z = [9.5, 21.0], front_cm = 4.0, straight = true, open_w = 0.25, tie_leg = { full_cm = 1.0, ramp_cm = 3.0 }, taper_cm = 4.0, top_clear_cm = 0.4, reshape = { sole_from = 1.6, sole_to = 2.1, sole_proud_cm = 0.12, toe_share = 0.35, toe_lift_cm = 1.0, toe_narrow = 0.2, toe_straight = 0.8, heel_share = 0.28, heel_lift_cm = 1.3, arch_share = 0.3, welt = { z_share = 0.68, depth_cm = 0.25, h_cm = 0.45 } } }
+# step W (a critic: a flat boxy splayed toe, a thick squared sole, the heel step barely reads): the toe drawn in 20 %
+# and straightened (toe_straight: its centre line 0.8 of the way onto the heel's), the sole 2.1 (V 2.4) and 0.12 proud
+# (V 0.25, a rounder edge), the heel step 1.3 (V 0.9) over 0.3 of the length
 # step V (both critics: a broad flattened splayed toe, a soft lumpy sole edge, no welt, no heel step; rule (b) worse in U):
 # one change at a time on the V pads (tools/out/s439v/chainV1.log): A, U's reshape at S's shaft (top 21, cuff 2.6,
 # blends 10.5-19.5 / 9.5-21): ankle crossings / seen Jump_Land 125 / 94, Jump_Start 113 / 88, Strafe_Left 9, Jog_Fwd 0,
