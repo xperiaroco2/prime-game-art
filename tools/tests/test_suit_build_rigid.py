@@ -210,5 +210,71 @@ class StepM(unittest.TestCase):
         self.assertTrue(np.allclose(W[::2], pad[::2]))                 # the front untouched
 
 
+class StepN(unittest.TestCase):
+    """Step N: the scripted lathe ring and the knee pad's smoothed hollow."""
+
+    def test_lathe_ring_upright_outer_face_on_the_opening_winds_outward(self) -> None:
+        V, F = RF.lathe_ring(5.0, 141.5, 146.1, (8.0, 7.5), (7.0, 6.5), 1.6, r_top=0.7)
+        self.assertAlmostEqual(V[:, 2].min(), 141.5, places=6)
+        self.assertAlmostEqual(V[:, 2].max(), 146.1, places=6)
+        ex = (V[:, 0] / 9.6) ** 2 + ((V[:, 1] - 5.0) / 9.1) ** 2   # the outer ellipse: the largest axes + wall
+        self.assertLessEqual(float(ex.max()), 1.0 + 1e-9)
+        face = V[np.abs(ex - 1.0) < 1e-9]                         # the upright outer face spans 3 cm and more
+        self.assertGreaterEqual(float(np.ptp(face[:, 2])), 3.0)
+        for z in np.unique(np.round(V[:, 2], 6)):
+            u = (z - 141.5) / 4.6
+            a, b = 8.0 * (1 - u) + 7.0 * u, 7.5 * (1 - u) + 6.5 * u
+            row = V[np.abs(V[:, 2] - z) < 1e-6]
+            e = (row[:, 0] / a) ** 2 + ((row[:, 1] - 5.0) / b) ** 2
+            self.assertGreaterEqual(float(e.min()), 1.0 - 0.05)    # nothing inside the opening
+        c = np.array([0.0, 5.0])
+        for f in F:
+            p = V[f]
+            nrm = np.cross(p[1] - p[0], p[2] - p[1])
+            m = p.mean(0)
+            r = np.linalg.norm(m[:2] - c)
+            if np.linalg.norm(nrm) < 1e-9 or abs(m[2] - 143.5) > 0.3:
+                continue
+            if r > 8.9:                                            # the outer face: its normal points out
+                self.assertGreater(float(np.dot(nrm[:2], m[:2] - c)), 0.0)
+
+    def test_push_field_smooth_rim_stays_in_front_of_the_knee(self) -> None:
+        knee = np.array([[x, -2.0 + 0.05 * x * x, z] for x in np.arange(-6, 6.1, 0.5) for z in np.arange(40, 66, 0.5)])
+        xs, zs = np.arange(-5, 5.1, 0.5), np.arange(46, 62, 0.5)
+        back = np.array([[x, -2.6 + 0.04 * x * x - 0.02 * (z - 54) ** 2, z] for x in xs for z in zs])
+        nx, nz = len(xs), len(zs)
+        F = [[a * nz + b, (a + 1) * nz + b, (a + 1) * nz + b + 1, a * nz + b + 1] for a in range(nx - 1)
+             for b in range(nz - 1)]
+        W0, _ = RF.push_field(back, knee, 0.4)
+        W1, _ = RF.push_field(back, knee, 0.4, F=F, smooth=6, bilinear=True)
+        for p in W1:
+            sel = np.hypot(knee[:, 0] - p[0], knee[:, 2] - p[2]) <= 1.0
+            self.assertLessEqual(p[1], knee[sel, 1].min() - 0.4 + 1e-6)
+
+        def jump(W):                                              # the largest step in the move between neighbours
+            M = (back[:, 1] - W[:, 1]).reshape(nx, nz)
+            return float(max(np.abs(np.diff(M, axis=0)).max(), np.abs(np.diff(M, axis=1)).max()))
+        self.assertGreater(jump(W0), 0.0)
+        self.assertLess(jump(W1), jump(W0))
+
+    def test_knee_shield_hugs_the_knee_is_tall_and_winds_outward(self) -> None:
+        knee = np.array([[x, -2.0 + 0.06 * (x - 11) ** 2, z] for x in np.arange(6, 16.1, 0.4)
+                         for z in np.arange(44, 66, 0.4)])
+        V, F = RF.knee_shield(knee, 55.0, 10.4, 13.6, 1.4, 0.8, 0.4)
+        ext = np.ptp(V, axis=0)
+        self.assertAlmostEqual(ext[2] / ext[0], 13.6 / 10.4, delta=0.08)     # tall: about 1.3 to 1
+        for p in V:                                                       # never behind the knee's front less clear
+            sel = np.hypot(knee[:, 0] - p[0], knee[:, 2] - p[2]) <= 1.2
+            if sel.any():
+                self.assertLessEqual(p[1], knee[sel, 1].min() - 0.4 + 0.05)
+        c = V.mean(0)
+        out = 0
+        for f in F:
+            P = V[f]
+            nrm = np.cross(P[1] - P[0], P[2] - P[1])
+            out += float(np.dot(nrm, P.mean(0) - c)) > 0
+        self.assertGreater(out / len(F), 0.85)
+
+
 if __name__ == "__main__":
     unittest.main()

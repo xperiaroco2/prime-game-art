@@ -155,7 +155,11 @@ def boot_tubes(sides, cfg, tv, trows, objs, log):
             for _, i, _ in near:
                 for k, w in BR[bsel[i]].items():
                     leg[k] = leg.get(k, 0.0) + w / len(near)
-            t = float(RF.smoothstep((p[2] - zc) / float(tb.get("ramp_cm", 3.0))))
+            if tb.get("leg_from_cut"):                          # step N: wholly the leg's from cut_z up
+                ov = float(tb.get("overlap_cm", 1.5))
+                t = float(RF.smoothstep((p[2] - (zc - ov)) / ov))
+            else:
+                t = float(RF.smoothstep((p[2] - zc) / float(tb.get("ramp_cm", 3.0))))
             rows.append(blend_rows(dict(trows[kdf.find(p)[1]]), leg, t) if t < 1.0 else blend_rows(leg, leg, 0.0))
         out.append((V, F, rows, nwall))
         rep["L" if sg > 0 else "R"] = {"axis": [round(x, 2) for x in c], "verts": len(V), "wall_faces": nwall,
@@ -164,7 +168,7 @@ def boot_tubes(sides, cfg, tv, trows, objs, log):
     return out, rep
 
 
-def fit_ring(V, objs, cfg) -> tuple[np.ndarray, dict]:
+def fit_ring(V, objs, cfg):
     """Step L: the ring's height to top_z - h_cm .. top_z and its opening drawn in to the necks: both heads' and body
     A's neck skin within its height (and the collar rising inside its lower half), gap_cm inside the opening's
     ellipse, its lower and upper halves each their own ellipse; the wall wall_cm out from it (RF.ring_remap)."""
@@ -179,8 +183,16 @@ def fit_ring(V, objs, cfg) -> tuple[np.ndarray, dict]:
     low, up = N[N[:, 2] < zb + h / 2], N[N[:, 2] >= zb + h / 2]
     ib = RF.ellipse_fit(np.vstack([low, col]) if len(col) else low, cy, gap)
     it = RF.ellipse_fit(up, cy, gap)
-    W = RF.ring_remap(V, cy, zb, zt, ib, it, float(cfg.get("wall_cm", 3.0)), bool(cfg.get("upright", False)))
-    return W, {"cy": round(cy, 2), "inner_bottom": [round(x, 2) for x in ib], "inner_top": [round(x, 2) for x in it],
+    rep = {}
+    if cfg.get("lathe"):                                       # step N: a scripted lathe ring on the same opening
+        la = cfg["lathe"]
+        W, F = RF.lathe_ring(cy, zb, zt, ib, it, float(cfg.get("wall_cm", 1.6)), float(la.get("r_top_cm", 0.7)),
+                             float(la.get("r_in_cm", 0.3)), float(la.get("chamfer_cm", 0.2)), int(la.get("n", 96)))
+        rep["lathe"] = {"outer": [round(float(x), 2) for x in np.maximum(ib, it) + float(cfg.get("wall_cm", 1.6))]}
+    else:
+        W = RF.ring_remap(V, cy, zb, zt, ib, it, float(cfg.get("wall_cm", 3.0)), bool(cfg.get("upright", False)))
+        F = None
+    return W, F, {**rep, "cy": round(cy, 2), "inner_bottom": [round(x, 2) for x in ib], "inner_top": [round(x, 2) for x in it],
                "collar_pts": int(len(col)), "z": [round(zb, 2), round(zt, 2)]}
 
 
@@ -206,7 +218,9 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
         Vf = RF.fit_box(V, lo, hi, cfg.get("scale", [1.0, 1.0, 1.0]), cfg.get("offset_cm", [0.0, 0.0, 0.0]))
         prep = {"tris_in": tris_in, "tris": len(F), "box_target": [round(float(x), 2) for x in (*lo, *hi)]}
         if part == "ring" and cfg.get("top_z") is not None:   # step L: its own opening, drawn in to the necks
-            Vf, prep["opening"] = fit_ring(V, objs, cfg)
+            Vf, Fl, prep["opening"] = fit_ring(V, objs, cfg)
+            if Fl is not None:
+                F = Fl
         if part == "boot" and cfg.get("tube"):                  # step M: the foot kept, its shaft cut away
             Vf, F = cut_below(Vf, F, float(cfg["tube"]["cut_z"]))
         elif part == "boot":
@@ -242,14 +256,30 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vm = Vf * np.array([-1.0, 1.0, 1.0])
             Fm = [f[::-1] for f in F]
             sides.append((Vm, Fm))
-        if part == "kneepad" and cfg.get("push"):               # step M: each pad bent forward off its own knee
+        if part == "kneepad" and cfg.get("shield"):             # step N: a scripted tall shield on each knee
+            sh = cfg["shield"]
+            TV = obj_verts(objs["trunk"])
+            cz, hh = float(sh["cz"]), float(sh["h_cm"])
+            for k_, (Vs_, _) in enumerate(sides):
+                sg = 1.0 if Vs_[:, 0].mean() > 0 else -1.0
+                leg = TV[(sg * TV[:, 0] > 1.0) & (np.abs(TV[:, 2] - cz) < hh / 2 + 4.0)]
+                sides[k_] = RF.knee_shield(leg, cz, float(sh["w_cm"]), hh, float(sh["t_cm"]), float(sh["t_edge_cm"]),
+                                           float(sh.get("clear_cm", 0.4)), float(sh.get("p", 2.6)),
+                                           float(sh.get("ridge_at", 0.56)), float(sh.get("ridge_cm", 0.22)),
+                                           float(sh.get("ridge_w_cm", 0.55)))
+            Vf, F = sides[0]
+            fm = np.zeros(len(F), dtype=np.int32)
+            prep["shield"] = {"outline": [round(float(np.ptp(Vf[:, k])), 2) for k in range(3)]}
+        elif part == "kneepad" and cfg.get("push"):               # step M: each pad bent forward off its own knee
             TV = obj_verts(objs["trunk"])
             pz0, pz1 = min(s_[0][:, 2].min() for s_ in sides) - 3, max(s_[0][:, 2].max() for s_ in sides) + 3
             moved = []
             for k_, (Vs_, Fs_) in enumerate(sides):
                 sg = 1.0 if Vs_[:, 0].mean() > 0 else -1.0
                 leg = TV[(sg * TV[:, 0] > 1.0) & (TV[:, 2] > pz0) & (TV[:, 2] < pz1)]
-                Vp, mv = RF.push_field(Vs_, leg, float(cfg["push"]["clear_cm"]), float(cfg["push"].get("rad_cm", 1.0)))
+                pu = cfg["push"]
+                Vp, mv = RF.push_field(Vs_, leg, float(pu["clear_cm"]), float(pu.get("rad_cm", 1.0)), F=Fs_,
+                                       smooth=int(pu.get("smooth", 0)), bilinear=bool(pu.get("bilinear", False)))
                 sides[k_] = (Vp, Fs_)
                 moved.append(round(mv, 2))
             prep["pushed_cm"] = moved

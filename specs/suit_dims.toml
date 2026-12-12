@@ -851,11 +851,15 @@ glow = [0.46, 0.60]
 # step L: the ring's own fit (not the scripted box): top_z, h_cm, its opening drawn in to the necks + gap_cm, the wall
 # wall_cm out; the glow one scripted tube round the outer face's middle (band: share at, tube_cm, proud_cm)
 top_z = 146.1
-h_cm = 3.6        # step M: 4.5 (L) read as a thin washer: its lower half a sloped skirt
+h_cm = 4.4        # step M: 4.5 (L) read as a thin washer: its lower half a sloped skirt; N: 4.4 as a lathe ring
 gap_cm = 0.5
-wall_cm = 1.5     # step M2: 2.4 read as a wide flat disc in the close-up
+wall_cm = 1.6     # step M2: 2.4 read as a wide flat disc in the close-up
 upright = true    # step M: each height band's outermost wall_cm out: an upright outer face, a thick band
-band = { at = 0.5, tube_cm = 0.32, proud_cm = -0.08 }
+band = { at = 0.443, tube_cm = 0.32, proud_cm = -0.08 }   # step N: the middle of the upright outer face
+# step N: a scripted lathe ring (RF.lathe_ring) on the fitted opening instead of the remapped Meshy ring (drop the
+# table to get the Meshy ring back): the outer face one upright ellipse, the opening's largest + wall_cm, its top
+# edge rounded r_top_cm, the inner top r_in_cm, the outer bottom chamfer_cm
+lathe = { r_top_cm = 0.7, r_in_cm = 0.3, chamfer_cm = 0.2 }
 
 [gate2.rigid.parts.cuff]
 glb = "cuff/image_to_3d-model.glb"
@@ -869,9 +873,14 @@ scale = [2.2, 1.0, 1.0]   # K1: 1.6 cm along the arm read as a thin wire; the co
 glb = "kneepad/image_to_3d-model.glb"
 budget = 1600
 smooth = 1
-scale = [1.2, 1.0, 1.2]     # step M: 20 % larger across and in height (the concept's pads)
+scale = [1.0, 1.0, 1.25]    # step M: 20 % larger (1.2, 1.2); N: narrower and taller, the concept's tall shield
 offset_cm = [0.0, 0.0, 2.0] # step M: centred 2 cm higher on the knee
-push = { clear_cm = 0.4, rad_cm = 1.0 }   # step M2: each pad's back and rims hollowed to clear_cm in front of its own knee (M1 bent the whole pad forward 5.4 cm)
+push = { clear_cm = 0.4, rad_cm = 1.0, smooth = 6, bilinear = true }   # step M2: each pad's back and rims hollowed to clear_cm in front of its own knee (M1 bent the whole pad forward 5.4 cm)
+# step N: the Meshy pad's crumpled top and torn hollowed rim replaced by a scripted shield (RF.knee_shield; drop the
+# table to get the Meshy pad back): w_cm across and h_cm tall (about 1.3 to 1, the concept's), centred at cz on each
+# knee, its back clear_cm off the leg's front, t_cm thick in the middle and t_edge_cm at its rounded rim, a groove at
+# ridge_at of its height splitting an upper and a lower part
+shield = { cz = 55.0, w_cm = 10.4, h_cm = 13.6, t_cm = 1.5, t_edge_cm = 0.9, clear_cm = 0.4, p = 2.6, ridge_at = 0.58, ridge_cm = 0.25, ridge_w_cm = 0.55 }
 
 [gate2.rigid.parts.boot]
 glb = "boot/image_to_3d-model.glb"
@@ -881,7 +890,8 @@ shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0, clear_cm = 0.7, 
 # step M: the shaft replaced: the Meshy foot cut at cut_z, a scripted tube round the lower leg to top_z (the spec's
 # boot top) clear_cm off body A's leg and suit_clear_cm off the suit's, flaring over ramp_cm to cover the cut rim,
 # overlap_cm down inside the foot, a cuff band cuff_h_cm tall cuff_proud_cm proud, its lip lip_clear_cm off the leg
-tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_cm = 3.0, overlap_cm = 1.5, cuff_h_cm = 2.0, cuff_proud_cm = 0.35, lip_clear_cm = 0.2 }
+tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_cm = 3.0, overlap_cm = 1.5, cuff_h_cm = 2.0, cuff_proud_cm = 0.35, lip_clear_cm = 0.2, leg_from_cut = true }
+# step N: leg_from_cut: the tube wholly the leg's from cut_z up, blended to the foot only over the overlap below it
 
 [gate2.rigid.parts.belt]
 glb = "belt/image_to_3d-model.glb"

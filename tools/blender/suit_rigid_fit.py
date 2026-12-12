@@ -174,6 +174,58 @@ def ring_remap(V: np.ndarray, cy: float, z_bot: float, z_top: float, inner_bot, 
     return W
 
 
+def lathe_profile(wall: float, h: float, r_top: float = 0.7, r_in: float = 0.3, chamfer: float = 0.2,
+                  k: int = 5, step: float = 0.4) -> np.ndarray:
+    """Step N: the scripted ring's cross-section as a closed loop of (d, z) in cm, d out from the opening (0 the
+    inner face, `wall` the outer face), z from the ring's bottom (0) to its top (h): the inner face up, a small round
+    (r_in) into the flat top, a large round (r_top) down into the upright outer face, a `chamfer` at the outer bottom,
+    the flat bottom back in. Counter-clockwise seen with d right and z up (faces lathed from it wind outward)."""
+    pts = [(0.0, 0.0), (0.0, h - r_in)]
+    for a in np.linspace(np.pi, np.pi / 2, k + 1)[1:]:            # the inner top round
+        pts.append((r_in + r_in * np.cos(a), h - r_in + r_in * np.sin(a)))
+    for a in np.linspace(np.pi / 2, 0.0, k + 1):                  # the outer top round
+        pts.append((wall - r_top + r_top * np.cos(a), h - r_top + r_top * np.sin(a)))
+    pts += [(wall, chamfer), (wall - chamfer, 0.0)]
+    P = np.array(pts, float)
+    keep = np.ones(len(P), bool)
+    keep[1:] = np.hypot(*(P[1:] - P[:-1]).T) > 1e-6
+    P = P[keep]
+    Q = []                                                       # long sides split to `step` (rows for the band)
+    for a, b in zip(P, np.roll(P, -1, axis=0)):
+        m = max(1, int(np.ceil(np.hypot(*(b - a)) / step)))
+        Q += [a + (b - a) * i / m for i in range(m)]
+    return np.array(Q)[::-1]
+
+
+def lathe_ring(cy: float, z_bot: float, z_top: float, inner_bot, inner_top, wall: float, r_top: float = 0.7,
+               r_in: float = 0.3, chamfer: float = 0.2, n: int = 96):
+    """Step N: a scripted lathe ring on the fitted opening (inner_bot to inner_top: the opening's half axes (a, b) at
+    z_bot and z_top, linear in z, centred on x 0, y cy). Its outer face is one upright ellipse, the opening's largest
+    half axes + `wall`, so it stands straight however the opening narrows upward; its cross-section lathe_profile.
+    Returns (verts, quad faces)."""
+    ib, it = np.asarray(inner_bot, float), np.asarray(inner_top, float)
+    h = z_top - z_bot
+    out = np.maximum(ib, it) + wall
+    prof = lathe_profile(wall, h, r_top, r_in, chamfer)
+    th = np.linspace(-np.pi, np.pi, n, endpoint=False)
+    V = []
+    for d, z in prof:
+        u = z / h
+        a = ib * (1 - u) + it * u
+        s = d / wall
+        ax = a + s * (out - a)                                   # 0: the opening, 1: the upright outer face
+        for t in th:
+            V.append((ax[0] * np.cos(t), cy + ax[1] * np.sin(t), z_bot + z))
+    m = len(prof)
+    F = []
+    for k in range(m):
+        k2 = (k + 1) % m
+        for i in range(n):
+            j = (i + 1) % n
+            F.append([k * n + i, k * n + j, k2 * n + j, k2 * n + i])
+    return np.array(V), F
+
+
 def band_loop(V: np.ndarray, axis: int, at: float, tube: float, proud: float = 0.0, n: int = 72, m: int = 8,
               smooth: int = 3):
     """Step L: a clean glowing band round a part: a tube of radius `tube` whose centre line runs round the part's
@@ -350,11 +402,13 @@ def shaft_tube(legs, foot: np.ndarray, zc: float, top: float, overlap: float = 1
 
 
 def push_field(V: np.ndarray, leg: np.ndarray, clear: float, rad: float = 1.0, cell: float = 0.5, dil: int = 3,
-               blur: int = 2):
+               blur: int = 2, F=None, smooth: int = 0, bilinear: bool = False):
     """Step M2: a knee pad's back hollowed to the leg: the leg's front (its least y) on an x, z grid of `cell` cm
     (each cell the least y of the leg's points within `rad`), min-filtered over `dil` cells and box-blurred `blur`
     times (a smooth surface, never behind the leg's own front), and every pad vertex behind it less `clear` moved
     forward (-y) onto it; the vertices in front stay (the dome's front kept, its back and rims fitted to the knee).
+    Step N: `bilinear` reads the surface between cells (no stair steps), and with the faces F, `smooth` passes of
+    Laplacian smoothing on the moved vertices, each clamped back in front of the surface (a smooth rim, no torn edge).
     Returns (vertices, the largest move in cm)."""
     V = np.asarray(V, float).copy()
     L = np.asarray(leg, float)
@@ -376,7 +430,113 @@ def push_field(V: np.ndarray, leg: np.ndarray, clear: float, rad: float = 1.0, c
         G = sum(Gp[1 + a:1 + a + nx, 1 + b:1 + b + nz] for a in (-1, 0, 1) for b in (-1, 0, 1)) / 9.0
     ix = np.clip(((V[:, 0] - x0) / cell).astype(int), 0, nx - 1)
     iz = np.clip(((V[:, 2] - z0) / cell).astype(int), 0, nz - 1)
-    tgt = G[ix, iz] - clear
+    if not bilinear:
+        tgt = G[ix, iz] - clear
+    else:                                                        # step N: no stair steps on the hollowed rim
+        Gf = np.where(np.isfinite(G), G, np.nan)
+        fx = np.clip((V[:, 0] - x0) / cell - 0.5, 0, nx - 1.001)
+        fz = np.clip((V[:, 2] - z0) / cell - 0.5, 0, nz - 1.001)
+        a0, b0 = fx.astype(int), fz.astype(int)
+        ta, tb = fx - a0, fz - b0
+        q = [Gf[a0, b0], Gf[a0 + 1, b0], Gf[a0, b0 + 1], Gf[a0 + 1, b0 + 1]]
+        lin = (q[0] * (1 - ta) + q[1] * ta) * (1 - tb) + (q[2] * (1 - ta) + q[3] * ta) * tb
+        lo = np.nanmin(np.vstack(q), axis=0)
+        tgt = np.where(np.isnan(lin), lo, lin) - clear
+        tgt = np.where(np.isnan(tgt), np.inf, tgt)
     mv = np.where(np.isfinite(tgt), np.clip(V[:, 1] - tgt, 0.0, None), 0.0)
     V[:, 1] -= mv
+    if F is not None and smooth:                                 # step N: the move spread over the mesh (no torn rim)
+        E = np.array([(f[i - 1], f[i]) for f in F for i in range(len(f))], dtype=np.int64)
+        E = np.vstack([E, E[:, ::-1]])
+        deg = np.bincount(E[:, 0], minlength=len(V)).astype(float)
+        m = mv.copy()
+        for _ in range(smooth):                                   # never less than the clamp's own move
+            nbm = np.bincount(E[:, 0], weights=m[E[:, 1]], minlength=len(V)) / np.maximum(deg, 1.0)
+            m = np.maximum(mv, np.where(deg > 0, 0.5 * m + 0.5 * nbm, m))
+        V[:, 1] -= m - mv
     return V, float(mv.max())
+
+
+def knee_shield(leg: np.ndarray, cz: float, w: float, h: float, t: float, t_edge: float, clear: float,
+                p: float = 2.6, ridge_at: float = 0.56, ridge_cm: float = 0.22, ridge_w: float = 0.55, n: int = 64,
+                m: int = 14, k: int = 6, cell: float = 0.5, rad: float = 1.2, blur: int = 3):
+    """Step N: a scripted knee pad, a tall rounded shield on the knee (the concept's): its outline a superellipse
+    (exponent p) w across and h tall round (the leg's middle x at cz, cz), seen from the front (-y); its back
+    `clear` in front of the leg's front surface (the least y of the leg's points within `rad` on an x, z grid of
+    `cell`, rows filled sideways past the leg, box-blurred `blur` times), so it hugs the knee; its front domed from
+    t_edge at the rim to t in the middle, a horizontal groove ridge_cm deep and ridge_w wide at the share ridge_at of
+    its height splitting an upper and a lower part; the rim rounded (a half round t_edge across). One closed mesh of
+    quads and pole fans, faces winding outward. Returns (verts, faces)."""
+    L = np.asarray(leg, float)
+    band = L[np.abs(L[:, 2] - cz) < 2.0]
+    cx = float((band[:, 0].min() + band[:, 0].max()) / 2)
+    x0, z0 = cx - w / 2 - 2.0, cz - h / 2 - 2.0
+    nx, nz = int(np.ceil((w + 4.0) / cell)) + 1, int(np.ceil((h + 4.0) / cell)) + 1
+    xs, zs = x0 + np.arange(nx) * cell, z0 + np.arange(nz) * cell
+    G = np.full((nx, nz), np.nan)
+    for a, x in enumerate(xs):
+        for b, z in enumerate(zs):
+            sel = np.hypot(L[:, 0] - x, L[:, 2] - z) <= rad
+            if sel.any():
+                G[a, b] = L[sel, 1].min()
+    for b in range(nz):                                          # past the leg's sides: the row's edge value
+        ok = ~np.isnan(G[:, b])
+        G[:, b] = np.interp(xs, xs[ok], G[ok, b]) if ok.any() else np.nan
+    for a in range(nx):
+        ok = ~np.isnan(G[a])
+        G[a] = np.interp(zs, zs[ok], G[a, ok])
+    Gp = np.pad(G, 2, mode="edge")                               # a min filter first: the blur never goes behind
+    G = np.min([Gp[2 + a:2 + a + nx, 2 + b:2 + b + nz] for a in range(-2, 3) for b in range(-2, 3)], axis=0)
+    for _ in range(blur):
+        Gp = np.pad(G, 1, mode="edge")
+        G = sum(Gp[1 + a:1 + a + nx, 1 + b:1 + b + nz] for a in (-1, 0, 1) for b in (-1, 0, 1)) / 9.0
+
+    def surf(x, z):                                              # bilinear on the grid
+        fx = np.clip((x - x0) / cell, 0, nx - 1.001)
+        fz = np.clip((z - z0) / cell, 0, nz - 1.001)
+        a, b = fx.astype(int), fz.astype(int)
+        u, v = fx - a, fz - b
+        return ((G[a, b] * (1 - u) + G[a + 1, b] * u) * (1 - v) + (G[a, b + 1] * (1 - u) + G[a + 1, b + 1] * u) * v)
+
+    th = np.linspace(-np.pi, np.pi, n, endpoint=False)
+    cs, sn = np.cos(th), np.sin(th)
+    ox = np.sign(cs) * np.abs(cs) ** (2 / p) * w / 2             # the outline's unit-to-rim offsets
+    oz = np.sign(sn) * np.abs(sn) ** (2 / p) * h / 2
+
+    def at(u, extra=0.0):
+        sc = u + extra / np.maximum(np.hypot(ox, oz), 1e-6)
+        x, z = cx + sc * ox, cz + sc * oz
+        return x, z, surf(x, z) - clear
+
+    def front(u):
+        x, z, yb = at(u)
+        zz = (z - (cz - h / 2)) / h
+        dome = t_edge + (t - t_edge) * np.sqrt(np.clip(1 - u ** 2, 0, 1))
+        dome = dome - ridge_cm * np.exp(-(((zz - ridge_at) * h) / ridge_w) ** 2) * np.clip(1 - u ** 2, 0, 1) ** 0.25
+        return np.stack([x, yb - dome, z], axis=1)
+
+    rows = [front(u) for u in np.linspace(1.0 / m, 1.0, m)]      # the front, the centre out
+    for ph in np.linspace(0.0, np.pi, k + 1)[1:-1]:              # the rim's half round, front to back
+        x, z, yb = at(1.0, t_edge / 2 * np.sin(ph))
+        rows.append(np.stack([x, yb - t_edge * (1 + np.cos(ph)) / 2, z], axis=1))
+    for u in np.linspace(1.0, 1.0 / m, m):                       # the back, the rim in
+        x, z, yb = at(u)
+        rows.append(np.stack([x, yb, z], axis=1))
+    xc, zc_ = np.array([cx]), np.array([cz])
+    cf = np.array([[cx, float(surf(xc, zc_)[0]) - clear - t, cz]])
+    cb = np.array([[cx, float(surf(xc, zc_)[0]) - clear, cz]])
+    V = np.vstack([cf] + rows + [cb])
+    F = []
+    for i in range(n):                                           # the front pole's fan
+        j = (i + 1) % n
+        F.append([0, 1 + j, 1 + i])
+    for r in range(len(rows) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            a, b = 1 + r * n, 1 + (r + 1) * n
+            F.append([a + i, a + j, b + j, b + i])
+    last, cbi = 1 + (len(rows) - 1) * n, len(V) - 1
+    for i in range(n):
+        j = (i + 1) % n
+        F.append([cbi, last + i, last + j])
+    return V, [f[::-1] for f in F]                                # wound outward
