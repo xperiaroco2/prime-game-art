@@ -403,3 +403,60 @@ def neck_shrink(pts: np.ndarray, a: float, b: float, cy: float, gap: float, t_ma
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if inside(mid) else (lo, mid)
     return lo
+
+
+def rib_profile(u: float, crisp: bool = False) -> float:
+    """A rib's height (0..1) at the share u of its pitch: a soft cosine, or (step Q, `crisp`) a flat top with one
+    narrow V groove at each pitch, so the ribs read as crisp bands instead of strobing waves."""
+    f = u - math.floor(u)
+    if not crisp:
+        return 0.5 - 0.5 * math.cos(2 * math.pi * f)
+    g = min(f, 1.0 - f)                                          # 0 at the groove, 0.5 mid rib
+    return float(min(1.0, g / 0.2))
+
+
+def snap_edge(P: np.ndarray, thr: np.ndarray, rows: np.ndarray):
+    """Step Q: a panel's edge where |x| crosses thr[i] on ring i (P: rings x points x 3, rows: the rings to snap). On
+    each ring the point nearest each crossing slides along the ring's segment onto it, so the edge runs through the
+    rings at its true x. Returns (the moved points, a mask of the points on the edge)."""
+    P = np.array(P, float)
+    S, N = P.shape[:2]
+    onb = np.zeros((S, N), dtype=bool)
+    for i in range(S):
+        if not rows[i]:
+            continue
+        ax = np.abs(P[i, :, 0])
+        m = ax >= thr[i]
+        Q = P[i].copy()
+        for k in range(N):
+            k2 = (k + 1) % N
+            if m[k] == m[k2] or abs(ax[k2] - ax[k]) < 1e-9:
+                continue
+            t = float((thr[i] - ax[k]) / (ax[k2] - ax[k]))
+            j = k if t < 0.5 else k2
+            if onb[i, j]:
+                continue
+            Q[j] = P[i, k] + t * (P[i, k2] - P[i, k])
+            onb[i, j] = True
+        P[i] = Q
+    return P, onb
+
+
+def split_on_edge(q, dark: np.ndarray, on: np.ndarray):
+    """Step Q: a quad (four vertex ids) the snapped panel edge crosses, split on the diagonal that keeps each half on
+    one side: [(triangle, dark?), ...], or None when the quad is wholly on one side (its corners in or on it) or no
+    diagonal separates it."""
+    din = [bool(dark[v] or on[v]) for v in q]
+    rin = [bool((not dark[v]) or on[v]) for v in q]
+    if all(din) or all(rin):
+        return None
+    for a, b in (((0, 1, 2), (0, 2, 3)), ((0, 1, 3), (1, 2, 3))):
+        out = []
+        for t in (a, b):
+            if all(din[j] for j in t):
+                out.append(([q[j] for j in t], True))
+            elif all(rin[j] for j in t):
+                out.append(([q[j] for j in t], False))
+        if len(out) == 2:
+            return out
+    return None

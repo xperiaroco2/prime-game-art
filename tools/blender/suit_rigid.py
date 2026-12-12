@@ -338,7 +338,8 @@ def fit_ring(V, objs, cfg):
     if cfg.get("lathe"):                                       # step N: a scripted lathe ring on the same opening
         la = cfg["lathe"]
         W, F = RF.lathe_ring(cy, zb, zt, ib, it, float(cfg.get("wall_cm", 1.6)), float(la.get("r_top_cm", 0.7)),
-                             float(la.get("r_in_cm", 0.3)), float(la.get("chamfer_cm", 0.2)), int(la.get("n", 96)))
+                             float(la.get("r_in_cm", 0.3)), float(la.get("chamfer_cm", 0.2)), int(la.get("n", 96)),
+                             round_in=float(la.get("round_in_cm", 0.0)))
         rep["lathe"] = {"outer": [round(float(x), 2) for x in np.maximum(ib, it) + float(cfg.get("wall_cm", 1.6))]}
     else:
         W = RF.ring_remap(V, cy, zb, zt, ib, it, float(cfg.get("wall_cm", 3.0)), bool(cfg.get("upright", False)))
@@ -467,7 +468,9 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
                                            float(sh.get("clear_cm", 0.4)), float(sh.get("p", 2.6)),
                                            float(sh.get("ridge_at", 0.56)), float(sh.get("ridge_cm", 0.22)),
                                            float(sh.get("ridge_w_cm", 0.55)), front=bool(sh.get("front", False)),
-                                           dx=float(sh.get("dx_cm", 0.0)))
+                                           dx=float(sh.get("dx_cm", 0.0)), wrap=float(sh.get("wrap", 0.0)),
+                                           rim=float(sh.get("rim_cm", 0.0)), rim_w=float(sh.get("rim_w", 0.12)),
+                                           hug=sh.get("hug_cm"))
             Vf, F = sides[0]
             fm = np.zeros(len(F), dtype=np.int32)
             prep["shield"] = {"outline": [round(float(np.ptp(Vf[:, k])), 2) for k in range(3)]}

@@ -1050,6 +1050,7 @@ def build(args) -> dict:
         elif np.median(np.abs(TP[mid, k, 1] - cy[mid])) <= d["side_insert_d"] / 2 + 0.5 and abs(math.cos(th[k])) > 0.5:
             side_cols.add(k)
     rib_rows = 0
+    vb_ = vd_ = None
     if G:
         # step G: the side panels run from the hem up the trunk's side and over the shoulder to the collar (the strap),
         # ribbed: their columns pushed out along the ring's radius by rib_depth_cm * (1 - cos) of z, eased over one
@@ -1084,13 +1085,20 @@ def build(args) -> dict:
             ez = np.clip((zt - ap0) / (ap1 - ap0), 0.0, 1.0)
             xthr = (1 - ez) * lowx + ez * gv["yoke_x_in_cm"]
             ymask = np.abs(TP[:, :, 0]) >= xthr[:, None]
+            if gv.get("side_snap"):
+                # step Q: the panel's edge one smooth curve, not a saw of whole faces: on every ring the vertex
+                # nearest each crossing of |x| = the edge slides along the ring onto it (snap_edge), the faces the
+                # edge crosses split on their diagonal through it (below), and the ribs only inside the panel
+                TP, vb_ = L.snap_edge(TP, xthr, zt >= hem - 0.1)
+                vd_ = np.abs(TP[:, :, 0]) >= xthr[:, None] - 1e-6
+                ymask = vd_ & ~vb_
         else:
             xthr, ymask = None, np.zeros(TP.shape[:2], dtype=bool)
         for i, z in enumerate(zt):
             if not (hem + 0.3 < z < d["chest_plate_top_z"] - 0.3) or d["belt_bottom_z"] - 0.3 < z < d["belt_top_z"] + 0.3:
                 continue
             e_ = min(1.0, (z - hem) / 1.0, (d["chest_plate_top_z"] - z) / 1.0)
-            rib = 0.5 - 0.5 * math.cos(2 * math.pi * (z - hem) / gv["rib_pitch_cm"])
+            rib = L.rib_profile((z - hem) / gv["rib_pitch_cm"], gv.get("rib_crisp", False))
             TP[i, :, :2] += dirs_ * (gv["rib_depth_cm"] * rib * e_ * np.maximum(wkt if z < d["belt_bottom_z"] else wk,
                                                                                    ymask[i]))[:, None]
             rib_rows += 1
@@ -1106,10 +1114,29 @@ def build(args) -> dict:
         zm = (zt[i] + zt[i + 1]) / 2
         for k in range(N):
             k2 = (k + 1) % N
-            faces.append([i * N + k, i * N + k2, (i + 1) * N + k2, (i + 1) * N + k])
+            q_ = [i * N + k, i * N + k2, (i + 1) * N + k2, (i + 1) * N + k]
             if G:                                              # step G: red, the side panels and strap dark
                 cols_ = tunic_cols if zm < d["belt_bottom_z"] else side_cols
                 sd_ = k in cols_ and k2 in cols_ and zm < d["chest_plate_top_z"] + 0.5
+                if vb_ is not None and hem - 0.1 < zm:         # step Q: a face the snapped edge crosses: two halves
+                    parts = L.split_on_edge(q_, vd_.reshape(-1), vb_.reshape(-1))
+                    if parts is not None:
+                        for tri, dk in parts:
+                            faces.append(tri)
+                            fmat.append(1 if (dk or sd_) else 0)
+                            zone.append("collar" if zm > d["chest_plate_top_z"] else "side_insert" if (dk or sd_)
+                                        and zm < lm["armpit"] + 4 else "guard" if zm < d["belt_bottom_z"] else "trunk")
+                        continue
+            faces.append(q_)
+            if G:
+                if vb_ is not None and hem - 0.1 < zm:
+                    c_ = vd_.reshape(-1)[q_] | vb_.reshape(-1)[q_]
+                    if c_.all():
+                        sd_ = True                             # step Q: wholly in the panel (its corners in or on it)
+                    fmat.append(1 if sd_ else 0)
+                    zone.append("collar" if zm > d["chest_plate_top_z"] else "side_insert" if sd_ and zm < lm["armpit"] + 4
+                                else "guard" if zm < d["belt_bottom_z"] else "trunk")
+                    continue
                 if xthr is not None and hem - 0.1 < zm and \
                         abs(TP[i:i + 2, [k, k2], 0].mean()) >= (xthr[i] + xthr[i + 1]) / 2:
                     sd_ = True                                 # step L: the yoke and the front-view edge
@@ -1239,7 +1266,11 @@ def build(args) -> dict:
                            [d["shoulder_band_in_x"], d["shoulder_band_out_x"], d["elbow_band_in_x"],
                             d["elbow_band_out_x"], 55.0, d["glove_cuff_x"], 18.0] +
                            ([float(x) for x in np.arange(gv["elbow_rib_in_x"], gv["elbow_rib_out_x"] + 1e-6,
-                                                         gv["rib_pitch_cm"] / 4)] if G else [])))
+                                                         gv["rib_pitch_cm"] / 4)] if G else []) +
+                           # step Q: the shoulder strip's ribs (a dark ribbed strip over the shoulder's top)
+                           ([float(x) for x in np.arange(gv["arm_start_x"], gv["shoulder_strip"]["x_cm"] + 1e-6,
+                                                         gv["rib_pitch_cm"] / 4)] if gv.get("shoulder_strip") else [])))
+    sst = gv.get("shoulder_strip")
     arms = {}
     for s, sg in (("L", 1), ("R", -1)):
         hs, cs = [], []
@@ -1272,9 +1303,14 @@ def build(args) -> dict:
         if G:                                                   # step G: the elbow band's ribs, out along the radius
             for i, x in enumerate(xs):
                 if e0 + 0.2 < x < e1 - 0.2:
-                    rib = 0.5 - 0.5 * math.cos(2 * math.pi * (x - e0) / gv["rib_pitch_cm"])
+                    rib = L.rib_profile((x - e0) / gv["rib_pitch_cm"], gv.get("rib_crisp", False))
                     AP[i, :, 1] += gv["arm_rib_depth_cm"] * rib * np.cos(ps_)
                     AP[i, :, 2] += gv["arm_rib_depth_cm"] * rib * np.sin(ps_)
+                elif sst and x < sst["x_cm"] - 0.2:            # step Q: the shoulder strip's ribs, on its columns
+                    rib = L.rib_profile((x - gv["arm_start_x"]) / gv["rib_pitch_cm"], gv.get("rib_crisp", False))
+                    w_ = np.clip((np.sin(ps_) - sst["sin"]) / 0.15, 0.0, 1.0) * min(1.0, (sst["x_cm"] - x) / 1.0)
+                    AP[i, :, 1] += gv["arm_rib_depth_cm"] * rib * w_ * np.cos(ps_)
+                    AP[i, :, 2] += gv["arm_rib_depth_cm"] * rib * w_ * np.sin(ps_)
         av = AP.reshape(-1, 3)
         af, am = [], []
         for i in range(len(xs) - 1):
@@ -1282,7 +1318,9 @@ def build(args) -> dict:
             for f in L.ring_faces(list(range(i * Na, i * Na + Na)), list(range((i + 1) * Na, (i + 1) * Na + Na))):
                 af.append(f)
                 if G:                                           # step G: red, one dark band just below the elbow
-                    am.append(1 if e0 < xm < e1 or xm < gv.get("yoke_arm_x_cm", 0.0) else 0)
+                    top_ = bool(sst) and xm < sst["x_cm"] and \
+                        float(np.mean([math.sin(ps_[v % Na]) for v in f])) > sst["sin"]
+                    am.append(1 if e0 < xm < e1 or xm < gv.get("yoke_arm_x_cm", 0.0) or top_ else 0)
                     continue
                 am.append(1 if xm < d["shoulder_band_out_x"] or d["elbow_band_in_x"] < xm < d["elbow_band_out_x"]
                           else 0)

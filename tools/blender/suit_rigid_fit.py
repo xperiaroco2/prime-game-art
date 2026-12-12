@@ -175,17 +175,28 @@ def ring_remap(V: np.ndarray, cy: float, z_bot: float, z_top: float, inner_bot, 
 
 
 def lathe_profile(wall: float, h: float, r_top: float = 0.7, r_in: float = 0.3, chamfer: float = 0.2,
-                  k: int = 5, step: float = 0.4) -> np.ndarray:
+                  k: int = 5, step: float = 0.4, round_in: float = 0.0) -> np.ndarray:
     """Step N: the scripted ring's cross-section as a closed loop of (d, z) in cm, d out from the opening (0 the
     inner face, `wall` the outer face), z from the ring's bottom (0) to its top (h): the inner face up, a small round
     (r_in) into the flat top, a large round (r_top) down into the upright outer face, a `chamfer` at the outer bottom,
     the flat bottom back in. Counter-clockwise seen with d right and z up (faces lathed from it wind outward)."""
-    pts = [(0.0, 0.0), (0.0, h - r_in)]
-    for a in np.linspace(np.pi, np.pi / 2, k + 1)[1:]:            # the inner top round
+    if round_in > 0.0:
+        # step Q: a rounded, torus-like ring: the inner face upright, the outer one half of an ellipse from the top's
+        # inner edge (round_in out from the opening) out to `wall` at mid height and back in at the bottom, so its
+        # outline curves top and bottom instead of standing as a straight-sided cylinder
+        pts = [(0.0, 0.0), (0.0, h)]
+        for a in np.linspace(np.pi / 2, -np.pi / 2, 4 * k + 1):
+            pts.append((round_in + (wall - round_in) * np.cos(a), h / 2 + h / 2 * np.sin(a)))
+        pts = pts[:-1] + [(round_in, 0.0)]
+        k = 0
+    else:
+        pts = [(0.0, 0.0), (0.0, h - r_in)]
+    for a in np.linspace(np.pi, np.pi / 2, k + 1)[1:] if k else []:   # the inner top round
         pts.append((r_in + r_in * np.cos(a), h - r_in + r_in * np.sin(a)))
-    for a in np.linspace(np.pi / 2, 0.0, k + 1):                  # the outer top round
-        pts.append((wall - r_top + r_top * np.cos(a), h - r_top + r_top * np.sin(a)))
-    pts += [(wall, chamfer), (wall - chamfer, 0.0)]
+    if k:
+        for a in np.linspace(np.pi / 2, 0.0, k + 1):              # the outer top round
+            pts.append((wall - r_top + r_top * np.cos(a), h - r_top + r_top * np.sin(a)))
+        pts += [(wall, chamfer), (wall - chamfer, 0.0)]
     P = np.array(pts, float)
     keep = np.ones(len(P), bool)
     keep[1:] = np.hypot(*(P[1:] - P[:-1]).T) > 1e-6
@@ -198,7 +209,7 @@ def lathe_profile(wall: float, h: float, r_top: float = 0.7, r_in: float = 0.3, 
 
 
 def lathe_ring(cy: float, z_bot: float, z_top: float, inner_bot, inner_top, wall: float, r_top: float = 0.7,
-               r_in: float = 0.3, chamfer: float = 0.2, n: int = 96):
+               r_in: float = 0.3, chamfer: float = 0.2, n: int = 96, round_in: float = 0.0):
     """Step N: a scripted lathe ring on the fitted opening (inner_bot to inner_top: the opening's half axes (a, b) at
     z_bot and z_top, linear in z, centred on x 0, y cy). Its outer face is one upright ellipse, the opening's largest
     half axes + `wall`, so it stands straight however the opening narrows upward; its cross-section lathe_profile.
@@ -206,7 +217,7 @@ def lathe_ring(cy: float, z_bot: float, z_top: float, inner_bot, inner_top, wall
     ib, it = np.asarray(inner_bot, float), np.asarray(inner_top, float)
     h = z_top - z_bot
     out = np.maximum(ib, it) + wall
-    prof = lathe_profile(wall, h, r_top, r_in, chamfer)
+    prof = lathe_profile(wall, h, r_top, r_in, chamfer, round_in=round_in)
     th = np.linspace(-np.pi, np.pi, n, endpoint=False)
     V = []
     for d, z in prof:
@@ -460,7 +471,8 @@ def push_field(V: np.ndarray, leg: np.ndarray, clear: float, rad: float = 1.0, c
 def knee_shield(leg: np.ndarray, cz: float, w: float, h: float, t: float, t_edge: float, clear: float,
                 p: float = 2.6, ridge_at: float = 0.56, ridge_cm: float = 0.22, ridge_w: float = 0.55, n: int = 64,
                 m: int = 14, k: int = 6, cell: float = 0.5, rad: float = 1.2, blur: int = 3, front: bool = False,
-                dx: float = 0.0):
+                dx: float = 0.0, wrap: float = 0.0, rim: float = 0.0, rim_w: float = 0.12,
+                hug=None):
     """Step N: a scripted knee pad, a tall rounded shield on the knee (the concept's): its outline a superellipse
     (exponent p) w across and h tall round (the leg's middle x at cz, cz), seen from the front (-y); its back
     `clear` in front of the leg's front surface (the least y of the leg's points within `rad` on an x, z grid of
@@ -487,14 +499,20 @@ def knee_shield(leg: np.ndarray, cz: float, w: float, h: float, t: float, t_edge
     for b in range(nz):                                          # past the leg's sides: the row's edge value
         ok = ~np.isnan(G[:, b])
         G[:, b] = np.interp(xs, xs[ok], G[ok, b]) if ok.any() else np.nan
+        if wrap > 0.0 and ok.any():                              # step Q: ... curving back round the knee's sides
+            lo_, hi_ = xs[ok].min(), xs[ok].max()
+            G[:, b] += wrap * (np.maximum(lo_ - xs, 0.0) ** 2 + np.maximum(xs - hi_, 0.0) ** 2)
     for a in range(nx):
         ok = ~np.isnan(G[a])
         G[a] = np.interp(zs, zs[ok], G[a, ok])
+    G0 = G.copy()
     Gp = np.pad(G, 2, mode="edge")                               # a min filter first: the blur never goes behind
     G = np.min([Gp[2 + a:2 + a + nx, 2 + b:2 + b + nz] for a in range(-2, 3) for b in range(-2, 3)], axis=0)
     for _ in range(blur):
         Gp = np.pad(G, 1, mode="edge")
         G = sum(Gp[1 + a:1 + a + nx, 1 + b:1 + b + nz] for a in (-1, 0, 1) for b in (-1, 0, 1)) / 9.0
+    if hug is not None:                                          # step Q: never more than hug in front of the leg
+        G = np.maximum(G, G0 - float(hug))
 
     def surf(x, z):                                              # bilinear on the grid
         fx = np.clip((x - x0) / cell, 0, nx - 1.001)
@@ -518,6 +536,7 @@ def knee_shield(leg: np.ndarray, cz: float, w: float, h: float, t: float, t_edge
         zz = (z - (cz - h / 2)) / h
         dome = t_edge + (t - t_edge) * np.sqrt(np.clip(1 - u ** 2, 0, 1))
         dome = dome - ridge_cm * np.exp(-(((zz - ridge_at) * h) / ridge_w) ** 2) * np.clip(1 - u ** 2, 0, 1) ** 0.25
+        dome = dome + rim * np.exp(-((1.0 - u) / rim_w) ** 2)    # step Q: a raised rim round its edge
         return np.stack([x, yb - dome, z], axis=1)
 
     rows = [front(u) for u in np.linspace(1.0 / m, 1.0, m)]      # the front, the centre out

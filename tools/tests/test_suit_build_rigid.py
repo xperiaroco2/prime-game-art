@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools" / "blender"))
 try:
     import numpy as np
     import suit_rigid_fit as RF
+    import suit_loft as SL
 except ImportError:  # pragma: no cover - numpy is Blender's, not the runner's
     np = None
 
@@ -400,6 +401,55 @@ class StepP(unittest.TestCase):
         self.assertEqual(moved, int((np.abs(out - T).max(axis=1) > 1e-9).sum()))
         mid = np.hypot(out[T[:, 2] == 139.0][:, 0], out[T[:, 2] == 139.0][:, 1] - 5.0)
         self.assertTrue(np.all(mid > 7.4) and np.all(mid <= 11.0 + 1e-9))   # eased between: no step
+
+
+@unittest.skipIf(np is None, "numpy is Blender's")
+class StepQ(unittest.TestCase):
+    """Step Q (the probe critics): the side panel's smooth edge, crisp ribs, the round ring, the wrapped knee pad."""
+
+    def test_snap_edge_puts_the_crossing_points_on_the_edge(self) -> None:
+        th = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+        P = np.array([[(10 * np.cos(t), 8 * np.sin(t), float(z)) for t in th] for z in range(6)])
+        thr = np.array([7.3, 7.6, 7.9, 8.2, 8.5, 8.8])
+        Q, on = SL.snap_edge(P, thr, np.ones(6, bool))
+        for i in range(6):
+            self.assertEqual(int(on[i].sum()), 4)                 # four crossings on an ellipse
+            self.assertTrue(np.allclose(np.abs(Q[i, on[i], 0]), thr[i]))
+        self.assertTrue(np.allclose(Q[:, :, 2], P[:, :, 2]))      # slid along the ring only
+
+    def test_split_on_edge_keeps_each_half_on_one_side(self) -> None:
+        dark = np.array([True, False, False, False])
+        on = np.array([False, True, False, True])
+        parts = SL.split_on_edge([0, 1, 2, 3], dark, on)
+        self.assertEqual(len(parts), 2)
+        self.assertEqual(sorted(dk for _, dk in parts), [False, True])
+        for tri, dk in parts:
+            for v in tri:
+                self.assertTrue(on[v] or dark[v] == dk)
+        self.assertIsNone(SL.split_on_edge([0, 1, 2, 3], np.ones(4, bool), np.zeros(4, bool)))
+
+    def test_crisp_rib_is_a_flat_top_with_a_groove(self) -> None:
+        self.assertEqual(SL.rib_profile(0.0, True), 0.0)
+        self.assertEqual(SL.rib_profile(0.5, True), 1.0)
+        self.assertEqual(SL.rib_profile(0.25, True), 1.0)
+        self.assertAlmostEqual(SL.rib_profile(0.5, False), 1.0)
+
+    def test_round_ring_profile_bulges_at_mid_height(self) -> None:
+        P = RF.lathe_profile(1.5, 3.9, round_in=0.3)
+        mid = P[np.abs(P[:, 1] - 1.95) < 0.2, 0].max()
+        top = P[P[:, 1] > 3.85, 0].max()
+        self.assertAlmostEqual(mid, 1.5, delta=0.05)
+        self.assertLess(top, 0.6)                                 # the outline curves in at the top
+        a = np.r_[P, P[:1]]
+        self.assertGreater(float(np.sum(a[:-1, 0] * a[1:, 1] - a[1:, 0] * a[:-1, 1])), 0)   # same winding as before
+
+    def test_knee_wrap_curves_the_back_past_the_leg(self) -> None:
+        g = np.mgrid[-4:4.01:0.25, 50:66.01:0.5].reshape(2, -1).T
+        leg = np.c_[g[:, 0], 0.15 * g[:, 0] ** 2, g[:, 1]]         # a leg 8 wide, its front curving back
+        V0, _ = RF.knee_shield(leg, 58.0, 11.0, 14.0, 1.5, 0.9, 0.4)
+        V1, _ = RF.knee_shield(leg, 58.0, 11.0, 14.0, 1.5, 0.9, 0.4, wrap=0.5, hug=0.3)
+        side0, side1 = V0[np.abs(V0[:, 0]) > 3.5], V1[np.abs(V1[:, 0]) > 3.5]
+        self.assertGreater(side1[:, 1].mean(), side0[:, 1].mean() + 0.2)
 
 
 if __name__ == "__main__":
