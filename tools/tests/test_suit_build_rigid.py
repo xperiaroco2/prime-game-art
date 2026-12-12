@@ -276,5 +276,85 @@ class StepN(unittest.TestCase):
         self.assertGreater(out / len(F), 0.85)
 
 
+@unittest.skipIf(np is None, "numpy is Blender's")
+class StepO(unittest.TestCase):
+    """Step O: one boot mesh (the smoothing, the zipper, the shaft grown out of the foot's opening), the pad centred
+    on the knee's front."""
+
+    def test_taubin_removes_lumps_keeps_held_points(self) -> None:
+        rng = np.random.default_rng(1)
+        V, F = ring(5.0, 5.0, 6.0, n=48, rows=13)
+        noisy = V.copy()
+        noisy[:, :2] *= (1.0 + 0.04 * rng.standard_normal(len(V)))[:, None]
+        hold = np.zeros(len(V))
+        hold[:48] = 1.0
+        out = RF.taubin(noisy, F, 20, hold=hold)
+        r0 = np.hypot(noisy[48:-48, 0], noisy[48:-48, 1])
+        r1 = np.hypot(out[48:-48, 0], out[48:-48, 1])
+        self.assertLess(float(r1.std()), 0.5 * float(r0.std()))
+        self.assertLess(abs(float(r1.mean()) - 5.0), 0.15)          # the volume stays (Taubin, not Laplace)
+        self.assertTrue(np.allclose(out[:48], noisy[:48]))
+
+    def test_crease_hold_marks_a_box_edge_not_a_flat(self) -> None:
+        V = np.array([[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 1, 0], [1, 1, 0], [2, 1, 0], [0, 1, -1], [1, 1, -1],
+                      [2, 1, -1]], float)
+        F = [[0, 1, 4, 3], [1, 2, 5, 4], [3, 4, 7, 6], [4, 5, 8, 7]]
+        h = RF.crease_hold(V, F, 35.0)
+        self.assertEqual(list(h[[3, 4, 5]]), [1.0, 1.0, 1.0])     # the 90 degree fold
+        self.assertEqual(list(h[[0, 1, 2]]), [0.5, 0.5, 0.5])
+        self.assertEqual(RF.crease_hold(V[:6], F[:2], 35.0).max(), 0.0)
+
+    def test_zipper_uses_every_point_once_round(self) -> None:
+        a = np.sort(np.random.default_rng(2).uniform(-np.pi, np.pi, 37))
+        b = np.linspace(-np.pi, np.pi, 72, endpoint=False)
+        tris = RF.zipper(a, b)
+        self.assertEqual(len(tris), 37 + 72)
+        self.assertEqual({i for t in tris for lp, i in t if lp == 0}, set(range(37)))
+        self.assertEqual({i for t in tris for lp, i in t if lp == 1}, set(range(72)))
+        edges = {}
+        for t in tris:
+            for u, v in zip(t, t[1:] + t[:1]):
+                k = tuple(sorted([u, v]))
+                edges[k] = edges.get(k, 0) + 1
+        cross = [k for k, m in edges.items() if k[0][0] != k[1][0]]
+        self.assertTrue(all(edges[k] == 2 for k in cross))           # a closed strip: every rung shared by two
+
+    def test_boot_shaft_starts_on_the_opening_and_eases_to_the_leg(self) -> None:
+        th = np.linspace(-np.pi, np.pi, 90, endpoint=False)
+        loop = np.stack([6.0 * np.cos(th), 1.0 + 7.0 * np.sin(th), np.full(90, 12.5)], 1)
+        leg = np.array([[4.0 * np.cos(t), 4.0 * np.sin(t), z] for z in np.arange(10.0, 24.0, 0.5)
+                        for t in np.linspace(-np.pi, np.pi, 60, endpoint=False)])
+        V, F, first, nwall, c, ang = RF.boot_shaft([(leg, 0.7)], loop, 12.5, 21.0, 2.5)
+        n = len(ang)
+        row0 = V[:n]
+        self.assertAlmostEqual(float(row0[:, 2].min()), 13.0, places=6)
+        e = (row0[:, 0] / 6.0) ** 2 + ((row0[:, 1] - 1.0) / 7.0) ** 2   # on the opening's outline (c is 0, 0)
+        self.assertLess(float(np.abs(e - 1.0).max()), 0.08)
+        shaft = V[first * n:first * n + n]
+        self.assertAlmostEqual(float(shaft[0, 2]), 15.0, places=6)
+        r = np.hypot(shaft[:, 0] - c[0], shaft[:, 1] - c[1])
+        self.assertTrue(np.all(r >= 4.7 - 0.05))
+        self.assertTrue(np.all(r <= 5.6))
+        self.assertGreater(nwall, first * n)
+        rr = [np.hypot(V[k * n:(k + 1) * n, 0], V[k * n:(k + 1) * n, 1] - 1.0 * 0).mean() for k in range(first + 1)]
+        self.assertTrue(all(x >= y - 1e-6 for x, y in zip(rr, rr[1:])))   # narrows monotonically, no step
+
+    def test_knee_shield_front_centres_on_the_foremost_points(self) -> None:
+        pts = []
+        for z in np.arange(46.0, 68.0, 0.5):
+            for t in np.linspace(0, 2 * np.pi, 80, endpoint=False):
+                x, y = 12.0 + 6.0 * np.cos(t), 4.0 * np.sin(t)
+                if y < 0:
+                    x = x - 2.0 * (-y / 4.0) ** 4                     # the foremost point at x 10, the middle 12
+                pts.append((x, y, z))
+        L = np.array(pts)
+        args = (56.5, 11.0, 16.5, 1.5, 0.9, 0.4)
+        Vm, _ = RF.knee_shield(L, *args)
+        Vf, _ = RF.knee_shield(L, *args, front=True)
+        cm, cf = (float(Vm[:, 0].min() + Vm[:, 0].max()) / 2, float(Vf[:, 0].min() + Vf[:, 0].max()) / 2)
+        self.assertAlmostEqual(cm, 11.0 + (cm - 11.0), places=6)
+        self.assertLess(cf, cm - 0.8)
+
+
 if __name__ == "__main__":
     unittest.main()

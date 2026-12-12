@@ -168,6 +168,111 @@ def boot_tubes(sides, cfg, tv, trows, objs, log):
     return out, rep
 
 
+def _evaluate(V, F, mods: list[dict]):
+    """Step O: a temporary object through modifiers (each a dict: type plus settings), returned as (verts, faces)."""
+    me = bpy.data.meshes.new("one_tmp")
+    me.from_pydata([tuple(v) for v in V], [], [tuple(f) for f in F])
+    ob = bpy.data.objects.new("one_tmp", me)
+    bpy.context.scene.collection.objects.link(ob)
+    for k, m in enumerate(mods):
+        md = ob.modifiers.new(f"m{k}", m["type"])
+        for a, v in m.items():
+            if a != "type":
+                setattr(md, a, v)
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(dg)
+    m2 = ev.to_mesh()
+    V2 = np.array([v.co[:] for v in m2.vertices])
+    F2 = [list(p.vertices) for p in m2.polygons]
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.data.meshes.remove(me)
+    return V2, F2
+
+
+def boot_one(Vf, F, cfg, tv, trows, objs, log):
+    """Step O: one continuous boot per foot (the +x one; the caller mirrors it). The Meshy foot voxel-remeshed and
+    Taubin-smoothed (its creases and the sole band under sole_z held), decimated to the budget, cut at cut_z; a
+    scripted shaft grown out of the cut's opening (RF.boot_shaft) and joined to it by a strip (RF.zipper), the join
+    smoothed. Weights: the scripted boot's nearest rows (Foot, Toes) below the blend band, body A's leg rows (the
+    mean of its 4 nearest lower-leg vertices: LowerLeg) above it, smoothstep across it (a fabric suit's ankle).
+    Returns (verts, faces, rows, the shaft wall's face range, the report)."""
+    one, tb = cfg["one"], cfg["tube"]
+    zc, top, bridge = float(one["cut_z"]), float(tb["top_z"]), float(one["bridge_cm"])
+    Vr, Fr = _evaluate(Vf, F, [{"type": "REMESH", "mode": "VOXEL", "voxel_size": float(one["voxel_cm"]),
+                                "use_smooth_shade": True}, {"type": "TRIANGULATE"}])
+    hold = RF.crease_hold(Vr, Fr, float(one["crease_deg"]))
+    sole = float(one["sole_z"])
+    hold = np.maximum(hold, RF.smoothstep((sole + 0.6 - Vr[:, 2]) / 0.6))   # the sole band kept crisp
+    Vr = RF.taubin(Vr, Fr, int(one["passes"]), hold=hold)
+    nr = len(Fr)
+    Vr, Fr = _evaluate(Vr, Fr, [{"type": "DECIMATE", "ratio": min(1.0, int(one["budget"]) / nr)},
+                                {"type": "TRIANGULATE"}])
+    Vc, Fc = cut_below(Vr, Fr, zc)
+    cnt: dict = {}
+    for f in Fc:
+        for a, b in zip(f, list(f[1:]) + [f[0]]):
+            k = (min(a, b), max(a, b))
+            cnt[k] = cnt.get(k, 0) + 1
+    rim = sorted({i for k, m in cnt.items() if m == 1 for i in k if abs(Vc[i, 2] - zc) < 1e-3})
+    body = bpy.data.objects["bodyA"]
+    BV, BR = obj_verts(body), obj_rows(body)
+    TV = obj_verts(objs["trunk"])
+    bsel = np.where((BV[:, 0] > 2.0) & (BV[:, 2] > zc - 3.0) & (BV[:, 2] < top + 2.0))[0]
+    tsel = (TV[:, 0] > 2.0) & (TV[:, 2] < top + 2.0)
+    legs = [(BV[bsel], float(tb.get("clear_cm", 0.7))), (TV[tsel], float(tb.get("suit_clear_cm", 0.25)))]
+    Vs, Fs, first, nwall, c, th = RF.boot_shaft(legs, Vc[rim], zc, top, bridge, lift=float(one.get("lift_cm", 0.5)),
+                                                cuff_h=float(tb.get("cuff_h_cm", 2.0)),
+                                                cuff_proud=float(tb.get("cuff_proud_cm", 0.35)),
+                                                lip_clear=float(tb.get("lip_clear_cm", 0.2)))
+    ang = np.arctan2(Vc[rim, 1] - c[1], Vc[rim, 0] - c[0])
+    o = np.argsort(ang)
+    rim_s = [rim[i] for i in o]
+    nv = len(Vc)
+    V = np.vstack([Vc, Vs])
+    zt = []
+    for t in RF.zipper(ang[o], th):
+        tri = [rim_s[i] if lp == 0 else nv + i for lp, i in t]
+        p = V[tri]
+        nrm = np.cross(p[1] - p[0], p[2] - p[0])
+        out = p.mean(axis=0) - np.array([c[0], c[1], p[:, 2].mean()])
+        zt.append(tri if float(np.dot(nrm, out)) >= 0 else tri[::-1])
+    nfoot = len(Fc)
+    Fall = [list(f) for f in Fc] + [[i + nv for i in f] for f in Fs] + zt
+    # the join smoothed: the foot's top join_cm and the bridge rows (the shaft above them held)
+    jh = np.ones(len(V))
+    jz = V[:, 2]
+    jw = float(one.get("join_cm", 2.0))
+    jh[:nv] = 1.0 - RF.smoothstep((jz[:nv] - (zc - jw)) / (0.75 * jw))
+    jh[nv:nv + first * len(th)] = 0.0
+    V = RF.taubin(V, Fall, int(one.get("join_passes", 6)), hold=jh)
+    wall = (nfoot + first * len(th), nfoot + (first * len(th)) + (nwall - first * len(th)))
+    # weights
+    kdf = KDTree(len(tv))
+    for i, p in enumerate(tv):
+        kdf.insert(p, i)
+    kdf.balance()
+    kd = KDTree(len(bsel))
+    for i, j in enumerate(bsel):
+        kd.insert(BV[j], i)
+    kd.balance()
+    b0, b1 = (float(x) for x in one["blend_z"])
+    rows = []
+    for p in V:
+        leg = {}
+        near = kd.find_n(p, 4)
+        for _, i, _ in near:
+            for k, w in BR[bsel[i]].items():
+                leg[k] = leg.get(k, 0.0) + w / len(near)
+        t = float(RF.smoothstep((p[2] - b0) / (b1 - b0)))
+        rows.append(blend_rows(dict(trows[kdf.find(p)[1]]), leg, t))
+    rep = {"remesh_tris": nr, "foot_tris": nfoot, "rim_points": len(rim), "shaft_rows": len(Vs) // len(th),
+           "join_tris": len(zt), "axis": [round(x, 2) for x in c], "blend_z": [b0, b1],
+           "hold_share": round(float((hold >= 1.0).mean()), 3)}
+    log("rigid boot one " + str(rep))
+    return V, Fall, rows, wall, rep
+
+
 def fit_ring(V, objs, cfg):
     """Step L: the ring's height to top_z - h_cm .. top_z and its opening drawn in to the necks: both heads' and body
     A's neck skin within its height (and the collar rising inside its lower half), gap_cm inside the opening's
@@ -221,6 +326,34 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vf, Fl, prep["opening"] = fit_ring(V, objs, cfg)
             if Fl is not None:
                 F = Fl
+        if part == "boot" and cfg.get("one"):                   # step O: one continuous boot mesh per foot
+            Vb, Fb, rows, wall, prep["one"] = boot_one(Vf, F, cfg, tv, trows, objs, log)
+            nv, nf = len(Vb), len(Fb)
+            Vb = np.vstack([Vb, Vb * np.array([-1.0, 1.0, 1.0])])
+            Fb = Fb + [[i + nv for i in f[::-1]] for f in Fb]
+            mrows = []
+            for r_ in rows:                                     # the mirror's rows: Left <-> Right
+                m_ = {}
+                for k, w in r_.items():
+                    k2 = k.replace("Left", "\0").replace("Right", "Left").replace("\0", "Right")
+                    m_[k2] = m_.get(k2, 0.0) + w
+                mrows.append(m_)
+            for n in REPLACES[part]:
+                objs[n].name = n + "_scripted"
+                objs[n].hide_render = objs[n].hide_viewport = True
+                objs[n].hide_set(True)
+                del objs[n]
+            o = make_obj("boot", Vb, Fb, arm, [dark, glow], face_mat=np.zeros(len(Fb), dtype=np.int32),
+                         groups=rows + mrows, sharp=None)
+            o["meshy"] = part
+            o["tube_wall"] = [wall[0], wall[1], wall[0] + nf, wall[1] + nf]
+            o["boot_one"] = True
+            objs["boot"] = o
+            info["boot"] = {"verts": Vb, "faces": Fb}
+            prep["bbox"] = [round(float(x), 2) for x in (*Vb.min(0), *Vb.max(0))]
+            rep[part] = prep
+            log(f"rigid boot (one mesh): {len(Fb)} faces, box {prep['bbox']}")
+            continue
         if part == "boot" and cfg.get("tube"):                  # step M: the foot kept, its shaft cut away
             Vf, F = cut_below(Vf, F, float(cfg["tube"]["cut_z"]))
         elif part == "boot":
@@ -266,7 +399,8 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
                 sides[k_] = RF.knee_shield(leg, cz, float(sh["w_cm"]), hh, float(sh["t_cm"]), float(sh["t_edge_cm"]),
                                            float(sh.get("clear_cm", 0.4)), float(sh.get("p", 2.6)),
                                            float(sh.get("ridge_at", 0.56)), float(sh.get("ridge_cm", 0.22)),
-                                           float(sh.get("ridge_w_cm", 0.55)))
+                                           float(sh.get("ridge_w_cm", 0.55)), front=bool(sh.get("front", False)),
+                                           dx=float(sh.get("dx_cm", 0.0)))
             Vf, F = sides[0]
             fm = np.zeros(len(F), dtype=np.int32)
             prep["shield"] = {"outline": [round(float(np.ptp(Vf[:, k])), 2) for k in range(3)]}

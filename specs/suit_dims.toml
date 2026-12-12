@@ -667,6 +667,7 @@ thigh_tuck_cm = 1.0              # the thigh shell's top inside the hip band
 [gate2.volumes]
 # Step C (the art manager, 2026-12-10): the suit's own smooth volumes, skinned by transfer (tools/blender/suit_loft.py)
 step_cm = 2.0                    # a section every this along a segment, plus every zone edge
+leg_in_boot_cm = 2.0             # step O: the suit's leg ends this far under the boot's top, inside the cuff (was 1.5)
 trunk_angles = 96                # points round a trunk ring (k 0 the front centre)
 # Step E (the art manager, 2026-12-10): the belt band, the rims, the collar under the ring, the boots, the gloves
 belt_round_cm = 1.5              # the guard tube's top edge rolls into the belt's bottom over this (a quarter circle)
@@ -851,7 +852,7 @@ glow = [0.46, 0.60]
 # step L: the ring's own fit (not the scripted box): top_z, h_cm, its opening drawn in to the necks + gap_cm, the wall
 # wall_cm out; the glow one scripted tube round the outer face's middle (band: share at, tube_cm, proud_cm)
 top_z = 146.1
-h_cm = 4.4        # step M: 4.5 (L) read as a thin washer: its lower half a sloped skirt; N: 4.4 as a lathe ring
+h_cm = 5.5        # step M: 4.5 (L) read as a thin washer: its lower half a sloped skirt; N: 4.4 as a lathe ring; O: 5.5, over the turtleneck as in the concept
 gap_cm = 0.5
 wall_cm = 1.6     # step M2: 2.4 read as a wide flat disc in the close-up
 upright = true    # step M: each height band's outermost wall_cm out: an upright outer face, a thick band
@@ -880,11 +881,13 @@ push = { clear_cm = 0.4, rad_cm = 1.0, smooth = 6, bilinear = true }   # step M2
 # table to get the Meshy pad back): w_cm across and h_cm tall (about 1.3 to 1, the concept's), centred at cz on each
 # knee, its back clear_cm off the leg's front, t_cm thick in the middle and t_edge_cm at its rounded rim, a groove at
 # ridge_at of its height splitting an upper and a lower part
-shield = { cz = 55.0, w_cm = 10.4, h_cm = 13.6, t_cm = 1.5, t_edge_cm = 0.9, clear_cm = 0.4, p = 2.6, ridge_at = 0.58, ridge_cm = 0.25, ridge_w_cm = 0.55 }
+# step O: 11 x 16.5 at z 56.5; O1's front = true (the foremost cm) still read outward: the leg's middle moved
+# dx_cm toward the body's middle
+shield = { dx_cm = 1.6, cz = 56.5, w_cm = 11.0, h_cm = 16.5, t_cm = 1.5, t_edge_cm = 0.9, clear_cm = 0.4, p = 2.6, ridge_at = 0.58, ridge_cm = 0.25, ridge_w_cm = 0.55 }
 
 [gate2.rigid.parts.boot]
 glb = "boot/image_to_3d-model.glb"
-budget = 3000
+budget = 12000   # step O: 3000 before; the one boot remeshes from a finer clean
 smooth = 1
 shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0, clear_cm = 0.7, leg_from_z = 14.5 }  # step L: clear_cm: the rows out to body A's shin + this from leg_from_z up
 # step M: the shaft replaced: the Meshy foot cut at cut_z, a scripted tube round the lower leg to top_z (the spec's
@@ -892,6 +895,15 @@ shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0, clear_cm = 0.7, 
 # overlap_cm down inside the foot, a cuff band cuff_h_cm tall cuff_proud_cm proud, its lip lip_clear_cm off the leg
 tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_cm = 3.0, overlap_cm = 1.5, cuff_h_cm = 2.0, cuff_proud_cm = 0.35, lip_clear_cm = 0.2, leg_from_cut = true }
 # step N: leg_from_cut: the tube wholly the leg's from cut_z up, blended to the foot only over the overlap below it
+# step O (the manager's change of route): ONE continuous mesh per boot (drop the table for step N's tube): the Meshy
+# foot voxel-remeshed (voxel_cm), Taubin-smoothed `passes` times with its creases (faces turning over crease_deg) and
+# the sole band under sole_z held, decimated to budget, cut at cut_z; a scripted shaft grown out of its opening, easing
+# over bridge_cm to the tube (tube's top_z, clear_cm, cuff), the join smoothed join_passes times; weights the foot's
+# (Foot, Toes) below blend_z[0], LowerLeg's above blend_z[1], smoothstep across the ankle (13.5) between
+# O1: bridge 2.5 left the foot's top a wide ledge round a narrow shaft, crease 35 held 27 % (ripples kept): O2 tapers
+# the whole shaft from the opening to the cuff and holds only the true creases; O3: a ridge still showed at the join:
+# the foot's top join_cm (4) smoothed join_passes (30) times with the bridge
+one = { cut_z = 12.5, bridge_cm = 6.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 1.6, passes = 40, budget = 6000, join_passes = 30, join_cm = 4.0, blend_z = [11.5, 16.5] }
 
 [gate2.rigid.parts.belt]
 glb = "belt/image_to_3d-model.glb"

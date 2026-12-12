@@ -459,17 +459,22 @@ def push_field(V: np.ndarray, leg: np.ndarray, clear: float, rad: float = 1.0, c
 
 def knee_shield(leg: np.ndarray, cz: float, w: float, h: float, t: float, t_edge: float, clear: float,
                 p: float = 2.6, ridge_at: float = 0.56, ridge_cm: float = 0.22, ridge_w: float = 0.55, n: int = 64,
-                m: int = 14, k: int = 6, cell: float = 0.5, rad: float = 1.2, blur: int = 3):
+                m: int = 14, k: int = 6, cell: float = 0.5, rad: float = 1.2, blur: int = 3, front: bool = False,
+                dx: float = 0.0):
     """Step N: a scripted knee pad, a tall rounded shield on the knee (the concept's): its outline a superellipse
     (exponent p) w across and h tall round (the leg's middle x at cz, cz), seen from the front (-y); its back
     `clear` in front of the leg's front surface (the least y of the leg's points within `rad` on an x, z grid of
     `cell`, rows filled sideways past the leg, box-blurred `blur` times), so it hugs the knee; its front domed from
     t_edge at the rim to t in the middle, a horizontal groove ridge_cm deep and ridge_w wide at the share ridge_at of
     its height splitting an upper and a lower part; the rim rounded (a half round t_edge across). One closed mesh of
-    quads and pole fans, faces winding outward. Returns (verts, faces)."""
+    quads and pole fans, faces winding outward. Step O: `front` centres it on the knee's front (the mean x of the
+    band's foremost cm) instead of the leg's middle, and `dx` moves it that far toward the body's middle. Returns (verts, faces)."""
     L = np.asarray(leg, float)
     band = L[np.abs(L[:, 2] - cz) < 2.0]
     cx = float((band[:, 0].min() + band[:, 0].max()) / 2)
+    if front:                                                    # step O: on the knee's front (its foremost cm)
+        cx = float(band[band[:, 1] < band[:, 1].min() + 1.0, 0].mean())
+    cx -= float(np.sign(cx)) * dx                                # step O: dx cm toward the body's middle
     x0, z0 = cx - w / 2 - 2.0, cz - h / 2 - 2.0
     nx, nz = int(np.ceil((w + 4.0) / cell)) + 1, int(np.ceil((h + 4.0) / cell)) + 1
     xs, zs = x0 + np.arange(nx) * cell, z0 + np.arange(nz) * cell
@@ -540,3 +545,126 @@ def knee_shield(leg: np.ndarray, cz: float, w: float, h: float, t: float, t_edge
         j = (i + 1) % n
         F.append([cbi, last + i, last + j])
     return V, [f[::-1] for f in F]                                # wound outward
+
+
+def neighbours(F, n: int) -> list[np.ndarray]:
+    """Step O: each vertex's neighbours along the polygons' edges."""
+    nb = [set() for _ in range(n)]
+    for f in F:
+        for a, b in zip(f, list(f[1:]) + [f[0]]):
+            nb[a].add(b)
+            nb[b].add(a)
+    return [np.fromiter(s, dtype=np.int64) for s in nb]
+
+
+def crease_hold(V: np.ndarray, F, deg: float) -> np.ndarray:
+    """Step O: 1 on the vertices of edges whose two faces turn by more than `deg` (a crease: the sole's lip, the toe
+    box's edge), 0.5 on their neighbours, 0 elsewhere."""
+    V = np.asarray(V, float)
+    fn = []
+    for f in F:
+        p = V[list(f)]
+        nv = np.cross(p[1] - p[0], p[-1] - p[0])
+        fn.append(nv / (np.linalg.norm(nv) or 1.0))
+    edge: dict = {}
+    for k, f in enumerate(F):
+        for a, b in zip(f, list(f[1:]) + [f[0]]):
+            edge.setdefault((min(a, b), max(a, b)), []).append(k)
+    hold = np.zeros(len(V))
+    c = np.cos(np.radians(deg))
+    for (a, b), fs in edge.items():
+        if len(fs) == 2 and float(np.dot(fn[fs[0]], fn[fs[1]])) < c:
+            hold[a] = hold[b] = 1.0
+    nb = neighbours(F, len(V))
+    soft = np.array([hold[i] < 1.0 and bool(len(nb[i])) and hold[nb[i]].max() >= 1.0 for i in range(len(V))])
+    hold[soft] = 0.5
+    return hold
+
+
+def taubin(V: np.ndarray, F, passes: int, lam: float = 0.5, mu: float = -0.53, hold=None) -> np.ndarray:
+    """Step O: Taubin smoothing (a shrink pass lam, an inflate pass mu: lumps go, the volume stays) with uniform
+    weights; a vertex moves by (1 - hold) of its step (hold 1: fixed)."""
+    V = np.asarray(V, float).copy()
+    nb = neighbours(F, len(V))
+    free = np.ones(len(V)) if hold is None else 1.0 - np.clip(np.asarray(hold, float), 0.0, 1.0)
+    has = np.array([len(x) > 0 for x in nb])
+    for _ in range(passes):
+        for f in (lam, mu):
+            L = np.zeros_like(V)
+            L[has] = np.array([V[x].mean(axis=0) for x, h in zip(nb, has) if h]) - V[has]
+            V += (f * free)[:, None] * L
+    return V
+
+
+def zipper(a, b) -> list[list[tuple[int, int]]]:
+    """Step O: triangles joining two closed loops round one axis, in angle order (a, b: each loop's angles, sorted
+    ascending in [-pi, pi)); each triangle three (loop, index) pairs, loop 0 = a, 1 = b. Every index is used."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    na, nb = len(a), len(b)
+    j0 = int(np.argmin(np.abs((b - a[0] + np.pi) % (2 * np.pi) - np.pi)))
+    ua = np.concatenate([a, [a[0] + 2 * np.pi]])
+    ub = [b[j0] + 2 * np.pi * round((a[0] - b[j0]) / (2 * np.pi))]
+    for k in range(1, nb + 1):
+        x = b[(j0 + k) % nb]
+        while x <= ub[-1]:
+            x += 2 * np.pi
+        ub.append(x)
+    tris, i, j = [], 0, 0
+    while i < na or j < nb:
+        if j >= nb or (i < na and ua[i + 1] <= ub[j + 1]):
+            tris.append([(0, i % na), (1, (j0 + j) % nb), (0, (i + 1) % na)])
+            i += 1
+        else:
+            tris.append([(0, i % na), (1, (j0 + j) % nb), (1, (j0 + j + 1) % nb)])
+            j += 1
+    return tris
+
+
+def boot_shaft(legs, loop: np.ndarray, z_loop: float, top: float, bridge: float, lift: float = 0.5,
+               dz: float = 0.5, n: int = 72, cuff_h: float = 2.0, cuff_proud: float = 0.35, lip_clear: float = 0.2,
+               lip_depth: float = 1.0):
+    """Step O: a boot's shaft grown out of its foot's top opening (one mesh: no cut, no overlap, no step). The
+    opening `loop` (its points at z_loop) gives the first row's radius per angle round the shaft's axis, `lift` above
+    it; over the rows up to z_loop + bridge the radius eases (smoothstep) to the shaft's: from there to `top` each
+    level's radius per angle is the legs' outermost + their clear, rounded, never narrower below than above (as
+    shaft_tube). The top cuff_h stands cuff_proud proud, and a lip turns in to the legs' outermost + lip_clear and down
+    lip_depth. Faces wind outward. Returns (verts, quad faces, the first shaft row (from z_loop + bridge), the wall's
+    face count (rows up to the top, before the lip), the axis (x, y), the angles)."""
+    zb = z_loop + bridge
+    B = np.asarray(legs[0][0], float)
+    s = (B[:, 2] >= zb) & (B[:, 2] <= top)
+    c = (B[s, :2].min(0) + B[s, :2].max(0)) / 2
+    th = np.linspace(-np.pi, np.pi, n, endpoint=False)
+    ztop = top - cuff_h
+    up = np.unique(np.round(np.concatenate([np.arange(zb, top, dz), [ztop, ztop + 0.15, top]]), 4))
+    up = up[(up >= zb) & (up <= top)]
+
+    def need(z):
+        rs = [radial(np.asarray(P, float), c, z, 0.6, th) + cl for P, cl in legs]
+        return np.nanmax(np.vstack(rs), axis=0)
+
+    Rn = np.array([_round(need(z), th) for z in up])
+    for k in range(len(up) - 2, -1, -1):
+        Rn[k] = np.maximum(Rn[k], Rn[k + 1])
+    L = np.asarray(loop, float)
+    ang = np.arctan2(L[:, 1] - c[1], L[:, 0] - c[0])
+    o = np.argsort(ang)
+    Rl = np.interp(th, ang[o], np.hypot(L[o, 0] - c[0], L[o, 1] - c[1]), period=2 * np.pi)
+    z1 = z_loop + lift
+    nbr = max(2, int(np.ceil((zb - z1) / dz)))
+    rows = [(z1 + (zb - z1) * k / nbr, Rl + (Rn[0] - Rl) * smoothstep(k / nbr)) for k in range(nbr)]
+    first = len(rows)
+    for k, z in enumerate(up):
+        R = Rn[k] + (cuff_proud if z > ztop + 0.1 else 0.0)
+        rows.append((z, R))
+    nwall_rows = len(rows)
+    lr = np.nanmax(np.vstack([radial(np.asarray(P, float), c, top, 1.0, th) for P, _ in legs]), axis=0)
+    lip = _round(lr, th, dil=1, smooth=2) + lip_clear
+    rows += [(top, lip), (top - lip_depth, lip)]
+    V = np.array([[c[0] + R[i] * np.cos(t), c[1] + R[i] * np.sin(t), z] for z, R in rows for i, t in enumerate(th)])
+    F = []
+    for k in range(len(rows) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            F.append([k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i])
+    return V, F, first, (nwall_rows - 1) * n, (float(c[0]), float(c[1])), th

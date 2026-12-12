@@ -14,6 +14,12 @@ Per frame, in cm:
 - joints: the arm volume (rest |x| >= 20) behind the trunk volume's surface (the shoulder; body A's own arm into its
   trunk beside it), the legs out through the knee pads' outer faces.
 
+Step O (one continuous boot mesh per foot, body A's lower leg and foot hidden in it): the shin through the shaft
+rule is retired, there is no shin inside any more. Instead: (a) the suit's leg end inside the cuff (its points under
+the boot's top) out through its own boot's shaft wall (cm, 0), and how many of those out points a camera sees
+(`visible`, 0); (b) the boot's own faces crossing each other at the ankle band (rest z 4-20), seen (0); (c) the
+boot's sole to body A's sole (rest z under 2).
+
 A point counts as behind a surface only where its nearest point is the foot of the surface's normal (|cos| >= 0.9),
 so an open part's edge does not read as a depth. Writes motion.json and motion.md into --out.
 """
@@ -301,6 +307,14 @@ def main(argv) -> None:
         fs = [boot_f[i] for i in range(a, b)]
         sx = float(np.mean([rest["boot"][i][0] for f in fs[:200] for i in f]))
         tube_side.append((1.0 if sx > 0 else -1.0, fs))
+    one = bool(O["boot"].get("boot_one"))
+    if one:                                                    # step O: body A's sole, and the suit's leg end
+        foot_ids = np.where((bco[:, 2] < 2.0) & (np.abs(bco[:, 0]) < 30))[0]
+        btop = build["measured"]["boot_top_z"]["built"]
+        leg_end = np.where((T[:, 2] < btop - 0.3) & (np.abs(T[:, 0]) > 2.0))[0]
+        leg_side = np.where(T[leg_end, 0] > 0, 1.0, -1.0)
+        bfc = np.array([rest["boot"][list(f_)].mean(axis=0) for f_ in boot_f])
+        boot_region = {"ankle": (bfc[:, 2] > 4.0) & (bfc[:, 2] < 20.0)}
     foot_side = np.where(bco[foot_ids, 0] > 0, 1.0, -1.0)
     seen_parts = [n for n in ("trunk", "arm_L", "arm_R", "chest_plate", "back_unit", "belt", "buckle", "knee_pad_L",
                               "knee_pad_R", "neck_ring", "wrist_ring_L", "wrist_ring_R", "glove", "boot") if n in O]
@@ -333,7 +347,8 @@ def main(argv) -> None:
              "self": {"groin": (0, None), "knee": (0, None), "elbow": (0, None)},
              "shoulder": {"L": 0.0, "R": 0.0}, "own_arm": {"L": 0.0, "R": 0.0}, "pad_out": (0.0, None),
              "vis": {"groin": (0, None), "knee": (0, None), "elbow": (0, None), "guard": (0, None)},
-             "plate_top_gap": (0.0, None), "pad_gap": (0.0, None), "toe_out": (0.0, None), "sole_dz": (0.0, None)}
+             "plate_top_gap": (0.0, None), "pad_gap": (0.0, None), "toe_out": (0.0, None), "sole_dz": (0.0, None),
+             "leg_out": (0.0, None), "leg_seen": (0, None), "boot_fold": (0, None), "boot_cross": 0}
         for f in range(f0, f1 + 1, args.step):
             sc.frame_set(f)
             dg = bpy.context.evaluated_depsgraph_get()
@@ -397,7 +412,30 @@ def main(argv) -> None:
                 r["own_arm"][s] = max(r["own_arm"][s], depth(bc[own_arm[s]], bt, 10.0))
             bt_ = tree(cur["boot"], boot_f)                     # a toe (or the foot) out through its boot
             to, tz = 0.0, None
-            if tube_f:
+            if one:                                             # step O: (a) the leg end; (b) the boot's ankle
+                seen_out = []
+                for sg_, fs_ in tube_side:
+                    tt_ = tree(cur["boot"], fs_)
+                    for q in tc[leg_end[leg_side == sg_]]:
+                        loc, nrm, _, dist = tt_.find_nearest(Vector(q), 8.0)
+                        if loc is None:
+                            continue
+                        sd = (Vector(q) - loc).dot(nrm)
+                        if sd > 0.0:
+                            seen_out.append(q)
+                        if sd > r["leg_out"][0]:
+                            r["leg_out"] = (sd, f)
+                            r["leg_out_at"] = [round(float(x), 1) for x in q]
+                ns_ = visible(seen_out, scene, cams, near=0.15)
+                if ns_ > r["leg_seen"][0]:
+                    r["leg_seen"] = (ns_, f)
+                bw = {}
+                nb_ = self_hits(cur["boot"], boot_f, boot_region, bw)["ankle"]
+                r["boot_cross"] = max(r["boot_cross"], nb_)
+                vb_ = visible(bw.get("ankle", []), scene, cams)
+                if vb_ > r["boot_fold"][0]:
+                    r["boot_fold"] = (vb_, f)
+            elif tube_f:
                 for sg_, fs_ in tube_side:
                     tt_ = tree(cur["boot"], fs_)
                     for q in bc[foot_ids[foot_side == sg_]]:
@@ -407,7 +445,7 @@ def main(argv) -> None:
                         sd = (Vector(q) - loc).dot(nrm)
                         if sd > to:
                             to, tz = sd, [round(float(x), 1) for x in q]
-            for q in ([] if tube_f else bc[foot_ids]):
+            for q in ([] if (tube_f or one) else bc[foot_ids]):
                 # step G: inside by parity, not by the nearest face's side (that misread concave corners and the lip
                 # as outside at rest): a ray straight down from a point inside the boot (closed but for its top)
                 # crosses it an odd number of times; an outside point's depth is its distance to the surface
@@ -431,7 +469,8 @@ def main(argv) -> None:
             f"out through a knee pad {r['pad_out'][0]:.2f}, visible groin/knee/elbow/guard "
             f"{r['vis']['groin'][0]}/{r['vis']['knee'][0]}/{r['vis']['elbow'][0]}/{r['vis']['guard'][0]}, plate top gap "
             f"{r['plate_top_gap'][0]:.2f}, pad gap {r['pad_gap'][0]:.2f}, toe out {r['toe_out'][0]:.2f}, sole dz "
-            f"{r['sole_dz'][0]:.2f}, {time.time() - t0:.0f} s")
+            f"{r['sole_dz'][0]:.2f}, leg end out {r['leg_out'][0]:.2f} (seen {r['leg_seen'][0]}), boot ankle crossings "
+            f"{r['boot_cross']} (seen {r['boot_fold'][0]}), {time.time() - t0:.0f} s")
     ad.action = None
     (args.out / "motion.json").write_text(json.dumps(result, indent=1, default=str), encoding="utf-8", newline="\n")
     (args.out / "motion.md").write_text(table(result), encoding="utf-8", newline="\n")
@@ -443,8 +482,9 @@ def table(result: dict) -> str:
              "(cm, frame) | legs out through the guard (cm) / crossing edges | self-intersections groin / knee / "
              "elbow (face pairs) | arm into the trunk L / R (cm) | body A's own arm L / R (cm) | out through a knee "
              "pad (cm) | VISIBLE groin / knee / elbow / guard crossings (judged, 0) | plate top gap (cm, max 0.3) "
-             "| knee pad gap (cm) | out through a boot (cm, 0) | boot sole to the foot's (cm) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| knee pad gap (cm) | out through a boot (cm, 0; retired in step O) | boot sole to the foot's (cm) "
+             "| leg end out through the shaft (cm, 0) / seen (0) | boot ankle crossings / seen (0) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for clip, r in result.items():
         s, v = r["self"], r["vis"]
         lines.append(f"| {clip} | {r['frames']} | {r['neck']['chameleon']['gap']:.2f} | {r['neck']['axolotl']['gap']:.2f} "
@@ -455,7 +495,9 @@ def table(result: dict) -> str:
                      f"| {r['own_arm']['L']:.2f} / {r['own_arm']['R']:.2f} | {r['pad_out'][0]:.2f} "
                      f"| {v['groin'][0]} / {v['knee'][0]} / {v['elbow'][0]} / {v['guard'][0]} "
                      f"| {r['plate_top_gap'][0]:.2f} ({r['plate_top_gap'][1]}) | {r['pad_gap'][0]:.2f} ({r['pad_gap'][1]}) "
-                     f"| {r['toe_out'][0]:.2f} ({r['toe_out'][1]}) | {r['sole_dz'][0]:.2f} ({r['sole_dz'][1]}) |")
+                     f"| {r['toe_out'][0]:.2f} ({r['toe_out'][1]}) | {r['sole_dz'][0]:.2f} ({r['sole_dz'][1]}) "
+                     f"| {r['leg_out'][0]:.2f} ({r['leg_out'][1]}) / {r['leg_seen'][0]} "
+                     f"| {r['boot_cross']} / {r['boot_fold'][0]} ({r['boot_fold'][1]}) |")
     return "\n".join(lines) + "\n"
 
 

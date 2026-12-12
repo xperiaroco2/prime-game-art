@@ -1135,7 +1135,7 @@ def build(args) -> dict:
     nv = S * N + Ma
     vz = [np.repeat(zt, N), np.full(Ma, hem - 0.01)]             # each vertex's station (for the zones and the bands)
     # ---- the legs: from the hem ring's half and the bridge down into the boot
-    zl = np.array(stations(hem, d["boot_top_z"] - 1.5, gv["step_cm"],
+    zl = np.array(stations(hem, d["boot_top_z"] - gv.get("leg_in_boot_cm", 1.5), gv["step_cm"],
                            [hem - 1, hem - 2, d["hip_band_bottom_z"], lm["crotch"] - 3, d["knee_band_top_z"],
                             d["knee_pad_top_z"], d["knee_pad_bottom_z"], d["knee_band_bottom_z"], lm["calf_z"],
                             lm["knee"], d["boot_top_z"]]))
