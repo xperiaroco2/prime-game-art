@@ -1,7 +1,7 @@
 id = "alien_suit"
 kind = "character"
 slot = ""
-title = "The full-body suit on the alien body A (art#439), its rigid parts from Meshy (route A, step K)"
+title = "The full-body suit on the alien body A (art#439), its rigid parts from Meshy (route A, steps K and S)"
 notes = "Gate 2 rough build, not approved. The fabric suit is built from code by tools/blender/suit_build.py (own work). The rigid parts (neck ring, wrist cuff, knee pad, boot, belt with buckle) are Meshy image-to-3D meshes, mesh only (batch 2026-12-12-suit-rigid-parts, 5 generations, 100 credits), each from one clean product view made by an OpenAI edit of its crop of the Gate 1 concept (batch 2026-12-12-suit-rigid-inputs, $0.11; the crops are our own cuts of the concept, kept with them); cleaned, decimated, fitted, coloured and skinned by tools/blender/suit_rigid.py. The engineer's route decision: https://github.com/xperiaroco2/prime-game-art/issues/439#issuecomment-7648966371. public_repo_ok is false until the suit is approved: paid Meshy and OpenAI output is allowed in the public repo (assets/prop/ship_vent_a), the manager or the engineer sets it."
 tools = ["meshy-7.1", "gpt-image-2.5-sunburst", "blender 5.2.2"]
 licence = "owned-paid-output"
@@ -16,7 +16,7 @@ approval_pr = ""
 service = "meshy"
 plan = "pro-monthly"
 model_version = "meshy-7.1"
-task_ids = ["01a2698c-41d7-76da-8e4a-f7c3a42732a3", "01a2698c-b3de-7761-90c4-da0ded8c2044", "01a2698d-688b-76db-8fe7-4d55a811440e", "01a2698f-1810-751b-8339-0ee3c06a55aa", "01a2698f-c9d9-7148-b39e-8cb47be9f7b7"]
+task_ids = ["01a2698c-41d7-76da-8e4a-f7c3a42732a3", "01a2698c-b3de-7761-90c4-da0ded8c2044", "01a2698d-688b-76db-8fe7-4d55a811440e", "01a2698f-1810-751b-8339-0ee3c06a55aa", "01a2698f-c9d9-7148-b39e-8cb47be9f7b7", "01a26a5d-8ea9-71fb-8d22-5170be3ace10", "01a26a5e-0221-72ba-9458-0430da095421", "01a26a5e-7359-74a1-9352-203fc70db210"]
 generated_at = 2026-12-12
 
 [[raw]]
@@ -78,3 +78,47 @@ sha256 = "7ed25e7ef8c827f523a42c6ee44ebdeefc0f921911ce3f18562a3edf88445c55"
 [[raw]]
 file = "2026-12-12-suit-rigid-inputs/_crops/ring.png"
 sha256 = "d2b832e08c085ac740fa8e935c6f64368bc545d1b490e76fbe0c91faee2eda9c"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-multi/kneepad/multi_image_to_3d-model.glb"
+sha256 = "247c11f242236dc1b3e7b34c1deb0c5c5566d7bc8a2b39dc546811fdd9665dd7"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-multi/ring/multi_image_to_3d-model.glb"
+sha256 = "b77044d233dd7c458a61830d0f419b01a5e987990c705f9dffc0853421f396e7"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-multi/boot/multi_image_to_3d-model.glb"
+sha256 = "749fbf8f6451c7911e2819f1cf76719d83326308c1b2241a89f90fe375081f00"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-views/knee_front/image-0.png"
+sha256 = "963e0c24fb5daf310825952e5bacfda7f57cc1793aba1dc8378595d1a606a28e"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-views/knee_side/image-0.png"
+sha256 = "0ecec91e33499119076f2b8c9bc65d37e7a7cae922abc031081514e5dae5415d"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-views/knee_three/image-0.png"
+sha256 = "8b9db850f2c8032d3ae6bc003abdf84d28660b35233b685d5219f19b20857e75"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-views/ring_front/image-0.png"
+sha256 = "ed69d0f8f6512da830469038d9d462aa5113179fbe70ad60bddd03883b958b18"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-views/ring_three/image-0.png"
+sha256 = "9244689d9673f91b924215de8805ab5a4d20b562604efe73fac21d0e0cad3224"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-views/boot_front/image-0.png"
+sha256 = "835f7b098035bda491476cf546b3c8b1ced95867667249d4040711d1a65bc542"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-views/boot_side/image-0.png"
+sha256 = "ab35c9d330afd20387490dea3e8920896248ab4c40e6fa89d833d3c3493c4aa1"
+
+[[raw]]
+file = "2026-12-12-suit-rigid-views/boot_three/image-0.png"
+sha256 = "1442f6ad8be6691dcb7e63c3e7ed775659302aeb675c53f2438c3051086cf060"

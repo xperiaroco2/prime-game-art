@@ -52,8 +52,9 @@ def import_mesh(path: Path):
     return np.vstack(V), F
 
 
-def clean(V, F, budget: int, smooth: int, sym: bool):
-    """Doubles merged, holes of up to 16 edges closed, normals out, `smooth` passes, decimated to `budget` tris."""
+def clean(V, F, budget: int, smooth: int, sym: bool, voxel: float = 0.0):
+    """Doubles merged, holes of up to 16 edges closed, normals out, `smooth` passes, decimated to `budget` tris.
+    Step S: `voxel` (a share of the diagonal) voxel-remeshes it first (a multi-view Meshy part's welded skin)."""
     me = bpy.data.meshes.new("rigid_tmp")
     me.from_pydata([tuple(v) for v in V], [], [tuple(f) for f in F])
     bm = bmesh.new()
@@ -69,7 +70,21 @@ def clean(V, F, budget: int, smooth: int, sym: bool):
     bm.free()
     ob = bpy.data.objects.new("rigid_tmp", me)
     bpy.context.scene.collection.objects.link(ob)
-    tris = len(me.polygons)
+    if voxel > 0:
+        rm = ob.modifiers.new("vox", "REMESH")
+        rm.mode, rm.voxel_size, rm.use_smooth_shade = "VOXEL", diag * voxel, True
+        dg0 = bpy.context.evaluated_depsgraph_get()
+        m0 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg0))
+        ob.modifiers.clear()
+        ob.data = m0
+        bm = bmesh.new()
+        bm.from_mesh(m0)
+        for _ in range(smooth):
+            bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.to_mesh(m0)
+        bm.free()
+    tris = len(ob.data.polygons)
     if tris > budget:
         mod = ob.modifiers.new("dec", "DECIMATE")
         mod.ratio = budget / tris
@@ -348,6 +363,17 @@ def fit_ring(V, objs, cfg):
                "collar_pts": int(len(col)), "z": [round(zb, 2), round(zt, 2)]}
 
 
+def pad_material(dark, rgb, rough=None) -> str:
+    """The knee pads' own dark grey, `suit_pad` (step R), made from suit_dark once."""
+    pm = bpy.data.materials.get("suit_pad") or dark.copy()
+    pm.name = "suit_pad"
+    bs = pm.node_tree.nodes.get("Principled BSDF")
+    bs.inputs["Base Color"].default_value = (*[float(c) for c in rgb], 1.0)
+    if rough is not None:
+        bs.inputs["Roughness"].default_value = float(rough)
+    return "suit_pad"
+
+
 def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj, log, neck_weights=None) -> dict:
     """Swaps the scripted rigid parts in `objs` for the fitted Meshy parts; returns the report. Step P:
     `neck_weights` (suit_build's) re-applies the collar's neck rule under a snug ring's bottom."""
@@ -355,10 +381,13 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
     rep = {}
     for part, cfg in rigid["parts"].items():
         targets = [objs[n] for n in REPLACES[part]]
-        V, F = import_mesh(raw / cfg["glb"])
+        # step S: a part from another batch (batch, under the raw root) and the scripted shapes off (mode = "meshy")
+        V, F = import_mesh((raw.parent / cfg["batch"] if cfg.get("batch") else raw) / cfg["glb"])
+        meshy = cfg.get("mode") == "meshy"
         tris_in = len(F)
         V = RF.orient(part, V, F)
-        V, F = clean(V, F, int(cfg["budget"]), int(cfg.get("smooth", 0)), part in ("ring", "belt"))
+        V, F = clean(V, F, int(cfg["budget"]), int(cfg.get("smooth", 0)), part in ("ring", "belt") or bool(cfg.get("sym")),
+                     float(cfg.get("voxel", 0.0)))
         tv = np.vstack([obj_verts(t) for t in targets])
         trows = sum((obj_rows(t) for t in targets), [])
         if part in ("cuff", "kneepad"):
@@ -371,7 +400,7 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
         Vf = RF.fit_box(V, lo, hi, cfg.get("scale", [1.0, 1.0, 1.0]), cfg.get("offset_cm", [0.0, 0.0, 0.0]))
         prep = {"tris_in": tris_in, "tris": len(F), "box_target": [round(float(x), 2) for x in (*lo, *hi)]}
         if part == "ring" and cfg.get("top_z") is not None:   # step L: its own opening, drawn in to the necks
-            Vf, Fl, prep["opening"] = fit_ring(V, objs, cfg)
+            Vf, Fl, prep["opening"] = fit_ring(V, objs, {k: v for k, v in cfg.items() if not (meshy and k == "lathe")})
             if Fl is not None:
                 F = Fl
             if cfg.get("snug"):                                # step P: the collar tucked inside the snug ring
@@ -458,7 +487,7 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vm = Vf * np.array([-1.0, 1.0, 1.0])
             Fm = [f[::-1] for f in F]
             sides.append((Vm, Fm))
-        if part == "kneepad" and cfg.get("wrap"):               # step R: a shell round the leg's axis, two segments
+        if part == "kneepad" and cfg.get("wrap") and not meshy:               # step R: a shell round the leg's axis, two segments
             wr = cfg["wrap"]
             TV = obj_verts(objs["trunk"])
             cz = float(wr["cz"])
@@ -476,14 +505,8 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             fm = np.zeros(len(F), dtype=np.int32)
             prep["wrap"] = {"outline": [round(float(np.ptp(Vf[:, k])), 2) for k in range(3)]}
             if wr.get("rgb"):                                   # step R: its own dark grey (not the black of suit_dark)
-                pm = bpy.data.materials.get("suit_pad") or dark.copy()
-                pm.name = "suit_pad"
-                bs = pm.node_tree.nodes.get("Principled BSDF")
-                bs.inputs["Base Color"].default_value = (*[float(c) for c in wr["rgb"]], 1.0)
-                if wr.get("rough") is not None:
-                    bs.inputs["Roughness"].default_value = float(wr["rough"])
-                prep["material"] = "suit_pad"
-        elif part == "kneepad" and cfg.get("shield"):           # step N: a scripted tall shield on each knee
+                prep["material"] = pad_material(dark, wr["rgb"], wr.get("rough"))
+        elif part == "kneepad" and cfg.get("shield") and not meshy:           # step N: a scripted tall shield on each knee
             sh = cfg["shield"]
             TV = obj_verts(objs["trunk"])
             cz, hh = float(sh["cz"]), float(sh["h_cm"])
@@ -513,6 +536,8 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
                 sides[k_] = (Vp, Fs_)
                 moved.append(round(mv, 2))
             prep["pushed_cm"] = moved
+            if cfg.get("rgb"):                                  # step S: the Meshy pad in the wrap's dark grey
+                prep["material"] = pad_material(dark, cfg["rgb"], cfg.get("rough"))
         kd = KDTree(len(tv))
         for i, p in enumerate(tv):
             kd.insert(p, i)

@@ -1,0 +1,68 @@
+# art#439 step S (route A): two or three clean views per rigid suit part (knee pad, neck ring, boot), the inputs of
+# one Meshy multi-image-to-3D item each (batch 2026-12-12-suit-rigid-multi). Each part's front view is an edit of its
+# crop of the Gate 1 concept; its side and three-quarter views are edits of that front view (and the crop), so the
+# views agree. Medium (inputs for a 3D generation, not a judged image). No game, film or character is named.
+id = "2026-12-12-suit-rigid-views"
+service = "openai-images"
+purpose = "art#439 route A step S: front, side and three-quarter views of the knee pad, neck ring and boot for Meshy multi-image-to-3D."
+plan = "OpenAI API, prepaid balance (topped up by the engineer)"
+terms_url = "https://openai.com/policies/services-agreement/"
+licence = "owned by the customer: OpenAI assigns to the customer all its rights in the Output (OpenAI Services Agreement, section 4.1, read 2026-10-20); no attribution required"
+cost_cap_usd = 2.00
+approved_by = "xperiaroco2 (the engineer)"
+approved_at = "2026-12-12"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/439#issuecomment-7648966371"
+model = "gpt-image-2.5-sunburst"
+quality = "medium"
+
+[defaults]
+size = "1024x1024"
+n = 1
+
+[[items]]
+id = "knee_front"
+kind = "edit"
+prompt = "Product photo of ONE isolated hard-surface costume part, shown alone as a single solid object, centred, seen straight from the FRONT at the object's own height (no tilt, no perspective), on a plain flat light-grey background, even soft studio light, no shadow clutter. A smooth matte stylised 3D look with crisp bevels, dark charcoal grey. Nothing else in the picture: no leg, no body, no skin, no fabric, no ribbed sleeve, no straps, no text, no labels. THE PART: the knee pad of the reference image alone, as ONE moulded piece: a tall rounded oval shell, taller than wide, a little wider at its lower half, its front a smooth full dome; one soft shallow horizontal crease across it a little above its middle, dividing a smaller upper lobe from the larger lower dome; a thick rounded bevelled rim all round its outline. It is curved in plan to wrap the front of a knee (concave and open behind)."
+images = [ { file = "raw:2026-12-12-suit-rigid-inputs/_crops/kneepad.png", provenance = "crop of our own Gate 1 suit concept (raw:2026-12-09-suit-abstract/neutral_a/image-0.png, gpt-image-2.5-sunburst, batch 2026-12-08-suit-bodies), cut and scaled to 1024 px by System.Drawing (step K)", sha256 = "7ed25e7ef8c827f523a42c6ee44ebdeefc0f921911ce3f18562a3edf88445c55" } ]
+
+[[items]]
+id = "knee_side"
+kind = "edit"
+prompt = "The SAME single knee pad as in the first image, exactly the same shape, proportions, crease, rim and dark charcoal matte material, now seen exactly from its RIGHT SIDE (a 90-degree side view, at the object's own height, no perspective), centred on a plain flat light-grey background, even soft studio light. The side view shows its domed front bulging to one side and its curved, open, concave back. Nothing else in the picture: no leg, no body, no fabric, no straps, no text."
+images = [ { from = "knee_front", pick = 0 }, { file = "raw:2026-12-12-suit-rigid-inputs/_crops/kneepad.png", provenance = "crop of our own Gate 1 suit concept (step K)", sha256 = "7ed25e7ef8c827f523a42c6ee44ebdeefc0f921911ce3f18562a3edf88445c55" } ]
+
+[[items]]
+id = "knee_three"
+kind = "edit"
+prompt = "The SAME single knee pad as in the first image, exactly the same shape, proportions, crease, rim and dark charcoal matte material, now seen from 45 degrees between its front and its right side (a three-quarter view, at the object's own height), centred on a plain flat light-grey background, even soft studio light. The view shows its dome, its crease and how its shell curves back round the sides. Nothing else in the picture: no leg, no body, no fabric, no straps, no text."
+images = [ { from = "knee_front", pick = 0 }, { file = "raw:2026-12-12-suit-rigid-inputs/_crops/kneepad.png", provenance = "crop of our own Gate 1 suit concept (step K)", sha256 = "7ed25e7ef8c827f523a42c6ee44ebdeefc0f921911ce3f18562a3edf88445c55" } ]
+
+[[items]]
+id = "ring_front"
+kind = "edit"
+prompt = "Product photo of ONE isolated hard-surface costume part, shown alone as a single solid object, centred, seen straight from the FRONT at the object's own height (no tilt, no perspective), on a plain flat light-grey background, even soft studio light, no shadow clutter. A smooth matte stylised 3D look with crisp bevels, dark charcoal grey. Nothing else in the picture: no neck, no head, no body, no skin, no fabric, no text, no labels. THE PART: the collar ring of the reference image alone: a THICK, chunky, closed round collar, like a short wide hollow tube about twice as wide as it is tall, its wall thick, its top edge fully rounded, its lower edge flaring out a little like a low base; one thin glowing warm-white light line running all the way round just under its top edge."
+images = [ { file = "raw:2026-12-12-suit-rigid-inputs/_crops/ring.png", provenance = "crop of our own Gate 1 suit concept (raw:2026-12-09-suit-abstract/neutral_a/image-0.png, gpt-image-2.5-sunburst, batch 2026-12-08-suit-bodies), cut and scaled to 1024 px by System.Drawing (step K)", sha256 = "d2b832e08c085ac740fa8e935c6f64368bc545d1b490e76fbe0c91faee2eda9c" } ]
+
+[[items]]
+id = "ring_three"
+kind = "edit"
+prompt = "The SAME single collar ring as in the first image, exactly the same shape, proportions, thick rounded wall, flared base, glowing line and dark charcoal matte material, now seen from the front-right and from above at 35 degrees, so the round hollow opening through its middle and the thickness of its wall show. Centred on a plain flat light-grey background, even soft studio light. Nothing else in the picture: no neck, no head, no body, no fabric, no text."
+images = [ { from = "ring_front", pick = 0 }, { file = "raw:2026-12-12-suit-rigid-inputs/_crops/ring.png", provenance = "crop of our own Gate 1 suit concept (step K)", sha256 = "d2b832e08c085ac740fa8e935c6f64368bc545d1b490e76fbe0c91faee2eda9c" } ]
+
+[[items]]
+id = "boot_front"
+kind = "edit"
+prompt = "Product photo of ONE isolated costume part, shown alone as a single solid object, centred, seen straight from the FRONT at the object's own height (the toe pointing at the camera, no tilt, no perspective), on a plain flat light-grey background, even soft studio light, no shadow clutter. A smooth matte stylised 3D look with crisp bevels, dark charcoal grey. Nothing else in the picture: no leg, no foot, no body, no skin, no fabric, no laces, no text, no labels, no logos. THE PART: the boot of the reference image alone, a single CHUNKY ankle boot: a short round shaft with an open empty top, a distinct thick cuff band round the shaft's top (a raised band set off by a groove); a rounded, raised, bulbous toe cap; a thick, chunky, separate sole with a lip that stands out all round the boot, a clear groove between the sole and the upper."
+images = [ { file = "raw:2026-12-12-suit-rigid-inputs/_crops/boot.png", provenance = "crop of our own Gate 1 suit concept (raw:2026-12-09-suit-abstract/neutral_a/image-0.png, gpt-image-2.5-sunburst, batch 2026-12-08-suit-bodies), cut and scaled to 1024 px by System.Drawing (step K)", sha256 = "32b360a3a28e84344d306d3ed6c14911590b51a61164bed3f3dda73661d6c88f" } ]
+
+[[items]]
+id = "boot_side"
+kind = "edit"
+prompt = "The SAME single boot as in the first image, exactly the same shape, proportions, cuff band, toe cap, chunky sole and dark charcoal matte material, now seen exactly from its RIGHT SIDE (a 90-degree side view, the toe pointing right, at the object's own height, no perspective), centred on a plain flat light-grey background, even soft studio light. Nothing else in the picture: no leg, no foot, no body, no laces, no text."
+images = [ { from = "boot_front", pick = 0 }, { file = "raw:2026-12-12-suit-rigid-inputs/_crops/boot.png", provenance = "crop of our own Gate 1 suit concept (step K)", sha256 = "32b360a3a28e84344d306d3ed6c14911590b51a61164bed3f3dda73661d6c88f" } ]
+
+[[items]]
+id = "boot_three"
+kind = "edit"
+prompt = "The SAME single boot as in the first image, exactly the same shape, proportions, cuff band, toe cap, chunky sole and dark charcoal matte material, now seen from 45 degrees between its front and its right side (a three-quarter view, the toe pointing to the front-right, at the object's own height), centred on a plain flat light-grey background, even soft studio light. Nothing else in the picture: no leg, no foot, no body, no laces, no text."
+images = [ { from = "boot_front", pick = 0 }, { file = "raw:2026-12-12-suit-rigid-inputs/_crops/boot.png", provenance = "crop of our own Gate 1 suit concept (step K)", sha256 = "32b360a3a28e84344d306d3ed6c14911590b51a61164bed3f3dda73661d6c88f" } ]
