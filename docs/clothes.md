@@ -1000,6 +1000,20 @@ cd tools/blender && $PYTHON_BIN garment_drawing.py --spec ../../specs/dungarees_
   moved by at most 0.14 cm (bib top 119.95 -> 119.81, buckles 117.98 -> 117.92, pocket top 115.94 -> 115.86, back
   top 118.73 -> 118.67), each well inside its tolerance.
 
+- **The suit** (`specs/suit_dims.toml`, art #439): one neutral suit, a full-body replacement on the chameleon
+  package's skeleton (version 8), the axolotl the same suit with her head in the neck ring. Body A is probed from the
+  package GLB (`garment_spec_probe.py --glb`); `garment_spec.limb_landmarks` adds the head's cut, the neck, the arm's
+  stations (x along the T-pose arm, `AxisSections` cuts across any axis, `piece_box` picks one limb's piece) and the
+  leg's; a spec's `between` and `of` may name any landmark it lists. `tools/blender/suit_drawing.py` draws the front
+  sheet (concept, the spec over it, the spec over body A with each triangle coloured by its zone, the three-quarter
+  view as a guide), side and back sheets over body A alone, the head joint and glove details, and `zones.json` (the
+  tint's share of the visible suit, both necks' least gap to the ring):
+
+```
+cd tools/blender && $PYTHON_BIN suit_drawing.py --spec ../../specs/suit_dims.toml --body <chameleon probe>
+    --head2 <axolotl probe> --out <raw>/439-suit/gate1
+```
+
 ## Gate 2: the build's automatic checks and its review page (art #196)
 The ADR `docs/decisions/2026-10-31-asset-pipeline-gates.md` lets no garment pass Gate 2 without these numbers. They are
 general for any garment with a spec: the spec's `[gate2]` section (`specs/dungarees_dims.toml`) names the clips, the
@@ -1060,3 +1074,64 @@ tools/run.sh gate2 --spec specs/dungarees_dims.toml --body <undressed probe.json
   concept | the build with the spec's lines at 5 px/cm (`garment_drawing.view_sheet` on the build's probe), the
   overlays, the tables, and the front close-up Walk and Jog videos (`frames --video-camera`, copied in as
   `closeup_<clip>.mp4`). The verdict is PASS only with every number measured and within tolerance and both videos.
+
+## The suit: a full-body replacement (art #439)
+
+The suit is not worn over a body: it replaces body A's skin on the chameleon package's skeleton (version 8), so the
+garment `gate2` command (a concept's silhouette over a dressed body) does not apply. `tools/run.py suit` does its
+Gate 2 instead (`specs/suit_dims.toml`, its `[gate2]` section holds the parts and the motion limits):
+
+- `--build`: `tools/blender/suit_build.py` builds the suit's own smooth volumes (step C, 2026-12-10, after two
+  steps of body-offset shells and rigid plates carried body A's pectorals, buttocks and crotch and fought the body in
+  motion). `tools/blender/suit_loft.py` (numpy only, tested in `test_suit_build_loft.py` where numpy exists):
+  body A is sectioned every 2 cm along a segment and at every zone edge; each section's convex hull is grown by the
+  clearance (`[gate2.volumes]`), read as a radius per angle, low-passed to a few Fourier terms and lifted to enclose
+  the hull, then smoothed along the segment. Step D (2026-12-10) dropped the trunk's concave envelope (it made a box
+  as wide at the waist as at the chest): each trunk station is body A's convex hull + the clearance, smoothed along
+  the axis by a Gaussian (`trunk_sigma_cm`, over 8 cm, then lifted by a smoothed deficit, `smooth_lift`), so no
+  pectoral or shoulder-blade bump survives; in front view the trunk never grows wider from the armpit down to the belt
+  (it tapers, `monotone_width`); the pelvis guard (belt bottom to hem) is a straight tube, every station the union of
+  body A's hulls there + `guard_clear_cm`, no wider than the trunk at the armpit (its x squeezed, the squeeze eased
+  out down the thighs over `leg_squeeze_cm`); the belt's rings are the cone between. The trunk, the pelvis and both legs are ONE
+  surface: under the level hem ring (85.0) a smooth bridge at x 0 between the thighs, and each leg's loft starts on
+  the hem ring's half and the bridge, so a thigh can never pass out through a separate guard, only fold. The arms are
+  one loft each, from inside the trunk into the wrist ring. Zones are face materials on station rings and columns
+  (clean straight edges): tint, the dark collar, side inserts, hip, knee, shoulder and elbow bands. Weights are body
+  A's at each vertex's nearest body point (interpolated), relaxed across each band (`harmonic`: the joint blends over
+  the band's length), four influences. Rigid: the neck ring, the chest plate (step D: its inner face on the smoothed
+  volume's front, 0.4 off it, closing to 0.05 over its top 3 cm so its top edge tucks on the collar under the ring;
+  rounded top corners), the back unit (on the volume's back, flat across, its outer face following the back line), the belt and buckle, the
+  wrist rings and the knee pads (step D: the leg's front under a pad is 100 % LowerLeg up to the pad's top, the knee's blend 6 cm past the band,
+  so the surface turns with the pad); the gloves and boots stay body A's surface moved out. Every spec size is measured on
+  the build (`build.json`).
+- Gate 2's neck rule (`[gate2.neck]`): the collar (the trunk volume's top) from 1.5 cm under the ring and each head's
+  neck up to the ring's top + 1.0 cm are 100 % Neck, ramping to their own weights over 2 cm (step D: the collar from
+  1.0 cm under the ring, ramping over 0.5 cm, so under the chest plate's top it stays UpperChest's; the trunk's
+  front under the plate is 100 % UpperChest, as the plate).
+- The splice (`tools/runner/commands/_suit.py`, plain Python) writes `suit_chameleon.glb` (its own head surface,
+  re-weighted at the neck, with the package's head material) and `suit_axolotl.glb` (the axolotl's head surface moved up by its cut to body A's, at its own x
+  and y, re-bound to Neck and Head, with the axolotl package's head material and textures) on the package's own
+  nodes, skin and clips, and `same_rig` proves the joints, the inverse bind matrices and all 18 clips' keys
+  unchanged.
+- `--check`: `tools/blender/suit_check.py` plays every clip frame by frame (and the rest first, as the baseline):
+  each head's least gap to the ring's inner wall in the ring's own frame (a point outside the opening but inside the
+  outer wall is through the ring), the collar outside the ring; the hem ring's departure from its level line in the
+  Hips frame (reported); the legs out through the guard (edges crossing the guard seed a walk over the leg points in
+  front of it; on one surface a crossing is a fold); self-intersections (face pairs sharing no vertex) at the groin,
+  the knee and the elbow; the arm volume behind the trunk's surface at the shoulder (to 10 cm, beside body A's own
+  arm into its trunk); the legs out through the knee pads (`motion.json`, `motion.md`). Step D: a crossing (a fold
+  at the groin, the knee or the elbow, the legs through the guard) is judged only where it is seen: a ray from the
+  turnaround's 8 directions or a review close-up camera, every frame, whose first hit lies within 1 cm of it
+  (`visible`); every crossing is still counted and reported. Also measured: the chest plate's top edge to the collar
+  (at most 0.3 cm) and the knee pads' inner face to the leg (reported).
+- **Step E (2026-12-10).** The boots are their own volumes (`boot_volume`: one loft per foot from level sections,
+  body A's convex hull + 0.5 cm, so the toes sit in one rounded toe box; a flat sole from the footprint, a proud
+  sole rim band and cuff, a lip turned in under the cuff; weights transferred and relaxed over the foot). The plates'
+  rims round onto the surface under them (`suit_loft.rim_profile`: the chest plate, the back unit with a 1.2 cm
+  bevel, the knee pads), so no rim stands off the trunk or the leg; the back unit's inner face lies inside the back
+  all over and the trunk under it is 100 % UpperChest. The belt is a straight band round body A's hull over its
+  height; the trunk tapers into it, the guard tube's top edge rolls into its bottom (`round_into`). The collar's
+  rings are pulled inside the ring's outer wall less 0.5 cm under the ring (`ellipse_clamp`). `suit_glow` carries
+  `KHR_materials_emissive_strength` (the splice's `GLOW_STRENGTH`). The gloves' offset is thinned where a clip brings
+  another digit near (`glove_thin`, every third frame of every clip). New checks per clip: body A's foot out
+  through its boot (`toe_out`, 0) and the boot's sole to the foot's (`sole_dz`, reported).

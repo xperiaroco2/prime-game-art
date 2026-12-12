@@ -1,0 +1,45 @@
+# art#439 step K (route A, the engineer's decision of 2026-12-12): the suit's rigid parts as Meshy image-to-3D meshes,
+# each from one clean product view (batch 2026-12-12-suit-rigid-inputs, one OpenAI edit per part from its crop of the
+# Gate 1 concept). Mesh only: the suit's own materials colour them. The left and right parts are mirrored in Blender.
+id = "2026-12-12-suit-rigid-parts"
+purpose = "art#439 route A: the neck ring, wrist cuff, knee pad, boot and belt with buckle as meshes from the concept, for the scripted fabric suit."
+plan = "Meshy Pro (monthly)"
+terms_url = "https://www.meshy.ai/terms-of-use"
+licence = "owned by the customer on a paid plan (Meshy Terms of Use 3.2, updated 2026-09-19); no attribution required"
+credit_cap = 140
+approved_by = "xperiaroco2"
+approved_at = "2026-12-12"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/439#issuecomment-7648966371"
+
+[defaults.image_to_3d.params]
+ai_model = "meshy-7.1"
+should_remesh = true
+topology = "triangle"
+target_polycount = 6000
+should_texture = false
+target_formats = ["glb"]
+
+[[items]]
+id = "ring"
+kind = "image_to_3d"
+images = [{ file = "raw:2026-12-12-suit-rigid-inputs/ring/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-inputs item ring, of a crop of our Gate 1 suit concept", sha256 = "d8e5f636f6bec2350343ca702d6231d4de5c4ed19b4114d659917e25adcb948d" }]
+
+[[items]]
+id = "cuff"
+kind = "image_to_3d"
+images = [{ file = "raw:2026-12-12-suit-rigid-inputs/cuff/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-inputs item cuff, of a crop of our Gate 1 suit concept", sha256 = "310dba96b38d993c8bdaf1895a7ae449fbd42b645de535e5270eb266698fcd07" }]
+
+[[items]]
+id = "kneepad"
+kind = "image_to_3d"
+images = [{ file = "raw:2026-12-12-suit-rigid-inputs/kneepad/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-inputs item kneepad, of a crop of our Gate 1 suit concept", sha256 = "f7e5e012ae6eeab1b06c8669bbbde5f54f4202c1f53fb4e5951dd0b584169f20" }]
+
+[[items]]
+id = "boot"
+kind = "image_to_3d"
+images = [{ file = "raw:2026-12-12-suit-rigid-inputs/boot/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-inputs item boot, of a crop of our Gate 1 suit concept", sha256 = "72e4afe145f730362b56e568ac6e36f4111d647d0261578adecf84ce789d57ef" }]
+
+[[items]]
+id = "belt"
+kind = "image_to_3d"
+images = [{ file = "raw:2026-12-12-suit-rigid-inputs/belt/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-inputs item belt, of a crop of our Gate 1 suit concept", sha256 = "074c456c001c8def849547a037942c9b60f2f83b4753a7c29ed3601b3fe0c4b2" }]

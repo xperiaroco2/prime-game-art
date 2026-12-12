@@ -1,0 +1,912 @@
+# The suit: the spec (art #439, Gate 1; docs/clothes.md, "Specs"; docs/decisions/2026-10-31-asset-pipeline-gates.md).
+# ONE suit, the neutral sexless cut, a full-body replacement: one skinned mesh set on the chameleon package's skeleton
+# (assets/character/alien_chameleon/export/alien_chameleon.glb, package version 8), the skeleton and its rest
+# unchanged, so every clip, the ragdoll, the `Hand` socket, the grip and the wrist aim keep working. The axolotl
+# character is the same suit with the axolotl head in the neck ring (the engineer, 2026-12-09).
+# Every size in cm on body A (the chameleon package's rest, a T-pose: the arms along x at z 129, its left at +x, its
+# front at -y, z up from the sole) and as a ratio to its landmarks (tools/blender/garment_spec.py: a height is
+# `between` two landmarks at `ratio`, a size is `ratio` times the landmark `of`, a fixed size is `cm` alone; the arm's
+# stations are `between` the arm's x landmarks). garment_spec.check_spec refuses the file when a `cm` and its ratio
+# disagree by more than 0.1 cm. `tol_cm`: the most a build may differ. tools/blender/suit_drawing.py draws it.
+# The concept's front view wins; its three-quarter view is a guide only. The concept's absolute sizes are never
+# used: its head is smaller, its body longer and its boots human; it gives the layout and the ratios.
+
+[garment]
+id = "suit"
+concept = "C:/prime-art-raw/2026-12-09-suit-abstract/neutral_a/image-0.png"
+concept_b = "C:/prime-art-raw/2026-12-09-suit-abstract/neutral_b/image-0.png"
+concept_note = "1536 x 1024 px: front view left, three-quarter right, on body A; neutral_b the same suit on body B, a second view of the design only (body B is not built). The front view wins."
+engineer_words = """2026-12-09: one suit, the neutral sexless cut, no masculine or feminine options; a full body replacement
+on the chameleon package's skeleton; the axolotl is the same suit with the axolotl head in the neck ring; the player
+colour changes at runtime: one tint zone recoloured from one colour parameter, at least half of the suit's visible
+area; the dark joints keep a fixed colour."""
+gate2 = "the [gate2] section: the rough build's parts, clips and motion limits (tools/run.py suit --build --check)"
+
+[body]
+id = "A"
+character = "assets/character/alien_chameleon/export/alien_chameleon.glb"
+character_sha256 = "see the probe's blend_sha256 (garment_spec_probe.py --glb)"
+mesh = "chameleon_char"
+probe = "C:/prime-art-raw/439-suit/probe/alien_chameleon_rest.json"
+note = """measured by garment_spec.body_landmarks and garment_spec.limb_landmarks on garment_spec_probe.py's rest dump
+of the package GLB (--glb); heights from the sole. The rest is a T-pose: the armpit (125.43) is a T-pose armpit, the
+arm landmarks are x along its left arm (shoulder_x the UpperArm's head, elbow_x the LowerArm's, hand_x the Hand's,
+wrist_x the forearm's waist 6.2 cm before it, the four-digit hand's graft, art#431); arm_z the arm's axis. hip_d is
+the trunk's depth at hip_w's height (82.4); calf_z the calf's widest; foot_toe_y the longest toe's y. head_cut is the
+lowest point of the head's own surface (*_static_skin): the joint the ring hides."""
+
+[heads]
+# The head joint. Each package's head is its *_static_skin surface; its lowest edge (the cut) is a level ring. The
+# suit's neck ring hides it. Both heads go into the same ring (the engineer, 2026-12-09).
+ring_centre_y = 4.9          # both necks' centre front to back, cm (chameleon 4.81, axolotl 4.91)
+axolotl_mesh = "axolotl_char"
+axolotl_probe = "C:/prime-art-raw/439-suit/probe/alien_axolotl_rest.json"
+chameleon = { cut_cm = 145.1, neck_w = 11.37, neck_d = 11.45, neck_y = 4.81, cut_under_head_joint = 5.7, chin_over_cut = 4.9 }
+axolotl = { cut_cm = 133.27, neck_w = 12.67, neck_d = 12.52, neck_y = 4.91, x_run = [-6.70, 5.97], y_run = [-1.36, 11.16], cut_under_head_joint = 3.43, chin_over_cut = 2.7 }
+placement = """the axolotl head is placed on body A by its cut: its cut ring on body A's (145.1), centred on the neck's axis,
+at its own size (not scaled); its skin re-bound to body A's Neck and Head. Placed by the Head joint instead, her cut
+would sit 2.3 cm higher (147.4) and the ring would have to grow 2.3 cm or a gap would show. Her chin is only 2.7 cm over
+her cut (the chameleon's 4.9): the ring's top (cut + 1.0) leaves her 1.7 cm under the jaw at rest."""
+clearance = """the ring's inner face stays at least 0.3 cm off both necks at rest (sheet_details.png measures the least
+gap round the opening) and at least 0.1 cm in every frame of every clip (Gate 2, per head); never inside a neck."""
+
+[concept]
+# The front view's landmark rows, read on a 10 px grid (tools/out/439/concept.py: per row the runs of red, charcoal,
+# teal and pale pixels; crops at 3x). unmapped: rows kept as readings but left out of the line that places the spec:
+# the crotch is hidden by the guard (read at its hem), the ankle inside the human boot (read at its crease), the
+# armpit an A-pose armpit. px_per_cm: across, from the trunk (its belt 127 px <-> belt_w 20.08; its chest with the
+# side inserts 188 px <-> chest_w + 0.8, 6.33): the concept's trunk is wider and its legs slimmer than hers.
+rows = { sole = 977, ankle = 905, knee = 697, crotch = 566, waist = 471, armpit = 358, collarbone = 300, shoulder_top = 282 }
+unmapped = ["ankle", "crotch", "armpit"]
+front_cx = 492
+px_per_cm = 6.32
+leg_cx_px = { front = [52, 61, 71] }    # each leg's centre off the centre line at the thigh, the knee and the boot top
+boxes = { front = [300, 20, 690, 990], guide = [790, 20, 1210, 990] }
+readings = """front view, px: neck ring lip 250, its front bottom 292, outer 448-547 (99 wide), opening 453-542, neck 470-525
+(55); the emissive band 262-282 on its top outer bevel; shoulder ribbed inserts 410-425 and 565-580, rows 275-325; chest
+plate 429-562 at row 340 with the side inserts 403-427 and 566-591; belt 455-483, 433-560 (127), buckle plate 477-517 by
+458-490; pelvis guard 483 to its hem 566, 422-573 (151) at the hem, the side inserts running down its sides; wrist ring
+rows 502-528, 45 wide, its glow 515-522; knee pads 657-740, 58 wide, ribbed bands over them 655-670; boot cuff 866-890,
+shaft 397-445, sole 975-977."""
+
+[zones]
+side_insert_reach_cm = 4.3   # the side insert's zone: how far in from the trunk's outline (front view) it may reach
+# One tint zone recoloured at runtime from one colour parameter (the player colour); the dark joints and hardware a
+# fixed colour; one emissive accent. The drawing colours each triangle of body A's rest by its centre
+# (suit_drawing.zone_at) and counts the pixels per zone over the front, side and back renders (zones.json).
+tint = { colour = "the player colour: one parameter (the concept's red as the default)", parts = ["chest plate", "midriff", "back and back unit", "pelvis guard", "upper arm shells", "forearm shells", "thigh shells", "shin shells"] }
+dark = { colour = "fixed charcoal, about (64, 64, 68)", parts = ["collar", "neck ring", "side inserts", "shoulder bands", "elbow bands", "belt and buckle", "hip bands", "knee bands", "knee pads", "wrist rings", "gloves", "boots"] }
+glow = { colour = "fixed pale warm white, about (250, 232, 180), emissive", parts = ["the neck ring's top band", "the wrist rings' bands"] }
+tint_share_min = 0.5
+tint_share_planned = 0.602   # zones.json: front 0.632, back 0.626, side 0.493; over all three views 0.602, dark 0.393, glow 0.004
+mask = "one material slot or one vertex-colour channel marks the tint; the shader multiplies the tint's albedo by the player colour (Gate 3 picks which)"
+
+[behaviour]
+# Rigid parts carry one bone at 100 %; soft parts carry the blend between two. The skeleton and its rest never change.
+neck_ring = "rigid on Neck (it tilts with the neck, so the gap to both necks holds); hard, round; its top lip level at rest; its lower edge overlaps the soft collar, which rises 1.5 cm up inside it (no gap shows in any clip)"
+collar = """soft dark suit layer, UpperChest to Neck blend; never pokes through the ring. Gate 2 (the art manager,
+2026-12-10): weighted, not widened: the collar from 1.5 cm (step D: 1.0, ramp 0.5, so the plate's top edge stays on it) under the ring's bottom up, and each head's neck from its cut up to the
+ring's top + 1.0 cm, are 100 % Neck (both heads), ramping over [gate2.neck] ramp_cm to their own weights; the ring
+(rigid on Neck) and the neck base then move together, so the axolotl's gap holds near its 0.38 cm rest"""
+chest_plate = "rigid on UpperChest: one smooth plate, one convex arc in side view, flat across in front view; no breast or pectoral shapes, no step at the centre; 0.4 cm off the skin at least. Step C (the art manager, 2026-12-10): fitted to the trunk volume's front (an elliptic paraboloid: one arc in z, one gentle curve in x, [gate2.volumes] plate_gap_cm in front of the volume), never to body A's chest Step D (the art manager, 2026-12-10): its inner face on the smoothed trunk volume's front, plate_gap_cm off it, the gap closing to plate_top_gap_cm over its top plate_tuck_cm so its top edge tucks on the collar under the ring's skirt (rule: that edge at most plate_top_gap_max_cm off the collar in every clip, measured); each row at most plate_side_share of the trunk's half-width, the top corners rounded (plate_corner_cm) Step E (the art manager, 2026-12-10): its rim rounds onto the volume (gap and thickness fall to rim_gap_cm and rim_t_cm at the edge over plate_rim_cm, the z smoothing eased out over the top plate_tuck_cm), so seen from the side no rim stands off the trunk"
+midriff = "soft tint between the plate's hem and the belt. Step C (the art manager, 2026-12-10): the trunk volume (one smooth convex section per station, no waist dent: the column bridges body A's waist, so no hourglass), weights transferred from body A (Chest, Spine and Hips) Step D (the art manager, 2026-12-10): the concave envelope is dropped (it made a box). Each station is body A's convex hull + the clearance, smoothed along the axis (trunk_sigma_cm, over 8 cm), so a pectoral or shoulder-blade bump cannot survive in any profile; in front view the width never grows from the armpit down to the belt (the torso tapers to the belt, no pinched waist, no flared hips)"
+back_unit = "rigid on UpperChest, slim (2.0 cm at the spine line); tint. Step C (the art manager, 2026-12-10): its inner face on the trunk volume's back (no gap), its outer face flat across and one arc in side view Step D (the art manager, 2026-12-10): its outer face follows the volume's back line (smoothed), its top included, so it sits on the volume with no gap Step E (the art manager, 2026-12-10): ON the volume's back: its inner face 0.2 inside the back all over, its outer face the back + back_unit_t across the surface, its rim rounded down onto the back over back_rim_cm (the bevel), its plan's corners back_corner_cm; the trunk under it 100 % UpperChest, as under the chest plate"
+side_inserts = "soft dark ribbed strips from the armpit down the trunk's sides to the guard's hem: they stretch when the arms rise and fold when the trunk bends"
+belt = "a stiff ring on Hips; the buckle plate rigid on it, centre front Step E (the art manager, 2026-12-10): a straight band, body A's hull over the belt's height + suit_t, belt_t_cm thick; the trunk tapers into its top (belt_taper), the guard tube's top edge rolls into its bottom over belt_round_cm (no cone)"
+guard = """Step C (the art manager, 2026-12-10): the guard is the pelvis volume's lower part, from the belt
+down to a level hem at 85.0 (a plate band in look: tint, the hem the edge to the dark hip band on the legs); one closed
+smooth volume with the legs: under the hem a smooth bridge between the thighs at x 0 (its lowest point 1.2 cm under
+body A's crotch) and each leg's loft from the hem ring's half and the bridge, so no groin shape and no buttock shape.
+Its weights are body A's at the nearest point, relaxed from the belt down to the hip band's bottom - 4 cm
+([gate2.volumes] hip_blend_below_cm), so it bends with the thighs as a firm skin. Gate 2 judges: the legs' surface
+never out through the guard (0 mm) and no self-intersection at the groin (0 face pairs); it reports the hem's departure
+from its level line per clip (no limit yet: the engineer judges the look). The four tassets (step B) and the two plates
+before them are retired: the thigh shells crossed them in every moving clip and the tassets opened 4-8 cm.
+Step D (the art manager, 2026-12-10): the pelvis guard from the belt's bottom to the hem is a straight tube, every
+station one section (the union of body A's hulls in that range + guard_clear_cm), so no buttock or groin shape shows
+in front, side or back; its front-view width no wider than the trunk's at the armpit (its x squeezed when body A's
+hips are wider, the squeeze eased out down the thighs over leg_squeeze_cm); the belt's rings the cone from the
+trunk's ring at the belt's top to the tube. The leg's rings stay at their stations (the hip band a full 3 cm, 82-85).
+A fold counts only where it is seen: a crossing at the groin, the knee or the elbow, and the legs' surface crossing
+the guard, are defects only where a ray from outside reaches them ([gate2] visible_rays); every crossing is still
+reported."""
+arm_shells = "Step C (the art manager, 2026-12-10): one smooth volume per arm from inside the trunk (13 cm out) into the wrist ring, 0.8 off the arm's hull (0.25 at the wrist), weights transferred from body A; tint between the bands"
+arm_bands = """shoulder band (17-26 cm out) and elbow band (36-47) soft dark ribbed: the joints bend inside them; a shell never
+enters the next shell or the trunk. Gate 2 (the art manager, 2026-12-10): the bands widened 2 cm toward the shells, the
+shells shortened at the joint, their ends tucked [gate2.arms] shell_tuck_cm inside the band (the band rides over them),
+cut back further on the joint's inner side (the elbow's crook, the upper arm's side toward the trunk; the side found
+from the clips), and each band weighted as its joint's blend (the shoulder: the body's own to UpperArm; the elbow:
+UpperArm to LowerArm). Rule: no shell shows through another shell or the trunk's suit, 0 mm, every clip; the depth
+measured to 10 cm (was capped at 3)"""
+wrist_ring = "rigid on LowerArm, thin metal; the glove's cuff slides inside it as the wrist turns, at least 0.2 cm clear Step E (the art manager, 2026-12-10): its glow band a real emitter (the GLB's suit_glow: emissive factor and KHR_materials_emissive_strength); the arm's end and the glove inside its length lie within its inner face (build.json wrist_cover)"
+glove = """the glove IS the hand: the v8 four-digit hand's surface (thumb and three fingers, art#431) moved out 0.15 cm along
+its normals, with the same bones and the same weights, so the fist, the tucked thumb, the grip, the Hand socket and the
+wrist aim carry over; each finger keeps the v8 hand's own taper (its radius shares 0.76 / 1.0 / 0.96 / 0.88 from the root
+to the tip, specs/alien_hand_dims.toml): every station 0.3 cm wider and deeper (the offset only, nothing more); no seams across the
+fingers; part-check (tip clearance) passes as on v8
+Step E (the art manager, 2026-12-10): the offset thinned per vertex where a clip brings another digit (or, for a
+middle or end segment, the palm) within glove_near_cm: half that distance less 0.02 cm, so touching digits do not
+overlap by twice the offset"""
+thigh_shell = "Step C (the art manager, 2026-12-10): the leg's volume, continuous with the pelvis (no separate shell): tint from the hip band to the knee band; 0.8 off the leg's hull; weights transferred, relaxed across the hip and knee bands; no self-intersection behind the knee (0 face pairs)"
+knee = "the knee pad rigid on LowerLeg, its front 1.5 cm off the knee, its top over the thigh's end; the knee band soft round the knee behind and above it Step D (the art manager, 2026-12-10): the leg's front under the pad is 100 % LowerLeg from the pad's bottom to its top + knee_hold_cm, so the surface turns with the pad, and the knee's blend runs behind it and above it up to knee_blend_above_cm past the band's top; the pad's inner face to the leg reported per clip (pad_gap)"
+shin_shell = "Step C (the art manager, 2026-12-10): the leg's volume from the knee band into the boot (it ends 1.5 cm inside the cuff, 0.45 off its hull there)"
+boot = """built around its own splayed foot (31.9 cm long, 19.8 wide): the foot's surface + 0.5 cm, the toes in one rounded
+toe box; Foot and Toes as its skin; the sole stays at its sole plane (z 0 at rest, the clips' floor contact unchanged):
+the rim is a dark 1.2 cm band round the bottom edge, never a thickness under the foot
+Step E (the art manager, 2026-12-10): the boot is its own volume, one loft per foot from level sections: body A's
+convex hull at each height + boot_clear_cm (so the toes sit in one smooth toe box, no toe shape), smoothed round and
+along; the sole and its rim band from the footprint (a flat sole at z 0), the rim boot_rim_proud_cm proud, the cuff
+boot_cuff_proud_cm proud, a lip turning in from the cuff's top down inside the leg; weights transferred from body A
+and relaxed over the foot (the toe box blends Foot and Toes). Rules: nothing of body A's foot out through it (0 cm,
+toe_out), its sole on the foot's (sole_dz, reported)"""
+
+[body.landmarks_cm]
+sole = 0.0
+ankle = 13.53
+knee = 53.16
+crotch = 81.4
+waist = 105.7
+bust = 115.58
+armpit = 125.43
+collarbone = 132.98
+shoulder_top = 136.98
+waist_w = 18.08
+hip_w = 31.34
+bust_w = 22.89
+chest_w = 28.88
+shoulder_w = 38.45
+thigh_w = 14.73
+knee_w = 7.71
+ankle_w = 5.14
+bust_d = 20.14
+torso_span = 31.28
+hip_z_span = 24.3
+head_cut = 145.1
+neck_w = 11.37
+neck_d = 11.45
+hip_d = 16.9
+arm_z = 129.03
+shoulder_x = 19.22
+elbow_x = 41.22
+wrist_x = 60.02
+hand_x = 66.22
+upper_arm_d = 10.17
+upper_arm_h = 7.99
+forearm_d = 8.7
+forearm_h = 10.26
+wrist_d = 8.66
+wrist_h = 8.59
+thigh_d = 15.13
+kneecap_d = 9.29
+calf_z = 41.16
+calf_w = 11.25
+calf_d = 10.62
+shin_low_d = 6.23
+foot_l = 31.86
+foot_w = 19.84
+foot_toe_y = -17.49
+
+[dims.ring_top_z]
+what = "the neck ring's top lip (level all round at rest): 1.0 cm over the head's cut, which it hides"
+between = ["shoulder_top", "head_cut"]
+ratio = 1.1232
+cm = 146.1
+tol_cm = 0.4
+
+[dims.ring_bottom_z]
+what = "the neck ring's bottom edge (outer), sitting on the base of the neck's flare"
+between = ["shoulder_top", "head_cut"]
+ratio = 0.5690
+cm = 141.6
+tol_cm = 0.4
+note = "the ring 4.5 cm tall"
+
+[dims.collar_top_z]
+what = "the suit's soft dark collar: its top edge, 1.5 cm up inside the ring (no gap shows under the ring)"
+between = ["shoulder_top", "head_cut"]
+ratio = 0.7537
+cm = 143.1
+tol_cm = 0.4
+
+[dims.ring_inner_w]
+what = "the ring's inner opening, across: the wider neck (the axolotl's, its widest half 6.7 cm off the centre) + 0.6 cm a side"
+of = "neck_w"
+ratio = 1.2841
+cm = 14.6
+tol_cm = 0.3
+note = "the chameleon's neck 11.37 x 11.45 at its cut + 0.5, the axolotl's 12.67 x 12.52 (her x -6.70..5.97, y -1.36..11.16)"
+
+[dims.ring_inner_d]
+what = "the ring's inner opening, front to back, centred at y 4.9 (both necks' centre)"
+of = "neck_d"
+ratio = 1.2052
+cm = 13.8
+tol_cm = 0.3
+note = "both necks' y run -1.4..11.2 + 0.6 a side: the ellipse's least gap to her neck is then over 0.3"
+
+[dims.ring_outer_w]
+what = "the ring's outer width (front view)"
+of = "neck_w"
+ratio = 1.5831
+cm = 18.0
+tol_cm = 0.6
+note = "the concept's ring is 1.8 times its neck; ours 1.58: the opening is already 1.25 times the chameleon's neck"
+
+[dims.ring_outer_d]
+what = "the ring's outer depth (side view)"
+of = "neck_d"
+ratio = 1.5022
+cm = 17.2
+tol_cm = 0.6
+
+[dims.ring_glow_w]
+what = "the emissive band round the neck ring's outer face: its height (step F, the art manager, 2026-12-10: it was a 0.6 cm strip on the top face, unseen from the side)"
+cm = 1.0
+tol_cm = 0.15
+
+[dims.chest_plate_top_z]
+what = "the chest plate's top edge at the centre front (it follows the collar's line, under the ring)"
+between = ["shoulder_top", "head_cut"]
+ratio = 0.3103
+cm = 139.5
+tol_cm = 0.6
+
+[dims.chest_plate_bottom_z]
+what = "the chest plate's hem (level), over the soft midriff"
+between = ["waist", "bust"]
+ratio = 0.5364
+cm = 111.0
+tol_cm = 0.6
+note = "the midriff 111.0-108.0 is soft tint: the Spine and Chest bend there"
+
+[dims.chest_plate_w]
+what = "the chest plate's width in front view 3 cm under the armpit (between the side inserts)"
+of = "chest_w"
+ratio = 0.7271
+cm = 21.0
+tol_cm = 0.8
+note = "the concept's plate 133 px of its 188 px torso (0.71)"
+
+[dims.chest_plate_standoff]
+what = "the plate's gap to the skin at the most forward point of its chest (bust row); at least 0.4 elsewhere"
+cm = 0.8
+tol_cm = 0.3
+
+[dims.plate_t]
+what = "the rigid plates' thickness (chest plate, pelvis guard)"
+cm = 0.8
+tol_cm = 0.2
+
+[dims.side_insert_side_w]
+what = "a dark ribbed side insert's width seen from the side (each side, armpit to the guard's hem), by the approved drawing's zone rule (|nx| >= 0.55, |y - mid| <= side_insert_d / 2, within [zones] side_insert_reach_cm of the trunk's outline)"
+of = "chest_w"
+ratio = 0.2029
+cm = 5.86
+tol_cm = 0.5
+note = "renamed from side_insert_w (4.3 in front view, the concept's 25 px a side; the art manager, 2026-12-10): on body A's oval flank the drawing's strip shows only 0.66 wide in front view and 5.86 from the side; the 4.3 lives on as the zone rule's reach"
+
+[dims.side_insert_d]
+what = "a side insert's width seen from the side (a strip down the flank's middle, not the whole flank)"
+of = "bust_d"
+ratio = 0.2979
+cm = 6.0
+tol_cm = 0.5
+note = "the three-quarter guide's strip is about a third of the flank"
+
+[dims.back_unit_top_z]
+what = "the flat back unit's top"
+between = ["collarbone", "shoulder_top"]
+ratio = 0.7550
+cm = 136.0
+tol_cm = 0.6
+
+[dims.back_unit_bottom_z]
+what = "the back unit's bottom"
+between = ["waist", "bust"]
+ratio = 0.8401
+cm = 114.0
+tol_cm = 0.6
+
+[dims.back_unit_w]
+what = "the back unit's width (rounded rectangle, corners 2 cm)"
+of = "chest_w"
+ratio = 0.5540
+cm = 16.0
+tol_cm = 0.6
+
+[dims.back_unit_t]
+what = "the back unit's depth off the suit's back (slim, flat)"
+cm = 2.0
+tol_cm = 0.3
+
+[dims.belt_top_z]
+what = "the belt's top"
+between = ["waist", "bust"]
+ratio = 0.2328
+cm = 108.0
+tol_cm = 0.4
+
+[dims.belt_bottom_z]
+what = "the belt's bottom"
+between = ["crotch", "waist"]
+ratio = 0.9041
+cm = 103.37
+tol_cm = 0.4
+note = "4.63 tall: the concept's belt is 0.148 of its waist-to-shoulder span"
+
+[dims.belt_w]
+what = "the belt's width in front view (its waist + suit 0.4 + belt 0.6 a side)"
+of = "waist_w"
+ratio = 1.1106
+cm = 20.08
+tol_cm = 0.6
+
+[dims.buckle_w]
+what = "the buckle plate's width (centre front)"
+of = "waist_w"
+ratio = 0.3485
+cm = 6.3
+tol_cm = 0.4
+note = "the concept's 40 px of its 127 px belt"
+
+[dims.buckle_h]
+what = "the buckle plate's height (over the belt's top and bottom by 0.35 cm each)"
+cm = 5.33
+tol_cm = 0.3
+
+[dims.guard_top_z]
+what = "the pelvis guard's top, under the belt"
+between = ["crotch", "waist"]
+ratio = 0.9041
+cm = 103.37
+tol_cm = 0.4
+
+[dims.guard_hem_z]
+what = "the pelvis guard's hem: one straight level line all round"
+between = ["crotch", "waist"]
+ratio = 0.1481
+cm = 85.0
+tol_cm = 0.6
+note = "the concept's hem (566 px) reads 83.6 on its; raised 1.4 cm so less plate hangs past the hip crease (see behaviour.guard)"
+
+[dims.guard_hem_w]
+what = "the guard's width at the hem (front view): its hips + 1.2 cm a side"
+of = "hip_w"
+ratio = 1.0766
+cm = 33.74
+tol_cm = 0.8
+note = "wider than the concept's (its hips are slimmer than hers)"
+
+[dims.guard_hem_d]
+what = "the guard's depth at the hem (side view)"
+of = "hip_d"
+ratio = 1.3254
+cm = 22.4
+tol_cm = 0.8
+note = "body A's depth at the hem (18.8 at z 85.3) + 2 x (1.0 standoff + 0.8 plate) (the art manager, 2026-12-10); the old 19.3 was taken at the wrong height (hip_d at z 82.4)"
+
+[dims.guard_standoff]
+what = "the guard's gap to the thigh's skin at the hem, front and back"
+cm = 1.0
+tol_cm = 0.3
+
+[dims.hip_band_bottom_z]
+what = "the dark ribbed hip band under the hem (on the thigh's top): its bottom"
+between = ["crotch", "waist"]
+ratio = 0.0247
+cm = 82.0
+tol_cm = 0.5
+note = "the band 82.0-85.0 visible, its top 1.5 cm tucked up inside the guard"
+
+[dims.shoulder_band_in_x]
+what = "the dark ribbed shoulder band's inner edge (x along the arm), round the arm's root"
+between = ["shoulder_x", "elbow_x"]
+ratio = -0.1009
+cm = 17.0
+tol_cm = 0.6
+
+[dims.shoulder_band_out_x]
+what = "the shoulder band's outer edge, where the upper arm shell starts"
+between = ["shoulder_x", "elbow_x"]
+ratio = 0.3082
+cm = 26.0
+tol_cm = 0.6
+note = "was 24.0; widened 2 cm over the upper arm shell's tucked end (Gate 2, the art manager, 2026-12-10)"
+
+[dims.upper_arm_shell_d]
+what = "the upper arm shell's depth (front to back) at 40 % of the bone"
+of = "upper_arm_d"
+ratio = 1.1573
+cm = 11.77
+tol_cm = 0.5
+
+[dims.upper_arm_shell_h]
+what = "the upper arm shell's height at 40 % of the bone"
+of = "upper_arm_h"
+ratio = 1.2003
+cm = 9.59
+tol_cm = 0.5
+
+[dims.elbow_band_in_x]
+what = "the dark ribbed elbow band's inner edge"
+between = ["shoulder_x", "elbow_x"]
+ratio = 0.7627
+cm = 36.0
+tol_cm = 0.6
+note = "was 38.0; widened 2 cm over the upper arm shell's tucked end (Gate 2, the art manager, 2026-12-10)"
+
+[dims.elbow_band_out_x]
+what = "the elbow band's outer edge, where the forearm shell starts"
+between = ["elbow_x", "wrist_x"]
+ratio = 0.3074
+cm = 47.0
+tol_cm = 0.6
+note = "was 45.0; widened 2 cm over the forearm shell's tucked end (Gate 2, the art manager, 2026-12-10)"
+
+[dims.forearm_shell_d]
+what = "the forearm shell's depth at 45 % of the bone"
+of = "forearm_d"
+ratio = 1.1839
+cm = 10.3
+tol_cm = 0.5
+
+[dims.forearm_shell_h]
+what = "the forearm shell's height at 45 % of the bone"
+of = "forearm_h"
+ratio = 1.1559
+cm = 11.86
+tol_cm = 0.5
+
+[dims.wrist_ring_x]
+what = "the wrist ring's centre on the arm: at the forearm's waist + 1 cm, over the hand's graft"
+between = ["wrist_x", "hand_x"]
+ratio = 0.1581
+cm = 61.0
+tol_cm = 0.4
+
+[dims.wrist_ring_len]
+what = "the wrist ring's length along the arm"
+cm = 1.6
+tol_cm = 0.2
+
+[dims.wrist_ring_inner_d]
+what = "the wrist ring's inner depth: the wrist + 0.5 cm a side"
+of = "wrist_d"
+ratio = 1.1155
+cm = 9.66
+tol_cm = 0.3
+
+[dims.wrist_ring_inner_h]
+what = "the wrist ring's inner height: the wrist + 0.5 cm a side"
+of = "wrist_h"
+ratio = 1.1164
+cm = 9.59
+tol_cm = 0.3
+
+[dims.wrist_ring_t]
+what = "the wrist ring's wall (thin metal)"
+cm = 0.6
+tol_cm = 0.15
+
+[dims.wrist_glow_w]
+what = "the emissive ring on the wrist ring: its width along the arm, the whole outside face between two dark bevels (step F, the art manager, 2026-12-10: at least 1.2; it was a 0.4 wire)"
+cm = 1.2
+tol_cm = 0.1
+
+[dims.glove_cuff_x]
+what = "the glove's cuff edge, 2 cm up inside the wrist ring"
+between = ["wrist_x", "hand_x"]
+ratio = -0.1645
+cm = 59.0
+tol_cm = 0.5
+
+[dims.glove_t]
+what = "the glove's thickness: the v8 hand's surface moved out along its normals"
+cm = 0.15
+tol_cm = 0.05
+note = "the hand's own taper kept: each finger 0.3 cm wider at every station, no thicker"
+
+[dims.thigh_shell_w]
+what = "the thigh shell's width 3 cm under the crotch (front view, each leg)"
+of = "thigh_w"
+ratio = 1.1086
+cm = 16.33
+tol_cm = 0.6
+
+[dims.thigh_shell_d]
+what = "the thigh shell's depth 3 cm under the crotch"
+of = "thigh_d"
+ratio = 1.1058
+cm = 16.73
+tol_cm = 0.6
+
+[dims.knee_band_top_z]
+what = "the dark ribbed knee band's top (round the leg, behind and over the pad)"
+between = ["knee", "crotch"]
+ratio = 0.2953
+cm = 61.5
+tol_cm = 0.6
+
+[dims.knee_band_bottom_z]
+what = "the knee band's bottom, where the shin shell starts"
+between = ["ankle", "knee"]
+ratio = 0.8193
+cm = 46.0
+tol_cm = 0.6
+
+[dims.knee_pad_top_z]
+what = "the knee pad's top"
+between = ["knee", "crotch"]
+ratio = 0.2564
+cm = 60.4
+tol_cm = 0.5
+
+[dims.knee_pad_bottom_z]
+what = "the knee pad's bottom"
+between = ["ankle", "knee"]
+ratio = 0.8547
+cm = 47.4
+tol_cm = 0.5
+note = "13.0 tall, 9.7 wide: the concept's pad is 1.43 times as tall as wide"
+
+[dims.knee_pad_w]
+what = "the knee pad's width (front view): the knee + 1.0 a side"
+of = "knee_w"
+ratio = 1.2594
+cm = 9.71
+tol_cm = 0.5
+
+[dims.knee_pad_t]
+what = "the knee pad's thickness (rigid, its front 1.5 cm off the knee's skin)"
+cm = 1.2
+tol_cm = 0.2
+
+[dims.calf_shell_w]
+what = "the shin shell's width at the calf's widest"
+of = "calf_w"
+ratio = 1.1422
+cm = 12.85
+tol_cm = 0.6
+
+[dims.calf_shell_d]
+what = "the shin shell's depth at the calf's widest"
+of = "calf_d"
+ratio = 1.1507
+cm = 12.22
+tol_cm = 0.6
+
+[dims.boot_top_z]
+what = "the boot's top (its cuff's top edge); the shin shell ends 1.5 cm inside it"
+between = ["ankle", "knee"]
+ratio = 0.1885
+cm = 21.0
+tol_cm = 0.6
+note = "the concept's cuff top (866 px) reads 21.1 on its"
+
+[dims.boot_cuff_h]
+what = "the boot's dark cuff band"
+cm = 4.0
+tol_cm = 0.4
+
+[dims.boot_shaft_w]
+what = "the boot's width 4 cm over the ankle bone: the ankle + 0.9 a side"
+of = "ankle_w"
+ratio = 1.3502
+cm = 6.94
+tol_cm = 0.5
+
+[dims.boot_l]
+what = "the boot's length, heel to the longest toe: its foot + 0.5 at each end"
+of = "foot_l"
+ratio = 1.0314
+cm = 32.86
+tol_cm = 0.6
+note = "its own splayed alien foot, not a human boot"
+
+[dims.boot_w]
+what = "the boot's width across the toes: its foot + 0.5 a side"
+of = "foot_w"
+ratio = 1.0504
+cm = 20.84
+tol_cm = 0.6
+
+[dims.boot_rim_h]
+what = "the sole rim's height round the boot's bottom edge (a band, never a thickness under the sole)"
+cm = 1.2
+tol_cm = 0.2
+
+[dims.suit_t]
+what = "the soft suit layer's offset over the skin (midriff, collar, ribbed bands)"
+cm = 0.4
+tol_cm = 0.15
+
+[dims.shell_t]
+what = "the arm and leg shells' wall; their inner face 0.2 off the skin, their outer 0.8"
+cm = 0.6
+tol_cm = 0.15
+
+[gate2]
+# The rough build (Gate 2): tools/run.py suit --build (tools/blender/suit_build.py, then the splice into the package's
+# GLB, tools/runner/commands/_suit.py) measures every size above on the build; --check (tools/blender/suit_check.py)
+# plays every clip of the package, every frame, and holds the limits below. The garment `gate2` command's parts and
+# stations are a worn garment's (a concept's silhouette over a dressed body); the suit replaces the body, so its
+# checks are these.
+package = "assets/character/alien_chameleon/export/alien_chameleon.glb"
+clips = "all"                    # every clip of the package (18 at version 8)
+step = 1                         # every frame at the clips' 24 keys a second
+materials = ["suit_tint", "suit_dark", "suit_glove", "suit_glow"]
+neck_gap_min_cm = 0.1            # [heads] clearance: each head's least gap to the ring's inner wall, every frame
+neck_through_max = 0             # head points outside the ring's opening within its height
+collar_out_max = 0               # collar points outside the ring's outer wall within its height
+guard_out_max_cm = 0.0           # [behaviour] guard: the legs' surface out through the guard, judged only where VISIBLE (step D: crossings a ray reaches, 0); the depth reported
+self_hits_max = 0                # VISIBLE face pairs of a volume crossing its own at the groin, the knee and the elbow (step D)
+self_hits_total = "reported"     # step D: every crossing pair, seen or hidden, reported as information
+visible_rays = "the turnaround's 8 directions (parallel rays, 45 degrees apart) and the close-up cameras (front 1.25 m on Hips; hips 0.7 m on Hips at +-30 degrees; neck 0.32 m on Neck at 30 degrees), every frame; a defect is seen when the first surface a ray meets lies within 1 cm of it"
+plate_top_gap_max_cm = 0.3       # step D: the chest plate's top edge to the collar, every clip
+pad_gap = "reported"             # step D: the knee pad's inner face to the leg's surface, the largest per clip
+hem_off_level = "reported"       # the hem ring's departure from 85.0 in the Hips frame, per clip (no limit yet)
+joint_depth_max_cm = 0.0         # [behaviour] arm_bands: the arm volume never behind the trunk's surface
+joint_depth_cap_cm = 10.0        # the shoulder's depth measured this deep
+# retired 2026-12-10 (step C): tasset_out_max_cm, tasset_gap_max_cm, hip_band_over_own_max_cm and [gate2.tassets]
+# retired 2026-12-10: hem_step_cm 1.0 / hem_max_z 88.8 (raising the hem did not clear the crossings)
+
+
+[gate2.neck]
+neck_full_over_ring_top_cm = 1.0 # heads: 100 % Neck from the cut up to the ring's top + this
+ramp_cm = 2.0                    # then to the head's own weights over this
+collar_full_under_ring_cm = 1.0  # the collar 100 % Neck from this under the ring's bottom up, ramping over collar_ramp_cm below
+collar_ramp_cm = 0.5             # step D (was 1.5 and ramp_cm 2.0): the collar under the chest plate's top stays UpperChest's, so the plate's top edge stays on it
+
+[gate2.arms]
+shell_tuck_cm = 1.0              # a shell's end runs this far inside its band
+band_over_shell_cm = 0.95        # the band's offset off the skin where it rides over a shell (its outer face 0.8)
+shoulder_trunk_trim_cm = 4.0     # the upper arm shell starts this much later on its side toward the trunk
+elbow_crook_trim_cm = 5.0        # both arm shells end this much earlier at the elbow's crook
+thigh_tuck_cm = 1.0              # the thigh shell's top inside the hip band
+
+[gate2.volumes]
+# Step C (the art manager, 2026-12-10): the suit's own smooth volumes, skinned by transfer (tools/blender/suit_loft.py)
+step_cm = 2.0                    # a section every this along a segment, plus every zone edge
+leg_in_boot_cm = 2.0             # step O: the suit's leg ends this far under the boot's top, inside the cuff (was 1.5)
+trunk_angles = 96                # points round a trunk ring (k 0 the front centre)
+# Step E (the art manager, 2026-12-10): the belt band, the rims, the collar under the ring, the boots, the gloves
+belt_round_cm = 1.5              # the guard tube's top edge rolls into the belt's bottom over this (a quarter circle)
+belt_taper = 0.6                 # above the belt the trunk is at most the belt's band + this per cm (tapers into it)
+belt_t_cm = 0.6                  # the belt band's thickness off the trunk
+collar_margin_cm = 0.5           # the collar's rings at most the neck ring's outer wall less this ...
+collar_clamp_full_cm = 1.5       # ... fully from this under the ring's bottom ...
+collar_clamp_from_cm = 3.5       # ... eased out by this under it
+plate_rim_cm = 1.5               # the chest plate's rim rounds onto the trunk over this
+rim_gap_cm = 0.05                # a rounded rim's gap to the surface under it at the edge
+rim_t_cm = 0.1                   # a rounded rim's thickness at the edge
+back_rim_cm = 1.2                # the back unit's rim rounds onto the back over this (its bevel radius)
+back_corner_cm = 2.0             # the back unit's plan corners
+knee_rim_cm = 1.0                # the knee pads' rims round onto the leg over this
+boot_clear_cm = 0.5              # the boot off the foot's convex hull (the toe box)
+boot_shaft_extra_cm = 0.1        # the shaft's extra clearance over the ankle
+boot_cuff_proud_cm = 0.3         # the cuff band's step out
+boot_rim_proud_cm = 0.4          # the sole rim band's step out (step F: 0.15 -> 0.4, a thick sole)
+boot_lip_clear_cm = 0.3          # the cuff's lip turns in to the leg's hull + this, 2 cm down inside the leg
+boot_harmonics = 16
+boot_relax_iters = 8             # the toe box's weights relaxed this many passes (0: body A's at the nearest point; 0 gave toe out 3.0 cm, 8 gave 1.1)
+back_side_in_cm = 0.35           # the back unit's plan inset (its outer face spreads the sides by about this)
+glove_near_cm = 0.6              # the gloves: a digit's offset thinned where a clip brings another within this
+glove_step = 3                   # the gloves: every n-th frame of every clip searched
+trunk_harmonics = 8              # Fourier terms kept round a section (then lifted to enclose the hull)
+guard_clear_cm = 1.2             # the pelvis tube off the union of body A's convex hulls from the belt down to the hem
+trunk_sigma_cm = 4.0             # step D: the trunk's stations smoothed along the axis (a Gaussian, about 9.4 cm wide at half height)
+leg_squeeze_cm = 14.0            # step D: the tube's front-view squeeze eases out down the thighs over this
+knee_hold_cm = 0.0               # step D: the leg's front under a knee pad is 100 % LowerLeg up to the pad's top + this
+knee_blend_above_cm = 6.0        # step D: the knee's weight blend runs from the knee band up this far past its top
+plate_corner_cm = 2.5            # step D: the chest plate's top corners rounded with this radius
+# Step F (the art manager, 2026-12-10): the guard flares from the belt, the shoulder strap, the chest line, the boots, the rings
+guard_flare_pow = 1.0            # the guard's sections: the belt's bottom ring blended to the hem ring by t^this (t 0 at the belt), each at least body A's hull + guard_clear_cm, never narrower going down
+strap_margin_cm = 1.5            # the dark shoulder strap: the trunk's columns over the arm's cut at the trunk's cap, its y range + this
+plate_x_sigma_cm = 1.0           # the chest plate's front smoothed across x (the rims' 3 cm kept), then made symmetric
+boot_station_cm = 0.3            # the boot's level stations under 6 cm (was 0.6)
+boot_toe_lift_cm = 2.0           # the toe box raised: a level's section the union of the foot's cuts down to this under it (eased out 6-12 cm)
+boot_toe_blend_cm = 0.0          # 0: off. >0: the boot's weights under the ankle by position along the foot, Foot to Toes over +- this round the Toes joint (step F try 1 at 2.0: toe out 1.09 at rest, 1.3-2.75 in the clips, worse than the relaxed transfer)
+ring_glow_proud_cm = 0.1         # the neck ring's glow band stands this far out of its outer face
+ring_glow_z_share = 0.55         # the glow band's centre at this share of the ring's height
+# Step G (the art manager, 2026-12-10): the concept image is the target (likeness gate 3/10); the spec's sizes serve it
+step_g = true                    # false: the step F build (chest plate, dark collar, bands, shoulder strap, old boots)
+side_sin_front = -0.30           # the dark side panels: the trunk's columns with sin(angle) in [front, back] (0 the side; step J, I -0.42: a narrow panel about 5 cm wide)
+side_sin_back = 0.14             # (step J; I 0.22)
+rib_pitch_cm = 1.6               # the ribs on the side panels, the shoulder strap and the elbow band: one every this
+rib_depth_cm = 0.3               # ... standing this far out (geometry, four rings a rib)
+elbow_rib_in_x = 41.0            # the arm's dark ribbed band just below the elbow (the arm red elsewhere)
+elbow_rib_out_x = 47.5
+arm_rib_depth_cm = 0.25
+knee_dome_cm = 2.4               # the knee pad domed to this at its centre (rims rim_t_cm)
+knee_rib_cm = 2.0                # the pad's upper part ribbed over this (step H: only its top edge; was 4.5)
+knee_wrap_sin = -0.25            # the pad's columns: sin(phi) under this (was -0.3)
+buckle_proud_cm = 1.1            # the buckle block stands this far out of the belt
+ring_top_glow_cm = 1.2           # the neck ring's glow: its top face and its outer face this far down, ring_glow_proud_cm out
+boot_g_clear_cm = 0.8            # the boot: one rigid piece on Foot (its shaft blended to LowerLeg), off the foot's hull
+boot_g_shaft_r_cm = 5.3          # the shaft's least radius
+boot_g_dome_cm = 9.0             # the footprint rounds into the shaft over this height (a superellipse in side view)
+boot_g_dome_pow = 1.4
+boot_g_sole_cm = 1.6             # the sole band's height, boot_g_rim_proud_cm proud
+boot_g_rim_proud_cm = 0.4
+boot_g_harmonics = 8
+boot_g_leg_from_cm = 2.0         # the boot's weights: Foot up to the ankle + this, LowerLeg from the ankle + boot_g_leg_to_cm
+boot_g_leg_to_cm = 6.0
+tint_rgb = [0.24, 0.010, 0.012]  # step K: deeper, less orange under --look high (J: [0.40, 0.012, 0.010]); suit_tint's base (linear), the concept's deeper red under --look high (step H: the splice now takes it; step G's value never reached the GLB)
+trunk_z_sigma_cm = 1.2           # the trunk's dense rings smoothed along z over this (no ripples on the chest; step H: was 0.7)
+hem_lip_cm = 0.6                 # the tunic's hem: a lip this far out ...
+hem_lip_h_cm = 1.2               # ... from hem + 0.25 to hem + this, eased back over 1 cm above
+# Step H (the art manager, 2026-12-10): the likeness gap at 5/10: the ring, the boots, the colour, the pads, the tunic
+step_h = true                    # false: the step G build
+tint_roughness = 0.6             # suit_tint's roughness (was 0.55)
+tunic_sin_front = -0.36          # (step J; H -0.78: it read as a dark ribbed skirt) the tunic's dark side panels (under the belt): columns with sin(angle) in [this, side_sin_back], a thin dark edge from the front
+ring_h_wall_cm = 2.0             # (step I; H 1.5) the neck ring's wall (outer width = inner + 2 x this), its top a half-round of this width
+ring_h_glow_from_deg = 35.0      # the glow: a thin line on the round's outer upper edge, from this angle (0 the outer face, 90 the top) ...
+ring_h_glow_to_deg = -5.0        # ... to this (about 0.5 cm tall)
+ring_h_glow_proud_cm = 0.06
+boot_h_end_clear_cm = 0.25       # the boot's footprint: a superellipse round the foot's hull, this past its toe and heel ...
+boot_h_side_clear_cm = 0.25      # ... and this past its sides, never inside the hull + boot_h_end_clear_cm
+boot_h_pow = 2.6                 # the footprint's superellipse power (2 an ellipse; higher fuller)
+boot_h_box_cm = 6.0              # the toe box's height at its front (about half the shaft's width)
+boot_h_nose_cm = 3.0             # the toe box's top front rounded with this radius
+boot_h_vamp_cm = 9.5             # the instep rises from the box's top to the shaft's front at this height (H1 11.0)
+boot_h_draw_from_cm = 2.0        # across, the footprint drawn in to the shaft's width from this height to the vamp (H1: half the box)
+boot_h_front_sharp = 3.0         # the superellipse over the toe half only: its share smoothstep(-sin(angle) x this); the heel the foot's hull
+boot_h_harmonics = 12            # the boot's sections rounded by this many terms (H1: boot_g_harmonics, 8)
+boot_h_heel_cm = 3.0             # the heel holds its reach up to this, then eases to the shaft over this more
+boot_h_sole_cm = 2.0             # the sole band's height ...
+boot_h_rim_proud_cm = 0.45       # ... and its lip
+boot_h_foot_clear_cm = 0.1       # every section at least the foot's own cut there + this (H1 0.3)
+knee_h_pow = 3.0                 # the knee pad's outline: each column's height drawn in by a superellipse across ...
+knee_h_min_share = 0.7           # ... never under this share of the middle's (H1 0.55: too small a disc)
+# Step I (the art manager, 2026-12-10): the boots by a new route (their own mesh from the concept's profiles, the
+# foot hidden inside), the ring lowered so the neck shows (body A's own neck skin between the ring and the head's
+# cut), the knee pads centred on the knee joint and larger. The spec's dims stay; the build overrides them (reported)
+step_i = true                    # false: the step H build
+ring_i_top_z = 146.1             # the ring's top (step L: back at the spec's 146.1, about 3 cm of the chameleon's neck showing; I-K 143.4)
+yoke_x_in_cm = 12.2              # step L: the shoulder yokes: above the armpit the trunk dark from this front-view x out (L1 11.0 read as a wide dark block; the concept's strip 11-14 cm off its wider middle)
+yoke_arm_x_cm = 14.2             # ... and the arm's loft up to this x (over the shoulder's top)
+side_front_w_cm = 1.8            # step L: the side panels from the front: the station's outline less this (dark), armpit to belt
+tunic_front_w_cm = 1.8           # ... and on the tunic, belt to hem
+yoke_ease_below_cm = 3.0         # the yoke eases into the side panel from the armpit less this ...
+yoke_ease_above_cm = 2.0         # ... to the armpit plus this
+glove_rgb = [0.016, 0.016, 0.018]  # step L: suit_glove, the gloves' charcoal (at suit_dark's value they read lighter than the boots)
+glove_rough = 0.75
+ring_i_h_cm = 4.0                # the ring's height (spec 4.5); the collar rises as far inside it as the spec's
+ring_i_gap_cm = 0.5              # the opening scaled up until body A's neck from ring_i_skin_cm under its top is this inside it
+ring_i_skin_cm = 2.0             # body A's neck skin shows from this under the ring's top up to the head's cut (the collar under it)
+ring_i_recentre = true           # the opening centred (y) on body A's neck over the ring's height
+knee_i_scale = 1.15              # the knee pads' height and width x this ...
+knee_i_up_cm = 0.0               # ... centred on the LowerLeg joint + this
+boot_i_end_cm = -1.25             # the boot's plan: the foot's hull (z 0.35-2.4) + this at the toe and the heel ...
+boot_i_wall_cm = 0.5             # ... its ball the hull's half-width + this (no wider) ...
+boot_i_max_half_w_cm = 7.4       # ... and never wider than this (I4: the concept's boot is about 17 cm across, the foot 20)
+boot_i_heel_share = 0.78         # the heel's half-width, a share of the ball's
+boot_i_ball_share = 0.32         # the ball this share of the length behind the toe (the toe rounds over it)
+boot_i_toe_pow = 2.3             # the toe's plan: a superellipse quarter of this power
+boot_i_box_cm = 7.2              # side profile: the toe box's top (sole included) ...
+boot_i_nose_cm = 3.2             # ... its front rounded by this radius ...
+boot_i_box_rise_cm = 0.8         # ... its top rising this much ...
+boot_i_box_len = 0.34            # ... to this share of the length behind the toe
+boot_i_vamp_cm = 14.0            # the instep eases up to this at the shaft's front
+boot_i_round_cm = 4.0            # across, the foot part's top edges rounded by this radius
+boot_i_shaft_clear_cm = 2.2      # the shaft: an ellipse round the shin's axis, body A's half-sizes at the top - 2 + this
+boot_i_harmonics = 16            # each section rounded by this many terms
+boot_i_bottom_in_cm = 0.25       # the sole's bottom edge drawn in by this (a rounded edge)
+# Step J (the art manager, 2026-12-10): the last likeness gaps: narrow side panels (the tunic red at the front), the
+# boot about 29 cm long, a toe box rising as a wedge from 7.2 cm to a 14 cm instep (J1 9.0; I: 31.5, 7.5, 12.5; the ball's half-width 8.6, the
+# shaft's clearance 3.0), the neck ring's outer face showing as a skirt flaring out and down over the collar
+ring_j_skirt_out_cm = 0.9        # the ring's outer face runs from under its round out by this ...
+ring_j_skirt_down_cm = 1.6       # ... to this under its bottom (0: the step I ring)
+ring_j_top_gap_cm = 0.4          # the opening drawn in at the ring's top to body A's neck there + this (no wide dark gap round the neck)
+ring_j_top_slant_cm = 1.2        # ... the inner face slanting in over this under the round
+plate_edge_in_cm = 0.6           # step D: the plate's inner face this much narrower than chest_plate_w (its curved edge adds it)
+plate_hold_from_cm = 3.0         # step D: the trunk under the plate is 100 % UpperChest from the plate's hem + this to its top
+plate_hold_margin_cm = 1.5       # step D: ... and this far past the plate's sides
+plate_side_share = 0.85          # step D: the plate's half-width at most this share of the trunk's there
+plate_top_gap_cm = 0.05          # step D: the plate's top edge this far off the collar (tucked)
+plate_tuck_cm = 3.0              # step D: the plate's gap closes from plate_gap_cm to plate_top_gap_cm over its top this
+leg_clear_cm = 0.8               # the legs off their hulls (0.45 inside the boot)
+leg_harmonics = 6
+arm_clear_cm = 0.8               # the arms off their hulls (0.25 at the wrist, inside the ring)
+arm_harmonics = 5
+arm_angles = 48
+arm_start_x = 13.0               # the arm's loft starts inside the trunk
+crotch_points = 13               # the bridge under the hem, between the legs
+crotch_clear_cm = 1.2            # the bridge's lowest point under body A's crotch
+blend_cm = 6.0                   # the legs' rings turn from the hem's shape to their own over this
+hip_blend_below_cm = 4.0         # the hip's weights blend from the belt down to the hip band's bottom - this
+plate_gap_cm = 0.3               # the chest plate's inner face in front of the trunk's volume
+
+[gate2.parts]
+# part = [behaviour, bone ("" for a soft part with transferred or body A's own weights), material]
+# step C: "soft" = a volume or a surface with transferred weights; its materials are zones (tint and dark faces)
+trunk = ["soft", "", "suit_tint"]          # trunk, collar, side inserts, pelvis (guard), bridge, legs, hip and knee bands
+arm_L = ["soft", "", "suit_tint"]          # shoulder band, upper arm, elbow band, forearm
+arm_R = ["soft", "", "suit_tint"]
+glove = ["soft", "", "suit_glove"]       # step L: its own charcoal (it read lighter than the boots)
+boot = ["soft", "", "suit_dark"]
+neck_ring = ["rigid", "Neck", "suit_dark"]
+chest_plate = ["rigid", "UpperChest", "suit_tint"]
+back_unit = ["rigid", "UpperChest", "suit_tint"]
+belt = ["rigid", "Hips", "suit_dark"]
+buckle = ["rigid", "Hips", "suit_dark"]
+wrist_ring_L = ["rigid", "LeftLowerArm", "suit_dark"]
+wrist_ring_R = ["rigid", "RightLowerArm", "suit_dark"]
+knee_pad_L = ["rigid", "LeftLowerLeg", "suit_dark"]
+knee_pad_R = ["rigid", "RightLowerLeg", "suit_dark"]
+
+[gate2.rigid]
+# Step K (route A, the engineer's decision of 2026-12-12, art#439 comment 7648966371): the rigid parts are Meshy
+# image-to-3D meshes from the concept (batch 2026-12-12-suit-rigid-parts), fitted to the scripted parts' boxes by
+# tools/blender/suit_rigid.py. route = "scripted" keeps step J's parts. Per part: glb (under the batch's raw folder),
+# budget (triangles), smooth (passes), glow (the band's shares of the height, outer faces), scale and offset_cm on
+# the fitted box; a boot's shaft (from, to: the shear's ramp; top: the share whose centre and width are matched).
+route = "meshy"
+batch = "2026-12-12-suit-rigid-parts"
+
+[gate2.rigid.parts.ring]
+glb = "ring/image_to_3d-model.glb"
+budget = 2400
+smooth = 4
+glow = [0.46, 0.60]
+# step L: the ring's own fit (not the scripted box): top_z, h_cm, its opening drawn in to the necks + gap_cm, the wall
+# wall_cm out; the glow one scripted tube round the outer face's middle (band: share at, tube_cm, proud_cm)
+top_z = 146.1
+h_cm = 5.5        # step M: 4.5 (L) read as a thin washer: its lower half a sloped skirt; N: 4.4 as a lathe ring; O: 5.5, over the turtleneck as in the concept
+gap_cm = 0.5
+wall_cm = 1.6     # step M2: 2.4 read as a wide flat disc in the close-up
+upright = true    # step M: each height band's outermost wall_cm out: an upright outer face, a thick band
+band = { at = 0.443, tube_cm = 0.32, proud_cm = -0.08 }   # step N: the middle of the upright outer face
+# step N: a scripted lathe ring (RF.lathe_ring) on the fitted opening instead of the remapped Meshy ring (drop the
+# table to get the Meshy ring back): the outer face one upright ellipse, the opening's largest + wall_cm, its top
+# edge rounded r_top_cm, the inner top r_in_cm, the outer bottom chamfer_cm
+lathe = { r_top_cm = 0.7, r_in_cm = 0.3, chamfer_cm = 0.2 }
+
+[gate2.rigid.parts.cuff]
+glb = "cuff/image_to_3d-model.glb"
+budget = 1200
+smooth = 4
+glow = [0.36, 0.64]
+band = { at = 0.5, tube_cm = 0.30, proud_cm = -0.06 }   # step L: one clean tube round the cuff's middle
+scale = [2.2, 1.0, 1.0]   # K1: 1.6 cm along the arm read as a thin wire; the concept's cuff is a thick band
+
+[gate2.rigid.parts.kneepad]
+glb = "kneepad/image_to_3d-model.glb"
+budget = 1600
+smooth = 1
+scale = [1.0, 1.0, 1.25]    # step M: 20 % larger (1.2, 1.2); N: narrower and taller, the concept's tall shield
+offset_cm = [0.0, 0.0, 2.0] # step M: centred 2 cm higher on the knee
+push = { clear_cm = 0.4, rad_cm = 1.0, smooth = 6, bilinear = true }   # step M2: each pad's back and rims hollowed to clear_cm in front of its own knee (M1 bent the whole pad forward 5.4 cm)
+# step N: the Meshy pad's crumpled top and torn hollowed rim replaced by a scripted shield (RF.knee_shield; drop the
+# table to get the Meshy pad back): w_cm across and h_cm tall (about 1.3 to 1, the concept's), centred at cz on each
+# knee, its back clear_cm off the leg's front, t_cm thick in the middle and t_edge_cm at its rounded rim, a groove at
+# ridge_at of its height splitting an upper and a lower part
+# step O: 11 x 16.5 at z 56.5; O1's front = true (the foremost cm) still read outward: the leg's middle moved
+# dx_cm toward the body's middle
+shield = { dx_cm = 1.6, cz = 56.5, w_cm = 11.0, h_cm = 16.5, t_cm = 1.5, t_edge_cm = 0.9, clear_cm = 0.4, p = 2.6, ridge_at = 0.58, ridge_cm = 0.25, ridge_w_cm = 0.55 }
+
+[gate2.rigid.parts.boot]
+glb = "boot/image_to_3d-model.glb"
+budget = 12000   # step O: 3000 before; the one boot remeshes from a finer clean
+smooth = 1
+shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0, clear_cm = 0.7, leg_from_z = 14.5 }  # step L: clear_cm: the rows out to body A's shin + this from leg_from_z up
+# step M: the shaft replaced: the Meshy foot cut at cut_z, a scripted tube round the lower leg to top_z (the spec's
+# boot top) clear_cm off body A's leg and suit_clear_cm off the suit's, flaring over ramp_cm to cover the cut rim,
+# overlap_cm down inside the foot, a cuff band cuff_h_cm tall cuff_proud_cm proud, its lip lip_clear_cm off the leg
+tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_cm = 3.0, overlap_cm = 1.5, cuff_h_cm = 2.0, cuff_proud_cm = 0.35, lip_clear_cm = 0.2, leg_from_cut = true }
+# step N: leg_from_cut: the tube wholly the leg's from cut_z up, blended to the foot only over the overlap below it
+# step O (the manager's change of route): ONE continuous mesh per boot (drop the table for step N's tube): the Meshy
+# foot voxel-remeshed (voxel_cm), Taubin-smoothed `passes` times with its creases (faces turning over crease_deg) and
+# the sole band under sole_z held, decimated to budget, cut at cut_z; a scripted shaft grown out of its opening, easing
+# over bridge_cm to the tube (tube's top_z, clear_cm, cuff), the join smoothed join_passes times; weights the foot's
+# (Foot, Toes) below blend_z[0], LowerLeg's above blend_z[1], smoothstep across the ankle (13.5) between
+# O1: bridge 2.5 left the foot's top a wide ledge round a narrow shaft, crease 35 held 27 % (ripples kept): O2 tapers
+# the whole shaft from the opening to the cuff and holds only the true creases; O3: a ridge still showed at the join:
+# the foot's top join_cm (4) smoothed join_passes (30) times with the bridge
+one = { cut_z = 12.5, bridge_cm = 6.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 1.6, passes = 40, budget = 6000, join_passes = 30, join_cm = 4.0, blend_z = [11.5, 16.5] }
+
+[gate2.rigid.parts.belt]
+glb = "belt/image_to_3d-model.glb"
+budget = 1600
+smooth = 1
+buckle = { w_cm = 7.2, h_cm = 6.0, proud_cm = 1.2, inset_cm = 0.6 }   # step L: a raised block on the belt's front; M: taller, wider, prouder, a deeper bevel
