@@ -452,6 +452,59 @@ class StepQ(unittest.TestCase):
         self.assertGreater(side1[:, 1].mean(), side0[:, 1].mean() + 0.2)
 
 
+class StepT(unittest.TestCase):
+    """Step T: the critics' four recurring complaints set in the spec within the brief's limits, and the new fitting
+    code wired to them (plain Python: the spec and the sources)."""
+
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def spec(self) -> dict:
+        import tomllib
+        with open(self.ROOT / "specs/suit_dims.toml", "rb") as f:
+            return tomllib.load(f)["gate2"]
+
+    def src(self, name: str) -> str:
+        return (self.ROOT / "tools/blender" / name).read_text(encoding="utf-8")
+
+    def test_the_ribs_are_real_geometry_with_crisp_normals(self) -> None:
+        v = self.spec()["volumes"]
+        for k in ("rib_depth_cm", "arm_rib_depth_cm"):
+            self.assertGreaterEqual(v[k], 0.5)                       # 0.3 read as paint at sheet scale
+            self.assertLessEqual(v[k], 0.6)
+        self.assertGreater(v["crisp_deg"], 0)
+        b = self.src("suit_build.py")
+        self.assertIn('make_obj("trunk"', b)
+        self.assertEqual(b.count('crisp=(1, gv.get("crisp_deg"))'), 2)  # the trunk and the arms
+
+    def test_the_knee_pad_is_fitted_snug_and_blended_to_the_thigh(self) -> None:
+        kp = self.spec()["rigid"]["parts"]["kneepad"]
+        self.assertEqual(kp["mode"], "meshy")                       # S's Meshy pad shape kept
+        self.assertLessEqual(kp["snug"]["clear_cm"], 0.3)
+        self.assertLess(kp["offset_cm"][0], 0)                       # toward the body's middle (the +x pad)
+        self.assertGreater(kp["scale"][0], 1.0)
+        self.assertGreater(kp["scale"][2], 1.093)
+        z0, z1 = kp["blend_top"]["z"]
+        self.assertLess(z0, z1)
+        self.assertIn("RF.snug_back(", self.src("suit_rigid.py"))
+
+    def test_the_boot_cuff_hugs_the_ankle_and_has_a_tongue(self) -> None:
+        boot = self.spec()["rigid"]["parts"]["boot"]
+        one = boot["one"]
+        self.assertGreater(one["taper_cm"], 0)
+        self.assertAlmostEqual(one["top_clear_cm"], 0.4)
+        self.assertLess(boot["tube"]["cuff_proud_cm"], 0.9)          # S's 0.9 flared like a bucket
+        t = one["tongue"]
+        self.assertLess(t["z"][0], t["z"][1])
+        self.assertLessEqual(t["z"][1], boot["tube"]["top_z"] - boot["tube"]["cuff_h_cm"])   # under the cuff band
+        self.assertIn("RF.tongue(", self.src("suit_rigid.py"))
+
+    def test_the_ring_is_tilted_and_its_glow_wider(self) -> None:
+        ring = self.spec()["rigid"]["parts"]["ring"]
+        self.assertGreater(ring["tilt_deg"], 0)                      # its front lower than its back
+        self.assertGreater(ring["band"]["tube_cm"], 0.32)
+        self.assertGreaterEqual(ring["wall_cm"], 3.0)
+
+
 if __name__ == "__main__":
     unittest.main()
 
