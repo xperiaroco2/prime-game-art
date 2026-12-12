@@ -495,3 +495,35 @@ class StepR(unittest.TestCase):
         self.assertGreater(float(gaps.max()), 0.4)                # the split between the rim and the cap
         self.assertAlmostEqual(float(np.ptp(z)), 15.6, delta=0.8)
         self.assertTrue(all(max(f) < len(V) for f in F))
+
+
+class StepS(unittest.TestCase):
+    """Step S: the knee pad, ring and boot from the multi-view Meshy batch, recorded in the suit's manifest."""
+
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def load(self, rel: str) -> dict:
+        import tomllib
+        with open(self.ROOT / rel, "rb") as f:
+            return tomllib.load(f)
+
+    def test_the_multi_view_parts_come_from_the_batch_and_are_recorded(self) -> None:
+        parts = self.load("specs/suit_dims.toml")["gate2"]["rigid"]["parts"]
+        raw = {r["file"] for r in self.load("assets/character/alien_suit/manifest.toml")["raw"]}
+        batch = self.load("batches/2026-12-12-suit-rigid-multi.toml")
+        self.assertLessEqual(len(batch["items"]), 6)                 # the director's limit, retries included
+        ids = {it["id"] for it in batch["items"]}
+        for part in ("kneepad", "ring", "boot"):
+            cfg = parts[part]
+            self.assertEqual(cfg["batch"], batch["id"])
+            self.assertIn(part, ids)
+            self.assertIn(f"{cfg['batch']}/{cfg['glb']}", raw)
+        self.assertEqual(parts["kneepad"]["mode"], "meshy")          # one Meshy pad, not the two-piece wrap
+        self.assertEqual(parts["ring"]["mode"], "meshy")             # the Meshy ring, not the lathe
+
+    def test_the_views_batch_stays_in_its_cap_and_names_no_game(self) -> None:
+        b = self.load("batches/2026-12-12-suit-rigid-views.toml")
+        self.assertLessEqual(b["cost_cap_usd"], 2.00)
+        self.assertEqual(b["quality"], "medium")
+        for it in b["items"]:
+            self.assertNotIn("game", it["prompt"].lower())
