@@ -466,43 +466,75 @@ class StepT(unittest.TestCase):
     def src(self, name: str) -> str:
         return (self.ROOT / "tools/blender" / name).read_text(encoding="utf-8")
 
-    def test_the_ribs_are_real_geometry_with_crisp_normals(self) -> None:
+    def test_the_ribs_are_shallow_cut_in_with_crisp_normals(self) -> None:
         v = self.spec()["volumes"]
         for k in ("rib_depth_cm", "arm_rib_depth_cm"):
-            self.assertGreaterEqual(v[k], 0.5)                       # 0.3 read as paint at sheet scale
-            self.assertLessEqual(v[k], 0.6)
+            self.assertGreaterEqual(v[k], 0.25)                      # step U: faint ribbing (T's 0.55 bulged out)
+            self.assertLessEqual(v[k], 0.3)
+        self.assertTrue(v["rib_inset"])                              # the grooves cut in: inside the outline
         self.assertGreater(v["crisp_deg"], 0)
         b = self.src("suit_build.py")
-        self.assertIn('make_obj("trunk"', b)
         self.assertEqual(b.count('crisp=(1, gv.get("crisp_deg"))'), 2)  # the trunk and the arms
+        self.assertEqual(b.count("- rin_"), 2)                       # the trunk's panels and the shoulder strip
+        self.assertIn("rib = (rib - 1.0) * min(1.0", b)              # the elbow band, eased flush
 
-    def test_the_knee_pad_is_fitted_snug_and_blended_to_the_thigh(self) -> None:
+    def test_the_knee_pad_is_fitted_snug_without_the_top_blend(self) -> None:
         kp = self.spec()["rigid"]["parts"]["kneepad"]
         self.assertEqual(kp["mode"], "meshy")                       # S's Meshy pad shape kept
         self.assertLessEqual(kp["snug"]["clear_cm"], 0.3)
         self.assertLess(kp["offset_cm"][0], 0)                       # toward the body's middle (the +x pad)
-        self.assertGreater(kp["scale"][0], 1.0)
-        self.assertGreater(kp["scale"][2], 1.093)
-        z0, z1 = kp["blend_top"]["z"]
-        self.assertLess(z0, z1)
+        self.assertNotIn("blend_top", kp)                            # step U: it made the wedge at Jump_Land
         self.assertIn("RF.snug_back(", self.src("suit_rigid.py"))
 
-    def test_the_boot_cuff_hugs_the_ankle_and_has_a_tongue(self) -> None:
+    def test_the_boot_is_taller_with_a_thicker_sole_and_no_tongue(self) -> None:
         boot = self.spec()["rigid"]["parts"]["boot"]
-        one = boot["one"]
-        self.assertGreater(one["taper_cm"], 0)
-        self.assertAlmostEqual(one["top_clear_cm"], 0.4)
-        self.assertLess(boot["tube"]["cuff_proud_cm"], 0.9)          # S's 0.9 flared like a bucket
-        t = one["tongue"]
-        self.assertLess(t["z"][0], t["z"][1])
-        self.assertLessEqual(t["z"][1], boot["tube"]["top_z"] - boot["tube"]["cuff_h_cm"])   # under the cuff band
-        self.assertIn("RF.tongue(", self.src("suit_rigid.py"))
+        one, tube = boot["one"], boot["tube"]
+        self.assertGreater(one["taper_cm"], 0)                       # T's snug cuff kept
+        self.assertLess(tube["cuff_proud_cm"], 0.9)
+        self.assertNotIn("tongue", one)                              # it broke rule (b) in every clip
+        self.assertGreater(tube["top_z"], 21.0)                      # step U: a taller shaft
+        rs = one["reshape"]
+        self.assertGreater(rs["sole_to"], rs["sole_from"])
+        self.assertAlmostEqual(one["sole_z"], rs["sole_to"])         # the remesh holds the new sole band crisp
+        self.assertGreater(rs["toe_lift_cm"], 0)
+        self.assertIn("RF.boot_reshape(", self.src("suit_rigid.py"))
 
-    def test_the_ring_is_tilted_and_its_glow_wider(self) -> None:
+    def test_the_ring_glow_is_one_thin_line(self) -> None:
         ring = self.spec()["rigid"]["parts"]["ring"]
-        self.assertGreater(ring["tilt_deg"], 0)                      # its front lower than its back
-        self.assertGreater(ring["band"]["tube_cm"], 0.32)
+        self.assertLessEqual(ring["band"]["tube_cm"], 0.32)          # step U: back to about 0.3
         self.assertGreaterEqual(ring["wall_cm"], 3.0)
+        from tools.runner.commands import _suit
+        self.assertLess(_suit.GLOW_STRENGTH, 6.0)
+
+
+@unittest.skipIf(np is None, "numpy (Blender's) is missing")
+class StepU(unittest.TestCase):
+    """Step U: the boot's reshape (a thicker crisp sole, a raised narrower toe) on a box foot."""
+
+    @staticmethod
+    def foot():
+        """A box foot 10 wide, 30 long (front at -y), 8 tall, sampled on its surface as a grid of quads."""
+        V, F = [], []
+        xs, ys, zs = np.linspace(-5, 5, 6), np.linspace(-20, 10, 16), np.linspace(0, 8, 17)
+        for x in xs:
+            for y in ys:
+                for z in zs:
+                    if x in (-5, 5) or y in (-20, 10) or z in (0, 8):
+                        V.append((x + 11.0, y, z))
+        V = np.array(V, float)
+        return V, [[i, i, i] for i in range(len(V))]
+
+    def test_the_sole_is_thicker_and_the_toe_raised_and_drawn_in(self) -> None:
+        V, F = self.foot()
+        W = RF.boot_reshape(V, F, 1.6, 2.4, 0.0, 0.35, 1.0, 0.05)
+        self.assertAlmostEqual(float(W[:, 2].min()), 0.0)            # the sole stays on the floor
+        heel, toe = V[:, 1] > 5, V[:, 1] < -19
+        top = V[:, 2] > 7.9
+        self.assertAlmostEqual(float(W[heel & top, 2].max()), 8.8, places=5)    # lifted by the sole's 0.8
+        self.assertAlmostEqual(float(W[toe & top, 2].max()), 9.8, places=5)     # and the toe 1 more
+        self.assertLess(float(np.ptp(W[toe, 0])), float(np.ptp(V[toe, 0])))     # drawn in at the tip
+        self.assertAlmostEqual(float(np.ptp(W[heel, 0])), 10.0, places=5)       # the heel's width kept
+        self.assertAlmostEqual(float(W[(V[:, 2] == 0.5), 2].min()), 0.75, places=5)  # the band stretched x1.5
 
 
 if __name__ == "__main__":
