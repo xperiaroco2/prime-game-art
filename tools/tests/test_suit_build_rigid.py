@@ -199,15 +199,15 @@ class StepM(unittest.TestCase):
         nrm = np.cross(p[1] - p[0], p[2] - p[1])
         self.assertGreater(float(np.dot(nrm[:2], p.mean(0)[:2] - np.array(c))), 0.0)
 
-    def test_push_field_moves_the_pad_off_the_knee_and_keeps_its_thickness(self) -> None:
+    def test_push_field_hollows_the_pad_back_to_the_knee_and_keeps_its_front(self) -> None:
         knee = np.array([[x, -2.0 + 0.05 * x * x, z] for x in np.arange(-6, 6.1, 0.5) for z in np.arange(40, 66, 0.5)])
-        pad = np.array([[x, y, z] for x in np.arange(-5, 5.1, 0.5) for z in np.arange(46, 62, 0.5) for y in (-4.0, -1.0)])
+        pad = np.array([[x, y, z] for x in np.arange(-5, 5.1, 0.5) for z in np.arange(46, 62, 0.5) for y in (-4.0, 1.0)])
         W, mv = RF.push_field(pad, knee, 0.4)
-        self.assertGreater(mv, 1.0)
-        for p in W[1::2]:                                              # the back points
+        self.assertGreater(mv, 2.0)
+        for p in W[1::2]:                                              # the back points: in front of the knee
             sel = np.hypot(knee[:, 0] - p[0], knee[:, 2] - p[2]) <= 1.0
             self.assertLessEqual(p[1], knee[sel, 1].min() - 0.4 + 1e-6)
-        self.assertTrue(np.allclose(W[1::2, 1] - W[::2, 1], 3.0))
+        self.assertTrue(np.allclose(W[::2], pad[::2]))                 # the front untouched
 
 
 if __name__ == "__main__":

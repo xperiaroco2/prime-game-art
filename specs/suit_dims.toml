@@ -853,7 +853,7 @@ glow = [0.46, 0.60]
 top_z = 146.1
 h_cm = 3.6        # step M: 4.5 (L) read as a thin washer: its lower half a sloped skirt
 gap_cm = 0.5
-wall_cm = 2.4
+wall_cm = 1.5     # step M2: 2.4 read as a wide flat disc in the close-up
 upright = true    # step M: each height band's outermost wall_cm out: an upright outer face, a thick band
 band = { at = 0.5, tube_cm = 0.32, proud_cm = -0.08 }
 
@@ -871,7 +871,7 @@ budget = 1600
 smooth = 1
 scale = [1.2, 1.0, 1.2]     # step M: 20 % larger across and in height (the concept's pads)
 offset_cm = [0.0, 0.0, 2.0] # step M: centred 2 cm higher on the knee
-push = { clear_cm = 0.4, rad_cm = 1.0 }   # step M: each pad bent forward to clear_cm in front of its own knee
+push = { clear_cm = 0.4, rad_cm = 1.0 }   # step M2: each pad's back and rims hollowed to clear_cm in front of its own knee (M1 bent the whole pad forward 5.4 cm)
 
 [gate2.rigid.parts.boot]
 glb = "boot/image_to_3d-model.glb"

@@ -351,37 +351,32 @@ def shaft_tube(legs, foot: np.ndarray, zc: float, top: float, overlap: float = 1
 
 def push_field(V: np.ndarray, leg: np.ndarray, clear: float, rad: float = 1.0, cell: float = 0.5, dil: int = 3,
                blur: int = 2):
-    """Step M: a knee pad moved forward (-y) off the leg by a smooth field over x, z: each vertex needs to lie
-    `clear` in front of the leg's front (the least y of the leg's points within `rad` in x, z); the field is the
-    cells' largest need, max-filtered over `dil` cells and box-blurred `blur` times (so it never falls under a need),
-    and every vertex (front and back alike: the pad bends, its thickness kept) moves by it, bilinear. Returns
-    (vertices, the largest move in cm)."""
+    """Step M2: a knee pad's back hollowed to the leg: the leg's front (its least y) on an x, z grid of `cell` cm
+    (each cell the least y of the leg's points within `rad`), min-filtered over `dil` cells and box-blurred `blur`
+    times (a smooth surface, never behind the leg's own front), and every pad vertex behind it less `clear` moved
+    forward (-y) onto it; the vertices in front stay (the dome's front kept, its back and rims fitted to the knee).
+    Returns (vertices, the largest move in cm)."""
     V = np.asarray(V, float).copy()
     L = np.asarray(leg, float)
-    needv = np.zeros(len(V))
-    for i, p in enumerate(V):
-        sel = np.hypot(L[:, 0] - p[0], L[:, 2] - p[2]) <= rad
-        if sel.any():
-            needv[i] = max(0.0, p[1] - (float(L[sel, 1].min()) - clear))
-    if needv.max() <= 0:
-        return V, 0.0
-    x0, z0 = V[:, 0].min() - cell, V[:, 2].min() - cell
-    nx = int(np.ceil((V[:, 0].max() - x0) / cell)) + 2
-    nz = int(np.ceil((V[:, 2].max() - z0) / cell)) + 2
-    G = np.zeros((nx, nz))
-    ix = ((V[:, 0] - x0) / cell).astype(int)
-    iz = ((V[:, 2] - z0) / cell).astype(int)
-    np.maximum.at(G, (ix, iz), needv)
+    x0, z0 = V[:, 0].min() - 2 * cell, V[:, 2].min() - 2 * cell
+    nx = int(np.ceil((V[:, 0].max() - x0) / cell)) + 3
+    nz = int(np.ceil((V[:, 2].max() - z0) / cell)) + 3
+    G = np.full((nx, nz), np.inf)
+    for a in range(nx):
+        for b in range(nz):
+            cx, cz = x0 + (a + 0.5) * cell, z0 + (b + 0.5) * cell
+            sel = np.hypot(L[:, 0] - cx, L[:, 2] - cz) <= rad
+            if sel.any():
+                G[a, b] = L[sel, 1].min()
     Gp = np.pad(G, dil, mode="edge")
-    G = np.max([Gp[dil + a:dil + a + nx, dil + b:dil + b + nz] for a in range(-dil, dil + 1)
+    G = np.min([Gp[dil + a:dil + a + nx, dil + b:dil + b + nz] for a in range(-dil, dil + 1)
                 for b in range(-dil, dil + 1)], axis=0)
     for _ in range(blur):
         Gp = np.pad(G, 1, mode="edge")
         G = sum(Gp[1 + a:1 + a + nx, 1 + b:1 + b + nz] for a in (-1, 0, 1) for b in (-1, 0, 1)) / 9.0
-    fx, fz = (V[:, 0] - x0) / cell - 0.5, (V[:, 2] - z0) / cell - 0.5
-    i0, k0 = np.clip(np.floor(fx).astype(int), 0, nx - 2), np.clip(np.floor(fz).astype(int), 0, nz - 2)
-    u, w = np.clip(fx - i0, 0, 1), np.clip(fz - k0, 0, 1)
-    p = (G[i0, k0] * (1 - u) * (1 - w) + G[i0 + 1, k0] * u * (1 - w) + G[i0, k0 + 1] * (1 - u) * w
-         + G[i0 + 1, k0 + 1] * u * w)
-    V[:, 1] -= p
-    return V, float(p.max())
+    ix = np.clip(((V[:, 0] - x0) / cell).astype(int), 0, nx - 1)
+    iz = np.clip(((V[:, 2] - z0) / cell).astype(int), 0, nz - 1)
+    tgt = G[ix, iz] - clear
+    mv = np.where(np.isfinite(tgt), np.clip(V[:, 1] - tgt, 0.0, None), 0.0)
+    V[:, 1] -= mv
+    return V, float(mv.max())
