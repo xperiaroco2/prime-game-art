@@ -95,6 +95,75 @@ def obj_rows(o) -> list[dict]:
     return [{names[g.group]: g.weight for g in v.groups if g.weight > 0} for v in o.data.vertices]
 
 
+def cut_below(V, F, z: float):
+    """Step M: the part bisected at height z and everything above it removed (the cut left open)."""
+    me = bpy.data.meshes.new("cut_tmp")
+    me.from_pydata([tuple(v) for v in V], [], [tuple(f) for f in F])
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0.0, 0.0, z), plane_no=(0.0, 0.0, 1.0), clear_outer=True)
+    bm.verts.ensure_lookup_table()
+    W = np.array([v.co[:] for v in bm.verts])
+    idx = {v: i for i, v in enumerate(bm.verts)}
+    G = [[idx[v] for v in f.verts] for f in bm.faces]
+    bm.free()
+    bpy.data.meshes.remove(me)
+    return W, G
+
+
+def blend_rows(a: dict, b: dict, t: float) -> dict:
+    out = {k: (1 - t) * a.get(k, 0.0) + t * b.get(k, 0.0) for k in set(a) | set(b)}
+    s = sum(out.values()) or 1.0
+    return {k: v / s for k, v in out.items() if v > 1e-4}
+
+
+def boot_tubes(sides, cfg, tv, trows, objs, log):
+    """Step M: per foot a scripted shaft tube round body A's lower leg and the suit's leg (RF.shaft_tube), skinned like
+    the leg (each vertex the mean of body A's 4 nearest leg vertices' weights), blended over the ramp at its bottom to
+    the foot part's weights (the scripted boot's nearest), so the flare and the overlap move with the foot.
+    Returns [(verts, faces, rows, wall face count)], the report."""
+    tb = cfg["tube"]
+    zc, top = float(tb["cut_z"]), float(tb["top_z"])
+    body = bpy.data.objects["bodyA"]
+    BV, BR = obj_verts(body), obj_rows(body)
+    TV = obj_verts(objs["trunk"])
+    kdf = KDTree(len(tv))
+    for i, p in enumerate(tv):
+        kdf.insert(p, i)
+    kdf.balance()
+    out, rep = [], {}
+    for Vs, _ in sides:
+        sg = 1.0 if Vs[:, 0].mean() > 0 else -1.0
+        bsel = np.where((sg * BV[:, 0] > 2.0) & (BV[:, 2] > zc - 3.0) & (BV[:, 2] < top + 2.0))[0]
+        tsel = (sg * TV[:, 0] > 2.0) & (TV[:, 2] < top + 2.0)
+        legs = [(BV[bsel], float(tb.get("clear_cm", 0.7)))]
+        if tsel.any():
+            legs.append((TV[tsel], float(tb.get("suit_clear_cm", 0.25))))
+        V, F, nwall, c = RF.shaft_tube(legs, Vs, zc, top, overlap=float(tb.get("overlap_cm", 1.5)),
+                                       ramp=float(tb.get("ramp_cm", 3.0)), cuff_h=float(tb.get("cuff_h_cm", 2.0)),
+                                       cuff_proud=float(tb.get("cuff_proud_cm", 0.35)),
+                                       lip_clear=float(tb.get("lip_clear_cm", 0.2)))
+        kd = KDTree(len(bsel))
+        for i, j in enumerate(bsel):
+            kd.insert(BV[j], i)
+        kd.balance()
+        rows = []
+        for p in V:
+            near = kd.find_n(p, 4)
+            leg = {}
+            for _, i, _ in near:
+                for k, w in BR[bsel[i]].items():
+                    leg[k] = leg.get(k, 0.0) + w / len(near)
+            t = float(RF.smoothstep((p[2] - zc) / float(tb.get("ramp_cm", 3.0))))
+            rows.append(blend_rows(dict(trows[kdf.find(p)[1]]), leg, t) if t < 1.0 else blend_rows(leg, leg, 0.0))
+        out.append((V, F, rows, nwall))
+        rep["L" if sg > 0 else "R"] = {"axis": [round(x, 2) for x in c], "verts": len(V), "wall_faces": nwall,
+                                       "r_top": [round(float(np.ptp(V[V[:, 2] > top - 0.6][:, k])) / 2, 2) for k in (0, 1)]}
+        log(f"rigid boot tube {'L' if sg > 0 else 'R'}: {rep['L' if sg > 0 else 'R']}")
+    return out, rep
+
+
 def fit_ring(V, objs, cfg) -> tuple[np.ndarray, dict]:
     """Step L: the ring's height to top_z - h_cm .. top_z and its opening drawn in to the necks: both heads' and body
     A's neck skin within its height (and the collar rising inside its lower half), gap_cm inside the opening's
@@ -110,7 +179,7 @@ def fit_ring(V, objs, cfg) -> tuple[np.ndarray, dict]:
     low, up = N[N[:, 2] < zb + h / 2], N[N[:, 2] >= zb + h / 2]
     ib = RF.ellipse_fit(np.vstack([low, col]) if len(col) else low, cy, gap)
     it = RF.ellipse_fit(up, cy, gap)
-    W = RF.ring_remap(V, cy, zb, zt, ib, it, float(cfg.get("wall_cm", 3.0)))
+    W = RF.ring_remap(V, cy, zb, zt, ib, it, float(cfg.get("wall_cm", 3.0)), bool(cfg.get("upright", False)))
     return W, {"cy": round(cy, 2), "inner_bottom": [round(x, 2) for x in ib], "inner_top": [round(x, 2) for x in it],
                "collar_pts": int(len(col)), "z": [round(zb, 2), round(zt, 2)]}
 
@@ -138,7 +207,9 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
         prep = {"tris_in": tris_in, "tris": len(F), "box_target": [round(float(x), 2) for x in (*lo, *hi)]}
         if part == "ring" and cfg.get("top_z") is not None:   # step L: its own opening, drawn in to the necks
             Vf, prep["opening"] = fit_ring(V, objs, cfg)
-        if part == "boot":
+        if part == "boot" and cfg.get("tube"):                  # step M: the foot kept, its shaft cut away
+            Vf, F = cut_below(Vf, F, float(cfg["tube"]["cut_z"]))
+        elif part == "boot":
             shaft = cfg.get("shaft", {})
             Vf, prep["shaft"] = RF.fit_shaft(Vf, tv1, float(shaft.get("from", 0.35)), float(shaft.get("to", 0.75)),
                                              float(shaft.get("top", 0.85)), float(shaft.get("open_scale", 1.0)))
@@ -160,7 +231,8 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             fm = np.zeros(len(F), dtype=np.int32)
         if part == "belt" and cfg.get("buckle"):                # step L: a raised buckle block on the belt's front
             bk = cfg["buckle"]
-            kv, kf = RF.buckle_box(Vf, float(bk["w_cm"]), float(bk["h_cm"]), float(bk["proud_cm"]))
+            kv, kf = RF.buckle_box(Vf, float(bk["w_cm"]), float(bk["h_cm"]), float(bk["proud_cm"]),
+                                   float(bk.get("inset_cm", 0.3)))
             F = F + [[i + len(Vf) for i in f] for f in kf]
             fm = np.concatenate([fm, np.zeros(len(kf), dtype=np.int32)])
             Vf = np.vstack([Vf, kv])
@@ -170,6 +242,17 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vm = Vf * np.array([-1.0, 1.0, 1.0])
             Fm = [f[::-1] for f in F]
             sides.append((Vm, Fm))
+        if part == "kneepad" and cfg.get("push"):               # step M: each pad bent forward off its own knee
+            TV = obj_verts(objs["trunk"])
+            pz0, pz1 = min(s_[0][:, 2].min() for s_ in sides) - 3, max(s_[0][:, 2].max() for s_ in sides) + 3
+            moved = []
+            for k_, (Vs_, Fs_) in enumerate(sides):
+                sg = 1.0 if Vs_[:, 0].mean() > 0 else -1.0
+                leg = TV[(sg * TV[:, 0] > 1.0) & (TV[:, 2] > pz0) & (TV[:, 2] < pz1)]
+                Vp, mv = RF.push_field(Vs_, leg, float(cfg["push"]["clear_cm"]), float(cfg["push"].get("rad_cm", 1.0)))
+                sides[k_] = (Vp, Fs_)
+                moved.append(round(mv, 2))
+            prep["pushed_cm"] = moved
         kd = KDTree(len(tv))
         for i, p in enumerate(tv):
             kd.insert(p, i)
@@ -180,15 +263,30 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             objs[n].hide_set(True)
             del objs[n]
         names = REPLACES[part] if part in ("cuff", "kneepad") else [REPLACES[part][0]] * len(sides)
+        extra, walls = [], []
+        if part == "boot" and cfg.get("tube"):
+            extra, prep["tube"] = boot_tubes(sides, cfg, tv, trows, objs, log)
         if part == "boot":
             Vb = np.vstack([s[0] for s in sides])
             Fb = sides[0][1] + [[i + len(sides[0][0]) for i in f] for f in sides[1][1]]
-            sides, names = [(Vb, Fb)], ["boot"]
             fm = np.concatenate([fm, fm])
+            erows = []
+            for Vt, Ft, rt, nw in extra:                        # step M: the tubes after both feet
+                walls += [len(Fb), len(Fb) + nw]
+                Fb = Fb + [[i + len(Vb) for i in f] for f in Ft]
+                Vb = np.vstack([Vb, Vt])
+                erows += rt
+                fm = np.concatenate([fm, np.zeros(len(Ft), dtype=np.int32)])
+            sides, names = [(Vb, Fb)], ["boot"]
         for (Vs, Fs), n in zip(sides, names):
             rows = [dict(trows[kd.find(p)[1]]) for p in Vs]
+            if part == "boot" and extra:
+                nfoot = len(Vs) - len(erows)
+                rows = rows[:nfoot] + erows
             o = make_obj(n, Vs, Fs, arm, [dark, glow], face_mat=fm, groups=rows, sharp=None)
             o["meshy"] = part
+            if walls:
+                o["tube_wall"] = walls                         # [first, end) face ranges of the tubes' walls
             objs[n] = o
             info[n] = {"verts": Vs, "faces": Fs}
         prep["bbox"] = [round(float(x), 2) for x in (*Vf.min(0), *Vf.max(0))]

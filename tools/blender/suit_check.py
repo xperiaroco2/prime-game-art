@@ -291,6 +291,10 @@ def main(argv) -> None:
         foot_ids = np.where((bco[:, 2] > build["ankle_cm"] + 1.0) &
                             (bco[:, 2] < build["measured"]["boot_top_z"]["spec"] - 3.0) & (np.abs(bco[:, 0]) < 30))[0]
     boot_f = polys(O["boot"])
+    # step M: a scripted shaft tube on the Meshy foot: the shin is measured against the tube's wall alone (outward
+    # faces: a point in front of its nearest face is out through it, by that distance)
+    tw = list(O["boot"].get("tube_wall", []))
+    tube_f = [boot_f[i] for a, b in zip(tw[::2], tw[1::2]) for i in range(a, b)]
     seen_parts = [n for n in ("trunk", "arm_L", "arm_R", "chest_plate", "back_unit", "belt", "buckle", "knee_pad_L",
                               "knee_pad_R", "neck_ring", "wrist_ring_L", "wrist_ring_R", "glove", "boot") if n in O]
     seen_f, off = [], 0
@@ -386,7 +390,16 @@ def main(argv) -> None:
                 r["own_arm"][s] = max(r["own_arm"][s], depth(bc[own_arm[s]], bt, 10.0))
             bt_ = tree(cur["boot"], boot_f)                     # a toe (or the foot) out through its boot
             to, tz = 0.0, None
-            for q in bc[foot_ids]:
+            if tube_f:
+                tt_ = tree(cur["boot"], tube_f)
+                for q in bc[foot_ids]:
+                    loc, nrm, _, dist = tt_.find_nearest(Vector(q), 8.0)
+                    if loc is None:
+                        continue
+                    sd = (Vector(q) - loc).dot(nrm)
+                    if sd > to:
+                        to, tz = sd, [round(float(x), 1) for x in q]
+            for q in ([] if tube_f else bc[foot_ids]):
                 # step G: inside by parity, not by the nearest face's side (that misread concave corners and the lip
                 # as outside at rest): a ray straight down from a point inside the boot (closed but for its top)
                 # crosses it an odd number of times; an outside point's depth is its distance to the surface

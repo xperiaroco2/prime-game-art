@@ -143,11 +143,14 @@ def ellipse_fit(P: np.ndarray, cy: float, gap: float) -> tuple[float, float]:
     return s * A + gap, s * B + gap
 
 
-def ring_remap(V: np.ndarray, cy: float, z_bot: float, z_top: float, inner_bot, inner_top, wall: float):
+def ring_remap(V: np.ndarray, cy: float, z_bot: float, z_top: float, inner_bot, inner_top, wall: float,
+               upright: bool = False):
     """Step L: a ring (centred, z up) drawn onto a new opening: its height to z_bot..z_top; each vertex's elliptic
     radius (over the ring's own box) taken from the least of its height band (the inner face) and mapped so the inner
     face lies on the opening's ellipse at that height (inner_bot to inner_top: half axes (a, b), linear in z) and the
-    outermost point `wall` cm out from it; directions kept. Returns the new vertices."""
+    outermost point `wall` cm out from it; directions kept. Step M, `upright`: each height band's own outermost point
+    lies `wall` out (not the whole ring's), so the outer face stands upright instead of following the Meshy skirt.
+    Returns the new vertices."""
     V = np.asarray(V, float)
     c = (V.min(0) + V.max(0)) / 2
     h = (V.max(0) - V.min(0)) / 2
@@ -157,7 +160,11 @@ def ring_remap(V: np.ndarray, cy: float, z_bot: float, z_top: float, inner_bot, 
     u = (V[:, 2] - V[:, 2].min()) / max(2 * h[2], 1e-9)                     # 0 bottom .. 1 top
     bins = np.minimum((u * 8).astype(int), 7)
     rin = np.array([np.percentile(rho[bins == b], 2) if (bins == b).any() else rho.min() for b in range(8)])
-    t = np.clip((rho - rin[bins]) / max(float(rho.max() - rho.min()), 1e-9), 0.0, None)
+    if upright:
+        rout = np.array([np.percentile(rho[bins == b], 98) if (bins == b).any() else rho.max() for b in range(8)])
+        t = np.clip((rho - rin[bins]) / np.maximum(rout[bins] - rin[bins], 1e-9), 0.0, 1.0)
+    else:
+        t = np.clip((rho - rin[bins]) / max(float(rho.max() - rho.min()), 1e-9), 0.0, None)
     ib, it = np.asarray(inner_bot, float), np.asarray(inner_top, float)
     ab = ib[None, :] * (1 - u[:, None]) + it[None, :] * u[:, None]
     W = np.empty_like(V)
@@ -249,3 +256,132 @@ def buckle_box(belt: np.ndarray, w: float, h: float, proud: float, inset: float 
         v += [(-dx, y, zc - dz), (dx, y, zc - dz), (dx, y, zc + dz), (-dx, y, zc + dz)]
     f = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
     return np.array(v), f
+
+
+def smoothstep(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def radial(P: np.ndarray, c, z: float, slab: float, th: np.ndarray) -> np.ndarray:
+    """Step M: per angle th round the vertical axis through c (x, y), the outermost radius of the points P within
+    `slab` of height z (each angle takes the points within 1.5 bins of it); NaN where none."""
+    Q = P[np.abs(P[:, 2] - z) <= slab]
+    out = np.full(len(th), np.nan)
+    if not len(Q):
+        return out
+    q = Q[:, :2] - np.asarray(c, float)
+    a, r = np.arctan2(q[:, 1], q[:, 0]), np.hypot(q[:, 0], q[:, 1])
+    w = 2 * np.pi / len(th) * 1.5
+    for i, t in enumerate(th):
+        sel = np.abs((a - t + np.pi) % (2 * np.pi) - np.pi) < w
+        if sel.any():
+            out[i] = r[sel].max()
+    return out
+
+
+def _round(R: np.ndarray, th: np.ndarray, dil: int = 2, smooth: int = 3) -> np.ndarray:
+    """NaNs filled round the circle, a max filter over +-dil angles, then `smooth` circular [1 2 1] passes."""
+    ok = ~np.isnan(R)
+    if not ok.any():
+        return R
+    R = np.interp(th, th[ok], R[ok], period=2 * np.pi)
+    R = np.max([np.roll(R, k) for k in range(-dil, dil + 1)], axis=0)
+    for _ in range(smooth):
+        R = (np.roll(R, 1) + 2 * R + np.roll(R, -1)) / 4
+    return R
+
+
+def shaft_tube(legs, foot: np.ndarray, zc: float, top: float, overlap: float = 1.5, ramp: float = 3.0,
+               dz: float = 0.5, n: int = 72, cuff_h: float = 2.0, cuff_proud: float = 0.35, lip_clear: float = 0.2,
+               lip_depth: float = 1.0, rim_cover: float = 0.1, foot_in: float = 0.25):
+    """Step M: a boot's shaft as a scripted tube round the lower leg (the Meshy boot keeps its foot, cut at zc).
+    legs: [(points, clear), ...] (body A's leg first: its box's middle over zc..top is the tube's vertical axis);
+    each level's radius per angle is the legs' outermost + their clear, rounded, then the largest of every level above
+    it (a straight shaft, never narrower below than above: the shin can never leave it downwards). Over `ramp` above
+    zc it flares out to cover the foot's cut rim (the foot's outermost at zc + rim_cover); below zc it goes down
+    `overlap` inside the foot (the foot's outermost - foot_in), hidden. The top cuff_h stands cuff_proud proud, and a
+    lip turns in to the legs' outermost + lip_clear and down lip_depth. Faces wind outward.
+    Returns (verts, quad faces, the wall's face count (the first faces), the tube's axis (x, y))."""
+    B = np.asarray(legs[0][0], float)
+    s = (B[:, 2] >= zc) & (B[:, 2] <= top)
+    c = (B[s, :2].min(0) + B[s, :2].max(0)) / 2
+    th = np.linspace(-np.pi, np.pi, n, endpoint=False)
+    ztop = top - cuff_h
+    up = np.unique(np.round(np.concatenate([np.arange(zc, top, dz), [ztop, ztop + 0.15, top]]), 4))
+    up = up[(up >= zc) & (up <= top)]
+    low = np.round(np.arange(zc - overlap, zc - 1e-6, dz), 4)
+
+    def need(z):
+        rs = [radial(np.asarray(P, float), c, z, 0.6, th) + cl for P, cl in legs]
+        R = np.nanmax(np.vstack(rs), axis=0) if not np.all(np.isnan(rs)) else np.full(n, np.nan)
+        return R
+
+    Rn = np.array([_round(need(z), th) for z in up])
+    for k in range(len(up) - 2, -1, -1):              # straight: no level narrower than one above it
+        Rn[k] = np.maximum(Rn[k], Rn[k + 1])
+    rf0 = _round(radial(foot, c, zc, 0.4, th), th, dil=1)
+    flare = np.clip(rf0 + rim_cover - Rn[0], 0.0, None)
+    rows = []
+    for k, z in enumerate(up):
+        R = Rn[k] + flare * (1 - smoothstep((z - zc) / ramp))
+        if z > ztop + 0.1:
+            R = R + cuff_proud
+        rows.append((z, R))
+    lows = []
+    for z in low:
+        rf = _round(radial(foot, c, z, 0.4, th), th, dil=0)
+        nr = need(z)
+        R = np.minimum(rows[0][1], rf - foot_in)
+        R = np.where(np.isnan(nr), R, np.maximum(R, nr - [l[1] for l in legs][0]))
+        lows.append((z, np.where(np.isnan(R), rows[0][1], R)))
+    wall = lows + rows
+    lr = np.nanmax(np.vstack([radial(np.asarray(P, float), c, top, 1.0, th) for P, _ in legs]), axis=0)
+    lip = _round(lr, th, dil=1, smooth=2) + lip_clear
+    allrows = wall + [(top, lip), (top - lip_depth, lip)]
+    V = np.array([[c[0] + R[i] * np.cos(t), c[1] + R[i] * np.sin(t), z] for z, R in allrows
+                  for i, t in enumerate(th)])
+    F = []
+    for k in range(len(allrows) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            F.append([k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i])
+    return V, F, (len(wall) - 1) * n, (float(c[0]), float(c[1]))
+
+
+def push_field(V: np.ndarray, leg: np.ndarray, clear: float, rad: float = 1.0, cell: float = 0.5, dil: int = 3,
+               blur: int = 2):
+    """Step M: a knee pad moved forward (-y) off the leg by a smooth field over x, z: each vertex needs to lie
+    `clear` in front of the leg's front (the least y of the leg's points within `rad` in x, z); the field is the
+    cells' largest need, max-filtered over `dil` cells and box-blurred `blur` times (so it never falls under a need),
+    and every vertex (front and back alike: the pad bends, its thickness kept) moves by it, bilinear. Returns
+    (vertices, the largest move in cm)."""
+    V = np.asarray(V, float).copy()
+    L = np.asarray(leg, float)
+    needv = np.zeros(len(V))
+    for i, p in enumerate(V):
+        sel = np.hypot(L[:, 0] - p[0], L[:, 2] - p[2]) <= rad
+        if sel.any():
+            needv[i] = max(0.0, p[1] - (float(L[sel, 1].min()) - clear))
+    if needv.max() <= 0:
+        return V, 0.0
+    x0, z0 = V[:, 0].min() - cell, V[:, 2].min() - cell
+    nx = int(np.ceil((V[:, 0].max() - x0) / cell)) + 2
+    nz = int(np.ceil((V[:, 2].max() - z0) / cell)) + 2
+    G = np.zeros((nx, nz))
+    ix = ((V[:, 0] - x0) / cell).astype(int)
+    iz = ((V[:, 2] - z0) / cell).astype(int)
+    np.maximum.at(G, (ix, iz), needv)
+    Gp = np.pad(G, dil, mode="edge")
+    G = np.max([Gp[dil + a:dil + a + nx, dil + b:dil + b + nz] for a in range(-dil, dil + 1)
+                for b in range(-dil, dil + 1)], axis=0)
+    for _ in range(blur):
+        Gp = np.pad(G, 1, mode="edge")
+        G = sum(Gp[1 + a:1 + a + nx, 1 + b:1 + b + nz] for a in (-1, 0, 1) for b in (-1, 0, 1)) / 9.0
+    fx, fz = (V[:, 0] - x0) / cell - 0.5, (V[:, 2] - z0) / cell - 0.5
+    i0, k0 = np.clip(np.floor(fx).astype(int), 0, nx - 2), np.clip(np.floor(fz).astype(int), 0, nz - 2)
+    u, w = np.clip(fx - i0, 0, 1), np.clip(fz - k0, 0, 1)
+    p = (G[i0, k0] * (1 - u) * (1 - w) + G[i0 + 1, k0] * u * (1 - w) + G[i0, k0 + 1] * (1 - u) * w
+         + G[i0 + 1, k0 + 1] * u * w)
+    V[:, 1] -= p
+    return V, float(p.max())

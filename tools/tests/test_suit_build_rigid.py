@@ -153,5 +153,62 @@ class StepL(unittest.TestCase):
         self.assertEqual(len(kf), 6)
 
 
+@unittest.skipIf(np is None, "numpy (Blender's Python) is missing")
+class StepM(unittest.TestCase):
+    """Step M: the upright ring, the boot's scripted shaft tube and the knee pads bent off the knee."""
+
+    @staticmethod
+    def leg(rx: float, ry: float, z0: float, z1: float, cx: float = 10.0, cy: float = 8.0):
+        a = np.linspace(-np.pi, np.pi, 72, endpoint=False)
+        return np.vstack([np.stack([cx + rx * np.cos(a), cy + ry * np.sin(a), np.full(72, z)], axis=1)
+                          for z in np.arange(z0, z1 + 1e-6, 0.5)])
+
+    def test_upright_ring_has_the_full_wall_at_every_height(self) -> None:
+        V = []
+        for z, ro in ((0.0, 14.0), (1.0, 11.0), (2.0, 9.0)):          # a sloped skirt: wide at the bottom
+            for r in (8.0, ro):
+                for i in range(36):
+                    t = 2 * np.pi * i / 36
+                    V.append((r * np.cos(t), r * np.sin(t), z))
+        W = RF.ring_remap(np.array(V), 0.0, 140.0, 144.0, (6.0, 6.0), (6.0, 6.0), 3.0, upright=True)
+        r = np.hypot(W[:, 0], W[:, 1])
+        for z in (140.0, 142.0, 144.0):
+            row = r[np.abs(W[:, 2] - z) < 1e-6]
+            self.assertAlmostEqual(row.max(), 9.0, places=6)
+            self.assertAlmostEqual(row.min(), 6.0, places=6)
+
+    def test_shaft_tube_clears_the_leg_is_straight_and_winds_outward(self) -> None:
+        legs = [(np.vstack([self.leg(3.0, 3.5, 10.0, 16.0), self.leg(2.5, 3.0, 16.5, 22.0)]), 0.7)]
+        foot = self.leg(5.0, 6.0, 8.0, 15.0)
+        V, F, nwall, c = RF.shaft_tube(legs, foot, 14.0, 21.0, overlap=1.5, ramp=3.0, cuff_h=2.0, cuff_proud=0.35)
+        self.assertAlmostEqual(c[0], 10.0, places=6)
+        self.assertAlmostEqual(c[1], 8.0, places=6)
+        wall = V[np.array(F[:nwall]).ravel()]
+        r = np.hypot((wall[:, 0] - 10.0) / 1.0, wall[:, 1] - 8.0)
+        up = wall[:, 2] >= 14.0
+        a = np.arctan2(wall[:, 1] - 8.0, wall[:, 0] - 10.0)
+        big = wall[:, 2] < 16.75                                       # the calf (and the rows that see it)
+        ax, ay = np.where(big, 3.0, 2.5), np.where(big, 3.5, 3.0)
+        need = 1 / np.sqrt((np.cos(a) / ax) ** 2 + (np.sin(a) / ay) ** 2) + 0.7   # the leg + clear
+        self.assertTrue(np.all(r[up] >= need[up] - 0.05))
+        low = up & (wall[:, 2] <= 16.0)                                  # straight: the calf's rows hold
+        self.assertTrue(np.all(r[low] >= 3.7 - 0.05))
+        self.assertGreaterEqual(V[:, 2].max(), 21.0 - 1e-9)
+        self.assertAlmostEqual(V[:, 2].min(), 12.5, places=6)
+        p = V[F[nwall // 2]]                                           # a wall face's normal points out from the axis
+        nrm = np.cross(p[1] - p[0], p[2] - p[1])
+        self.assertGreater(float(np.dot(nrm[:2], p.mean(0)[:2] - np.array(c))), 0.0)
+
+    def test_push_field_moves_the_pad_off_the_knee_and_keeps_its_thickness(self) -> None:
+        knee = np.array([[x, -2.0 + 0.05 * x * x, z] for x in np.arange(-6, 6.1, 0.5) for z in np.arange(40, 66, 0.5)])
+        pad = np.array([[x, y, z] for x in np.arange(-5, 5.1, 0.5) for z in np.arange(46, 62, 0.5) for y in (-4.0, -1.0)])
+        W, mv = RF.push_field(pad, knee, 0.4)
+        self.assertGreater(mv, 1.0)
+        for p in W[1::2]:                                              # the back points
+            sel = np.hypot(knee[:, 0] - p[0], knee[:, 2] - p[2]) <= 1.0
+            self.assertLessEqual(p[1], knee[sel, 1].min() - 0.4 + 1e-6)
+        self.assertTrue(np.allclose(W[1::2, 1] - W[::2, 1], 3.0))
+
+
 if __name__ == "__main__":
     unittest.main()
