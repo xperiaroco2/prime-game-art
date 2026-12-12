@@ -209,7 +209,7 @@ class StepM(unittest.TestCase):
             self.assertLessEqual(p[1], knee[sel, 1].min() - 0.4 + 1e-6)
         self.assertTrue(np.allclose(W[::2], pad[::2]))                 # the front untouched
 
-
+@unittest.skipIf(np is None, "numpy (Blender's Python) is missing")
 class StepN(unittest.TestCase):
     """Step N: the scripted lathe ring and the knee pad's smoothed hollow."""
 
