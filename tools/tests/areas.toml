@@ -22,6 +22,7 @@ light = [
   "tools/runner/commands/wait.py", "tools/runner/commands/workflow_check.py", "tools/runner/commands/_workflow_lint.py",
   "tools/runner/commands/manifest_check.py", "tools/runner/commands/_manifest.py",
   "tools/runner/commands/raw_backup.py", "tools/runner/commands/pins.py", "tools/runner/commands/nightly.py",
+  "tools/likeness.toml", "tools/runner/commands/likeness.py", "tools/runner/commands/_likeness*.py",  # the likeness gate (prime-game#1799): plain Python, its fast test test_likeness_gate; its renders are frames'
   "godot/alien_look/*",  # research shaders and their proof script; no runner command or test uses them yet (#196)
   "tools/blender/body_dims*", "tools/blender/body_drawing.py",  # the bodies' mm drawing (#196, D2): plain Python and a probe; no runner command or heavy test uses them
   "tools/blender/body_fit*", "tools/blender/body_feet*", "tools/blender/body_b_*",  # the bodies' station fit to the drawing (#196, D3) and the new forefoot (D3c): plain Python and its Blender dump, apply and review; no runner command or heavy test uses them

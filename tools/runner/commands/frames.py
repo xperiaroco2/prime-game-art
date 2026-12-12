@@ -36,6 +36,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--look", choices=("studio", "high"), default="studio",
                         help="studio: the linear review light; high: the game's look, look_presets.json's High preset "
                              "with the approved lights and the studio sky (art #196, E1b)")
+    parser.add_argument("--look-env", default="",
+                        help="with --look high, the Environment's tonemap_exposure and glow_* set to a map's values, "
+                             "'key=value,...' (the likeness gate: the game's lobby, prime-game#1799)")
     parser.add_argument("--look-off", default="",
                         help="with --look high, a diagnosis: these parts of the look switched off, comma-separated from "
                              "ssao, soft_shadows (hard shadow edges), shadows, msaa (art#431: the dotted dark between the "
@@ -52,6 +55,12 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--closeup-clip", default="Idle", help="the clip whose frame the close-ups show")
     parser.add_argument("--closeup-time", type=float, default=0.0,
                         help="the close-ups' time in --closeup-clip in seconds (default 0, its first frame)")
+    parser.add_argument("--closeup-cells", action="store_true",
+                        help="also save each close-up unlabelled at window size as closeups/<label>.png (the likeness "
+                             "gate's renders, prime-game#1799); sheets/closeups.png is then unlabelled too")
+    parser.add_argument("--window", default="",
+                        help="the off-screen window WxH (default %dx%d); the close-ups keep their view height, so keep "
+                             "the 4:5 aspect for the same framing" % _frames.WINDOW)
     parser.add_argument("--face-beside", type=Path, help="an approved face sheet whose crops go left of Godot's close-ups")
     parser.add_argument("--face-rects", default="", help="the crops of --face-beside in pixels: 'x,y,w,h;x,y,w,h'")
 
@@ -76,7 +85,11 @@ def run(args: argparse.Namespace) -> int:
     if args.compare == "all":
         compare = sorted(_frames.label(n) for n in animations)
     out = (args.out or _frames.OUT / glb.stem).resolve()
-    for sub in ("sheets", "frames", "video", "compare", "clips"):
+    try:
+        window = _frames.parse_window(args.window) if args.window else _frames.WINDOW
+    except ValueError as e:
+        raise common.Failure(str(e)) from e
+    for sub in ("sheets", "frames", "video", "compare", "clips", "closeups"):
         shutil.rmtree(out / sub, ignore_errors=True)
     out.mkdir(parents=True, exist_ok=True)
     spec = _frames.spec(glb.stem, animations, compare, video, expect.get("seams"), expect.get("fps", _frames.FPS),
@@ -93,6 +106,13 @@ def run(args: argparse.Namespace) -> int:
         if args.look != "high":
             raise common.Failure(f"--look-off needs --look high (got --look {args.look})")
         spec["look_off"] = off
+    if args.look_env:
+        if args.look != "high":
+            raise common.Failure(f"--look-env needs --look high (got --look {args.look})")
+        try:
+            spec["look_env"] = _frames.parse_look_env(args.look_env)
+        except ValueError as e:
+            raise common.Failure(str(e)) from e
     if args.lod == "off":
         spec["lod"] = "off"
     if args.face:
@@ -126,6 +146,9 @@ def run(args: argparse.Namespace) -> int:
                                                     _frames.parse_closeups(args.closeups), args.closeup_time)
         except ValueError as e:
             raise common.Failure(f"--closeups: {e}") from e
+        spec["closeups"]["cells_out"] = bool(args.closeup_cells)
+    elif args.closeup_cells:
+        raise common.Failure("--closeup-cells needs --closeups")
     for clip in spec["clips"]:
         if clip["open_cycle"]:
             common.warn(f"{clip['label']}: its last key does not repeat its first; one cycle is {clip['cycle_s']:.3f} s, "
@@ -138,7 +161,7 @@ def run(args: argparse.Namespace) -> int:
     res_path = _godot.stage(glb, params=_godot.import_params(glb))
     import_lines = _godot.import_project()
     common.say(f"frames: {len(spec['clips'])} animations of {glb.name} in an off-screen Godot window -> {out.as_posix()}")
-    w, h = _frames.WINDOW
+    w, h = window
     # no sound: with no audio output device Godot's WASAPI logs an ERROR (art #69), and a frame sheet needs none
     code, output = _godot.window(["--path", _godot.PROJECT, "--audio-driver", "Dummy", "-s", _frames.SCRIPT, "--",
                                   res_path, out.as_posix(), spec_path.as_posix()], (w, h), TIMEOUT,

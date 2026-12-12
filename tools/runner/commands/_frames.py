@@ -16,6 +16,7 @@ PITCH_DEG = 8.0
 FPS = 24
 PREFIX = "CharacterArmature|"
 VIDEO = ("Idle", "Walk", "Run", "Wave", "Punch_Right", "Interact")
+
 # Godot and Blender agree on a joint's position within this on a whole frame. With Godot's animation optimizer off
 # (_godot.PLAYER_OPTIONS) every joint of every clip agrees within 0.02 mm (the JSON's 0.01 mm rounding); a wrong pose
 # (a channel left from another action, a wrong rest, a dropped key) differs by millimetres to decimetres.
@@ -23,6 +24,42 @@ JOINT_TOLERANCE_M = 0.001
 # A cycle is closed when its last key repeats its first within these (the pack's closed cycles: under 0.05 deg).
 SEAM_MM = 0.5
 SEAM_DEG = 0.5
+
+
+def parse_window(text: str) -> tuple[int, int]:
+    """'WxH' -> (w, h), each 64 to 4096 px (`frames --window`, the likeness gate's larger renders)."""
+    w, sep, h = text.lower().partition("x")
+    try:
+        size = (int(w), int(h))
+    except ValueError:
+        size = (0, 0)
+    if not sep or not all(64 <= v <= 4096 for v in size):
+        raise ValueError(f"--window takes WxH, each 64 to 4096 px: {text!r}")
+    return size
+
+
+# frames --look-env: the Environment's properties a caller may set over the high look (the game's own values, the
+# likeness gate's renders, prime-game#1799); glow turns on when glow_intensity is above 0.
+LOOK_ENV = ("tonemap_exposure", "glow_intensity", "glow_hdr_threshold", "glow_hdr_scale", "glow_hdr_luminance_cap",
+            "glow_bloom")
+
+
+def parse_look_env(text: str) -> dict[str, float]:
+    """'key=value,...' -> {key: value} over LOOK_ENV, each a number of 0 or more."""
+    out: dict[str, float] = {}
+    for part in (p.strip() for p in text.split(",") if p.strip()):
+        key, sep, value = part.partition("=")
+        key = key.strip()
+        if not sep or key not in LOOK_ENV:
+            raise ValueError(f"--look-env takes {', '.join(LOOK_ENV)} as key=value: {part!r}")
+        try:
+            number = float(value)
+        except ValueError:
+            number = -1.0
+        if number < 0:
+            raise ValueError(f"--look-env: {key} is a number of 0 or more: {value!r}")
+        out[key] = number
+    return out
 
 
 def label(name: str) -> str:

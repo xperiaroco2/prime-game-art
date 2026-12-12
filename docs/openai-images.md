@@ -539,3 +539,43 @@ redraw the body from its renders.
 - `fem_a_r3`, two 1536x1024 images: $0.036.
 
 Images: `<raw>/2026-12-08-suit-bodies/`.
+
+## Batch 2026-12-09-suit-abstract (art #439 step 2, round 3: three sexless suits on both bodies)
+
+The engineer's direction of 2026-12-09: the aliens are sexless, so no suit shows a bust, a groin, buttocks or an
+hourglass. The batch draws the three cuts again, neutral, masculine-leaning and feminine-leaning, each on both bodies,
+so that every cut fits every body.
+
+**What is fixed in every cut:**
+- the chest is one rigid plate;
+- a hard pelvis guard runs from the belt to the top of the thighs;
+- the waist is not pinched.
+
+**What makes the cuts differ:** the shoulder caps, the seams, the belt, the pelvis guard's edge and the boots. Never
+the body.
+
+**The workflow** applies round 2's lesson:
+1. a sexless neutral sheet per body, edited from the round 2 sheet where that body already wears the suit
+   (`neutral_a`, `neutral_b_plate`);
+2. the masculine and feminine cuts as one-image edits of that neutral sheet.
+
+**What failed:**
+- `fem_a` and `fem_b` drew curved seams over the chest, and on both bodies they read as a bust.
+- `fem_a_r2` and `fem_b_r2` move the softness to rounded pieces and side seams, and spell out that the chest is one
+  blank plate.
+- The blind critic (Opus, calibrated on c02, c04 and c05) found that `fem_a_r2`'s pelvis guard came to a point over
+  his crotch, like a codpiece. `fem_b_r2`'s guard dipped into a V between her thighs and hugged her hips.
+- `fem_a_r3` and `fem_b_r3` hang the guard straight with one level hem, and put the softness in a curved yoke under
+  the neck ring and a collar flange.
+
+**Rules for a feminine-leaning cut:**
+- Name the chest blank. "Curved seams sweeping to the waist" alone draws breasts.
+- Name the hem straight, or the guard grows a point or a V.
+- Keep the softness high, in the caps, the collar and a yoke.
+
+The critic took the neutral cut as the default too.
+
+**Cost:** ten requests at medium, n = 1, **$0.2430** of the $2 cap. A one-image 1536x1024 edit costs about $0.024.
+Step 2 so far: $0.77.
+
+Images: `<raw>/2026-12-09-suit-abstract/`.
