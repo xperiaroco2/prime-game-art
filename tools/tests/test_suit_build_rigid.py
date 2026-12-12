@@ -486,13 +486,13 @@ class StepT(unittest.TestCase):
         self.assertNotIn("blend_top", kp)                            # step U: it made the wedge at Jump_Land
         self.assertIn("RF.snug_back(", self.src("suit_rigid.py"))
 
-    def test_the_boot_is_taller_with_a_thicker_sole_and_no_tongue(self) -> None:
+    def test_the_boot_has_a_thicker_sole_s_shaft_and_no_tongue(self) -> None:
         boot = self.spec()["rigid"]["parts"]["boot"]
         one, tube = boot["one"], boot["tube"]
         self.assertGreater(one["taper_cm"], 0)                       # T's snug cuff kept
         self.assertLess(tube["cuff_proud_cm"], 0.9)
         self.assertNotIn("tongue", one)                              # it broke rule (b) in every clip
-        self.assertGreater(tube["top_z"], 21.0)                      # step U: a taller shaft
+        self.assertEqual(tube["top_z"], 21.0)                        # step V: U's taller shaft caused rule (b)
         rs = one["reshape"]
         self.assertGreater(rs["sole_to"], rs["sole_from"])
         self.assertAlmostEqual(one["sole_z"], rs["sole_to"])         # the remesh holds the new sole band crisp
@@ -612,3 +612,51 @@ class StepS(unittest.TestCase):
         self.assertEqual(b["quality"], "medium")
         for it in b["items"]:
             self.assertNotIn("game", it["prompt"].lower())
+
+
+@unittest.skipIf(np is None, "numpy (Blender's) is missing")
+class StepV(unittest.TestCase):
+    """Step V: the knee pad in two rigid pieces (an upper segment on UpperLeg over a cap on LowerLeg), the boot's heel
+    step and welt groove."""
+
+    def test_split_pad_is_two_overlapping_wraps_on_their_own_bones(self) -> None:
+        L = StepR.leg(tilt=0.0)
+        V, F, nu, (ub, ct) = RF.knee_split(L, 59.0, 1.0, {"h": 11.0, "t": 1.4, "arc_deg": 200.0},
+                                           {"h": 4.5, "t": 1.0, "arc_deg": 190.0}, 0.3, t_edge=0.45, turn_deg=0.0)
+        self.assertEqual((ub, ct), (58.5, 59.5))                  # the pieces overlap by 1 cm at the seam
+        up, cap = V[:nu], V[nu:]
+        self.assertAlmostEqual(float(up[:, 2].min()), 58.5, delta=0.3)
+        self.assertAlmostEqual(float(up[:, 2].max()), 63.0, delta=0.3)
+        self.assertAlmostEqual(float(cap[:, 2].min()), 48.5, delta=0.3)
+        self.assertAlmostEqual(float(cap[:, 2].max()), 59.5, delta=0.3)
+        r = np.hypot(V[:, 0] - 9.0, V[:, 1] - 1.0)
+        self.assertGreaterEqual(r.min(), 6.0 + 0.3 - 0.05)        # the back 0.3 off the leg, never inside it
+        for P in (up, cap):
+            ang = (np.degrees(np.arctan2(P[:, 1] - 1.0, P[:, 0] - 9.0) + np.pi / 2) + 180) % 360 - 180
+            self.assertGreater(ang.max() - ang.min(), 180.0)      # each wraps the front and both sides
+        self.assertTrue(all(max(f) < len(V) for f in F))
+        rows = RF.split_rows([{"LeftLowerLeg": 0.7, "LeftUpperLeg": 0.3}] * len(V), nu)
+        self.assertEqual(rows[0], {"LeftUpperLeg": 1.0})
+        self.assertEqual(rows[nu], {"LeftLowerLeg": 1.0})
+        self.assertEqual(rows[-1], {"LeftLowerLeg": 1.0})
+
+    def test_heel_block_steps_up_under_the_arch_and_the_welt_cuts_in(self) -> None:
+        V, F = StepU.foot()
+        W = RF.boot_reshape(V, F, 1.6, 2.4, 0.0, 0.35, 0.0, 0.0, heel_share=0.28, heel_lift=0.9, arch_share=0.25)
+        bot = V[:, 2] == 0
+        heel, arch, ball = bot & (V[:, 1] > 3.0), bot & (np.abs(V[:, 1] + 0.0) < 0.01), bot & (V[:, 1] < -12)
+        self.assertAlmostEqual(float(W[heel, 2].max()), 0.0)        # the heel block on the floor
+        self.assertAlmostEqual(float(W[arch, 2].min()), 0.9, places=5)  # the arch's underside stepped up
+        self.assertAlmostEqual(float(W[ball, 2].max()), 0.0)        # the ball and toe on the floor
+        top = V[:, 2] == 8
+        self.assertAlmostEqual(float(W[top, 2].max()), 8.8, places=5)   # the upper only lifted by the sole's 0.8
+        # the welt: a ring of side points at z 1.6 on a box moves in by the depth, points 1 cm off stay
+        P = np.array([(np.cos(a) * 5, np.sin(a) * 5, z) for z in (0.6, 1.6, 2.6)
+                      for a in np.linspace(0, 2 * np.pi, 24, endpoint=False)])
+        n = len(P) // 3
+        Fq = [[k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i]
+              for k in range(2) for i in range(n)]
+        Q = RF.welt_groove(P, Fq, 1.6, 0.25, 0.4)
+        r0, r1 = np.hypot(P[:, 0], P[:, 1]), np.hypot(Q[:, 0], Q[:, 1])
+        self.assertAlmostEqual(float((r0 - r1)[n:2 * n].mean()), 0.25, delta=0.02)
+        self.assertAlmostEqual(float(np.abs(r0 - r1)[:n].max()), 0.0, places=6)
