@@ -18,8 +18,13 @@ extends SceneTree
 ## such shot, `frames --video-camera`): the video frames from that close-up camera instead of the clip sheet's.
 ## A "closeups" entry with "cells_out" (`frames --closeup-cells`) also saves each close-up unlabelled at window size as
 ## closeups/<label>.png (the likeness gate's renders, prime-game#1799).
+## "dress" (`frames --dress <id>_look.json`): the character in its game look before anything renders: the package's
+## look file put on its `*_static_skin` and `*_body_skin` surfaces as the game's character_rig does (the package's
+## alien_dress.gd: alien_static.gdshader, the mask, the constant maps, the base skin, the levers); the spec carries the
+## look with its mask as an absolute path. A dress that finds no `*_static_skin` surface fails the run.
 
 const Offscreen = preload("res://lib/offscreen.gd")
+const AlienStatic = preload("res://alien/alien_static.gd")
 const Character = preload("res://lib/character.gd")
 const LookLights = preload("res://showroom/look_lights.gd")
 const WATCHDOG_S: float = 600.0
@@ -72,6 +77,12 @@ func _run(scene_path: String, out_dir: String, spec: Dictionary) -> void:
 		return
 	_skeleton = skeletons[0] as Skeleton3D
 	_player = players[0] as AnimationPlayer
+	if spec.has("dress"):
+		var dressed: int = _dress(spec["dress"] as Dictionary)
+		if dressed == 0:
+			_fail("dress: no *_static_skin surface to put the game look on")
+			return
+		print("FRAMES dressed ", dressed, " surfaces in the game look")
 	if str(spec.get("lod", "")) == "off":
 		root.mesh_lod_threshold = 0.0  # the full mesh at any distance (H1g: the fingers' facets)
 	if str(spec.get("look", "")) == "high":
@@ -227,6 +238,38 @@ func _stage() -> void:
 ## exposure 0.9, the studio sky's ambient (0.12, half sky) and reflections, SSAO 0.6 / 1.5, soft shadows (filter
 ## quality 4, the key's angular distance 1.5), MSAA 4x, and the approved directional lights; the floor, background,
 ## camera and label as _stage's. hdri: the studio sky's .hdr (missing: a ProceduralSky). off: parts of the look
+## The game look on _scene (the package's alien_dress.dress, step for step): alien_static.gdshader on the head's
+## `*_static_skin` surfaces, apply_body on the `*_body_skin` ones, the look's levers on all. look: the package's
+## <id>_look.json with "mask" (and "accent", "gill" when there) as absolute paths. Returns the surfaces dressed.
+func _dress(look: Dictionary) -> int:
+	var slots: Array[Texture2D] = []
+	for k: String in ["accent", "gill"]:
+		slots.append(AlienStatic.data_texture(str(look[k])) if look.has(k) else null)
+	var bases: Dictionary = look.get("bases", {})
+	var mats: Array[ShaderMaterial] = AlienStatic.apply(_scene, AlienStatic.data_texture(str(look["mask"])),
+		_srgb(look["base_skin"] as Array), _const_tex(look["detail"] as Array), null, null, slots[0], bases, slots[1])
+	if mats.is_empty():
+		return 0
+	mats.append_array(AlienStatic.apply_body(_scene, mats[0], _const_tex(look["body_mask"] as Array), null,
+		_const_tex(look["body_detail"] as Array)))
+	var params: Dictionary = look["params"]
+	for sm: ShaderMaterial in mats:
+		for k: String in params:
+			sm.set_shader_parameter(k, params[k])
+	return mats.size()
+
+
+static func _srgb(a: Array) -> Color:
+	return Color(float(a[0]), float(a[1]), float(a[2]))
+
+
+## A constant map: a 4 x 4 texture of one value ([r, g, b(, a)], data, not colour), as alien_dress.gd makes it.
+static func _const_tex(c: Array) -> Texture2D:
+	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	img.fill(Color(float(c[0]), float(c[1]), float(c[2]), float(c[3]) if c.size() > 3 else 1.0))
+	return ImageTexture.create_from_image(img)
+
+
 ## switched off for a diagnosis (`--look-off`: ssao, soft_shadows, shadows, msaa; art#431). env: the Environment's
 ## tonemap_exposure and glow_* set to a map's values (`--look-env`, the likeness gate's game look, prime-game#1799);
 ## glow is on when glow_intensity is above 0.

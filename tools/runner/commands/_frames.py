@@ -3,6 +3,8 @@ godot/frames/frames.gd reads, and the joint comparison between Godot's and Blend
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from .. import common
@@ -60,6 +62,26 @@ def parse_look_env(text: str) -> dict[str, float]:
             raise ValueError(f"--look-env: {key} is a number of 0 or more: {value!r}")
         out[key] = number
     return out
+
+
+def dress_spec(look_path: Path) -> dict:
+    """frames --dress: the package's <id>_look.json for the spec, its masks ("mask", "accent", "gill") made absolute
+    paths beside it. Raises ValueError on a file that is no look or a mask that is missing."""
+    try:
+        look = json.loads(look_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"--dress: cannot read {look_path}: {e}") from e
+    need = ("mask", "base_skin", "detail", "body_mask", "body_detail", "params")
+    missing = [k for k in need if k not in look] if isinstance(look, dict) else list(need)
+    if missing:
+        raise ValueError(f"--dress: {look_path.name} is no look file (missing {', '.join(missing)})")
+    for k in ("mask", "accent", "gill"):
+        if k in look:
+            p = (look_path.parent / str(look[k])).resolve()
+            if not p.is_file():
+                raise ValueError(f"--dress: no {k} {p}")
+            look[k] = p.as_posix()
+    return look
 
 
 def label(name: str) -> str:

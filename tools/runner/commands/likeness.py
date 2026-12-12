@@ -126,6 +126,17 @@ def _sub(module: object, argv: list[str]) -> int:
     return int(module.run(parser.parse_args(argv)))  # type: ignore[attr-defined]
 
 
+def frames_argv(glb: Path, out: Path, cfg: dict, views: str, clip: str, t: float, look: str, look_off: str,
+                dress: Path | None) -> list[str]:
+    """The `frames` call that renders the build's views: the review look, its parts off, the game's tone and glow, and
+    the game look on the character (dress: its package's look file, or None for a build without one)."""
+    env = lk.look_env(cfg) if look == "high" else ""
+    return ([str(glb), "--clips", clip, "--compare", "", "--look", look, "--closeups", views, "--closeup-clip", clip,
+             "--closeup-time", str(t), "--closeup-cells", "--window", cfg["render"]["window"], "--out", str(out)]
+            + (["--look-off", look_off] if look_off else []) + (["--look-env", env] if env else [])
+            + (["--dress", str(dress)] if dress else []))
+
+
 def concept_figures(concept: Path, boxes: str, labels: list[str], tol: int) -> list[lk.Figure]:
     """The concept's figure per view, read before any render so a bad concept or box fails in seconds."""
     try:
@@ -196,6 +207,7 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
     t = r.get("time", 0.0) if args.time is None else args.time
     look = args.look or r["look"]
     look_off = str(r.get("look_off", "") if args.look_off is None else args.look_off) if look == "high" else ""
+    dressed: dict[str, str] | None = None
     if images:
         cells = dict(zip(labels, images))
         common.say(f"likeness: {args.piece}: the build's renders as given ({', '.join(labels)})")
@@ -211,12 +223,15 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
                 raise common.Failure(f"export wrote no GLB under {out / 'export'}")
             glb = found[0]
         from . import frames
+        try:
+            dress = lk.game_look(glb) if r.get("dress", "auto") == "auto" else None
+        except ValueError as e:
+            raise common.Failure(f"the game look: {e}") from e
+        if dress:
+            dressed = {"path": dress.as_posix(), "sha256": lk.sha256(dress)}
+            common.say(f"likeness: {args.piece}: in the game look {dress.relative_to(common.ROOT).as_posix()}")
         common.say(f"likeness: {args.piece}: rendering {glb.name} at {len(shots)} views ({', '.join(labels)})")
-        code = _sub(frames, [str(glb), "--clips", clip, "--compare", "", "--look", look, "--closeups", views,
-                             "--closeup-clip", clip, "--closeup-time", str(t), "--closeup-cells", "--window",
-                             r["window"], "--out", str(out / "render")]
-                    + (["--look-off", look_off] if look_off else [])
-                    + (["--look-env", lk.look_env(cfg)] if look == "high" and lk.look_env(cfg) else []))  # fmt: skip
+        code = _sub(frames, frames_argv(glb, out / "render", cfg, views, clip, t, look, look_off, dress))
         if code != 0:
             raise common.Failure(f"frames exited {code} (a prop or a room: give its renders with --build-images)")
         cells = {label: out / "render" / "closeups" / f"{label}.png" for label in labels}
@@ -242,7 +257,8 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
               "concept": {"path": concept.as_posix(), "sha256": lk.sha256(concept)},
               "build": {"path": build.as_posix(), "sha256": build_sha}, "head": head,
               "build_images": [p.as_posix() for p in images], "views": views, "clip": clip, "time": t, "look": look,
-              "look_off": look_off, "look_env": lk.look_env(cfg) if look == "high" else "", "fixed": fixed,
+              "look_off": look_off, "look_env": lk.look_env(cfg) if look == "high" else "", "dress": dressed,
+              "fixed": fixed,
               "sheet": {"path": sheet.as_posix(), "sha256": lk.sha256(sheet)},
               "route": routes[-1]["id"] if routes else "first", "route_index": len(routes)}
     (out / "round.json").write_text(json.dumps(round_, indent=1) + "\n", encoding="utf-8")

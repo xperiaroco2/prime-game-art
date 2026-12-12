@@ -33,7 +33,13 @@ tools/run.sh wait tools/out/likeness/render.log
   across a thigh and dark streaks down the inner legs, on the plain alien body too, and the critics scored them as
   the build's; the concept is lit like a soft studio), with the game's own tonemap, exposure and glow over it
   (`[render.env]`, `frames --look-env`: prime-game's lobby environment, AgX at 1.15, glow 0.5 above 1.2), so emissive
-  parts glow as in play and the colours are the game's, never pushed past them, in the pose of `[render] clip` at the concept's views: `[render] views` are `frames
+  parts glow as in play and the colours are the game's, never pushed past them. The character wears its **game look**:
+  `[render] dress = "auto"` (`frames --dress`) puts its package's look on a build with an alien's head (a
+  `<id>_static_skin` material: `assets/character/alien_<id>/export/look/alien_<id>_look.json`). That look is
+  alien_static.gdshader with the mask, the constant maps, the base skin and the levers, on the head and body
+  surfaces, the way the game's `character_rig` dresses every player; the GLB's own head material is never what a
+  player sees. A head whose look file is missing is refused. The skin keeps the art's own colour (the game's white
+  tint): a player's colour pick is not the concept's. It stands in the pose of `[render] clip` at the concept's views: `[render] views` are `frames
   --closeups` shots, one per figure in the concept, left to right (default: the front and the three-quarter at yaw
   35, 2.4 m tall around 1.05 m). The views look level (pitch 0): a pitched camera sees the floor around the figure.
   `--views` and `--concept-boxes` (each figure's `x,y,w,h` in the concept, when its figures do not stand in equal
@@ -95,6 +101,24 @@ tools/run.sh likeness record <round folder> --comment pr:<n> [--comment issue:<n
   folder with no answers, two answers from one critic, and a malformed `--comment` before it writes anything.
 - Exit codes: 0 pass, 1 fail (`check`: refused), 2 no verdict, 3 the loop stops, 4 the tool could not do its work
   (a bad input, gh or git failed); 4 never changes a verdict.
+
+## The game look, checked against the game
+2026-12-12 (prime-game#1799): the shipped chameleon in the game's lobby. It was set up by a scratch scene
+(`levels/lobby/lobby.tscn` with the GLB, dressed by the client's `AlienDress.dress_from`) and taken with `shot`, then
+measured against the likeness render of the same GLB and of the suit's art#445 head (3b50a80a, `buildX2`). Forehead
+mean sRGB:
+
+| Source | Forehead |
+|---|---|
+| The concept (`2026-12-09-suit-abstract/neutral_a`) | 92, 145, 143 |
+| The lobby, the game look | 151, 190, 187 |
+| The lobby, the GLB's own material | 164, 193, 189 |
+| The likeness render, the game look (`buildX2`, and the plain body) | 152, 197, 197 |
+| The likeness render before, the GLB's own material (`buildX2`'s round) | 147, 191, 191 |
+
+- The render matches the game within 10 per channel.
+- The head is pale in the game too: the look's own base skin is sRGB 111, 191, 190 (`base_skin`), lighter than the
+  concept's teal. That is the approved head, and the engineer's call, not the render's.
 
 ## Probes: a round that is not recorded
 A probe is a round that is rendered and scored but never recorded. Use it to check the tool, its light or its decoy

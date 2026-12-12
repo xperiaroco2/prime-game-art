@@ -326,9 +326,10 @@ def decoy(img: Img, keep: float, hue_turn_deg: float, grey_below: float, grey_hu
     return out
 
 
-def unlike(build: Img, other: Img, tol: int = 8, step: int = 24) -> float:
+def unlike(build: Img, other: Img, tol: int = 8, step: int = 16) -> float:
     """The share of the build's figure pixels that other no longer shows: gone to its background, or a channel moved by
-    more than step. 1.0: nothing of the build's look is left; 0.0: the same picture."""
+    more than step (16: a pale skin turned from pale teal to pale pink moves its channels by about 20). 1.0: nothing
+    of the build's look is left; 0.0: the same picture."""
     out_ = outside(build, tol)
     bg = background(other)
     total = changed = 0
