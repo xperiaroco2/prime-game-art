@@ -21,7 +21,7 @@ from . import _alien_package as P
 from . import _ragdoll as R
 
 # the glow rings' emission (art #439, Gate 2 step E): a real emitter, read by Godot as its emission energy
-GLOW_STRENGTH = 6.0
+GLOW_STRENGTH = 3.0   # step U (the director: the ring's glow a thin line, not a hard white band; E-T: 6.0)
 SUIT_MATERIALS = {
     "suit_tint": {"pbrMetallicRoughness": {"baseColorFactor": [0.42, 0.045, 0.04, 1.0], "metallicFactor": 0.0,
                                            "roughnessFactor": 0.55}},

@@ -399,9 +399,19 @@ def main(argv) -> None:
                 if pg > r["plate_top_gap"][0]:
                     r["plate_top_gap"] = (pg, f)
             for s_ in ("L", "R"):
-                kg = max(ttall.find_nearest(Vector(q))[3] for q in cur["knee_pad_" + s_][pad_in[s_]])
+                pq_ = cur["knee_pad_" + s_][pad_in[s_]]
+                dg_ = np.array([ttall.find_nearest(Vector(q))[3] for q in pq_])
+                kg = float(dg_.max())
                 if kg > r["pad_gap"][0]:
                     r["pad_gap"] = (kg, f)
+                    # step U: where the worst back vertex sits on the pad (its share across x and up z of the back's
+                    # bounding box) and how much of the back stands off over 0.5 cm: the rim or the middle
+                    lo_, hi_ = pq_.min(axis=0), np.maximum(pq_.max(axis=0) - pq_.min(axis=0), 1e-6)
+                    w_ = (pq_[int(dg_.argmax())] - lo_) / hi_
+                    r["pad_gap_where"] = {"x": round(float(w_[0]), 2), "z": round(float(w_[2]), 2),
+                                          "p50": round(float(np.median(dg_)), 2),
+                                          "p90": round(float(np.percentile(dg_, 90)), 2),
+                                          "over_0.5": round(float((dg_ > 0.5).mean()), 3), "n": int(len(dg_))}
             for s in ("L", "R"):
                 ac = coords(O["arm_" + s], dg)
                 ew = {}
@@ -475,7 +485,7 @@ def main(argv) -> None:
             f"{r['shoulder']['L']:.2f}/{r['shoulder']['R']:.2f} (own {r['own_arm']['L']:.2f}/{r['own_arm']['R']:.2f}), "
             f"out through a knee pad {r['pad_out'][0]:.2f}, visible groin/knee/elbow/guard "
             f"{r['vis']['groin'][0]}/{r['vis']['knee'][0]}/{r['vis']['elbow'][0]}/{r['vis']['guard'][0]}, plate top gap "
-            f"{r['plate_top_gap'][0]:.2f}, pad gap {r['pad_gap'][0]:.2f}, toe out {r['toe_out'][0]:.2f}, sole dz "
+            f"{r['plate_top_gap'][0]:.2f}, pad gap {r['pad_gap'][0]:.2f} {r.get('pad_gap_where', {})}, toe out {r['toe_out'][0]:.2f}, sole dz "
             f"{r['sole_dz'][0]:.2f}, leg end out {r['leg_out'][0]:.2f} (seen {r['leg_seen'][0]}), boot ankle crossings "
             f"{r['boot_cross']} (seen {r['boot_fold'][0]}), {time.time() - t0:.0f} s")
     ad.action = None

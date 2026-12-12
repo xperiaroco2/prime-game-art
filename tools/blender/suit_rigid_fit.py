@@ -963,3 +963,45 @@ def tongue(Vs: np.ndarray, th: np.ndarray, c, z0: float, z1: float, arc_deg: flo
         a_, b_ = loop[i], loop[(i + 1) % len(loop)]
         F.append([a_, b_, b_ + m, a_ + m])
     return V, F
+
+
+def vertex_normals(V: np.ndarray, F) -> np.ndarray:
+    """Area-weighted vertex normals of a mesh (faces of any size, fanned from their first corner)."""
+    N = np.zeros_like(V, dtype=float)
+    for f in F:
+        a = V[f[0]]
+        for j in range(1, len(f) - 1):
+            n = np.cross(V[f[j]] - a, V[f[j + 1]] - a)
+            for i in (f[0], f[j], f[j + 1]):
+                N[i] += n
+    return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+
+
+def boot_reshape(V: np.ndarray, F, sole_from: float, sole_to: float, sole_proud: float = 0.0, toe_share: float = 0.35,
+                 toe_lift: float = 0.0, toe_narrow: float = 0.0) -> np.ndarray:
+    """Step U (the director: a wide flat slab, a flattened splayed toe, a soft sole): the Meshy foot (front at -y, the
+    sole at z 0) reshaped before its remesh. The sole band (z under sole_from) is stretched to sole_to and everything
+    above it lifted by the difference, so the sole is thicker; the band pushed sole_proud out along its horizontal
+    normals, a crisp edge standing out of the upper. Over the front toe_share of the length (eased from the ball to the
+    tip) the toe box's upper is raised by toe_lift at its top (scaled by height over the sole, the sole kept on the
+    floor) and drawn in toward the foot's centre line by toe_narrow (a share of its half width)."""
+    V = np.array(V, float)
+    N = vertex_normals(V, F)
+    z = V[:, 2].copy()
+    k = sole_to / max(sole_from, 1e-6)
+    V[:, 2] = np.where(z < sole_from, z * k, z + (sole_to - sole_from))
+    if sole_proud:
+        h = N[:, :2] / np.maximum(np.linalg.norm(N[:, :2], axis=1, keepdims=True), 1e-9)
+        w = smoothstep((sole_to + 0.05 - V[:, 2]) / 0.3) * (np.linalg.norm(N[:, :2], axis=1) > 0.3)
+        V[:, :2] += h * (sole_proud * w)[:, None]
+    y0, y1 = V[:, 1].min(), V[:, 1].max()
+    ball = y0 + toe_share * (y1 - y0)
+    s = smoothstep((ball - V[:, 1]) / max(ball - y0, 1e-6))
+    up = V[:, 2] > sole_to
+    if toe_lift:
+        top = max(float(V[up & (s > 0.5), 2].max()) if np.any(up & (s > 0.5)) else sole_to + 1.0, sole_to + 1.0)
+        V[up, 2] += toe_lift * s[up] * (V[up, 2] - sole_to) / (top - sole_to)
+    if toe_narrow:
+        xc = float(np.median(V[s > 0.5, 0])) if np.any(s > 0.5) else float(V[:, 0].mean())
+        V[:, 0] = xc + (V[:, 0] - xc) * (1.0 - toe_narrow * s)
+    return V

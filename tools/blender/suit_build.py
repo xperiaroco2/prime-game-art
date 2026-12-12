@@ -1138,11 +1138,12 @@ def build(args) -> dict:
                 ymask = vd_ & ~vb_
         else:
             xthr, ymask = None, np.zeros(TP.shape[:2], dtype=bool)
+        rin_ = 1.0 if gv.get("rib_inset") else 0.0              # step U: grooves cut in, the crests on the shell
         for i, z in enumerate(zt):
             if not (hem + 0.3 < z < d["chest_plate_top_z"] - 0.3) or d["belt_bottom_z"] - 0.3 < z < d["belt_top_z"] + 0.3:
                 continue
             e_ = min(1.0, (z - hem) / 1.0, (d["chest_plate_top_z"] - z) / 1.0)
-            rib = L.rib_profile((z - hem) / gv["rib_pitch_cm"], gv.get("rib_crisp", False))
+            rib = L.rib_profile((z - hem) / gv["rib_pitch_cm"], gv.get("rib_crisp", False)) - rin_
             TP[i, :, :2] += dirs_ * (gv["rib_depth_cm"] * rib * e_ * np.maximum(wkt if z < d["belt_bottom_z"] else wk,
                                                                                    ymask[i]))[:, None]
             rib_rows += 1
@@ -1346,16 +1347,19 @@ def build(args) -> dict:
         AP = np.stack([np.repeat(sg * xs[:, None], Na, 1), cs[:, :1] + Ra * np.cos(ps_)[None],
                        cs[:, 1:] + Ra * np.sin(ps_)[None]], axis=2)
         e0, e1 = gv.get("elbow_rib_in_x", 0.0), gv.get("elbow_rib_out_x", 0.0)
+        rin_ = 1.0 if gv.get("rib_inset") else 0.0              # step U: the ribs inside the outline (crests on it)
         if G:                                                   # step G: the elbow band's ribs, out along the radius
             for i, x in enumerate(xs):
                 if e0 + 0.2 < x < e1 - 0.2:
                     rib = L.rib_profile((x - e0) / gv["rib_pitch_cm"], gv.get("rib_crisp", False))
+                    if rin_:                                    # step U: flush with the sleeve, eased over 1 cm
+                        rib = (rib - 1.0) * min(1.0, (x - e0) / 1.0, (e1 - x) / 1.0)
                     AP[i, :, 1] += gv["arm_rib_depth_cm"] * rib * np.cos(ps_)
                     AP[i, :, 2] += gv["arm_rib_depth_cm"] * rib * np.sin(ps_)
                 elif sst and x < sst["x_cm"] - 0.2:            # step Q: the shoulder strip's ribs, on its columns
                     # step R: finer, shallower ribs (pitch_cm, depth_share), so none stands out of the outline
                     rib = L.rib_profile((x - gv["arm_start_x"]) / sst.get("pitch_cm", gv["rib_pitch_cm"]),
-                                        gv.get("rib_crisp", False))
+                                        gv.get("rib_crisp", False)) - rin_
                     w_ = np.clip((np.sin(ps_) - sst["sin"]) / 0.15, 0.0, 1.0) * min(1.0, (sst["x_cm"] - x) / 1.0)
                     dp_ = gv["arm_rib_depth_cm"] * sst.get("depth_share", 1.0)
                     AP[i, :, 1] += dp_ * rib * w_ * np.cos(ps_)

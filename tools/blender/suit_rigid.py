@@ -214,6 +214,11 @@ def boot_one(Vf, F, cfg, tv, trows, objs, log):
     Returns (verts, faces, rows, the shaft wall's face range, the report)."""
     one, tb = cfg["one"], cfg["tube"]
     zc, top, bridge = float(one["cut_z"]), float(tb["top_z"]), float(one["bridge_cm"])
+    rs = one.get("reshape")
+    if rs:                                                      # step U: a thicker sole, a raised narrower toe
+        Vf = RF.boot_reshape(Vf, F, float(rs["sole_from"]), float(rs["sole_to"]), float(rs.get("sole_proud_cm", 0.0)),
+                             float(rs.get("toe_share", 0.35)), float(rs.get("toe_lift_cm", 0.0)),
+                             float(rs.get("toe_narrow", 0.0)))
     Vr, Fr = _evaluate(Vf, F, [{"type": "REMESH", "mode": "VOXEL", "voxel_size": float(one["voxel_cm"]),
                                 "use_smooth_shade": True}, {"type": "TRIANGULATE"}])
     hold = RF.crease_hold(Vr, Fr, float(one["crease_deg"]))
