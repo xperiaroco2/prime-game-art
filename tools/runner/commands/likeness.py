@@ -2,8 +2,8 @@
 fresh-context critics before it reaches the engineer:
 - `render`: the build rendered by `frames` (off-screen Godot, the review look) at the concept's views, or given as
   renders (`--build-images`, a prop or a room); per view the concept's figure and the build's side by side at one
-  scale (`sheets/<view>.png`), all views on one sheet (`sheet.png`), a decoy (the build flattened to a grey
-  silhouette) and the critics' folder with neutral names and their prompt;
+  scale (`sheets/<view>.png`), all views on one sheet (`sheet.png`), a decoy (the build's front with its design
+  broken: the lower part gone, its colours turned) and the critics' folder with neutral names and their prompt;
 - `record`: the critics' answers into `verdict.json` beside the sheet, the piece's history, the stop after
   `max_fails` failures (a route change through the director), and the verdict posted as a comment;
 - `check --pr <n>`: whether an art PR may leave draft and merge (a passing verdict for its current head, or its body
@@ -260,8 +260,9 @@ def render(args: argparse.Namespace, cfg: dict) -> int:
 def sheets(out: Path, refs: list[lk.Figure], cells: dict[str, Path], piece: str,
            cfg: dict) -> tuple[dict[str, Path], Path]:
     """The sheets from the concept's figures and the build's renders (one per view, in the views' order): per view
-    sheets/<view>.png, the decoy (the first view's build flattened to its silhouette) and sheet.png. Returns
-    ({view or "decoy": path}, sheet). A build figure that touches its render's edge is cut, so it is refused."""
+    sheets/<view>.png, the decoy (the first view's build with its design broken, `[decoy]`) and sheet.png. Returns
+    ({view or "decoy": path}, sheet). A build figure that touches its render's edge is cut, so it is refused; a decoy
+    that keeps too much of the build's look (under `min_unlike`, a build all black, say) is refused too."""
     tol = int(cfg["sheet"]["tolerance"])
     pairs, files = [], {}
     for ref, (label, path) in zip(refs, cells.items()):
@@ -280,8 +281,14 @@ def sheets(out: Path, refs: list[lk.Figure], cells: dict[str, Path], piece: str,
         files[label] = im.write_png(out / "sheets" / f"{label}.png", pair)
         pairs.append(pair)
         if len(pairs) == 1:
-            flat = im.silhouette(cell)
-            decoy = lk.pair_sheet(ref, (flat, im.figure_box(flat, tol), whole), view, cfg)
+            d = cfg["decoy"]
+            broken = im.decoy(cell, float(d["keep"]), float(d["hue_turn_deg"]), float(d["grey_below"]),
+                              float(d["grey_hue_deg"]), float(d["grey_sat"]))
+            share = im.unlike(cell, broken)
+            if share < float(d["min_unlike"]):
+                raise common.Failure(f"view {label}: the decoy keeps too much of the build's look ({share:.2f} of its "
+                                     f"figure changed, at least {d['min_unlike']}): it cannot calibrate the critics")
+            decoy = lk.pair_sheet(ref, (broken, im.figure_box(broken, tol), whole), view, cfg)
             files["decoy"] = im.write_png(out / "decoy.png", decoy)
     title = f"LIKENESS  {piece}  REFERENCE (CONCEPT) / BUILD"
     return files, im.write_png(out / "sheet.png", lk.row_sheet(pairs, title))
