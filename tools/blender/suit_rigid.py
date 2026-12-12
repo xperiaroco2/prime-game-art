@@ -457,7 +457,31 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vm = Vf * np.array([-1.0, 1.0, 1.0])
             Fm = [f[::-1] for f in F]
             sides.append((Vm, Fm))
-        if part == "kneepad" and cfg.get("shield"):             # step N: a scripted tall shield on each knee
+        if part == "kneepad" and cfg.get("wrap"):               # step R: a shell round the leg's axis, two segments
+            wr = cfg["wrap"]
+            TV = obj_verts(objs["trunk"])
+            cz = float(wr["cz"])
+            tot = float(wr["h_top_cm"]) + float(wr["gap_cm"]) + float(wr["h_low_cm"])
+            for k_, (Vs_, _) in enumerate(sides):
+                sg = 1.0 if Vs_[:, 0].mean() > 0 else -1.0
+                leg = TV[(sg * TV[:, 0] > 1.0) & (np.abs(TV[:, 2] - cz) < tot / 2 + 4.0)]
+                sides[k_] = RF.knee_wrap_pair(leg, cz, float(wr["h_top_cm"]), float(wr["h_low_cm"]), float(wr["gap_cm"]),
+                                              float(wr["arc_deg"]), float(wr["t_cm"]), float(wr["t_edge_cm"]),
+                                              float(wr.get("clear_cm", 0.4)), p=float(wr.get("p", 3.5)),
+                                              turn_deg=float(wr.get("turn_deg", 0.0)),
+                                              z_max_cm=float(wr.get("z_max_cm", 1.0)))
+            Vf, F = sides[0]
+            fm = np.zeros(len(F), dtype=np.int32)
+            prep["wrap"] = {"outline": [round(float(np.ptp(Vf[:, k])), 2) for k in range(3)]}
+            if wr.get("rgb"):                                   # step R: its own dark grey (not the black of suit_dark)
+                pm = bpy.data.materials.get("suit_pad") or dark.copy()
+                pm.name = "suit_pad"
+                bs = pm.node_tree.nodes.get("Principled BSDF")
+                bs.inputs["Base Color"].default_value = (*[float(c) for c in wr["rgb"]], 1.0)
+                if wr.get("rough") is not None:
+                    bs.inputs["Roughness"].default_value = float(wr["rough"])
+                prep["material"] = "suit_pad"
+        elif part == "kneepad" and cfg.get("shield"):           # step N: a scripted tall shield on each knee
             sh = cfg["shield"]
             TV = obj_verts(objs["trunk"])
             cz, hh = float(sh["cz"]), float(sh["h_cm"])
@@ -517,7 +541,8 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             if part == "boot" and extra:
                 nfoot = len(Vs) - len(erows)
                 rows = rows[:nfoot] + erows
-            o = make_obj(n, Vs, Fs, arm, [dark, glow], face_mat=fm, groups=rows, sharp=None)
+            pmats = [bpy.data.materials["suit_pad"], glow] if prep.get("material") == "suit_pad" else [dark, glow]
+            o = make_obj(n, Vs, Fs, arm, pmats, face_mat=fm, groups=rows, sharp=None)
             o["meshy"] = part
             if walls:
                 o["tube_wall"] = walls                         # [first, end) face ranges of the tubes' walls

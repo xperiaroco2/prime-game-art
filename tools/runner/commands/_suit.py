@@ -29,6 +29,8 @@ SUIT_MATERIALS = {
                                            "roughnessFactor": 0.6}},
     "suit_glove": {"pbrMetallicRoughness": {"baseColorFactor": [0.032, 0.032, 0.036, 1.0], "metallicFactor": 0.0,
                                             "roughnessFactor": 0.6}},
+    "suit_pad": {"pbrMetallicRoughness": {"baseColorFactor": [0.09, 0.09, 0.095, 1.0], "metallicFactor": 0.0,
+                                          "roughnessFactor": 0.5}},
     "suit_glow": {"pbrMetallicRoughness": {"baseColorFactor": [0.95, 0.80, 0.46, 1.0], "metallicFactor": 0.0,
                                            "roughnessFactor": 0.4}, "emissiveFactor": [1.0, 0.86, 0.55],
                   "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": GLOW_STRENGTH}}},
@@ -40,7 +42,7 @@ def suit_materials(mesh_materials: list[dict]) -> dict[str, dict]:
     """The spliced suit materials: SUIT_MATERIALS, with suit_tint's base colour and roughness taken from the build's
     own export when it has them (step H: the spec's tint_rgb never reached the game GLB before)."""
     mats = json.loads(json.dumps(SUIT_MATERIALS))
-    for name in ("suit_tint", "suit_glove"):              # step L: the gloves' own charcoal too
+    for name in ("suit_tint", "suit_glove", "suit_pad"):  # step L: the gloves' own charcoal too; R: the pads' grey
         own = next((m for m in mesh_materials if m.get("name") == name), None)
         pbr = (own or {}).get("pbrMetallicRoughness", {})
         if "baseColorFactor" in pbr:

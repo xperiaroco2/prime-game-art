@@ -227,17 +227,18 @@ note = "both necks' y run -1.4..11.2 + 0.6 a side: the ellipse's least gap to he
 [dims.ring_outer_w]
 what = "the ring's outer width (front view)"
 of = "neck_w"
-ratio = 1.5831
-cm = 18.0
+ratio = 1.803
+cm = 20.5
 tol_cm = 0.6
-note = "the concept's ring is 1.8 times its neck; ours 1.58: the opening is already 1.25 times the chameleon's neck"
+note = "step R (the critics: a thin flat disc): the wall 2.75 thick, as the concept's 1.8 times its neck (Q3: 18.0, 1.58). Before: the concept's ring is 1.8 times its neck; ours 1.58: the opening is already 1.25 times the chameleon's neck"
 
 [dims.ring_outer_d]
 what = "the ring's outer depth (side view)"
 of = "neck_d"
-ratio = 1.5022
-cm = 17.2
+ratio = 1.729
+cm = 19.8
 tol_cm = 0.6
+note = "step R: the wall 2.75 (Q3: 17.2)"
 
 [dims.ring_glow_w]
 what = "the emissive band round the neck ring's outer face: its height (step F, the art manager, 2026-12-10: it was a 0.6 cm strip on the top face, unseen from the side)"
@@ -634,7 +635,7 @@ tol_cm = 0.15
 package = "assets/character/alien_chameleon/export/alien_chameleon.glb"
 clips = "all"                    # every clip of the package (18 at version 8)
 step = 1                         # every frame at the clips' 24 keys a second
-materials = ["suit_tint", "suit_dark", "suit_glove", "suit_glow"]
+materials = ["suit_tint", "suit_dark", "suit_glove", "suit_pad", "suit_glow"]
 neck_gap_min_cm = 0.1            # [heads] clearance: each head's least gap to the ring's inner wall, every frame
 neck_through_max = 0             # head points outside the ring's opening within its height
 collar_out_max = 0               # collar points outside the ring's outer wall within its height
@@ -719,7 +720,7 @@ elbow_rib_out_x = 46.5            # step Q: twice as tall, centred on the elbow 
 arm_rib_depth_cm = 0.4            # step Q: P 0.25
 rib_crisp = true                 # step Q: flat-topped ribs with a narrow V groove each pitch (the critics: faint, strobing)
 side_snap = true                 # step Q: the side panel's edge snapped to a smooth curve, faces split on it (no saw)
-shoulder_strip = { x_cm = 25.0, sin = 0.6 }   # Q2 0.45: a wide dark cap   # step Q: a dark ribbed strip over the shoulder cap: the arm's faces up to x_cm with sin(angle) over sin
+shoulder_strip = { x_cm = 25.0, sin = 0.88, pitch_cm = 0.8, depth_share = 0.5 }   # step R: a narrow strip (sin 0.88: about 4.5 cm on the arm) with fine shallow ribs (the critics: a broad yoke, coarse ribs, ribs out of the outline)   # Q2 0.45: a wide dark cap   # step Q: a dark ribbed strip over the shoulder cap: the arm's faces up to x_cm with sin(angle) over sin
 knee_dome_cm = 2.4               # the knee pad domed to this at its centre (rims rim_t_cm)
 knee_rib_cm = 2.0                # the pad's upper part ribbed over this (step H: only its top edge; was 4.5)
 knee_wrap_sin = -0.25            # the pad's columns: sin(phi) under this (was -0.3)
@@ -766,8 +767,9 @@ knee_h_min_share = 0.7           # ... never under this share of the middle's (H
 # cut), the knee pads centred on the knee joint and larger. The spec's dims stay; the build overrides them (reported)
 step_i = true                    # false: the step H build
 ring_i_top_z = 146.1             # the ring's top (step L: back at the spec's 146.1, about 3 cm of the chameleon's neck showing; I-K 143.4)
-yoke_x_in_cm = 12.2              # step L: the shoulder yokes: above the armpit the trunk dark from this front-view x out (L1 11.0 read as a wide dark block; the concept's strip 11-14 cm off its wider middle)
+yoke_x_in_cm = 13.2              # step R: 13.2 (Q: 12.2, a broad dark yoke); step L: the shoulder yokes: above the armpit the trunk dark from this front-view x out (L1 11.0 read as a wide dark block; the concept's strip 11-14 cm off its wider middle)
 yoke_arm_x_cm = 14.2             # ... and the arm's loft up to this x (over the shoulder's top)
+red_front = { belt_x_cm = 8.4, top_x_cm = 9.4, min_side_cm = 1.0 }   # step R (the critics: the red V read as an hourglass, a blocker): the red front's half-width one straight line from the belt's top to the yoke's ease, never nearer the outline than min_side_cm
 side_front_w_cm = 2.4            # step L: the side panels from the front: the station's outline less this (dark), armpit to belt
 tunic_front_w_cm = 1.8           # ... and on the tunic, belt to hem
 yoke_ease_below_cm = 3.0         # the yoke eases into the side panel from the armpit less this ...
@@ -835,8 +837,8 @@ belt = ["rigid", "Hips", "suit_dark"]
 buckle = ["rigid", "Hips", "suit_dark"]
 wrist_ring_L = ["rigid", "LeftLowerArm", "suit_dark"]
 wrist_ring_R = ["rigid", "RightLowerArm", "suit_dark"]
-knee_pad_L = ["rigid", "LeftLowerLeg", "suit_dark"]
-knee_pad_R = ["rigid", "RightLowerLeg", "suit_dark"]
+knee_pad_L = ["rigid", "LeftLowerLeg", "suit_pad"]    # step R: dark grey, not black
+knee_pad_R = ["rigid", "RightLowerLeg", "suit_pad"]
 
 [gate2.rigid]
 # Step K (route A, the engineer's decision of 2026-12-12, art#439 comment 7648966371): the rigid parts are Meshy
@@ -858,9 +860,9 @@ top_z = 145.4     # step Q: lower (P: 146.1)
 h_cm = 4.4        # step Q: rounded and shorter (P: 5.5; Q2 3.9 read as a thin washer in three-quarter)
 # h_cm = 5.5        # step M: 4.5 (L) read as a thin washer: its lower half a sloped skirt; N: 4.4 as a lathe ring; O: 5.5, over the turtleneck as in the concept
 gap_cm = 0.5
-wall_cm = 1.5     # step Q: 1.5 (the round section); M2: 2.4 read as a wide flat disc in the close-up; P: 1.6 to 1.3, the snug ring
+wall_cm = 2.75    # step R: a thick ring, 2.5-3 in section (the critics: a thin flat disc); step Q: 1.5 (the round section); M2: 2.4 read as a wide flat disc in the close-up; P: 1.6 to 1.3, the snug ring
 upright = true    # step M: each height band's outermost wall_cm out: an upright outer face, a thick band
-band = { at = 0.8, tube_cm = 0.3, proud_cm = -0.1 }   # step Q: near its top, thicker (P: at 0.443, tube 0.32, proud -0.08)   # step N: the middle of the upright outer face
+band = { at = 0.86, tube_cm = 0.32, proud_cm = -0.1 }   # step R: along its top; step Q: near its top, thicker (P: at 0.443, tube 0.32, proud -0.08)   # step N: the middle of the upright outer face
 # step N: a scripted lathe ring (RF.lathe_ring) on the fitted opening instead of the remapped Meshy ring (drop the
 # table to get the Meshy ring back): the outer face one upright ellipse, the opening's largest + wall_cm, its top
 # edge rounded r_top_cm, the inner top r_in_cm, the outer bottom chamfer_cm
@@ -899,6 +901,12 @@ push = { clear_cm = 0.4, rad_cm = 1.0, smooth = 6, bilinear = true }   # step M2
 # step P: 2 cm higher (cz 58.5), it sat low beside the concept
 # step O: 11 x 16.5 at z 56.5; O1's front = true (the foremost cm) still read outward: the leg's middle moved
 # dx_cm toward the body's middle
+# step R (both critics: flat black oval plates standing off the leg, a blocker): a new method, RF.knee_wrap_pair: a
+# section of a cylinder round the leg's own axis, its back clear_cm off the suit leg's outermost radius per angle,
+# arc_deg round the knee (front and sides), in two segments (an upper rim h_top_cm over a lower cap h_low_cm, gap_cm
+# apart) centred at cz, t_cm thick (t_edge_cm at the rim), turned turn_deg toward the body's middle; dark grey (rgb,
+# linear: the material suit_pad). Drop the table for step Q's shield
+wrap = { cz = 58.5, h_top_cm = 5.0, h_low_cm = 10.5, gap_cm = 0.6, arc_deg = 200.0, t_cm = 1.0, t_edge_cm = 0.6, clear_cm = 0.4, p = 3.5, turn_deg = 8.0, z_max_cm = 1.0, rgb = [0.09, 0.09, 0.095], rough = 0.5 }
 shield = { dx_cm = 1.6, cz = 58.5, w_cm = 10.0, h_cm = 16.5, t_cm = 1.5, t_edge_cm = 0.9, clear_cm = 0.4, p = 2.6, ridge_at = 0.6, ridge_cm = 0.55, ridge_w_cm = 0.7, wrap = 0.6, rim_cm = 0.35, rim_w = 0.12, hug_cm = 0.2 }   # Q2 (w 11, wrap 0.35, hug 0.3): its sides still stood off the knee in three-quarter
 # step Q (the probe critics): flat discs standing off the knee: the back curves back past the leg's sides (wrap, cm per
 # cm squared) and never more than hug_cm in front of the leg (the filters had pulled its sides forward), a raised rim (rim_cm) round its edge, the split deeper and wider (P: ridge 0.25 x 0.55 at 0.58)

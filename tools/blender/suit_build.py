@@ -1082,6 +1082,14 @@ def build(args) -> dict:
             xe_ = np.abs(TP[:, :, 0]).max(axis=1)
             ap0, ap1 = lm["armpit"] - gv.get("yoke_ease_below_cm", 3.0), lm["armpit"] + gv.get("yoke_ease_above_cm", 2.0)
             lowx = xe_ - np.where(zt < d["belt_bottom_z"], gv["tunic_front_w_cm"], gv["side_front_w_cm"])
+            rf_ = gv.get("red_front")
+            if rf_:
+                # step R (the critics: the tapering red V read as an hourglass, a blocker): from the belt up to the
+                # yoke's ease the red front's half-width is one straight line, belt_x_cm at the belt's top to
+                # top_x_cm at the ease's start, never closer than min_side_cm to the outline (no waist pinch)
+                u_ = np.clip((zt - d["belt_top_z"]) / max(ap0 - d["belt_top_z"], 1e-6), 0.0, 1.0)
+                line_ = rf_["belt_x_cm"] + (rf_["top_x_cm"] - rf_["belt_x_cm"]) * u_
+                lowx = np.where(zt >= d["belt_bottom_z"], np.minimum(line_, xe_ - rf_["min_side_cm"]), lowx)
             ez = np.clip((zt - ap0) / (ap1 - ap0), 0.0, 1.0)
             xthr = (1 - ez) * lowx + ez * gv["yoke_x_in_cm"]
             ymask = np.abs(TP[:, :, 0]) >= xthr[:, None]
@@ -1269,7 +1277,8 @@ def build(args) -> dict:
                                                          gv["rib_pitch_cm"] / 4)] if G else []) +
                            # step Q: the shoulder strip's ribs (a dark ribbed strip over the shoulder's top)
                            ([float(x) for x in np.arange(gv["arm_start_x"], gv["shoulder_strip"]["x_cm"] + 1e-6,
-                                                         gv["rib_pitch_cm"] / 4)] if gv.get("shoulder_strip") else [])))
+                                                         gv["shoulder_strip"].get("pitch_cm", gv["rib_pitch_cm"]) / 4)]
+                            if gv.get("shoulder_strip") else [])))
     sst = gv.get("shoulder_strip")
     arms = {}
     for s, sg in (("L", 1), ("R", -1)):
@@ -1307,10 +1316,13 @@ def build(args) -> dict:
                     AP[i, :, 1] += gv["arm_rib_depth_cm"] * rib * np.cos(ps_)
                     AP[i, :, 2] += gv["arm_rib_depth_cm"] * rib * np.sin(ps_)
                 elif sst and x < sst["x_cm"] - 0.2:            # step Q: the shoulder strip's ribs, on its columns
-                    rib = L.rib_profile((x - gv["arm_start_x"]) / gv["rib_pitch_cm"], gv.get("rib_crisp", False))
+                    # step R: finer, shallower ribs (pitch_cm, depth_share), so none stands out of the outline
+                    rib = L.rib_profile((x - gv["arm_start_x"]) / sst.get("pitch_cm", gv["rib_pitch_cm"]),
+                                        gv.get("rib_crisp", False))
                     w_ = np.clip((np.sin(ps_) - sst["sin"]) / 0.15, 0.0, 1.0) * min(1.0, (sst["x_cm"] - x) / 1.0)
-                    AP[i, :, 1] += gv["arm_rib_depth_cm"] * rib * w_ * np.cos(ps_)
-                    AP[i, :, 2] += gv["arm_rib_depth_cm"] * rib * w_ * np.sin(ps_)
+                    dp_ = gv["arm_rib_depth_cm"] * sst.get("depth_share", 1.0)
+                    AP[i, :, 1] += dp_ * rib * w_ * np.cos(ps_)
+                    AP[i, :, 2] += dp_ * rib * w_ * np.sin(ps_)
         av = AP.reshape(-1, 3)
         af, am = [], []
         for i in range(len(xs) - 1):

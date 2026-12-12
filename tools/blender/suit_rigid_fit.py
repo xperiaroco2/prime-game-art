@@ -566,6 +566,118 @@ def knee_shield(leg: np.ndarray, cz: float, w: float, h: float, t: float, t_edge
     return V, [f[::-1] for f in F]                                # wound outward
 
 
+def leg_axis(leg: np.ndarray, z0: float, z1: float, dz: float = 1.0):
+    """Step R: the leg's own axis over z0..z1: a straight line through the middles (x, y) of its 1 cm slices,
+    least squares in z. Returns a function z -> (x, y) (arrays)."""
+    L = np.asarray(leg, float)
+    zs, cs = [], []
+    for z in np.arange(z0, z1 + 1e-6, dz):
+        Q = L[np.abs(L[:, 2] - z) <= dz / 2]
+        if len(Q) >= 8:
+            zs.append(z)
+            cs.append((Q[:, :2].min(0) + Q[:, :2].max(0)) / 2)
+    zs, cs = np.array(zs), np.array(cs)
+    A = np.stack([np.ones_like(zs), zs - zs.mean()], axis=1)
+    coef = np.linalg.lstsq(A, cs, rcond=None)[0]
+    zm = float(zs.mean())
+    return lambda z: coef[0] + np.multiply.outer(np.asarray(z, float) - zm, coef[1])
+
+
+def knee_wrap(leg: np.ndarray, cz: float, h: float, arc_deg: float, t: float, t_edge: float, clear: float,
+              p: float = 3.5, turn_deg: float = 0.0, n: int = 64, m: int = 10, k: int = 6, z_max_cm: float = 1.0,
+              axis=None):
+    """Step R (the critics: flat black plates standing off the knee, a blocker): a knee shell as a section of a
+    cylinder round the leg's own axis (leg_axis), not a plate: its outline a superellipse (exponent p) arc_deg round
+    the axis and h tall, centred on the leg's front (-y) turned turn_deg toward the body's middle, at height cz; its
+    back `clear` off the leg's outermost radius per angle (rounded round the circle, the largest within z_max_cm up
+    or down, so the knee's bumps never pass it), its front t further out in the middle, t_edge at the rim, a half
+    round rim. One closed mesh, faces winding outward. Returns (verts, faces)."""
+    L = np.asarray(leg, float)
+    ax = axis or leg_axis(L, cz - h / 2 - 3.0, cz + h / 2 + 3.0)
+    sg = 1.0 if L[:, 0].mean() > 0 else -1.0
+    phf = -np.pi / 2 - sg * np.radians(turn_deg)                # front (-y), turned toward x 0
+    th = np.linspace(-np.pi, np.pi, 144, endpoint=False)
+    zg = np.arange(cz - h / 2 - 2.0, cz + h / 2 + 2.01, 0.5)
+    R = np.array([_round(radial(L, ax(z), z, 0.6, th), th, dil=2, smooth=3) for z in zg])
+    w = int(round(z_max_cm / 0.5))
+    Rp = np.pad(R, ((w, w), (0, 0)), mode="edge")
+    R = np.max([Rp[w + a:w + a + len(zg)] for a in range(-w, w + 1)], axis=0)
+    for _ in range(3):                                            # smooth along z, never inside the max
+        Rs = np.pad(R, ((1, 1), (0, 0)), mode="edge")
+        R = np.maximum(R, (Rs[:-2] + 2 * Rs[1:-1] + Rs[2:]) / 4)
+    rmean = float(np.nanmean(R))
+
+    def rad(ph, z):
+        fz = np.clip((z - zg[0]) / 0.5, 0, len(zg) - 1.001)
+        b, v = fz.astype(int), fz - fz.astype(int)
+        col = [np.interp(ph, th, R[j], period=2 * np.pi) for j in range(len(zg))]
+        col = np.array(col)                                       # (nz, len(ph))
+        i = np.arange(len(ph))
+        return col[b, i] * (1 - v) + col[b + 1, i] * v
+
+    tt = np.linspace(-np.pi, np.pi, n, endpoint=False)
+    cs, sn = np.cos(tt), np.sin(tt)
+    A = np.radians(arc_deg) / 2
+    oph = np.sign(cs) * np.abs(cs) ** (2 / p) * A                 # the outline in (angle, z)
+    oz = np.sign(sn) * np.abs(sn) ** (2 / p) * h / 2
+
+    def pt(u, extra=0.0, out=0.0):
+        sc = u + extra / np.maximum(np.hypot(oph * rmean, oz), 1e-6)
+        ph, z = phf + sc * oph, cz + sc * oz
+        r = rad(ph, z) + clear + out
+        c = ax(z)
+        return np.stack([c[:, 0] + r * np.cos(ph), c[:, 1] + r * np.sin(ph), z], axis=1)
+
+    def dome(u):
+        return t_edge + (t - t_edge) * np.sqrt(np.clip(1 - u ** 4, 0, 1))
+
+    rows = [pt(u, out=dome(u)) for u in np.linspace(1.0 / m, 1.0, m)]
+    for ph_ in np.linspace(0.0, np.pi, k + 1)[1:-1]:              # the rim's half round, outside to inside
+        rows.append(pt(1.0, t_edge / 2 * np.sin(ph_), t_edge * (1 + np.cos(ph_)) / 2))
+    for u in np.linspace(1.0, 1.0 / m, m):
+        rows.append(pt(u))
+    c0 = ax(np.array([cz]))[0]
+    r0 = float(rad(np.array([phf]), np.array([cz]))[0]) + clear
+    cf = np.array([[c0[0] + (r0 + t) * np.cos(phf), c0[1] + (r0 + t) * np.sin(phf), cz]])
+    cb = np.array([[c0[0] + r0 * np.cos(phf), c0[1] + r0 * np.sin(phf), cz]])
+    V = np.vstack([cf] + rows + [cb])
+    F = []
+    for i in range(n):
+        j = (i + 1) % n
+        F.append([0, 1 + j, 1 + i])
+    for r in range(len(rows) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            a, b = 1 + r * n, 1 + (r + 1) * n
+            F.append([a + i, a + j, b + j, b + i])
+    last, cbi = 1 + (len(rows) - 1) * n, len(V) - 1
+    for i in range(n):
+        j = (i + 1) % n
+        F.append([cbi, last + i, last + j])
+    # outward: the front pole's fan normal should point away from the axis
+    v0, v1, v2 = V[F[0][0]], V[F[0][1]], V[F[0][2]]
+    nrm = np.cross(v1 - v0, v2 - v0)
+    if np.dot(nrm, np.array([np.cos(phf), np.sin(phf), 0.0])) < 0:
+        F = [f[::-1] for f in F]
+    return V, F
+
+
+def knee_wrap_pair(leg: np.ndarray, cz: float, h_top: float, h_low: float, gap: float, arc_deg: float, t: float,
+                   t_edge: float, clear: float, **kw):
+    """Step R: the knee shell in two segments, an upper rim h_top tall over a lower cap h_low tall, `gap` apart, the
+    pair centred at cz; one shared axis. Returns (verts, faces) of both."""
+    L = np.asarray(leg, float)
+    tot = h_top + gap + h_low
+    ax = leg_axis(L, cz - tot / 2 - 3.0, cz + tot / 2 + 3.0)
+    lo_c = cz - tot / 2 + h_low / 2
+    hi_c = cz + tot / 2 - h_top / 2
+    # the rim's half round reaches t_edge / 2 past the outline: each outline that much smaller, so the segments' own
+    # heights are h_top and h_low and the gap between them is `gap`
+    V1, F1 = knee_wrap(L, hi_c, h_top - t_edge, arc_deg, t, t_edge, clear, axis=ax, **kw)
+    V2, F2 = knee_wrap(L, lo_c, h_low - t_edge, arc_deg, t, t_edge, clear, axis=ax, **kw)
+    return np.vstack([V1, V2]), F1 + [[i + len(V1) for i in f] for f in F2]
+
+
 def neighbours(F, n: int) -> list[np.ndarray]:
     """Step O: each vertex's neighbours along the polygons' edges."""
     nb = [set() for _ in range(n)]

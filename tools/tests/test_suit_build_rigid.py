@@ -454,3 +454,44 @@ class StepQ(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(np is None, "numpy (Blender's) is missing")
+class StepR(unittest.TestCase):
+    """Step R: the knee shell round the leg's own axis, in two segments."""
+
+    @staticmethod
+    def leg(cx: float = 9.0, cy: float = 1.0, r: float = 6.0, tilt: float = 0.05):
+        """A leaning cylinder of points: radius r round (cx + tilt (z - 58), cy), z 45..72."""
+        P = []
+        for z in np.arange(45.0, 72.01, 0.5):
+            for a in np.linspace(-np.pi, np.pi, 90, endpoint=False):
+                P.append((cx + tilt * (z - 58) + r * np.cos(a), cy + r * np.sin(a), z))
+        return np.array(P)
+
+    def test_leg_axis_follows_the_lean(self) -> None:
+        ax = RF.leg_axis(self.leg(), 50.0, 66.0)
+        self.assertAlmostEqual(float(ax(58.0)[0]), 9.0, delta=0.1)
+        self.assertAlmostEqual(float(ax(66.0)[0]), 9.4, delta=0.1)
+        self.assertAlmostEqual(float(ax(58.0)[1]), 1.0, delta=0.1)
+
+    def test_knee_wrap_is_a_cylinder_section_off_the_leg(self) -> None:
+        L = self.leg(tilt=0.0)
+        V, F = RF.knee_wrap(L, 58.0, 12.0, 200.0, 1.0, 0.6, 0.4, turn_deg=0.0)
+        r = np.hypot(V[:, 0] - 9.0, V[:, 1] - 1.0)
+        self.assertGreaterEqual(r.min(), 6.0 + 0.4 - 0.05)        # never inside the leg + clear
+        self.assertLessEqual(r.max(), 6.0 + 0.4 + 1.0 + 0.6)      # a shell, not a plate standing off
+        ang = np.degrees(np.arctan2(V[:, 1] - 1.0, V[:, 0] - 9.0) + np.pi / 2)
+        ang = (ang + 180) % 360 - 180                             # 0 at the front (-y)
+        self.assertGreater(ang.max() - ang.min(), 190.0)          # round the front and both sides
+        self.assertAlmostEqual(float(np.ptp(V[:, 2])), 12.0, delta=0.8)
+        n = np.cross(V[F[0][1]] - V[F[0][0]], V[F[0][2]] - V[F[0][0]])
+        self.assertLess(float(n[1]), 0.0)                         # the front pole's fan faces out (-y)
+
+    def test_pair_has_two_segments_with_a_gap(self) -> None:
+        V, F = RF.knee_wrap_pair(self.leg(tilt=0.0), 58.0, 5.0, 10.0, 0.6, 200.0, 1.0, 0.6, 0.4)
+        z = np.sort(V[:, 2])
+        gaps = np.diff(z)
+        self.assertGreater(float(gaps.max()), 0.4)                # the split between the rim and the cap
+        self.assertAlmostEqual(float(np.ptp(z)), 15.6, delta=0.8)
+        self.assertTrue(all(max(f) < len(V) for f in F))
