@@ -109,7 +109,7 @@ def material(name: str, rgb, emit=None, rough: float = 0.55):
     bsdf.inputs["Metallic"].default_value = 0.0
     if emit:
         bsdf.inputs["Emission Color"].default_value = (*emit, 1.0)
-        bsdf.inputs["Emission Strength"].default_value = 6.0     # step E: a real emitter (the splice's GLOW_STRENGTH)
+        bsdf.inputs["Emission Strength"].default_value = 8.0     # step E: a real emitter (the splice's GLOW_STRENGTH)
     return m
 
 
@@ -1287,6 +1287,18 @@ def build(args) -> dict:
     # step V: a two-piece pad (rigid.parts.kneepad.split): the leg under the cap is LowerLeg up to the seam, under the
     # upper segment UpperLeg from the seam to its top + 1 cm, round the front and both sides (the pieces wrap them)
     sp = g2.get("rigid", {}).get("parts", {}).get("kneepad", {}).get("split")
+    one_ = g2.get("rigid", {}).get("parts", {}).get("kneepad", {}).get("one")
+    if one_:
+        # step X: one pad, its dome rigid on LowerLeg and its top skinned like the leg: the leg's front under the dome
+        # LowerLeg from 1 cm under the pad to the soft top's start (round the pad's arc, hold_sin); over it the leg's
+        # own weights (the knee band's harmonic blend), which the pad's top takes
+        sp = None
+        for s, side in (("L", "Left"), ("R", "Right")):
+            for i, z in enumerate(zl):
+                if float(one_["z_bot"]) - 1.0 <= z <= float(one_["soft_z"][0]):
+                    for j, vid in enumerate(legs[s]["rings"][i]):
+                        if math.sin(legs[s]["phi"][j]) < float(one_.get("hold_sin", -0.2)):
+                            held[vid] = {side + "LowerLeg": 1.0}
     if sp:
         seam = float(sp["seam_z"])
         z_lo = seam - float(sp["overlap_cm"]) / 2 - float(sp["low"]["h"]) - 1.0
@@ -1305,7 +1317,7 @@ def build(args) -> dict:
                             held[vid] = dict(hw_)
     for s, side in (("L", "Left"), ("R", "Right")):
         for i, z in enumerate(zl):
-            if sp:
+            if sp or one_:
                 break
             if d["knee_pad_bottom_z"] - 1.0 <= z <= d["knee_pad_top_z"] + gv["knee_hold_cm"]:
                 for j, vid in enumerate(legs[s]["rings"][i]):

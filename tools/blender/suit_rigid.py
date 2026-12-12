@@ -516,8 +516,32 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vm = Vf * np.array([-1.0, 1.0, 1.0])
             Fm = [f[::-1] for f in F]
             sides.append((Vm, Fm))
-        split_n = None
-        if part == "kneepad" and cfg.get("split"):               # step V: two rigid pieces, UpperLeg over LowerLeg
+        split_n, pad_meta = None, None
+        if part == "kneepad" and cfg.get("one"):                 # step X: one pad, a rigid dome and a skinned top
+            on = cfg["one"]
+            TV = obj_verts(objs["trunk"])
+            zb_, zt_ = float(on["z_bot"]), float(on["z_top"])
+            split_n, prep["one"] = [], {"outline": []}
+            for k_, (Vs_, _) in enumerate(sides):
+                sg = 1.0 if Vs_[:, 0].mean() > 0 else -1.0
+                leg = TV[(sg * TV[:, 0] > 1.0) & (TV[:, 2] > zb_ - 4.0) & (TV[:, 2] < zt_ + 4.0)]
+                Vp, Fp = RF.knee_one(leg, zb_, zt_, float(on["arc_deg"]), float(on["t"]), float(on.get("t_edge_cm", 0.3)),
+                                     float(on.get("clear_cm", 0.3)), grooves=[float(x) for x in on.get("grooves", [])],
+                                     groove_cm=float(on.get("groove_cm", 0.25)), groove_w_cm=float(on.get("groove_w_cm", 0.5)),
+                                     n=int(on.get("n", 64)), m=int(on.get("m", 10)), p=float(on.get("p", 2.3)),
+                                     turn_deg=float(on.get("turn_deg", 0.0)), z_max_cm=float(on.get("z_max_cm", 0.5)),
+                                     dome_pow=float(on.get("dome_pow", 2.0)), smooth=int(on.get("smooth", 8)))
+                sides[k_] = (Vp, Fp)
+                split_n.append(0)                                # every vertex LowerLeg first; the top eased below
+                prep["one"]["outline"].append([round(float(np.ptp(Vp[:, j])), 2) for j in range(3)])
+            # the check: one piece (pad_upper_n 0), its "seam" zone the leg's front under the whole pad less 1.5 cm at
+            # each end (red seen through the pad), the gap split at soft z[0] (the dome, the skinned top)
+            pad_meta = {"seam": [zb_ + 2.5, zt_ - 2.5], "arc": float(on["arc_deg"]), "soft_z": float(on["soft_z"][0])}
+            Vf, F = sides[0]
+            fm = np.zeros(len(F), dtype=np.int32)
+            if cfg.get("rgb"):
+                prep["material"] = pad_material(dark, cfg["rgb"], cfg.get("rough"))
+        elif part == "kneepad" and cfg.get("split"):               # step V: two rigid pieces, UpperLeg over LowerLeg
             sp = cfg["split"]
             TV = obj_verts(objs["trunk"])
             seam, ov = float(sp["seam_z"]), float(sp["overlap_cm"])
@@ -537,6 +561,8 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
                 prep["split"]["outline"].append([round(float(np.ptp(Vp[:, j])), 2) for j in range(3)])
             Vf, F = sides[0]
             fm = np.zeros(len(F), dtype=np.int32)
+            pad_meta = {"seam": prep["split"]["seam"],
+                        "arc": min(float(cfg["split"]["top"]["arc_deg"]), float(cfg["split"]["low"]["arc_deg"]))}
             if cfg.get("rgb"):
                 prep["material"] = pad_material(dark, cfg["rgb"], cfg.get("rough"))
         elif part == "kneepad" and cfg.get("wrap") and not meshy:               # step R: a shell round the leg's axis, two segments
@@ -630,6 +656,8 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
                 fm = np.concatenate([fm, np.zeros(len(Ft), dtype=np.int32)])
             sides, names = [(Vb, Fb)], ["boot"]
         bt = cfg.get("blend_top") if part == "kneepad" else None
+        if part == "kneepad" and cfg.get("one"):                 # step X: the top eased onto the suit leg's own rows
+            bt = {"z": cfg["one"]["soft_z"], "max": 1.0}
         if bt:                                                  # step T: the pad's top eased onto the leg's own rows
             TV_, TR_ = obj_verts(objs["trunk"]), obj_rows(objs["trunk"])
             kdt = KDTree(len(TV_))
@@ -658,8 +686,10 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             o["meshy"] = part
             if split_n is not None:                              # step V: the check's piece split and seam zone
                 o["pad_upper_n"] = int(split_n[k_])
-                o["pad_seam"] = prep["split"]["seam"]
-                o["pad_arc"] = min(float(cfg["split"]["top"]["arc_deg"]), float(cfg["split"]["low"]["arc_deg"]))
+                o["pad_seam"] = pad_meta["seam"]
+                o["pad_arc"] = pad_meta["arc"]
+                if pad_meta.get("soft_z") is not None:
+                    o["pad_soft_z"] = pad_meta["soft_z"]
             if walls:
                 o["tube_wall"] = walls                         # [first, end) face ranges of the tubes' walls
             objs[n] = o

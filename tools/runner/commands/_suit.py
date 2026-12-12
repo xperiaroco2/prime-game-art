@@ -21,7 +21,8 @@ from . import _alien_package as P
 from . import _ragdoll as R
 
 # the glow rings' emission (art #439, Gate 2 step E): a real emitter, read by Godot as its emission energy
-GLOW_STRENGTH = 6.0   # step W (V's 4.5 still read as a thin dim white line): one 0.4-0.45 cm band, warmer, at T's 6
+GLOW_STRENGTH = 8.0   # step X (the director: barely visible on the sheets; the concept's rings are bright): 0.55 cm bands
+# GLOW_STRENGTH = 6.0   # step W (V's 4.5 still read as a thin dim white line): one 0.4-0.45 cm band, warmer, at T's 6
 # GLOW_STRENGTH = 4.5   # step V (both critics: "a thin white line, no glow, trim not a light"): a warm light that
 #                       blooms a little under the likeness glow, between U's 3.0 and T's 6.0 (E-T: 6.0)
 SUIT_MATERIALS = {

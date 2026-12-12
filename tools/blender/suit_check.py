@@ -457,7 +457,9 @@ def main(argv) -> None:
                     r["seam_seen"] = (ns, f)
                 pg_ = {"upper": [], "lower": []}
                 for i_, q in zip(pad_in[s_], pq_all[s_]):
-                    pg_["upper" if i_ < pad_ends[s_][2] else "lower"].append(q)
+                    sz_ = O["knee_pad_" + s_].get("pad_soft_z")          # step X: one pad, split at its soft top
+                    up_ = rest["knee_pad_" + s_][i_, 2] > sz_ if sz_ is not None else i_ < pad_ends[s_][2]
+                    pg_["upper" if up_ else "lower"].append(q)
                 for k_, v_ in pg_.items():
                     if v_:
                         r["pad_piece_gap"][k_] = max(r["pad_piece_gap"][k_], max(v_))

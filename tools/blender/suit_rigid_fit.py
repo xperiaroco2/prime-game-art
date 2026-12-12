@@ -711,6 +711,30 @@ def split_rows(rows: list[dict], n_upper: int) -> list[dict]:
     return [{side + ("UpperLeg" if i < n_upper else "LowerLeg"): 1.0} for i in range(len(rows))]
 
 
+def knee_one(leg: np.ndarray, z_bot: float, z_top: float, arc_deg: float, t: float, t_edge: float, clear: float,
+             grooves=(), groove_cm: float = 0.25, groove_w_cm: float = 0.5, n: int = 64, m: int = 10, **kw):
+    """Step X (both critics on W: a small dome with a separate lobe above it, two blobs stuck on): ONE knee pad, a
+    knee_wrap shell from z_bot to z_top (rim included) arc_deg round the front and sides, its back `clear` off the suit
+    leg, domed to t in its middle; horizontal grooves (z of each) cut groove_cm deep into its front, groove_w_cm wide
+    (a gaussian across), faded out over the outline's outer 12 % so the rim stays whole. The weights (rigid lower dome,
+    skinned upper) are the caller's. Returns (verts, faces); vertex 0 the front pole, the last the back pole."""
+    L = np.asarray(leg, float)
+    ax = leg_axis(L, z_bot - 3.0, z_top + 3.0)
+    V, F = knee_wrap(L, (z_bot + z_top) / 2, (z_top - z_bot) - t_edge, arc_deg, t, t_edge, clear, n=n, m=m, axis=ax,
+                     **kw)
+    V = np.array(V, float)
+    nf = 1 + m * n                                              # the front pole and the m front rings
+    u = np.concatenate([[0.0], np.repeat(np.linspace(1.0 / m, 1.0, m), n)])
+    fade = np.clip((0.88 - u) / 0.12, 0.0, 1.0)
+    rv = V[:nf, :2] - ax(V[:nf, 2])
+    rn = rv / np.maximum(np.linalg.norm(rv, axis=1, keepdims=True), 1e-9)
+    dep = np.zeros(nf)
+    for zg in grooves:
+        dep = np.maximum(dep, np.exp(-((V[:nf, 2] - float(zg)) / (groove_w_cm / 2)) ** 2))
+    V[:nf, :2] -= rn * (groove_cm * dep * fade)[:, None]
+    return V, F
+
+
 def neighbours(F, n: int) -> list[np.ndarray]:
     """Step O: each vertex's neighbours along the polygons' edges."""
     nb = [set() for _ in range(n)]
