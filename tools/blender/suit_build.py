@@ -1839,7 +1839,8 @@ def main(argv) -> None:
     rigid = tomllib.loads(args.spec.read_text(encoding="utf-8"))["gate2"].get("rigid", {})
     if rigid.get("route") == "meshy":                       # step K (route A): the Meshy rigid parts
         import suit_rigid
-        rep["rigid"] = suit_rigid.replace(objs, {}, arm, mats, rigid, args.raw / rigid["batch"], make_obj, log)
+        rep["rigid"] = suit_rigid.replace(objs, {}, arm, mats, rigid, args.raw / rigid["batch"], make_obj, log,
+                                         neck_weights=neck_weights)
     bad = {k: v for k, v in rep["measured"].items() if v["ok"] is False}
     log(f"measured {len(rep['measured'])} sizes, {len(bad)} outside tolerance: " +
         ", ".join(f"{k} {v['built']} (spec {v['spec']} +-{v['tol']})" for k, v in bad.items()))

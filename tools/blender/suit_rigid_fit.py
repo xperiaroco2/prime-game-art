@@ -622,14 +622,17 @@ def zipper(a, b) -> list[list[tuple[int, int]]]:
 
 def boot_shaft(legs, loop: np.ndarray, z_loop: float, top: float, bridge: float, lift: float = 0.5,
                dz: float = 0.5, n: int = 72, cuff_h: float = 2.0, cuff_proud: float = 0.35, lip_clear: float = 0.2,
-               lip_depth: float = 1.0):
+               lip_depth: float = 1.0, straight: bool = False, open_w: float = 0.0):
     """Step O: a boot's shaft grown out of its foot's top opening (one mesh: no cut, no overlap, no step). The
     opening `loop` (its points at z_loop) gives the first row's radius per angle round the shaft's axis, `lift` above
     it; over the rows up to z_loop + bridge the radius eases (smoothstep) to the shaft's: from there to `top` each
     level's radius per angle is the legs' outermost + their clear, rounded, never narrower below than above (as
     shaft_tube). The top cuff_h stands cuff_proud proud, and a lip turns in to the legs' outermost + lip_clear and down
     lip_depth. Faces wind outward. Returns (verts, quad faces, the first shaft row (from z_loop + bridge), the wall's
-    face count (rows up to the top, before the lip), the axis (x, y), the angles)."""
+    face count (rows up to the top, before the lip), the axis (x, y), the angles).
+    Step P: `straight`: every shaft row one section, upright from the bridge's top to the cuff (a boot's straight
+    shaft, not a bootie's taper): per angle the widest the rows need, widened toward the opening by `open_w` (0: the
+    legs' need only, 1: the opening's own radius) so the bridge below eases in without a ledge."""
     zb = z_loop + bridge
     B = np.asarray(legs[0][0], float)
     s = (B[:, 2] >= zb) & (B[:, 2] <= top)
@@ -650,6 +653,10 @@ def boot_shaft(legs, loop: np.ndarray, z_loop: float, top: float, bridge: float,
     ang = np.arctan2(L[:, 1] - c[1], L[:, 0] - c[0])
     o = np.argsort(ang)
     Rl = np.interp(th, ang[o], np.hypot(L[o, 0] - c[0], L[o, 1] - c[1]), period=2 * np.pi)
+    if straight:                                                  # step P: one upright section
+        Rs = Rn.max(axis=0)
+        Rs = _round(np.maximum(Rs, Rs + open_w * (Rl - Rs)), th)
+        Rn = np.tile(Rs, (len(up), 1))
     z1 = z_loop + lift
     nbr = max(2, int(np.ceil((zb - z1) / dz)))
     rows = [(z1 + (zb - z1) * k / nbr, Rl + (Rn[0] - Rl) * smoothstep(k / nbr)) for k in range(nbr)]
@@ -668,3 +675,20 @@ def boot_shaft(legs, loop: np.ndarray, z_loop: float, top: float, bridge: float,
             j = (i + 1) % n
             F.append([k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i])
     return V, F, first, (nwall_rows - 1) * n, (float(c[0]), float(c[1])), th
+
+
+def tuck_collar(TV, cy: float, zb: float, opening, margin: float, from_cm: float, full_cm: float):
+    """Step P: the trunk's points round the neck pulled inside a snug ring: from full_cm under the ring's bottom zb
+    up, inside its opening's ellipse (half axes `opening`, centred x 0, y cy) less `margin`; eased out (the clamp's
+    limit growing to 4 times) down to from_cm under zb, so the shoulders rise into the ring with no skirt. Returns the
+    new points and how many moved."""
+    TV = np.asarray(TV, float).copy()
+    a, b = float(opening[0]) - margin, float(opening[1]) - margin
+    sel = np.where(TV[:, 2] > zb - from_cm)[0]
+    t = smoothstep((TV[sel, 2] - (zb - from_cm)) / max(from_cm - full_cm, 1e-6))
+    lim = 1.0 + 3.0 * (1.0 - t)
+    p = TV[sel, :2] - np.array([0.0, cy])
+    r = np.sqrt((p[:, 0] / a) ** 2 + (p[:, 1] / b) ** 2)
+    k = np.where(r > lim, lim / np.maximum(r, 1e-12), 1.0)
+    TV[sel, :2] = np.array([0.0, cy]) + p * k[:, None]
+    return TV, int((k < 1.0).sum())

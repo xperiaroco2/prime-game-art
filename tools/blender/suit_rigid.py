@@ -224,7 +224,9 @@ def boot_one(Vf, F, cfg, tv, trows, objs, log):
     Vs, Fs, first, nwall, c, th = RF.boot_shaft(legs, Vc[rim], zc, top, bridge, lift=float(one.get("lift_cm", 0.5)),
                                                 cuff_h=float(tb.get("cuff_h_cm", 2.0)),
                                                 cuff_proud=float(tb.get("cuff_proud_cm", 0.35)),
-                                                lip_clear=float(tb.get("lip_clear_cm", 0.2)))
+                                                lip_clear=float(tb.get("lip_clear_cm", 0.2)),
+                                                straight=bool(one.get("straight", False)),
+                                                open_w=float(one.get("open_w", 0.0)))
     ang = np.arctan2(Vc[rim, 1] - c[1], Vc[rim, 0] - c[0])
     o = np.argsort(ang)
     rim_s = [rim[i] for i in o]
@@ -257,6 +259,10 @@ def boot_one(Vf, F, cfg, tv, trows, objs, log):
         kd.insert(BV[j], i)
     kd.balance()
     b0, b1 = (float(x) for x in one["blend_z"])
+    # step P: the front's own band (blend_front_z), so a bent ankle's compression spreads over a taller front; eased
+    # in from the axis's y to front_cm in front of it (the boot faces -y)
+    bf0, bf1 = (float(x) for x in one.get("blend_front_z", one["blend_z"]))
+    fcm = float(one.get("front_cm", 4.0))
     rows = []
     for p in V:
         leg = {}
@@ -264,13 +270,48 @@ def boot_one(Vf, F, cfg, tv, trows, objs, log):
         for _, i, _ in near:
             for k, w in BR[bsel[i]].items():
                 leg[k] = leg.get(k, 0.0) + w / len(near)
-        t = float(RF.smoothstep((p[2] - b0) / (b1 - b0)))
+        u = float(RF.smoothstep((c[1] - p[1]) / fcm))
+        lo_, hi_ = b0 + u * (bf0 - b0), b1 + u * (bf1 - b1)
+        t = float(RF.smoothstep((p[2] - lo_) / (hi_ - lo_)))
         rows.append(blend_rows(dict(trows[kdf.find(p)[1]]), leg, t))
     rep = {"remesh_tris": nr, "foot_tris": nfoot, "rim_points": len(rim), "shaft_rows": len(Vs) // len(th),
-           "join_tris": len(zt), "axis": [round(x, 2) for x in c], "blend_z": [b0, b1],
+           "join_tris": len(zt), "axis": [round(x, 2) for x in c], "blend_z": [b0, b1], "blend_front_z": [bf0, bf1],
            "hold_share": round(float((hold >= 1.0).mean()), 3)}
     log("rigid boot one " + str(rep))
     return V, Fall, rows, wall, rep
+
+
+def tie_leg_end(tr, Vb, rows, top: float, full_cm: float, ramp_cm: float) -> int:
+    """Step P: the suit leg's end inside the boot rides with the shaft round it: each trunk vertex under top - full_cm
+    takes its nearest boot vertex's weights, eased back to its own over ramp_cm above that (a fabric leg inside a
+    boot follows the boot's ankle blend, so it never pokes out of the shaft at a bent ankle). Returns the vertices
+    changed."""
+    kd = KDTree(len(Vb))
+    for i, q in enumerate(Vb):
+        kd.insert(q, i)
+    kd.balance()
+    own = obj_rows(tr)
+    TV = obj_verts(tr)
+    z0 = top - full_cm
+    new, n = [], 0
+    for q, r in zip(TV, own):
+        if abs(q[0]) < 2.0 or q[2] > z0 + ramp_cm:
+            new.append(r)
+            continue
+        t = float(RF.smoothstep((q[2] - z0) / ramp_cm))
+        new.append(blend_rows(dict(rows[kd.find(q)[1]]), r, t))
+        n += 1
+    for g in list(tr.vertex_groups):
+        tr.vertex_groups.remove(g)
+    vgs = {}
+    for i, r in enumerate(new):
+        for k, w in r.items():
+            if w <= 1e-4:
+                continue
+            if k not in vgs:
+                vgs[k] = tr.vertex_groups.new(name=k)
+            vgs[k].add([i], w, "REPLACE")
+    return n
 
 
 def fit_ring(V, objs, cfg):
@@ -286,8 +327,13 @@ def fit_ring(V, objs, cfg):
     col = T[T[:, 2] >= zb - 0.2]
     cy = float((N[:, 1].min() + N[:, 1].max()) / 2)
     low, up = N[N[:, 2] < zb + h / 2], N[N[:, 2] >= zb + h / 2]
-    ib = RF.ellipse_fit(np.vstack([low, col]) if len(col) else low, cy, gap)
     it = RF.ellipse_fit(up, cy, gap)
+    if cfg.get("snug"):
+        # step P: the ring hugs the neck: its opening upright at the necks' fit (the collar is tucked inside it,
+        # tuck_collar, not fitted round), so its outer face is the opening + wall_cm, with no flare to the collar
+        ib = np.maximum(RF.ellipse_fit(low, cy, gap), it) if len(low) >= 8 else np.array(it, float)
+    else:
+        ib = RF.ellipse_fit(np.vstack([low, col]) if len(col) else low, cy, gap)
     rep = {}
     if cfg.get("lathe"):                                       # step N: a scripted lathe ring on the same opening
         la = cfg["lathe"]
@@ -301,8 +347,9 @@ def fit_ring(V, objs, cfg):
                "collar_pts": int(len(col)), "z": [round(zb, 2), round(zt, 2)]}
 
 
-def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj, log) -> dict:
-    """Swaps the scripted rigid parts in `objs` for the fitted Meshy parts; returns the report."""
+def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj, log, neck_weights=None) -> dict:
+    """Swaps the scripted rigid parts in `objs` for the fitted Meshy parts; returns the report. Step P:
+    `neck_weights` (suit_build's) re-applies the collar's neck rule under a snug ring's bottom."""
     tint, dark, glow = mats
     rep = {}
     for part, cfg in rigid["parts"].items():
@@ -326,6 +373,20 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             Vf, Fl, prep["opening"] = fit_ring(V, objs, cfg)
             if Fl is not None:
                 F = Fl
+            if cfg.get("snug"):                                # step P: the collar tucked inside the snug ring
+                sn, op = cfg["snug"], prep["opening"]
+                zb = float(op["z"][0])
+                tr = objs["trunk"]
+                TV2, moved = RF.tuck_collar(obj_verts(tr), float(op["cy"]), zb, op["inner_bottom"],
+                                         float(sn.get("margin_cm", 0.3)), float(sn.get("from_cm", 3.5)),
+                                         float(sn.get("full_cm", 0.5)))
+                for v_, p_ in zip(tr.data.vertices, TV2):
+                    v_.co = (p_ * CM).tolist()
+                tr.data.update()
+                prep["tuck"] = {"moved": moved, "collar_top_z": round(float(TV2[:, 2].max()), 2)}
+                if neck_weights is not None:
+                    prep["tuck"]["neck_full"] = neck_weights(tr, zb - float(sn.get("neck_under_cm", 1.0)),
+                                                             float(sn.get("neck_ramp_cm", 1.0)), up=False)
         if part == "boot" and cfg.get("one"):                   # step O: one continuous boot mesh per foot
             Vb, Fb, rows, wall, prep["one"] = boot_one(Vf, F, cfg, tv, trows, objs, log)
             nv, nf = len(Vb), len(Fb)
@@ -348,6 +409,12 @@ def replace(objs: dict, info: dict, arm, mats, rigid: dict, raw: Path, make_obj,
             o["meshy"] = part
             o["tube_wall"] = [wall[0], wall[1], wall[0] + nf, wall[1] + nf]
             o["boot_one"] = True
+            if cfg["one"].get("tie_leg"):                        # step P: the leg's end rides with the shaft
+                tl = cfg["one"]["tie_leg"]
+                prep["one"]["tied_leg_vertices"] = tie_leg_end(objs["trunk"], Vb, rows + mrows,
+                                                               float(cfg["tube"]["top_z"]),
+                                                               float(tl.get("full_cm", 1.0)),
+                                                               float(tl.get("ramp_cm", 3.0)))
             objs["boot"] = o
             info["boot"] = {"verts": Vb, "faces": Fb}
             prep["bbox"] = [round(float(x), 2) for x in (*Vb.min(0), *Vb.max(0))]

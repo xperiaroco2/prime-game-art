@@ -854,13 +854,21 @@ glow = [0.46, 0.60]
 top_z = 146.1
 h_cm = 5.5        # step M: 4.5 (L) read as a thin washer: its lower half a sloped skirt; N: 4.4 as a lathe ring; O: 5.5, over the turtleneck as in the concept
 gap_cm = 0.5
-wall_cm = 1.6     # step M2: 2.4 read as a wide flat disc in the close-up
+wall_cm = 1.3     # step M2: 2.4 read as a wide flat disc in the close-up; P: 1.6 to 1.3, the snug ring
 upright = true    # step M: each height band's outermost wall_cm out: an upright outer face, a thick band
 band = { at = 0.443, tube_cm = 0.32, proud_cm = -0.08 }   # step N: the middle of the upright outer face
 # step N: a scripted lathe ring (RF.lathe_ring) on the fitted opening instead of the remapped Meshy ring (drop the
 # table to get the Meshy ring back): the outer face one upright ellipse, the opening's largest + wall_cm, its top
 # edge rounded r_top_cm, the inner top r_in_cm, the outer bottom chamfer_cm
 lathe = { r_top_cm = 0.7, r_in_cm = 0.3, chamfer_cm = 0.2 }
+# step P: O3's ring was a flat band 22.8 cm across (its bottom opening fitted round the collar at 140.6). snug: the
+# opening upright at the necks' fit and the outer face that + wall_cm (1.3: 17.4 x 16.8, the spec's 18.0 +-0.6; the
+# axolotl's neck, 6.7 a side + gap_cm, sets the floor); the trunk's collar tucked inside the opening less margin_cm
+# from full_cm under the ring's bottom up, eased out from from_cm under it (the shoulders rise into it, no skirt);
+# the collar all Neck from neck_under_cm under the ring's bottom, ramping over neck_ramp_cm
+# P1 (neck_under 1.0, ramp 1.0): the shoulder rows under the ring rose into its bottom in the jogs (37 out, 28 in its
+# wall): P2 makes the collar Neck from 2 cm under the ring, ramping over 1.5
+snug = { margin_cm = 0.3, full_cm = 0.5, from_cm = 3.5, neck_under_cm = 2.0, neck_ramp_cm = 1.5 }
 
 [gate2.rigid.parts.cuff]
 glb = "cuff/image_to_3d-model.glb"
@@ -881,9 +889,10 @@ push = { clear_cm = 0.4, rad_cm = 1.0, smooth = 6, bilinear = true }   # step M2
 # table to get the Meshy pad back): w_cm across and h_cm tall (about 1.3 to 1, the concept's), centred at cz on each
 # knee, its back clear_cm off the leg's front, t_cm thick in the middle and t_edge_cm at its rounded rim, a groove at
 # ridge_at of its height splitting an upper and a lower part
+# step P: 2 cm higher (cz 58.5), it sat low beside the concept
 # step O: 11 x 16.5 at z 56.5; O1's front = true (the foremost cm) still read outward: the leg's middle moved
 # dx_cm toward the body's middle
-shield = { dx_cm = 1.6, cz = 56.5, w_cm = 11.0, h_cm = 16.5, t_cm = 1.5, t_edge_cm = 0.9, clear_cm = 0.4, p = 2.6, ridge_at = 0.58, ridge_cm = 0.25, ridge_w_cm = 0.55 }
+shield = { dx_cm = 1.6, cz = 58.5, w_cm = 11.0, h_cm = 16.5, t_cm = 1.5, t_edge_cm = 0.9, clear_cm = 0.4, p = 2.6, ridge_at = 0.58, ridge_cm = 0.25, ridge_w_cm = 0.55 }
 
 [gate2.rigid.parts.boot]
 glb = "boot/image_to_3d-model.glb"
@@ -903,7 +912,13 @@ tube = { cut_z = 14.0, top_z = 21.0, clear_cm = 0.7, suit_clear_cm = 0.25, ramp_
 # O1: bridge 2.5 left the foot's top a wide ledge round a narrow shaft, crease 35 held 27 % (ripples kept): O2 tapers
 # the whole shaft from the opening to the cuff and holds only the true creases; O3: a ridge still showed at the join:
 # the foot's top join_cm (4) smoothed join_passes (30) times with the bridge
-one = { cut_z = 12.5, bridge_cm = 6.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 1.6, passes = 40, budget = 6000, join_passes = 30, join_cm = 4.0, blend_z = [11.5, 16.5] }
+# step P: O3 tapered like a bootie and kept the Meshy foot's old seam ridge (z 11-12): cut at z 10 under it; the
+# shaft straight (one upright section from the bridge's top to the cuff, the widest the rows need, open_w of the way
+# toward the opening), bridged over 3 cm; the ankle blend widened to 10.5-18 (O3's Jump_Land crossings: 144, 101 seen)
+# P1 (10.5-18): Jump_Land 131 / 120 seen, Jump_Start 97 / 92, the strafes 39 / 39, and the leg's end out 2.6 cm: P2
+# blends 10.5-19.5 (the front, front_cm ahead of the axis, 9.5-21) and ties the leg's end to the shaft (tie_leg: under
+# the boot's top - full_cm the nearest boot vertex's weights, eased to its own over ramp_cm)
+one = { cut_z = 10.0, bridge_cm = 3.0, lift_cm = 0.5, voxel_cm = 0.35, crease_deg = 55.0, sole_z = 1.6, passes = 40, budget = 6000, join_passes = 30, join_cm = 3.0, blend_z = [10.5, 19.5], blend_front_z = [9.5, 21.0], front_cm = 4.0, straight = true, open_w = 0.25, tie_leg = { full_cm = 1.0, ramp_cm = 3.0 } }
 
 [gate2.rigid.parts.belt]
 glb = "belt/image_to_3d-model.glb"

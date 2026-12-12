@@ -356,5 +356,51 @@ class StepO(unittest.TestCase):
         self.assertLess(cf, cm - 0.8)
 
 
+@unittest.skipIf(np is None, "numpy is not installed")
+class StepP(unittest.TestCase):
+    """Step P: the boot's straight shaft and the collar tucked inside a snug ring."""
+
+    def test_straight_shaft_is_one_upright_section_as_wide_as_the_widest_row(self) -> None:
+        th = np.linspace(-np.pi, np.pi, 90, endpoint=False)
+        loop = np.stack([6.0 * np.cos(th), 1.0 + 7.0 * np.sin(th), np.full(90, 10.0)], 1)
+        leg = np.array([[(3.5 + 0.1 * (z - 13.0)) * np.cos(t), (3.5 + 0.1 * (z - 13.0)) * np.sin(t), z]
+                        for z in np.arange(8.0, 24.0, 0.5) for t in np.linspace(-np.pi, np.pi, 60, endpoint=False)])
+        V, F, first, nwall, c, ang = RF.boot_shaft([(leg, 0.7)], loop, 10.0, 21.0, 3.0, cuff_h=2.0,
+                                                   cuff_proud=0.35, straight=True)
+        n = len(ang)
+        rows = nwall // n + 1
+        R = [np.hypot(V[k * n:(k + 1) * n, 0] - c[0], V[k * n:(k + 1) * n, 1] - c[1]) for k in range(rows)]
+        z = [float(V[k * n, 2]) for k in range(rows)]
+        wall = [k for k in range(first, rows) if z[k] < 21.0 - 2.0 + 0.1]
+        cuff = [k for k in range(first, rows) if z[k] > 21.0 - 2.0 + 0.1]
+        for k in wall:                                              # one section from the bridge's top to the cuff
+            self.assertTrue(np.allclose(R[k], R[first], atol=1e-6))
+        self.assertGreaterEqual(float(R[first].min()), 3.5 + 0.8 + 0.7 - 0.05)   # the widest row (the top) + clear
+        for k in cuff:
+            self.assertTrue(np.allclose(R[k], R[first] + 0.35, atol=1e-6))    # the cuff band proud
+        Vt, _, _, _, ct, _ = RF.boot_shaft([(leg, 0.7)], loop, 10.0, 21.0, 3.0)
+        Rt = np.hypot(Vt[first * n:first * n + n, 0] - ct[0], Vt[first * n:first * n + n, 1] - ct[1])
+        self.assertLessEqual(float(np.abs(Rt - R[first]).max()), 1e-6 + float(np.abs(Rt - R[first]).max()))
+        Vo, _, _, _, co, _ = RF.boot_shaft([(leg, 0.7)], loop, 10.0, 21.0, 3.0, straight=True, open_w=0.5)
+        Ro = np.hypot(Vo[first * n:first * n + n, 0] - co[0], Vo[first * n:first * n + n, 1] - co[1])
+        self.assertTrue(np.all(Ro >= R[first] - 1e-6))              # open_w widens toward the opening, never in
+        self.assertGreater(float(Ro.max()), float(R[first].max()) + 0.5)
+
+    def test_tuck_collar_pulls_the_top_inside_the_opening_and_leaves_the_shoulders(self) -> None:
+        pts = [(r * np.cos(t), 5.0 + r * np.sin(t), z) for z, r in ((143.0, 9.5), (141.0, 9.5), (139.0, 11.0),
+                                                                     (136.0, 18.0))
+               for t in np.linspace(-np.pi, np.pi, 48, endpoint=False)]
+        T = np.array(pts)
+        out, moved = RF.tuck_collar(T, 5.0, 140.6, (7.4, 7.1), 0.3, 3.5, 0.5)
+        top = out[T[:, 2] > 140.0]
+        e = (top[:, 0] / 7.1) ** 2 + ((top[:, 1] - 5.0) / 6.8) ** 2
+        self.assertTrue(np.all(e <= 1.0 + 1e-9))                    # inside the opening less the margin
+        self.assertTrue(np.allclose(out[T[:, 2] < 137.0], T[T[:, 2] < 137.0]))   # the shoulders untouched
+        self.assertTrue(np.allclose(out[:, 2], T[:, 2]))            # only pulled in, never lifted
+        self.assertEqual(moved, int((np.abs(out - T).max(axis=1) > 1e-9).sum()))
+        mid = np.hypot(out[T[:, 2] == 139.0][:, 0], out[T[:, 2] == 139.0][:, 1] - 5.0)
+        self.assertTrue(np.all(mid > 7.4) and np.all(mid <= 11.0 + 1e-9))   # eased between: no step
+
+
 if __name__ == "__main__":
     unittest.main()

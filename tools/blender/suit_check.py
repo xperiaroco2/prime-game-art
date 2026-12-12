@@ -249,6 +249,11 @@ def main(argv) -> None:
     rest = {o.name: np.array([v.co[:] for v in o.data.vertices]) / CM for o in O if o.type == "MESH"}
     # step L: a Meshy ring is measured against its own mesh (rigid on Neck: its rest is its frame)
     ring_t = tree(rest["neck_ring"], polys(O["neck_ring"])) if O["neck_ring"].get("meshy") else None
+    if ring_t:
+        # step P: the collar-out check against the ring's own mesh: its outer face's ellipse from its rest vertices
+        # (the measured sizes are the scripted ring's), and the collar's points inside its solid counted apart
+        outer = (0.0, cy, float(np.abs(rv[:, 0]).max()), float(np.ptp(rv[:, 1])) / 2, z0, z1)
+        log(f"ring mesh: outer {2 * outer[2]:.2f} x {2 * outer[3]:.2f} cm, z {z0:.2f} to {z1:.2f}")
     # step I: body A's own neck skin (shared by both heads) sits in the lowered ring under each head
     heads = {k: [O[n]] + ([O["neck_skin"]] if "neck_skin" in O else [])
              for k, n in (("chameleon", "head_chameleon"), ("axolotl", "axolotl_head"))}
@@ -343,7 +348,7 @@ def main(argv) -> None:
                 pb.matrix_basis = Matrix.Identity(4)
         f0, f1 = (0, 0) if act is None else (int(act.frame_range[0]), int(act.frame_range[1]))
         r = {"frames": 0, "neck": {k: {"gap": float("inf"), "frame": None, "through": 0} for k in heads},
-             "collar_out": 0, "hem": (0.0, None), "guard_out": (0.0, None), "guard_cross": 0,
+             "collar_out": 0, "collar_in_wall": 0, "hem": (0.0, None), "guard_out": (0.0, None), "guard_cross": 0,
              "self": {"groin": (0, None), "knee": (0, None), "elbow": (0, None)},
              "shoulder": {"L": 0.0, "R": 0.0}, "own_arm": {"L": 0.0, "R": 0.0}, "pad_out": (0.0, None),
              "vis": {"groin": (0, None), "knee": (0, None), "elbow": (0, None), "guard": (0, None)},
@@ -372,6 +377,8 @@ def main(argv) -> None:
             hz = cr[(cr[:, 2] >= z0) & (cr[:, 2] <= z1)]
             out_n = int((((hz[:, 0] - outer[0]) / outer[2]) ** 2 + ((hz[:, 1] - outer[1]) / outer[3]) ** 2 > 1.0).sum())
             r["collar_out"] = max(r["collar_out"], out_n)
+            if ring_t:
+                r["collar_in_wall"] = max(r["collar_in_wall"], mesh_ring_gap(ring_t, z0, z1, hz)[1])
             hm = float(np.abs(back(hips, tc[hem_ring])[:, 2] - hem).max())
             if hm > r["hem"][0]:
                 r["hem"] = (hm, f)
@@ -462,7 +469,7 @@ def main(argv) -> None:
                 r["sole_dz"] = (sd, f)
         result[clip] = r
         log(f"{clip}: {r['frames']} frames, neck {', '.join(k + ' %.2f' % v['gap'] for k, v in r['neck'].items())}, "
-            f"collar out {r['collar_out']}, hem off level {r['hem'][0]:.2f}, legs out through the guard "
+            f"collar out {r['collar_out']} (in the wall {r['collar_in_wall']}), hem off level {r['hem'][0]:.2f}, legs out through the guard "
             f"{r['guard_out'][0]:.2f} ({r['guard_cross']} edges), self groin/knee/elbow "
             f"{r['self']['groin'][0]}/{r['self']['knee'][0]}/{r['self']['elbow'][0]}, shoulder L/R "
             f"{r['shoulder']['L']:.2f}/{r['shoulder']['R']:.2f} (own {r['own_arm']['L']:.2f}/{r['own_arm']['R']:.2f}), "
@@ -478,7 +485,7 @@ def main(argv) -> None:
 
 
 def table(result: dict) -> str:
-    lines = ["| Clip | frames | neck gap chameleon (cm) | neck gap axolotl (cm) | through | collar out | hem off level "
+    lines = ["| Clip | frames | neck gap chameleon (cm) | neck gap axolotl (cm) | through | collar out (the ring mesh) / in its wall | hem off level "
              "(cm, frame) | legs out through the guard (cm) / crossing edges | self-intersections groin / knee / "
              "elbow (face pairs) | arm into the trunk L / R (cm) | body A's own arm L / R (cm) | out through a knee "
              "pad (cm) | VISIBLE groin / knee / elbow / guard crossings (judged, 0) | plate top gap (cm, max 0.3) "
@@ -488,7 +495,7 @@ def table(result: dict) -> str:
     for clip, r in result.items():
         s, v = r["self"], r["vis"]
         lines.append(f"| {clip} | {r['frames']} | {r['neck']['chameleon']['gap']:.2f} | {r['neck']['axolotl']['gap']:.2f} "
-                     f"| {max(v['through'] for v in r['neck'].values())} | {r['collar_out']} "
+                     f"| {max(v['through'] for v in r['neck'].values())} | {r['collar_out']} / {r.get('collar_in_wall', 0)} "
                      f"| {r['hem'][0]:.2f} ({r['hem'][1]}) | {r['guard_out'][0]:.2f} / {r['guard_cross']} "
                      f"| {s['groin'][0]} / {s['knee'][0]} / {s['elbow'][0]} "
                      f"| {r['shoulder']['L']:.2f} / {r['shoulder']['R']:.2f} "
