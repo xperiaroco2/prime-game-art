@@ -762,10 +762,10 @@ knee_h_min_share = 0.7           # ... never under this share of the middle's (H
 # cut), the knee pads centred on the knee joint and larger. The spec's dims stay; the build overrides them (reported)
 step_i = true                    # false: the step H build
 ring_i_top_z = 146.1             # the ring's top (step L: back at the spec's 146.1, about 3 cm of the chameleon's neck showing; I-K 143.4)
-yoke_x_in_cm = 11.0              # step L: the shoulder yokes: above the armpit the trunk dark from this front-view x out (the concept's strip 11-14 cm off the middle)
-yoke_arm_x_cm = 14.5             # ... and the arm's loft up to this x (over the shoulder's top)
-side_front_w_cm = 2.4            # step L: the side panels from the front: the station's outline less this (dark), armpit to belt
-tunic_front_w_cm = 2.4           # ... and on the tunic, belt to hem
+yoke_x_in_cm = 12.2              # step L: the shoulder yokes: above the armpit the trunk dark from this front-view x out (L1 11.0 read as a wide dark block; the concept's strip 11-14 cm off its wider middle)
+yoke_arm_x_cm = 14.2             # ... and the arm's loft up to this x (over the shoulder's top)
+side_front_w_cm = 1.8            # step L: the side panels from the front: the station's outline less this (dark), armpit to belt
+tunic_front_w_cm = 1.8           # ... and on the tunic, belt to hem
 yoke_ease_below_cm = 3.0         # the yoke eases into the side panel from the armpit less this ...
 yoke_ease_above_cm = 2.0         # ... to the armpit plus this
 glove_rgb = [0.016, 0.016, 0.018]  # step L: suit_glove, the gloves' charcoal (at suit_dark's value they read lighter than the boots)
@@ -853,7 +853,7 @@ glow = [0.46, 0.60]
 top_z = 146.1
 h_cm = 4.5
 gap_cm = 0.5
-wall_cm = 3.4
+wall_cm = 2.4
 band = { at = 0.5, tube_cm = 0.32, proud_cm = -0.08 }
 
 [gate2.rigid.parts.cuff]
@@ -879,4 +879,4 @@ shaft = { from = 0.35, to = 0.75, top = 0.85, open_scale = 1.0, clear_cm = 0.7, 
 glb = "belt/image_to_3d-model.glb"
 budget = 1600
 smooth = 1
-buckle = { w_cm = 5.6, h_cm = 4.2, proud_cm = 0.6 }   # step L: a raised block on the belt's front
+buckle = { w_cm = 6.4, h_cm = 4.4, proud_cm = 0.9 }   # step L: a raised block on the belt's front
