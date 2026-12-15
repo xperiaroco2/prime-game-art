@@ -29,6 +29,6 @@ tools\run.cmd verify          # the tests and the manifest check
 backup `%OneDrive%\prime-art-raw`, and the GitHub CLI logged in. It reports whether `MESHY_API_KEY` is set without ever
 printing it. `tools\run.cmd pins` lists the pinned versions and paths.
 
-Raw generations never enter git, and review images are shown through private pages, not committed. The art manager
-merges PRs into `main` after the gate; the engineer decides taste, money and large or hard-to-reverse questions
-([the trust model](docs/decisions/2026-10-03-trust-model.md)).
+Keep raw generations and review images outside Git. Review images through a private page or local file.
+The director runs the game runner's art merge gate after the engineer gives approval. Older pipeline notes
+record the previous art-manager process. The engineer decides taste, money and hard-to-reverse questions.
