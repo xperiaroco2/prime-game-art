@@ -1,0 +1,46 @@
+# art#439 step S (route A): the knee pad, the neck ring and the boot as Meshy multi-image-to-3D meshes, each from two
+# or three agreeing views (batch 2026-12-12-suit-rigid-views: a front view edited from the concept's crop, its side
+# and three-quarter views edited from that front). Mesh only: the suit's own materials colour them. The director's
+# limit: at most 6 generations in total, retries included (3 here, 3 kept for retries).
+id = "2026-12-12-suit-rigid-multi"
+purpose = "art#439 route A step S: the knee pad, neck ring and boot from multi-view inputs, for the scripted fabric suit."
+plan = "Meshy Pro (monthly)"
+terms_url = "https://www.meshy.ai/terms-of-use"
+licence = "owned by the customer on a paid plan (Meshy Terms of Use 3.2, updated 2026-09-19); no attribution required"
+credit_cap = 120
+approved_by = "xperiaroco2"
+approved_at = "2026-12-12"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/439#issuecomment-7648966371"
+
+[defaults.multi_image_to_3d.params]
+ai_model = "meshy-7.1"
+should_remesh = true
+topology = "triangle"
+target_polycount = 10000
+should_texture = false
+target_formats = ["glb"]
+
+[[items]]
+id = "kneepad"
+kind = "multi_image_to_3d"
+images = [
+  { file = "raw:2026-12-12-suit-rigid-views/knee_front/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-views item knee_front (front)", sha256 = "963e0c24fb5daf310825952e5bacfda7f57cc1793aba1dc8378595d1a606a28e" },
+  { file = "raw:2026-12-12-suit-rigid-views/knee_side/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-views item knee_side (right side)", sha256 = "0ecec91e33499119076f2b8c9bc65d37e7a7cae922abc031081514e5dae5415d" },
+]
+
+[[items]]
+id = "ring"
+kind = "multi_image_to_3d"
+images = [
+  { file = "raw:2026-12-12-suit-rigid-views/ring_front/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-views item ring_front (front)", sha256 = "ed69d0f8f6512da830469038d9d462aa5113179fbe70ad60bddd03883b958b18" },
+  { file = "raw:2026-12-12-suit-rigid-views/ring_three/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-views item ring_three (front-right, from above)", sha256 = "9244689d9673f91b924215de8805ab5a4d20b562604efe73fac21d0e0cad3224" },
+]
+
+[[items]]
+id = "boot"
+kind = "multi_image_to_3d"
+images = [
+  { file = "raw:2026-12-12-suit-rigid-views/boot_front/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-views item boot_front (front)", sha256 = "835f7b098035bda491476cf546b3c8b1ced95867667249d4040711d1a65bc542" },
+  { file = "raw:2026-12-12-suit-rigid-views/boot_side/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-views item boot_side (right side)", sha256 = "ab35c9d330afd20387490dea3e8920896248ab4c40e6fa89d833d3c3493c4aa1" },
+  { file = "raw:2026-12-12-suit-rigid-views/boot_three/image-0.png", provenance = "own input: gpt-image-2.5-sunburst edit, batch 2026-12-12-suit-rigid-views item boot_three (three-quarter, front-right)", sha256 = "1442f6ad8be6691dcb7e63c3e7ed775659302aeb675c53f2438c3051086cf060" },
+]

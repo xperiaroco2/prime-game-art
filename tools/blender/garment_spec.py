@@ -6,6 +6,8 @@ A spec's sizes are design ratios to body landmarks, so the same spec reads on th
   (t below 0 or over 1 extends past them);
 - a size: `of = w`, `ratio = t`: t times the landmark size w (a width, depth or span);
 - a fixed size: `ratio` absent, `cm` alone (hardware, seams: they do not scale with the body).
+`between` and `of` take the standard landmarks (HEIGHTS, SIZES) or any other the spec's [body.landmarks_cm] lists
+(the suit's neck, arm and leg stations, `limb_landmarks`; art #439).
 Each dimension also states `cm`, its value on the spec's body; `check_spec` refuses a file where `cm` and the ratio
 on the body's landmarks (the spec's [body.landmarks_cm]) disagree by more than 0.1 cm, so a number never lives in
 one form only.
@@ -79,10 +81,10 @@ def load_spec(path) -> dict:
                 raise SpecError(f"{path}: dims.{name} has no {f}")
         k = kind(d)
         if k == "height":
-            if len(d["between"]) != 2 or any(x not in HEIGHTS for x in d["between"]):
-                raise SpecError(f"{path}: dims.{name}.between must be two of {HEIGHTS}")
-        if k == "size" and d["of"] not in SIZES:
-            raise SpecError(f"{path}: dims.{name}.of must be one of {SIZES}")
+            if len(d["between"]) != 2 or any(x not in HEIGHTS and x not in lm for x in d["between"]):
+                raise SpecError(f"{path}: dims.{name}.between must be two of {HEIGHTS} or of body.landmarks_cm")
+        if k == "size" and d["of"] not in SIZES and d["of"] not in lm:
+            raise SpecError(f"{path}: dims.{name}.of must be one of {SIZES} or a size in body.landmarks_cm")
         if k != "fixed" and "ratio" not in d:
             raise SpecError(f"{path}: dims.{name} has no ratio")
         if d["tol_cm"] <= 0:
@@ -184,6 +186,38 @@ class Sections:
         for i, q in enumerate(pts):
             groups.setdefault(find(i), []).append(q)
         return list(groups.values())
+
+
+class AxisSections:
+    """Plane sections across any axis (0 x, 1 y, 2 z): Sections over the vertices turned so that the axis is the cut
+    one, its pieces handed back in the probe's own coordinates. The suit's limbs in her T-pose rest (art #439): the
+    arms are cut across x, the trunk and legs across z."""
+
+    def __init__(self, probe: dict, names=None, axis: int = 2) -> None:
+        self.axis = axis
+        order = [i for i in range(3) if i != axis] + [axis]
+        self.back = [order.index(i) for i in range(3)]
+        turned = {"meshes": [{"name": m["name"], "tris": m["tris"],
+                              "vertices": [[v[order[0]], v[order[1]], v[order[2]]] for v in m["vertices"]]}
+                             for m in probe["meshes"]]}
+        self.sec = Sections(turned, names)
+
+    def pieces(self, at: float) -> list[list[tuple[float, float, float]]]:
+        b = self.back
+        return [[(q[b[0]], q[b[1]], q[b[2]]) for q in c] for c in self.sec.pieces(at)]
+
+
+def piece_box(sec, at: float, near: tuple[float, float, float]):
+    """The box ((lo, hi) per coordinate, the probe's unit) of the section's piece at `at` whose centre lies nearest
+    `near` across the cut (the cut coordinate ignored), or None: one limb's section among the others."""
+    axis = getattr(sec, "axis", 2)
+    best = None
+    for c in sec.pieces(at):
+        box = [(min(q[i] for q in c), max(q[i] for q in c)) for i in range(3)]
+        d = sum(((box[i][0] + box[i][1]) / 2 - near[i]) ** 2 for i in range(3) if i != axis)
+        if best is None or d < best[0]:
+            best = (d, box)
+    return None if best is None else best[1]
 
 
 def points(probe: dict, names=None) -> "Sections":
@@ -302,6 +336,52 @@ def body_landmarks(probe: dict, body: str) -> dict:
     lm["torso_span"] = lm["shoulder_top"] - lm["waist"]
     lm["hip_z_span"] = lm["waist"] - lm["crotch"]
     return {k: round(v * 100, 2) for k, v in lm.items()}
+
+
+def limb_landmarks(probe: dict, body: str, head_material: str = "static") -> dict:
+    """A full-body suit's extra landmarks in cm (art #439), on a T-pose rest (the arms along x, her left at +x): the
+    head's cut (the lowest point of the triangles whose material name holds head_material, the package's
+    `*_static_skin`), the neck's width and depth 0.5 cm over it; per arm station (x along the left arm) its depth
+    (y) and height (z): the upper arm at 40 % of its bone, the elbow at the LowerArm's head, the forearm at 45 % of
+    its bone, the wrist at the forearm's waist (the Hand's head - 6.2 cm, the four-digit hand's graft, art#431); per
+    leg station its width (x) and depth (y): the thigh 3 cm under the crotch... the knee, the calf (the widest between
+    the knee and the ankle) and the ankle 4 cm over its bone; the foot's length, width and its instep's height."""
+    m = next(m for m in probe["meshes"] if m["name"] == body)
+    b = probe["bones"]
+    hm = {i for i, n in enumerate(m["materials"]) if head_material in n}
+    vs = m["vertices"]
+    out = {"head_cut": min(vs[v][2] for t in m["tris"] if t[3] in hm for v in t[:3])}
+    sec = Sections(probe, [body])
+    neck = piece_box(sec, out["head_cut"] + 0.005, (0.0, b["Neck"]["head"][1], 0.0))
+    out["neck_w"], out["neck_d"] = neck[0][1] - neck[0][0], neck[1][1] - neck[1][0]
+    out["neck_y"] = (neck[1][0] + neck[1][1]) / 2
+    arm = AxisSections(probe, [body], 0)
+    ua, la, hand = b["LeftUpperArm"], b["LeftLowerArm"], b["LeftHand"]
+
+    def arm_at(x, key):
+        box = piece_box(arm, x, (0.0, ua["head"][1], ua["head"][2]))
+        out[key + "_x"], out[key + "_d"], out[key + "_h"] = x, box[1][1] - box[1][0], box[2][1] - box[2][0]
+    arm_at(ua["head"][0] + 0.4 * (ua["tail"][0] - ua["head"][0]), "upper_arm")
+    arm_at(la["head"][0], "elbow")
+    arm_at(la["head"][0] + 0.45 * (la["tail"][0] - la["head"][0]), "forearm")
+    arm_at(hand["head"][0] - 0.062, "wrist")
+    crotch = max(i / 1000 for i in range(600, 1000, 2) if trunk_x(sec, i / 1000) is None)
+    knee, ankle = b["LeftLowerLeg"]["head"][2], b["LeftFoot"]["head"][2]
+
+    def leg_at(z, key):
+        r = leg_x(sec, z)
+        box = piece_box(sec, z, ((r[0] + r[1]) / 2, b["LeftUpperLeg"]["head"][1], 0.0))
+        out[key + "_z"], out[key + "_w"], out[key + "_d"] = z, box[0][1] - box[0][0], box[1][1] - box[1][0]
+    leg_at(crotch - 0.03, "thigh")
+    leg_at(knee, "kneecap")
+    zs = [knee - 0.01 * i for i in range(1, int((knee - ankle) * 100))]
+    leg_at(max(zs, key=lambda z: (lambda r: r[1] - r[0])(leg_x(sec, z))), "calf")
+    leg_at(ankle + 0.04, "shin_low")
+    foot = [q for q in vs if q[0] > 0.02 and q[2] < ankle]
+    out["foot_l"] = max(q[1] for q in foot) - min(q[1] for q in foot)
+    out["foot_w"] = max(q[0] for q in foot) - min(q[0] for q in foot)
+    out["foot_toe_y"] = min(q[1] for q in foot)
+    return {k: round(v * 100, 2) for k, v in out.items()}
 
 
 def mm_line(lm: dict) -> str:

@@ -1,0 +1,50 @@
+# art#439 step K (route A): clean, isolated product views of the suit's rigid parts, one edit per part from its crop
+# of the Gate 1 concept, as the single input of Meshy image-to-3D (batch 2026-12-12-suit-rigid-parts). One view per
+# part; the left and right parts are mirrored in Blender. Medium (inputs for a 3D generation, not a judged image).
+# No game, film or character is named.
+id = "2026-12-12-suit-rigid-inputs"
+service = "openai-images"
+purpose = "art#439 route A: one clean product view per rigid suit part (neck ring, wrist cuff, knee pad, boot, belt) for Meshy image-to-3D."
+plan = "OpenAI API, prepaid balance (topped up by the engineer)"
+terms_url = "https://openai.com/policies/services-agreement/"
+licence = "owned by the customer: OpenAI assigns to the customer all its rights in the Output (OpenAI Services Agreement, section 4.1, read 2026-10-20); no attribution required"
+cost_cap_usd = 1.50
+approved_by = "xperiaroco2 (the engineer)"
+approved_at = "2026-12-12"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/439#issuecomment-7648966371"
+model = "gpt-image-2.5-sunburst"
+quality = "medium"
+
+[defaults]
+size = "1024x1024"
+n = 1
+
+[[items]]
+id = "ring"
+kind = "edit"
+prompt = "Product photo of ONE isolated hard-surface costume part, shown alone as a single solid object, centred, three-quarter view from slightly above, on a plain flat light-grey background, even soft studio light, no shadow clutter. Keep exactly the shape, proportions, colours and materials of this part in the reference image, a smooth matte stylised 3D look with crisp bevels. Nothing else in the picture: no body, no limb, no skin, no fabric around it, no hands, no text, no labels, no logos. THE PART: the suit's neck ring alone, an empty closed round collar ring with a hollow round opening through its middle where a neck would pass: a short dark charcoal ring whose lower edge flares out slightly like a low skirt, with one thin glowing warm-white light band running all the way round its outer face, near its middle. Seen from slightly above so the hollow opening shows."
+images = [ { file = "raw:2026-12-12-suit-rigid-inputs/_crops/ring.png", provenance = "crop of our own Gate 1 suit concept (raw:2026-12-09-suit-abstract/neutral_a/image-0.png, gpt-image-2.5-sunburst, batch 2026-12-08-suit-bodies), cut and scaled to 1024 px by System.Drawing", sha256 = "d2b832e08c085ac740fa8e935c6f64368bc545d1b490e76fbe0c91faee2eda9c" } ]
+
+[[items]]
+id = "cuff"
+kind = "edit"
+prompt = "Product photo of ONE isolated hard-surface costume part, shown alone as a single solid object, centred, three-quarter view from slightly above, on a plain flat light-grey background, even soft studio light, no shadow clutter. Keep exactly the shape, proportions, colours and materials of this part in the reference image, a smooth matte stylised 3D look with crisp bevels. Nothing else in the picture: no body, no limb, no skin, no fabric around it, no hands, no text, no labels, no logos. THE PART: the suit's wrist cuff alone, an empty closed round cuff ring with a hollow round opening through it where a wrist would pass: a thick dark charcoal band with one glowing warm-white light band running all the way round its outer face. Seen from slightly above so the hollow opening shows."
+images = [ { file = "raw:2026-12-12-suit-rigid-inputs/_crops/cuff.png", provenance = "crop of our own Gate 1 suit concept (raw:2026-12-09-suit-abstract/neutral_a/image-0.png, gpt-image-2.5-sunburst, batch 2026-12-08-suit-bodies), cut and scaled to 1024 px by System.Drawing", sha256 = "02aec3cdf678e0b564299a9a386c882f46ec41946ad29aa40b82e0b7551e1b94" } ]
+
+[[items]]
+id = "kneepad"
+kind = "edit"
+prompt = "Product photo of ONE isolated hard-surface costume part, shown alone as a single solid object, centred, three-quarter view from slightly above, on a plain flat light-grey background, even soft studio light, no shadow clutter. Keep exactly the shape, proportions, colours and materials of this part in the reference image, a smooth matte stylised 3D look with crisp bevels. Nothing else in the picture: no body, no limb, no skin, no fabric around it, no hands, no text, no labels, no logos. THE PART: the suit's knee pad alone: a domed, rounded dark charcoal hard shell, slightly curved to wrap the front of a knee, its lower part a smooth dome with a bevelled rim and its upper part with several horizontal soft ribs. Seen from the front and slightly to the side so its curve shows."
+images = [ { file = "raw:2026-12-12-suit-rigid-inputs/_crops/kneepad.png", provenance = "crop of our own Gate 1 suit concept (raw:2026-12-09-suit-abstract/neutral_a/image-0.png, gpt-image-2.5-sunburst, batch 2026-12-08-suit-bodies), cut and scaled to 1024 px by System.Drawing", sha256 = "7ed25e7ef8c827f523a42c6ee44ebdeefc0f921911ce3f18562a3edf88445c55" } ]
+
+[[items]]
+id = "boot"
+kind = "edit"
+prompt = "Product photo of ONE isolated hard-surface costume part, shown alone as a single solid object, centred, three-quarter view from slightly above, on a plain flat light-grey background, even soft studio light, no shadow clutter. Keep exactly the shape, proportions, colours and materials of this part in the reference image, a smooth matte stylised 3D look with crisp bevels. Nothing else in the picture: no body, no limb, no skin, no fabric around it, no hands, no text, no labels, no logos. THE PART: the suit's boot alone, a single empty dark charcoal ankle boot seen from the side and slightly in front: a short round shaft with a cuff band at its top and an open top, a rounded toe box rising like a wedge to the instep, a thick flat sole with a rim. Its top opening is empty."
+images = [ { file = "raw:2026-12-12-suit-rigid-inputs/_crops/boot.png", provenance = "crop of our own Gate 1 suit concept (raw:2026-12-09-suit-abstract/neutral_a/image-0.png, gpt-image-2.5-sunburst, batch 2026-12-08-suit-bodies), cut and scaled to 1024 px by System.Drawing", sha256 = "32b360a3a28e84344d306d3ed6c14911590b51a61164bed3f3dda73661d6c88f" } ]
+
+[[items]]
+id = "belt"
+kind = "edit"
+prompt = "Product photo of ONE isolated hard-surface costume part, shown alone as a single solid object, centred, three-quarter view from slightly above, on a plain flat light-grey background, even soft studio light, no shadow clutter. Keep exactly the shape, proportions, colours and materials of this part in the reference image, a smooth matte stylised 3D look with crisp bevels. Nothing else in the picture: no body, no limb, no skin, no fabric around it, no hands, no text, no labels, no logos. THE PART: the suit's belt alone, a closed oval loop of flat dark charcoal strap, empty in the middle where a waist would be, with one flat rectangular buckle block on its front. Seen from the front and slightly above so the whole closed oval loop and the buckle show."
+images = [ { file = "raw:2026-12-12-suit-rigid-inputs/_crops/belt.png", provenance = "crop of our own Gate 1 suit concept (raw:2026-12-09-suit-abstract/neutral_a/image-0.png, gpt-image-2.5-sunburst, batch 2026-12-08-suit-bodies), cut and scaled to 1024 px by System.Drawing", sha256 = "a11d19dc860e80e980ba83539190d2472d2f17449d8f41af21e916d8ebeb7df4" } ]

@@ -39,15 +39,27 @@ def project(v, view: str):
     return y, z, -x                      # side: from her left (+x), her front (-y) on the left
 
 
-def render(probe: dict, view: str, u0: float, w: int, h: int, colours: dict) -> list[list[tuple]]:
-    """Flat-shaded z-buffer render of the probe's meshes; u0 the panel's left edge in cm."""
+def render(probe: dict, view: str, u0: float, w: int, h: int, colours: dict, tri_colours: dict | None = None,
+           tags: list | None = None, top_cm: float = TOP_CM, only=None) -> list[list[tuple]]:
+    """Flat-shaded z-buffer render of the probe's meshes; u0 the panel's left edge in cm. tri_colours: per mesh name
+    a list of (colour, tag) per triangle (the suit's colour zones, art #439), which then wins over colours; tags: a
+    list that receives the h x w grid of the visible triangles' tags (None where nothing is drawn); top_cm: the
+    panel's top in cm; only: the mesh names to draw (None: all)."""
     img = [[D.PAPER] * w for _ in range(h)]
     depth = [[1e9] * w for _ in range(h)]
+    tag = [[None] * w for _ in range(h)]
     light = (-0.35, 0.55, 0.76)
     for m in probe["meshes"]:
+        if only is not None and m["name"] not in only:
+            continue
         base = colours.get(m["name"], (150, 150, 150))
+        per = (tri_colours or {}).get(m["name"])
         pv = [project(v, view) for v in m["vertices"]]
-        for t in m["tris"]:
+        for ti, t in enumerate(m["tris"]):
+            if per is not None:
+                base, tg = per[ti]
+            else:
+                tg = m["name"]
             a, b, c = pv[t[0]], pv[t[1]], pv[t[2]]
             nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])
             ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])
@@ -58,7 +70,7 @@ def render(probe: dict, view: str, u0: float, w: int, h: int, colours: dict) -> 
                 nx, ny, nz = -nx, -ny, -nz
             shade = 0.35 + 0.65 * max(0.0, nx * light[0] + ny * light[1] - nz * light[2])
             col = tuple(min(255, int(ch * shade)) for ch in base)
-            P = [((p[0] - u0) * PX, (TOP_CM - p[1]) * PX, p[2]) for p in (a, b, c)]
+            P = [((p[0] - u0) * PX, (top_cm - p[1]) * PX, p[2]) for p in (a, b, c)]
             x0, x1 = max(0, int(min(p[0] for p in P))), min(w - 1, int(max(p[0] for p in P)) + 1)
             y0, y1 = max(0, int(min(p[1] for p in P))), min(h - 1, int(max(p[1] for p in P)) + 1)
             if x0 > x1 or y0 > y1:
@@ -80,6 +92,9 @@ def render(probe: dict, view: str, u0: float, w: int, h: int, colours: dict) -> 
                     if d < depth[yy][xx]:
                         depth[yy][xx] = d
                         img[yy][xx] = col
+                        tag[yy][xx] = tg
+    if tags is not None:
+        tags[:] = tag
     return img
 
 
