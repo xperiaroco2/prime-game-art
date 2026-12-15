@@ -8,13 +8,17 @@ import hashlib
 import json
 import random
 import re
+import struct
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .. import common
 from . import _frames
 from . import _likeness_img as im
+
+SKIN = "_static_skin"  # the head surface the game dresses in its look (the package's alien_dress.gd)
 
 CONFIG = Path(__file__).resolve().parents[2] / "likeness.toml"
 VERSION = 1
@@ -64,6 +68,8 @@ def load_config(path: Path = CONFIG) -> dict[str, Any]:
         _frames.parse_look_env(look_env(cfg))
     except (ValueError, TypeError) as e:
         problems.append(f"[render.env]: {e}")
+    if cfg.get("render", {}).get("dress", "auto") not in ("auto", "off"):
+        problems.append("[render] dress is auto or off")
     off = [p.strip() for p in str(cfg.get("render", {}).get("look_off", "")).split(",") if p.strip()]
     bad = [p for p in off if p not in LOOK_OFF]
     if bad:
@@ -71,6 +77,35 @@ def load_config(path: Path = CONFIG) -> dict[str, Any]:
     if problems:
         raise ValueError(f"{path}: " + "; ".join(problems))
     return cfg
+
+
+def glb_materials(glb: Path) -> list[str]:
+    """The material names in a binary glTF's JSON chunk."""
+    with glb.open("rb") as f:
+        head = f.read(20)
+        if len(head) < 20 or head[:4] != b"glTF":
+            raise ValueError(f"{glb.name} is no binary glTF")
+        size, kind = struct.unpack("<II", head[12:20])
+        if kind != 0x4E4F534A:  # "JSON"
+            raise ValueError(f"{glb.name}: its first chunk is not JSON")
+        doc = json.loads(f.read(size))
+    return [str(m.get("name", "")) for m in doc.get("materials", [])]
+
+
+def game_look(glb: Path, root: Path | None = None) -> Path | None:
+    """The package look the game dresses this build in: for a `<id>_static_skin` material (the alien's head),
+    assets/character/alien_<id>/export/look/alien_<id>_look.json; None for a build with no such surface. A head
+    surface whose look file is missing raises ValueError: the build cannot be shown as the game shows it."""
+    ids = sorted({name[:-len(SKIN)] for name in glb_materials(glb) if name.endswith(SKIN)})
+    if not ids:
+        return None
+    if len(ids) > 1:
+        raise ValueError(f"{glb.name} has the heads of {', '.join(ids)}: one look per build")
+    look = (root or common.ROOT) / "assets" / "character" / f"alien_{ids[0]}" / "export" / "look" / \
+        f"alien_{ids[0]}_look.json"
+    if not look.is_file():
+        raise ValueError(f"{glb.name}'s head {ids[0]}{SKIN} has no game look {look.as_posix()}")
+    return look
 
 
 def look_env(cfg: dict[str, Any]) -> str:

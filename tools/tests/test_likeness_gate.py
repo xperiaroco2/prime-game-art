@@ -29,6 +29,14 @@ def figure(w: int = 40, h: int = 60) -> im.Img:
     return img
 
 
+def glb(path: Path, materials: list[str]) -> Path:
+    """A binary glTF with only a JSON chunk naming materials: enough for the game look's lookup."""
+    doc = json.dumps({"asset": {"version": "2.0"}, "materials": [{"name": m} for m in materials]}).encode()
+    doc += b" " * (-len(doc) % 4)
+    path.write_bytes(b"glTF" + struct.pack("<II", 2, 20 + len(doc)) + struct.pack("<II", len(doc), 0x4E4F534A) + doc)
+    return path
+
+
 def filtered_png(rows: list[bytes], width: int, filt: int, bpp: int = 3) -> bytes:
     """An RGB PNG whose every row uses filter filt (0-4), encoded here by the PNG rules."""
     def paeth(a: int, b: int, c: int) -> int:
@@ -181,6 +189,45 @@ class SettingsTest(unittest.TestCase):
         env = _frames.parse_look_env(lk.look_env(lk.load_config()))
         self.assertEqual(env, {"glow_hdr_luminance_cap": 6.0, "glow_hdr_scale": 1.5, "glow_hdr_threshold": 1.2,
                                "glow_intensity": 0.5, "tonemap_exposure": 1.15})
+
+    def test_the_render_dresses_the_build_in_its_game_look(self) -> None:
+        # the game's character_rig puts the package's look (alien_static.gdshader) on every alien; the GLB's own head
+        # material under the HDRI is not what players see (art#445's head, prime-game#1799)
+        self.assertEqual(lk.load_config()["render"]["dress"], "auto")
+        look = Path("assets/character/alien_chameleon/export/look/alien_chameleon_look.json")
+        argv = likeness.frames_argv(Path("suit.glb"), Path("out"), lk.load_config(), "front@0,1,0/2/0", "Idle", 0.0,
+                                    "high", "shadows", look)
+        self.assertEqual(argv[argv.index("--dress") + 1], str(look))
+        self.assertNotIn("--dress", likeness.frames_argv(Path("mug.glb"), Path("out"), lk.load_config(),
+                                                         "front@0,1,0/2/0", "Idle", 0.0, "high", "", None))
+
+    def test_the_game_look_is_found_by_the_head_material(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            look = root / "assets/character/alien_chameleon/export/look/alien_chameleon_look.json"
+            look.parent.mkdir(parents=True)
+            look.write_text("{}", encoding="utf-8")
+            suit = glb(root / "suit.glb", ["chameleon_static_skin", "chameleon_body_skin", "suit_tint"])
+            self.assertEqual(lk.game_look(suit, root), look)
+            self.assertIsNone(lk.game_look(glb(root / "mug.glb", ["mug_glass"]), root))
+            with self.assertRaises(ValueError) as e:
+                lk.game_look(glb(root / "x.glb", ["axolotl_static_skin"]), root)
+            self.assertIn("has no game look", str(e.exception))
+            with self.assertRaises(ValueError):
+                lk.game_look(glb(root / "two.glb", ["chameleon_static_skin", "axolotl_static_skin"]), root)
+
+    def test_the_dress_spec_carries_the_shipped_look_with_absolute_masks(self) -> None:
+        # the shipped look file, the one the game reads (text, so it is on CI)
+        path = Path(lk.common.ROOT / "assets/character/alien_chameleon/export/look/alien_chameleon_look.json")
+        spec = _frames.dress_spec(path)
+        self.assertTrue(Path(spec["mask"]).is_absolute())
+        self.assertEqual(Path(spec["mask"]).name, "alien_chameleon_mask.png")
+        self.assertIn("params", spec)
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "x_look.json"
+            bad.write_text('{"mask": "none.png"}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                _frames.dress_spec(bad)
 
     def test_look_env_is_checked(self) -> None:
         self.assertEqual(_frames.parse_look_env("tonemap_exposure=1,glow_intensity=0"),
