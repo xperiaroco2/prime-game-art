@@ -1,5 +1,13 @@
 # Agents and workflows: the cost rules
 
+On Windows this lowercase filename can match an instruction lookup for `AGENTS.md`. Start with the
+[repository instructions](../AGENTS.md). The review protocol and asset gates below still apply. Model
+names, transcript metrics, session types and launch scripts describe the legacy Claude Code workflows.
+Use the active session's permissions and tools for Codex work. Follow the game workflow §5 for bounded
+native subagents and §7.2 for handoff. Give each fresh critic the relevant protocol, evidence paths and
+expected verdict. Record model and effort when shown by the host and retain any required model and
+calibration gates. Inspect the private review page or local file before sending it to the director.
+
 Measured on 2026-10-08 (#51): both art tracks spent a Max week in about two days. The cache works (95.7% of input
 tokens are cache reads), but agents carry too much context for too long. Every workflow prompt carries the rules that
 apply to its agents; the manager checks a script against this page before a launch.
@@ -19,7 +27,7 @@ The drivers overlap: a long agent pays every one of the others on every call.
 
 ## The rules
 1. **No idle gap inside an agent near the 5-minute cache life** (the cache rewrites).
-   - The waiting rule in CLAUDE.md ("Shell") applies: no tool call blocks over 180 s, and a long run goes to the
+   - The [shell rules](../AGENTS.md#shell-and-verification) apply: no tool call blocks over 180 s, and a long run goes to the
      background.
    - The agent checks a background run with one short call, with gaps of at most 180 s: `tools/run.sh wait <log>`
      waits up to 170 s (the default and maximum `--max`, under the 180 s of one call) for the log's last line
@@ -74,7 +82,8 @@ The drivers overlap: a long agent pays every one of the others on every call.
    - Before a launch, the manager estimates the agents, calls and % of the week.
    - A launch over about 5% of the week stops after its first phase (the engineer, prime-game#302). The manager reports
      the measured cost and asks the engineer before the next phase.
-   - The 85% line in CLAUDE.md ("Decisions") still applies on top.
+   - The historical 85% budget ceiling applied to those workflows. See the active approval rules in
+     [AGENTS.md](../AGENTS.md#decisions).
    - After a run, the launch report gives each agent's calls, its average and peak context, and its rewrites after
      gaps. Two ways to get them:
      - `tools/run.sh cost [--since ISO] [--session PREFIX...]` in this repo: one row per agent of this repo's
