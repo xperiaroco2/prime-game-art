@@ -1,5 +1,13 @@
 # Agents and workflows: the cost rules
 
+On Windows this lowercase filename can match an instruction lookup for `AGENTS.md`. Start with the
+[repository instructions](../AGENTS.md). The review protocol and asset gates below still apply. Model
+names, transcript metrics, session types and launch scripts describe the legacy Claude Code workflows.
+Use the active session's permissions and tools for Codex work. Follow the game workflow §5 for bounded
+native subagents and §7.2 for handoff. Give each fresh critic the relevant protocol, evidence paths and
+expected verdict. Record model and effort when shown by the host and retain any required model and
+calibration gates. Inspect the private review page or local file before sending it to the director.
+
 Measured on 2026-10-08 (#51): both art tracks spent a Max week in about two days. The cache works (95.7% of input
 tokens are cache reads), but agents carry too much context for too long. Every workflow prompt carries the rules that
 apply to its agents; the manager checks a script against this page before a launch.

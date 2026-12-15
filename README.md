@@ -1,11 +1,11 @@
 # prime-game-art
 
-The private art repository of [prime-game](https://github.com/xperiaroco2/prime-game): character, clothing,
+The art repository of [prime-game](https://github.com/xperiaroco2/prime-game): character, clothing,
 accessory, prop and animation sources, the headless Blender pipeline that checks them, and the provenance manifests
 that say where each asset came from and under which licence. Approved assets enter the public game repo through a
 game-repo pull request under the character contract; nothing here is shipped directly.
 
-- How agents work here: [CLAUDE.md](CLAUDE.md)
+- How agents work here: [AGENTS.md](AGENTS.md)
 - The pipeline from a raw generation to an approved asset: [docs/pipeline.md](docs/pipeline.md)
 - The asset manifest and source records: [docs/manifest.md](docs/manifest.md)
 - The character route: [docs/assembly.md](docs/assembly.md), [docs/catalogue.md](docs/catalogue.md),
@@ -17,7 +17,7 @@ game-repo pull request under the character contract; nothing here is shipped dir
 ## Quick start (Windows, PowerShell)
 
 ```powershell
-cd D:\prime-game-art
+cd C:\prime-game-art
 git lfs install --skip-repo   # once per PC, if doctor asks for it
 tools\run.cmd doctor          # checks the tools and sets core.hooksPath to tools/githooks
 tools\run.cmd verify          # the tests and the manifest check
