@@ -47,7 +47,7 @@ difference is inside the noise. The PC was shared with other sessions.
    - `alien_dress.gd`: the last lines of `dress()` (`if look.has("skin")`).
 
    Without step 2 the eyes are right and the skin stays pale.
-   The look file's new `params` need no code: `apply()` sets every key it finds.
+   The look file's new `params` need no code: `dress()` sets every key it finds.
 3. Check: `character_rig.gd` needs no change. A white tint calls `set_colours(_skins, {})`, which now gives the look's
    own skin; a player's colour gives exactly that colour, as before.
 
