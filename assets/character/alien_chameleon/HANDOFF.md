@@ -232,7 +232,7 @@ ragdoll are in the bones' frames and scale with it).
 | `export/alien_chameleon.glb` | `assets/characters/alien_chameleon/alien_chameleon.glb` | 9,919,072 |
 | `export/alien_chameleon.ragdoll.json` | `assets/characters/alien_chameleon/alien_chameleon.ragdoll.json` | 10,541 |
 | `export/look/alien_chameleon_look.json` | `assets/characters/alien_chameleon/look/alien_chameleon_look.json` | 818 |
-| `export/look/alien_chameleon_mask.png` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png` | 560,088 |
+| `export/look/alien_chameleon_mask.png` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png` | 560,025 |
 | `export/look/alien_chameleon_mask.png.import` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png.import` | 254 |
 | `export/look/alien_dress.gd` | `assets/characters/alien_chameleon/look/alien_dress.gd` | 4,438 |
 | `export/look/alien_static.gd` | `assets/characters/alien_chameleon/look/alien_static.gd` | 16,552 |

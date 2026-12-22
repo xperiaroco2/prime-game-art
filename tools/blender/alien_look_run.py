@@ -168,15 +168,16 @@ def covered(w: int, h: int, tris: list) -> bytearray:
 
 def pit_alpha(w: int, h: int, tris: list, own: bytes, box: dict) -> bytearray:
     """The mask's alpha: 255, down to 0 on the texels deep inside a pit (the nostrils). tris: ((position, uv) x 3) in
-    metres; own: covered() of the whole mesh; box: |x| and y ranges, the front surface there as z = z0 + slope * (y - y0), and the depths behind it
-    (from, to) between which a texel goes from open to dark."""
+    metres; own: covered() of the whole mesh; box: |x| and y ranges, the front surface there as z = z0 + slope * (y - y0),
+    the depths behind it (from, to) between which a texel goes from open to dark, and `far`, the depth past which a
+    triangle is no pit (the back of the head)."""
     out = bytearray(b"\xff" * (w * h))
     (x0, x1), (y0, y1), (d0, d1) = box["x"], box["y"], box["depth"]
     for t in tris:
         if not all(x0 <= abs(p[0]) <= x1 and y0 <= p[1] <= y1 for p, _ in t):
             continue
         dep = [box["z0"] + box["slope"] * (p[1] - y0) - p[2] for p, _ in t]
-        if max(dep) <= d0:
+        if max(dep) <= d0 or min(dep) > box["far"]:
             continue
         for i, k, inside in texels(w, h, t):
             if own[i] and not inside:

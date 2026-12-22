@@ -58,7 +58,7 @@ OWN_LOOK = {"chameleon": {"skin": [0.243137, 0.435294, 0.427451], "light_gain": 
 # The nostrils, dark in the concept and pale inside in the GLB's paint: real pits, found by their depth behind the
 # muzzle's front (alien_look_run.pit_alpha; metres, the GLB's rest pose) and marked in the mask's alpha.
 PITS = {"chameleon": {"x": (0.008, 0.022), "y": (1.620, 1.646), "z0": 0.1695, "slope": -0.35,
-                      "depth": (0.001, 0.004)}}
+                      "depth": (0.001, 0.004), "far": 0.05}}
 # Its eyes, measured the same way (alien_look_run.eye_layers): where they are (y, z), the edge's smoothing (degrees), the
 # contact line's width on the eye and on the skin, the lids' height over the ball (metres, the GLB's rest pose), the
 # iris's size (times the paint's), its shift up under the lid (in its radii) and its glint (toward +X, up, radius, in

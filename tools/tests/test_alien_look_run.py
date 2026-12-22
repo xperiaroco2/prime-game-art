@@ -61,7 +61,7 @@ class HeadMask(unittest.TestCase):
 
 class Pits(unittest.TestCase):
     """art #450: the nostrils' insides in the mask's alpha."""
-    BOX = {"x": (0.0, 1.0), "y": (0.0, 1.0), "z0": 0.0, "slope": 0.0, "depth": (0.1, 0.3)}
+    BOX = {"x": (0.0, 1.0), "y": (0.0, 1.0), "z0": 0.0, "slope": 0.0, "depth": (0.1, 0.3), "far": 1.0}
 
     @staticmethod
     def quad(z, x=0.5):
@@ -95,6 +95,7 @@ class Pits(unittest.TestCase):
 
     def test_outside_the_box_nothing(self):
         self.assertEqual(min(L.pit_alpha(8, 4, self.quad(-0.5, x=2.0), bytes(32), self.BOX)), 255)
+        self.assertEqual(min(L.pit_alpha(8, 4, self.quad(-2.0), bytes(32), self.BOX)), 255)  # the head's back
 
     def test_the_neck_s_shade_is_none_at_the_body_s_seam(self):
         neck = {"seam": 1.0, "full": 1.1, "top": 1.2, "end": 1.3, "z": (0.0, 0.1)}
