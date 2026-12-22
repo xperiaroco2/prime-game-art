@@ -256,6 +256,8 @@ func _dress(look: Dictionary) -> int:
 	for sm: ShaderMaterial in mats:
 		for k: String in params:
 			sm.set_shader_parameter(k, params[k])
+	if look.has("skin"):  # the look's own skin, darker than the build's paint (art #450)
+		AlienStatic.set_own_skin(mats, _srgb(look["skin"] as Array), float(look.get("light_gain", 1.0)))
 	return mats.size()
 
 

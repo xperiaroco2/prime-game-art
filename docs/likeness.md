@@ -118,7 +118,8 @@ mean sRGB:
 
 - The render matches the game within 10 per channel.
 - The head is pale in the game too: the look's own base skin is sRGB 111, 191, 190 (`base_skin`), lighter than the
-  concept's teal. That is the approved head, and the engineer's call, not the render's.
+  concept's teal. That is the approved head, and the engineer's call, not the render's. Since art #450 the look wears
+  its own darker `skin` (#488b88) instead: 90, 147, 145 in the lobby.
 
 ## Probes: a round that is not recorded
 A probe is a round that is rendered and scored but never recorded. Use it to check the tool, its light or its decoy

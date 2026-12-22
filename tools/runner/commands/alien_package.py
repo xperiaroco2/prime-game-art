@@ -45,6 +45,12 @@ process/size_limit=0
 detect_3d/compress_to=0
 """
 TIMEOUT = 600
+# A look's own values over the review pages' (art #450): the chameleon's skin as dark as its approved concept
+# (2026-12-09-suit-abstract/neutral_a), measured in the game's lobby. "skin" is worn while no skin colour is picked,
+# "light_gain" keeps its face pale on it; less subsurface (0.85 milked the nostrils and the lids' folds) and no sheen
+# (it drew a light line round the neck's seam); "socket" shades the fold round the eyes.
+OWN_LOOK = {"chameleon": {"skin": [0.282353, 0.545098, 0.533333], "light_gain": 2.0,
+                          "params": {"sss": 0.1, "sheen": 0.0, "socket": 1.0}}}
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -52,6 +58,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--name", help="the materials' name: <name>_static_skin, <name>_body_skin (e.g. chameleon)")
     parser.add_argument("--id", help="the asset id (e.g. alien_chameleon)")
     parser.add_argument("--asset", type=Path, required=True, help="the asset folder (assets/character/<id>)")
+    parser.add_argument("--look-only", action="store_true", help="write the packaged GLB's look/ again, nothing else")
     parser.add_argument("--slice", type=Path, default=SLICE, help="the GLB the game's sockets were measured on")
     parser.add_argument("--accent", type=Path, help="the head's colour slots' accent mask PNG (R lips, G details, "
                         "B the pale front; with --gill and --bases): <id>_accent.png and the look's slots")
@@ -72,14 +79,33 @@ def look_inputs(glb: Path, name: str) -> tuple[dict, bytes]:
     sys.path.insert(0, str(common.ROOT / "tools" / "blender"))
     import alien_look_run as L  # plain Python; its stand-ins for the sidecar maps lost with D:
     images = L.glb_images(glb)
-    missing = [k for k in (f"{name}_mask", f"{name}_body_albedo") if k not in images]
+    missing = [k for k in (f"{name}_mask", f"{name}_coat", f"{name}_body_albedo") if k not in images]
     if missing:
         raise common.Failure(f"{glb.name}: no embedded PNG {', '.join(missing)} (is '{name}' the materials' name?)")
-    mask = images[f"{name}_mask"]
+    mask = L.head_mask(images[f"{name}_mask"], images[f"{name}_coat"])  # its eyes back (art #450)
     look = {"mask": "", "base_skin": [round(x, 6) for x in L.median_rgb(images[f"{name}_body_albedo"])],
             "detail": L.DETAIL, "body_mask": [round(x, 6) for x in L.body_mask(mask)], "body_detail": L.DETAIL,
             "params": L.alive_params()}
+    own = OWN_LOOK.get(name, {})
+    look = {**look, **own, "params": {**look["params"], **own.get("params", {})}}
     return look, mask
+
+
+def relook(args: argparse.Namespace) -> int:
+    """--look-only: the packaged GLB's look/ written again (its colour slots kept) and package.json's file list; the
+    GLB, the ragdoll and HANDOFF.md stay as they are."""
+    asset = args.asset.resolve()
+    pkg = json.loads((asset / "package.json").read_text(encoding="utf-8"))
+    look_dir = asset / "export" / "look"
+    old = json.loads((look_dir / f"{pkg['asset']}_look.json").read_text(encoding="utf-8"))
+    keys = {"bases": old["bases"]} if "bases" in old else {}
+    slots = {k: (look_dir / old[k]).read_bytes() for k in ("accent", "gill") if k in old}
+    look, mask = look_inputs(asset / "export" / f"{pkg['asset']}.glb", args.name)
+    write_look(look_dir, pkg["asset"], {**look, **keys}, mask, slots)
+    pkg["files"] = files_list(asset)
+    (asset / "package.json").write_text(json.dumps(pkg, indent=1) + "\n", encoding="utf-8", newline="\n")
+    common.ok(f"{pkg['asset']}: look/ and package.json's file list written again")
+    return 0
 
 
 def slot_files(accent: Path | None, gill: Path | None, bases: Path | None, name: str) -> tuple[dict, dict]:
@@ -359,7 +385,11 @@ def check(asset: Path, out: Path, compare: Path | None) -> int:
 
 def run(args: argparse.Namespace) -> int:
     code = 0
-    if args.glb:
+    if args.look_only:
+        if args.glb or not args.name:
+            raise common.Failure("--look-only takes --name and no GLB: it reads the packaged one")
+        code = relook(args)
+    elif args.glb:
         code = build(args)
     if code == 0 and args.check:
         code = check(args.asset.resolve(), args.check, args.compare)

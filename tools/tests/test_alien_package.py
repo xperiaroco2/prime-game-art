@@ -169,10 +169,24 @@ class CommittedPackageTest(unittest.TestCase):
         self.assertTrue((ASSET / "export" / "look" / "alien_chameleon_mask.png.import").is_file())
         sys.path.insert(0, str(common.ROOT / "tools" / "blender"))
         import alien_look_run as L
-        self.assertEqual(look["params"], L.alive_params())
+        own = alien_package.OWN_LOOK["chameleon"]
+        self.assertEqual(look["params"], {**L.alive_params(), **own["params"]})
+        self.assertEqual((look["skin"], look["light_gain"]), (own["skin"], own["light_gain"]))
         self.assertEqual(look["detail"], L.DETAIL)
         for c in look["base_skin"]:
             self.assertTrue(0.0 <= c <= 1.0)
+
+    def test_the_masks_mark_the_eyes(self):
+        """art #450: the shipped masks read 255 in R everywhere, so the eyes were drawn as skin."""
+        sys.path.insert(0, str(common.ROOT / "tools" / "blender"))
+        import alien_look_run as L
+        for name, least in (("chameleon", 0.02), ("axolotl", 0.001)):
+            d = common.ROOT / "assets" / "character" / f"alien_{name}" / "export" / "look"
+            w, h, ch, px = L.png_pixels((d / f"alien_{name}_mask.png").read_bytes())
+            red, sss = px[0::ch], px[2::ch]
+            self.assertGreater(red.count(0) / (w * h), least, name)
+            self.assertGreater(red.count(255) / (w * h), 0.9, name)
+            self.assertEqual(red, sss, name)
 
     def test_the_look_scripts_preload_relative_paths(self):
         for f in alien_package.LOOK_FILES:

@@ -41,6 +41,23 @@ def encode(rows, ch, filters):
 ROWS = [[(x * 37 + y * 91 + c * 13) % 256 for x in range(6) for c in range(3)] for y in range(5)]
 
 
+class HeadMask(unittest.TestCase):
+    """art #450: the GLB's metallicRoughness texture lost the mask's R and B; the coat map has the eyes."""
+
+    def test_the_eyes_come_from_the_coat(self):
+        mask = encode([[255, 10, 255, 255, 128, 255, 255, 60, 255]], 3, [0])
+        coat = encode([[255, 0, 0, 0, 0, 0, 55, 0, 0]], 3, [0])
+        self.assertEqual(L.png_pixels(L.head_mask(mask, coat)),
+                         (3, 1, 3, bytes([0, 10, 0, 255, 128, 255, 200, 60, 200])))
+
+    def test_a_coat_without_eyes_or_of_another_size_is_refused(self):
+        mask = encode([[255, 10, 255, 255, 128, 255]], 3, [0])
+        with self.assertRaises(ValueError):
+            L.head_mask(mask, encode([[0] * 6], 3, [0]))
+        with self.assertRaises(ValueError):
+            L.head_mask(mask, encode([[255, 0, 0]], 3, [0]))
+
+
 class Png(unittest.TestCase):
     def test_every_filter(self):
         for ch in (3, 4):

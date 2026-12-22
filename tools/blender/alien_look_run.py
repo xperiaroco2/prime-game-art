@@ -7,8 +7,11 @@ godot/alien/look_shots.gd in the runner's off-screen window and encodes the vide
         [--shots default|<json file>] [--only NAMES]
 
 The sidecar maps (char_shots.gd's head job) and what stands in for each when only the GLB is left:
-- mask (R the skin tint mask, G roughness, B the subsurface and sheen weight): the GLB's own `<name>_mask` image
-  (the head material's metallicRoughness texture), extracted;
+- mask (R the skin tint mask, G roughness, B the subsurface and sheen weight): G from the GLB's own `<name>_mask`
+  image (the head material's metallicRoughness texture). Its R and B are lost there: Blender's glTF export wrote 255
+  into both (a metallicRoughness texture has no use for them), so the look read the eyes as skin and drew them pale,
+  with the skin's subsurface and sheen and no wet coat (art #450). The eyes survive in `<name>_coat` (the clear coat,
+  R 255 on the eyes: the build saved it as 1 - the skin mask), so R and B are 255 - coat R (`head_mask`);
 - body mask: R 1 (all skin) and the head mask's median G and B over its skin texels (the build took the median at
   the neck cut, alien_char_build.py);
 - detail (R cavity, G thinness, B flush, A the limbal ring) and the body's: a constant [1, 0, 0, 0] (no crease, thick:
@@ -34,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "blender"))
 from runner import blender, common  # noqa: E402
-from runner.commands import _godot  # noqa: E402
+from runner.commands import _godot, _likeness_img  # noqa: E402
 
 DETAIL = [1.0, 0.0, 0.0, 0.0]
 DEFAULT_SHOTS = [
@@ -110,6 +113,22 @@ def png_pixels(png: bytes) -> tuple[int, int, int, bytes]:
     return w, h, ch, bytes(out)
 
 
+def head_mask(mask_png: bytes, coat_png: bytes) -> bytes:
+    """The head's mask PNG as the build had it: R (1 skin, 0 the eyes) and B (the subsurface and sheen weight) from the
+    coat map's R (1 on the eyes), G (roughness) from the GLB's mask (art #450). The build's B was also 20 % lower on
+    the lips; that is lost."""
+    w, h, ch, mask = png_pixels(mask_png)
+    cw, chh, cch, coat = png_pixels(coat_png)
+    if (cw, chh) != (w, h):
+        raise ValueError(f"the coat map is {cw}x{chh}, the mask {w}x{h}")
+    skin = coat[0::cch].translate(bytes(255 - v for v in range(256)))
+    if min(skin) > 0:
+        raise ValueError("the coat map has no eye texel (R 255): the look would draw the eyes as skin")
+    out = bytearray(3 * w * h)
+    out[0::3], out[1::3], out[2::3] = skin, mask[1::ch], skin
+    return _likeness_img.png_bytes(_likeness_img.Img(w, h, out))
+
+
 def _median(hist: list[int]) -> float:
     total, run = sum(hist), 0
     for v, n in enumerate(hist):
@@ -151,10 +170,11 @@ def char_entry(name: str, glb: Path, tex: Path) -> dict:
     tex.mkdir(parents=True, exist_ok=True)
     for k, v in images.items():
         (tex / f"{k}.png").write_bytes(v)
-    missing = [k for k in (f"{name}_mask", f"{name}_body_albedo") if k not in images]
+    missing = [k for k in (f"{name}_mask", f"{name}_coat", f"{name}_body_albedo") if k not in images]
     if missing:
         raise common.Failure(f"{glb.name}: no embedded PNG {', '.join(missing)} (is '{name}' the materials' name?)")
-    mask = images[f"{name}_mask"]
+    mask = head_mask(images[f"{name}_mask"], images[f"{name}_coat"])
+    (tex / f"{name}_mask.png").write_bytes(mask)
     return {"glb": _godot.stage(glb, f"look_{name}"), "mask": str(tex / f"{name}_mask.png"), "detail": DETAIL,
             "body_mask": body_mask(mask), "body_detail": DETAIL, "accent": "", "gill": "", "body_accent": "",
             "bases": {}, "base_skin": median_rgb(images[f"{name}_body_albedo"]), "params": alive_params()}
