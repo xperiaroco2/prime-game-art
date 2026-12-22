@@ -66,6 +66,41 @@ func _light_all(on: bool) -> void:
 				mesh.material_overlay = m
 
 
+## What the field and the cabinet each cost at the seat, 1920x1080, MSAA 4x: the median GPU ms and the draw calls of a frame with
+## both, without the field and without the cabinet.
+func _cost() -> Dictionary:
+	var vp: RID = _view.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var cab: Array = []
+	for n: Node in _cab.find_children("*", "VisualInstance3D", true, false):
+		if not _table.is_ancestor_of(n) and (n as Node3D).visible:
+			cab.append(n)
+	var got: Dictionary = {"both": [], "no_field": [], "no_cabinet": []}
+	var calls: Dictionary = {}
+	for lap: int in 3:                     # in turns, so a slow drift of the clock falls on all three alike
+		for state: String in got:
+			_table.visible = state != "no_field"
+			for n: Node3D in cab:
+				n.visible = state != "no_cabinet"
+			for i: int in 50:
+				await RenderingServer.frame_post_draw
+				if i >= 10:
+					(got[state] as Array).append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+			calls[state] = RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
+					RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	_table.visible = true
+	for n: Node3D in cab:
+		n.visible = true
+	RenderingServer.viewport_set_measure_render_time(vp, false)
+	var out: Dictionary = {}
+	for state: String in got:
+		var ms: Array = got[state]
+		ms.sort()
+		out[state] = {"gpu_ms": snappedf(ms[ms.size() / 2], 0.001), "draw_calls": calls[state]}
+	print("PINBALL field cost ", out)
+	return out
+
+
 ## Only the table is drawn, on a plain grey card behind it.
 func _alone(on: bool) -> void:
 	for h: Node3D in _hidden:
@@ -84,7 +119,7 @@ func _alone(on: bool) -> void:
 		_hidden.append(v)
 	var glass: Node3D = _table.find_child("Glass", true, false) as Node3D
 	glass.visible = false
-	for spec: Array in [[Vector3(-58, -32, 0), 1.1, Color(0.93, 0.97, 1.0)], [Vector3(-40, 140, 0), 0.45, Color(0.8, 0.92, 1.0)]]:
+	for spec: Array in [[Vector3(-58, -32, 0), 0.8, Color(0.93, 0.97, 1.0)], [Vector3(-40, 140, 0), 0.3, Color(0.8, 0.92, 1.0)]]:
 		var sun: DirectionalLight3D = DirectionalLight3D.new()
 		sun.light_energy = spec[1]
 		sun.light_specular = 0.3        # a soft box, not a point: no hot spot on the steel
@@ -138,6 +173,7 @@ func _shoot() -> void:
 	await _snap("seat_off", Vector2i(1920, 1080), seat, fov, shots)
 	_light_all(true)
 	await _snap("seat", Vector2i(1920, 1080), seat, fov, shots)
+	var cost: Dictionary = await _cost()
 	var floor_y: float = (_cab as Node3D).global_position.y
 	var eye: Vector3 = Vector3(mid.x, floor_y + 1.6, mid.z) + ahead * 1.65 + sideways * 0.90
 	var by: Transform3D = Transform3D(Basis(), eye).looking_at(mid + Vector3(0, 0.05, 0), Vector3.UP)
@@ -168,7 +204,7 @@ func _shoot() -> void:
 	await _snap("like_seat", Vector2i(1536, 1536), near, 38.0, shots)
 	card.free()
 	_alone(false)
-	_write("shots.json", {"shots": shots, "seat": str(seat), "eye": str(eye), "eye_to_field": eye.distance_to(mid)})
+	_write("shots.json", {"shots": shots, "cost": cost, "seat": str(seat), "eye": str(eye), "eye_to_field": eye.distance_to(mid)})
 	print("PINBALL field shots %d, the bystander's eye %.2f m from the field" % [shots.size(), eye.distance_to(mid)])
 	quit(0)
 
