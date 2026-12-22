@@ -71,8 +71,8 @@
   },
   {
    "name": "look/alien_static.gdshader",
-   "bytes": 30867,
-   "sha256": "5b1f3c94b51f8a6f082e636b321c69de30f01986542a1241a11c51fd88375a87"
+   "bytes": 30973,
+   "sha256": "9c75987f479e2551d6a3c4f434df4074f4e81feefefbbb1bf000f58c77128036"
   },
   {
    "name": "look/alien_static_288.gdshader",

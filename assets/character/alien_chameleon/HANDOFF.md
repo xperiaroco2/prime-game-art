@@ -238,7 +238,7 @@ ragdoll are in the bones' frames and scale with it).
 | `export/look/alien_chameleon_mask.png.import` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png.import` | 254 |
 | `export/look/alien_dress.gd` | `assets/characters/alien_chameleon/look/alien_dress.gd` | 4,438 |
 | `export/look/alien_static.gd` | `assets/characters/alien_chameleon/look/alien_static.gd` | 16,552 |
-| `export/look/alien_static.gdshader` | `assets/characters/alien_chameleon/look/alien_static.gdshader` | 30,867 |
+| `export/look/alien_static.gdshader` | `assets/characters/alien_chameleon/look/alien_static.gdshader` | 30,973 |
 | `export/look/alien_static_288.gdshader` | `assets/characters/alien_chameleon/look/alien_static_288.gdshader` | 2,540 |
 
 The GLB through LFS with its `.import` committed (prime-game `docs/ARCHITECTURE.md` 11.1 and 11.2); the mask keeps
