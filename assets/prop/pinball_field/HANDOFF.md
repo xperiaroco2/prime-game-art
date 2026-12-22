@@ -43,10 +43,12 @@ Two materials with textures: `field` (every part: base colour, occlusion-roughne
 
 ## What the seat sees
 
-The cabinet's top rails cover the field's outer 3.5 cm on both sides from the player's seat. Seen through the game's own
-seated camera (game 8504d601e, its greybox field), a ball waiting at `BallStart` shows about a sixth of itself, between
-`ShooterWall` and the cabinet's right rail; a ball in the left orbit shows less than half. It is the cabinet's shape and
-the camera, not the field's art.
+The cabinet's top rails overhang the field by 6 cm on both sides and hide its outer strips from the player's seat. Counted
+in pixels through the game's own seated camera (game 8504d601e, this field): a ball at `BallStart` shows 2 % of itself,
+between `ShooterWall` and the cabinet's right rail; a ball in the left orbit (x -32.5 cm) 30 %. It is the cabinet's shape and
+the camera, not the field's art. The way out is still to be picked (art #412); this package assumes today's cabinet and camera.
+
+The floor's city lights and clouds are held a step below the concept sheet's, so that the ball leads.
 
 ## Cost
 

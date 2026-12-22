@@ -1,0 +1,60 @@
+# The lobby pinball's playfield (art #412).
+# Built by tools/blender/pinball_field_run.py --tag b14 (bake, check, asset); a rebuild changes the hashes below.
+id = "pinball_field"
+kind = "prop"
+slot = ""
+title = "The lobby pinball's playfield"
+notes = "The lobby pinball's new playfield for prime-game's table scene levels/pinball/pinball_table.tscn (prime-game#1741, #1753): export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield (40,120 triangles, two texture sets), in the table's frame. It replaces assets/prop/pinball/export/pinball_table.glb; the cabinet there stays. Built from code in headless Blender (tools/blender/pinball_field_*.py) from its numbers tools/blender/pinball_field_dims.toml. The concepts are our own OpenAI generations, used only as a reference: no part of the model or its textures was generated. The floor's Earth is cut from NASA's Black Marble and cloud maps (sources/nasa_earth_lobby.toml)."
+tools = ["blender 5.2.2", "prime-game-art pinball_field_run.py", "glTF-Validator 2.0.0-dev.3.10", "Godot 4.7.2 (shots, check)"]
+licence = "own-work"
+licence_url = "https://github.com/xperiaroco2/prime-game"
+credit = "Earth imagery: NASA"
+public_repo_ok = true
+ai_generated = false
+approved_by = []
+approved_at = ""
+approval_pr = ""
+
+[source]
+service = "own"
+plan = "own-work"
+model_version = ""
+task_ids = []
+generated_at = 2026-12-22
+url = "https://github.com/xperiaroco2/prime-game-art/issues/412"
+
+[[raw]]
+file = "412-pinball-field/b14/pinball_table.glb"
+sha256 = "cb0aae099711b6911456cb3c9ef2a1540dab9e5ecc36dfbe139c7589731d422a"
+
+[[raw]]
+file = "412-pinball-field/b14/field.blend"
+sha256 = "76cdcdfa7de6fe4bf120d43909d6f33db0d9d5f2a054ae73e8dbe729ddbffc44"
+
+[[raw]]
+file = "2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png"
+sha256 = "ab6b9c873e140e9d99512b6444d6980ecf4ab719ebeb2d3259c470367fd2201a"
+
+[[raw]]
+file = "2026-12-22-pinball-field-sheet-l1/field_top/image-0.png"
+sha256 = "45035ee39e5be7dce59fd2c5ba509a1a706534870c75ec552433f46e7a1e2c58"
+
+[[raw]]
+file = "2026-12-22-pinball-field-sheet-l1/field_seat/image-0.png"
+sha256 = "d3af9e7a5d40d7a34c8d5d49ed5f14eb62cf35573bd1457ac0a518abcd8114eb"
+
+[[raw]]
+file = "lobby/hall/v11/earth/earth_night_cap.jpg"
+sha256 = "c5df3f320cbda1aa8c36cd6852a70d4e42d0b328d6b1b91c0c8126ffdf7b9894"
+
+[[raw]]
+file = "lobby/hall/v11/earth/earth_clouds_cap.jpg"
+sha256 = "4a5d89dc4bd390b2577c3c3fe0e005af8ee4a39feb76110ff31714d482376688"
+
+[[raw]]
+file = "lobby/hall/v11/earth/earth_day.jpg"
+sha256 = "3d77f2fd6980792aa8b1c5c2e772425aae0d01ea762ce0a47349bb248f9a6191"
+
+[[raw]]
+file = "412-pinball-field/ref/pinball_table.tscn"
+sha256 = "d23aed321afbf70220430ed83fe04332e1dc68fa67c5385416490a307b50f238"
