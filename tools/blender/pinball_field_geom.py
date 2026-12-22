@@ -466,8 +466,8 @@ def pops(sh: dict) -> None:
             ol = [(x + r * math.cos(a), z + r * math.sin(a)) for r, a in
                   [(wr1, a0), (wr1, (a0 + a1) / 2), (wr1, a1), (wr0, a1), (wr0, (a0 + a1) / 2), (wr0, a0)]]
             s.plate(ol, dy1 - 0.12, dy1 + 0.03, "teal", 0.05)
-        s.lathe(at, [(kr, dy1 + 0.18), (kr, ky - 0.3), (kr - 0.08, ky - 0.14), (kr - 0.3, ky), (kr * 0.62, ky + 0.02),
-                     (kr * 0.58, ky - 0.03), (0.0, ky + 0.03)], 28, ["knob", "knob", "knob", "knob", "groove", "knob"])
+        s.lathe(at, [(kr, dy1 + 0.18), (kr, ky - 0.13), (kr - 0.04, ky - 0.04), (kr - 0.13, ky), (kr * 0.62, ky),
+                     (kr * 0.58, ky - 0.04), (0.0, ky - 0.04)], 28, "knob")
 
 
 def dock(sh: dict) -> None:
@@ -673,10 +673,11 @@ def fixed() -> Shape:
         if name.startswith("InsertOrbit"):
             o = rounded(arrow(name, bz + 0.06), ln["arrow_round"] + bz, 20)
             i = rounded(arrow(name, 0.03), ln["arrow_round"], 20)
-            s.band(o, i, 0.0, 0.13, "steel", 0.05)
+            s.band(o, i, 0.0, 0.18, "steel", 0.07)
             continue
         r = next(ln[g] for g in ("InsertLane", "InsertDrop", "InsertDock", "InsertMultiplier", "InsertSave") if name.startswith(g))
-        s.lathe((x, z), [(r + bz, 0.0), (r + bz * 0.8, 0.1), (r + bz * 0.45, 0.13), (r + 0.02, 0.09)], 24, "steel")
+        s.lathe((x, z), [(r + bz, 0.0), (r + bz * 0.86, 0.15), (r + bz * 0.6, 0.2), (r + bz * 0.4, 0.16), (r + 0.02, 0.05)], 24,
+                ["steel", "steel", "steel", "groove"])
     corners(s)
     apron(s)
     drop_slots(s)
@@ -690,12 +691,12 @@ def corners(s: Shape) -> None:
         x1, z1 = sx * (HX - 0.05), -(HZ - 0.05)
         ol = [(x1, arc[0][1]), *arc, (arc[-1][0], z1), (x1, z1)]
         s.plate(ol, 0.0, c["y"], ("dark", "steel", "panel"), 0.06)
-        at = (sx * 31.6, -60.6)
+        at = (sx * c["boss"][0], c["boss"][1])
         r = c["boss_r"]
         y = c["y"]
         s.lathe(at, [(r + 0.35, y), (r + 0.35, y + 0.25), (r + 0.2, y + 0.38), (r, y + 0.38), (r - 0.08, y + 0.3), (r - 0.3, y + 0.3),
                      (r - 0.36, y + 0.5), (r - 0.55, y + 0.62), (r * 0.42, y + 0.66), (r * 0.38, y + 0.58), (0.0, y + 0.62)], 32,
-                ["steel", "steel", "steel", "groove", "teal", "knob", "knob", "knob", "groove", "knob"])
+                ["steel", "steel", "steel", "groove", "teal", "knob", "knob", "knob", "knob", "knob"])
         # a raised steel bracket along the arc, a teal line in it
         for r0, r1, y1, mat in ((31.7, 32.9, 0.3, "steel"), (32.14, 32.46, 0.34, "teal")):
             aa = range(30, 61, 5) if mat == "steel" else range(32, 59, 4)
@@ -759,7 +760,7 @@ def apron(s: Shape) -> None:
         s.plate(inset(0.0), 0.0, y, ("dark", "steel", "panel"), 0.14, 2)
         # the inlay: a brushed steel sheet set in from the edge, a teal line round it
         s.band(inset(0.75), inset(0.75 + a["line"]), y - 0.05, y + 0.08, "teal", 0.03)
-        s.plate(inset(1.35), y - 0.05, y + 0.12, ("steel", "steel", "sheet"), 0.05)
+        s.plate(inset(1.2), y - 0.05, y + 0.12, ("steel", "steel", "sheet"), 0.05)
         side = -(HX - 2.6) if sx < 0 else 27.8
         for p in ((side, 62.2), (-2.5 + sx * 9.2, 62.2), (side, 36.0 if sx < 0 else 33.8)):
             screw(s, p, y + 0.12, 0.62)

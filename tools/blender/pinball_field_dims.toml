@@ -33,7 +33,7 @@ lane = 6.0                       # the narrowest clear way a ball (4 cm) runs th
 [rail]                           # every wall 0.8-1 cm thick (the concept: dark graphite-teal, steel lips, a thin teal line)
 h = 3.6                          # the top (the collision is 4 cm; lower, so the ball behind it stays in sight)
 lip = 0.3                        # the brushed-steel lips along both top edges
-line = 0.28                      # the teal line between them, sunk by line_sink
+line = 0.24                      # the teal line between them, sunk by line_sink
 line_sink = 0.06
 foot = [0.5, 0.35]               # the steel foot along the floor: its height, how far it is set back (none outward)
 bevel = 0.1
@@ -48,7 +48,8 @@ line = 0.22
 y = 4.4
 inset = 0.5                      # from the liner
 screw_r = 0.7
-boss_r = 2.6                     # the round brushed boss in each corner (the concept's)
+boss = [31.6, -60.6]             # the round brushed boss in each corner (the concept's): its middle (x mirrored), radius
+boss_r = 2.6
 
 [post]                           # round steel posts at the rails' free ends (the collision's ends are round too)
 r = 0.62
@@ -113,7 +114,7 @@ pivot_r = 0.62
 [apron]                          # the plates under the inlanes, either side of the drain (part of Playfield)
 y = 4.7                          # over the ball: a drained ball rolls under them, as under a real apron
 drain = 6.4                      # the drain's half width between them, about x -2.5
-line = 0.3
+line = 0.2
 
 [plunger]                        # drawn on ShooterStop: the ball rests against it (BallStart z 56, the stop's face z 59)
 rod_r = 0.45
@@ -124,26 +125,71 @@ knob_r = 1.25
 [lens]                           # the inserts: flush lenses in thin steel bezels, each its own mesh; colours as the
                                  # game's glow (PinballTableView.INSERT_LOOKS), dark when off
 y = 0.12                         # the lens's crown over the floor (the game's flash plane lies at 0.35)
-bezel = 0.22
-InsertLane = 1.15
+bezel = 0.34
+InsertLane = 1.1
 InsertDrop = 1.0
-InsertDock = 0.8                 # the blueprint's 0.5: larger, as far as Pop3's foot lets it
+InsertDock = 0.75                # the blueprint's 0.5: larger, as far as Pop3's foot lets it
 InsertMultiplier = 1.25
 InsertSave = 1.45
 InsertOrbit = [3.4, 4.0]         # the arrows: across, along; pointing up the table
 arrow_round = 0.35
 
-[earth]                          # the field's art: NASA's Black Marble and clouds (sources/nasa_earth_lobby.toml)
-centre = [-2.5, 62.0]            # the sphere's middle on the field: its limb's top at z -14, just over the dock
-r = 76.0
-sub = [6.0, 14.0]                # the latitude and longitude under the viewer: Europe in the open middle
+[earth]                          # the floor's picture: the concept sheet's framing (London, Sicily, Tripoli and the limb measured)
+centre = [14.0, 86.0]            # the sphere's middle on the field
+r = 112.0
+sub = [6.0, 20.5]                # latitude, longitude under the middle
+light_from = 0.26                # the night map's luminance where a city light starts
+light_gain = 0.95
+halo_gain = 0.9                  # the towns' glow round their lights
+cloud_from = 0.34
+web_from = 0.085                 # and where the roads between them start
+web_gain = 0.60
+bank = [18.0, 63.0]              # the desert's clouds: the longitude and latitude on the cloud map they are taken from
+limb_clouds = [40.0, 81.0]       # the limb's, the same: the strip's middle at the limb
+
+[look]                           # Gate 3: the bake and the paint (pinball_field_bake.py); colours linear
+earth_dir = "C:/prime-art-raw/lobby/hall/v11/earth"
+board_px = [2048, 3696]
+margin = 0.004                   # between the atlas's islands, of its width
+ao_reach = 4.0                   # cm
+ao = [0.28, 1.0]                 # the darkest crevice's share of the colour, the curve's power
+wear_r = 0.09                    # cm: how far from an edge its wear reaches
+emit_scale = 1.4                 # the emission texture's white
+light = 6.0                      # the baked light of the strips, scaled to about 1 beside one
+spill = 0.45                     # how much of it the emission texture carries
+board_base = [0.55, 1.0]         # the printed picture's and the band's share of the base colour
+board_glow = 1.15                # the picture lit from behind
+board_rough = [0.16, 0.42]       # the smoked glass over the picture, the graphite band
+seams = []                       # the aprons' panel seams, z: none, as on the sheet
+
+[look.lens_core]                 # an unlit lens's faint heart, under the glow the game adds
+Lane = [0.10, 0.36, 0.38]
+Multiplier = [0.10, 0.36, 0.38]
+Orbit = [0.10, 0.36, 0.38]
+Drop = [0.40, 0.12, 0.13]
+Dock = [0.42, 0.28, 0.08]
+Save = [0.42, 0.28, 0.08]
+
+[look.mat]
+dark = { base = [0.020, 0.025, 0.028], metal = 0.35, rough = 0.42, wear = 0.7 }
+panel = { base = [0.030, 0.036, 0.040], metal = 0.35, rough = 0.45, wear = 0.8 }
+sheet = { base = [0.052, 0.056, 0.059], metal = 0.75, rough = 0.42, wear = 0.8 }
+steel = { base = [0.42, 0.45, 0.47], metal = 0.9, rough = 0.30, wear = 0.6 }
+knob = { base = [0.60, 0.63, 0.65], metal = 0.9, rough = 0.27, wear = 0.3 }
+groove = { base = [0.008, 0.010, 0.011], metal = 0.0, rough = 0.6 }
+rubber = { base = [0.014, 0.015, 0.016], metal = 0.0, rough = 0.62, wear = 0.15 }
+teal = { base = [0.004, 0.090, 0.100], metal = 0.0, rough = 0.40, emit = [0.0, 0.76, 0.83] }
+glow = { base = [0.02, 0.12, 0.14], metal = 0.0, rough = 0.4, emit = [0.0, 0.22, 0.26] }
+lens_teal = { base = [0.004, 0.050, 0.058], metal = 0.0, rough = 0.10, emit = [0.002, 0.030, 0.036] }
+lens_amber = { base = [0.080, 0.036, 0.004], metal = 0.0, rough = 0.10, emit = [0.040, 0.018, 0.003] }
+lens_rose = { base = [0.075, 0.010, 0.014], metal = 0.0, rough = 0.10, emit = [0.036, 0.006, 0.009] }
 
 [states]                         # what the game changes in play, and what each state needs of the art
-flippers = ["rest"]              # drawn at rest; the game turns the mesh about its node, 60 degrees up
+flippers = ["rest"]              # drawn at rest; the game turns the mesh about its node, 55 degrees up
 drops = ["up", "down"]           # each of the 3 apart: down the game hides the mesh, and Playfield's slot shows
 lights = ["off", "on"]           # each of the 20 apart: a dark lens; on, the game adds its colour over the lens's mesh
 hits = ["rest", "flash"]         # pop, sling, spinner, dock, rollover: 80 ms of white over that body's own mesh
-spinner = ["still", "turning"]   # the plate turns about its node's x: its wire stays inside the mesh, symmetric
+spinner = ["still"]              # the game does not turn it yet; its node stands on the axle, so it could
 
 [budget]
 triangles = 38000                # the whole table, about the cabinet's own 36.7k (one per lobby); the posts, pops and
