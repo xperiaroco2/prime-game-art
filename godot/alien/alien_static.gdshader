@@ -118,7 +118,7 @@ uniform float lids : hint_range(0.0, 1.0) = 0.0;  // the lids (the mask's B unde
 uniform float under : hint_range(0.0, 1.0) = 0.0;  // the parts that face down in a warm shade: a studio's soft sky
 uniform float eye_paint : hint_range(0.0, 1.0) = 0.0;  // the eyes drawn from the mask's B (the iris, 0.8 its middle, over it the glint)
 uniform vec3 eye_white : source_color = vec3(0.82, 0.80, 0.77);
-uniform vec3 eye_brown : source_color = vec3(0.25, 0.165, 0.13);
+uniform vec3 eye_brown : source_color = vec3(0.22, 0.155, 0.13);
 uniform float tint_sheen : hint_range(0.0, 1.0) = 0.0;  // the skin's highlights in its own colour, not the light's grey
 uniform float soft : hint_range(0.0, 1.0) = 0.0;
 uniform float socket_skin : hint_range(0.0, 1.0) = 0.15;  // on the skin: how far apart (cosine) the normals must be
@@ -358,10 +358,10 @@ void fragment() {
 	}
 	if (eye_paint > 0.0) {
 		float ib = m.b;
-		vec3 iris_c = eye_brown * mix(0.45, 1.15, smoothstep(0.02, 0.22, ib));  // a dark ring at its edge
-		iris_c = mix(iris_c, vec3(0.006, 0.004, 0.003), smoothstep(0.20, 0.42, ib));
-		iris_c = mix(iris_c, vec3(0.9), smoothstep(0.87, 0.93, ib));
-		a = mix(a, mix(eye_white, iris_c, smoothstep(0.005, 0.045, ib)), eye_paint * (1.0 - m.r));
+		vec3 iris_c = eye_brown * mix(0.75, 1.1, smoothstep(0.02, 0.25, ib));
+		iris_c = mix(iris_c, vec3(0.006, 0.004, 0.003), smoothstep(0.14, 0.46, ib));
+		iris_c = mix(iris_c, vec3(0.75), smoothstep(0.86, 0.96, ib));
+		a = mix(a, mix(eye_white, iris_c, smoothstep(0.0, 0.07, ib)), eye_paint * (1.0 - m.r));
 	}
 	if (alive_mix != 1.0) {
 		a = clamp(mix(texture(plain_tex, uv).rgb, a, alive_mix), 0.0, 1.0);
@@ -409,7 +409,7 @@ void fragment() {
 		face *= sign(dot(face, VIEW));
 		float fold = socket * by_eye * (1.0 - smoothstep(mix(socket_skin - 0.2, 0.5, eye), mix(socket_skin, 0.85, eye), dot(face, NORMAL)));
 		n = normalize(mix(n, VIEW, fold));  // one normal for the fold: its triangles' own turned the line into teeth
-		c = mix(c, skin_color * 0.34, fold);
+		c = mix(c, skin_color * 0.42, fold);
 		eye *= 1.0 - fold;
 		rough = mix(rough, 0.6, fold);
 		deep = fold;
@@ -420,9 +420,9 @@ void fragment() {
 	c = mix(c, c * mix(vec3(0.78, 0.75, 0.70), vec3(0.5, 0.55, 0.55), iris), eye_warm * eye);
 	eye *= 1.0 - pit;
 	float lid = lids * clamp((m.r - m.b) / 0.4, 0.0, 2.0);  // 1 on the lids, 2 on the neck under the jaw
-	c *= 1.0 - lid * vec3(0.3, 0.18, 0.18);
+	c *= mix(1.0 - min(lid, 1.0) * vec3(0.38, 0.2, 0.2), vec3(0.6, 0.6, 0.57), max(lid - 1.0, 0.0));
 	rough *= mix(1.0, skin_rough, m.r) * (1.0 - 0.15 * min(lid, 1.0));
-	c = mix(c, skin_color * mix(mix(0.5, 0.3, smoothstep(0.3, 0.75, pit)), 0.12, smoothstep(0.75, 1.0, pit)), smoothstep(0.0, 0.7, pit));
+	c = mix(c, skin_color * mix(mix(0.55, 0.38, smoothstep(0.3, 0.75, pit)), 0.12, smoothstep(0.75, 1.0, pit)), smoothstep(0.0, 0.7, pit));
 	rough = mix(rough, 0.8, pit);
 	deep = max(deep, pit);
 	n = normalize(mix(n, VIEW, smoothstep(0.0, 0.5, pit) * mix(m.r, 1.0, smoothstep(0.35, 0.6, pit))));

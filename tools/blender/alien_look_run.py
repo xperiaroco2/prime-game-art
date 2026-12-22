@@ -298,7 +298,7 @@ def eye_layers(w: int, h: int, tris: list, own: bytes, red: bytes, dark: bytes, 
             x, y, z = (sum(a * b for a, b in zip(u, e)) for e in (ex, ey, f))
             return math.atan2(y, x), math.acos(min(max(z, -1.0), 1.0))
         beside = {i: [i + d for d in (1, -1, w, -w) if i + d in half] for i in near}
-        cells, step = {}, line["inner"]  # neighbours on the mesh: the edge runs along a seam of the UV map in places
+        cells, step = {}, 0.0016  # neighbours on the mesh: the edge runs along a seam of the UV map in places
         for i in near:
             if red[i] < 128:
                 cells.setdefault(tuple(int(c // step) for c in half[i]), []).append(half[i])
@@ -312,15 +312,17 @@ def eye_layers(w: int, h: int, tris: list, own: bytes, red: bytes, dark: bytes, 
         curve = rim_curve(edge, math.radians(line["smooth"]))
         axis, wide = cap([unit[i] for i in near if red[i] < 128 and dark[i]
                           and any(red[k] < 128 and not dark[k] for k in beside[i])])
+        axis = [axis[0], axis[1] + line["up"] * wide, axis[2]]
+        axis = [v / math.hypot(*axis) for v in axis]
         for i, u in unit.items():
             a, v = polar(u)
             s = (v - curve(a)) * r  # metres past the edge, on the ball
             if abs(off[i]) < 0.05 * r:
                 if s >= 0:
                     r_out[i] = 255
-                elif s > -1.5 * line["inner"] and off[i] < 0.01 * r:  # not the socket's skin beside the ball
+                elif s > -0.0025 and off[i] < 0.01 * r:  # not the socket's skin beside the ball
                     r_out[i] = 0
-                if s < line["inner"]:
+                if s < line["reach"]:
                     iris[i] = round(255 * iris_field(u, axis, wide * line["iris"], line["glint"]))
             t = -s / line["inner"] if s < 0 else math.hypot(s, max(abs(off[i]) - 0.02 * r, 0.0)) / line["reach"]
             t = min(t, 1.0)
