@@ -38,9 +38,9 @@ def moves(name: str) -> bool:
 
 # --- one mesh of all the parts, unwrapped together --------------------------------------------------------------------
 def joined(obs: dict) -> tuple:
-    """(object, names): every part but the floor and the glass, in the table's frame; the face attribute `node` holds
+    """(object, names): every part but the floor, in the table's frame; the face attribute `node` holds
     the part's index in names."""
-    names = [n for n in obs if n not in ("Board", "Glass")]
+    names = [n for n in obs if n != "Board"]
     bm = bmesh.new()
     layer = bm.faces.layers.int.new("node")
     slots = {}
@@ -166,7 +166,7 @@ def measure(parts: list, res: tuple, modes: dict, hidden: dict, out: Path, tag: 
     hidden[object] are the objects no ray meets while it bakes. Saves <tag>_maps.npz and returns the maps, top row first."""
     sc = bpy.context.scene
     got = {}
-    everything = list(hidden)            # the glass and the unjoined parts keep their materials
+    everything = list(hidden)            # the unjoined parts keep their materials
     for o in sc.objects:
         o.select_set(False)
     for mode, samples in modes.items():

@@ -1,5 +1,5 @@
 """The lobby pinball's new playfield (art #412) from code in headless Blender: the shapes of pinball_field_geom.py as one
-mesh per node of the game's table scene, named and placed as the node, plus the drawn-only Playfield and Glass.
+mesh per node of the game's table scene, named and placed as the node, plus the drawn-only Playfield.
 
   blender -b --factory-startup --python-exit-code 1 --python tools/blender/pinball_field_build.py -- --out <dir>
       [--mode grey|bake] [--cabinet <pinball.glb>]
@@ -172,21 +172,6 @@ def board_mesh() -> bpy.types.Mesh:
     return me
 
 
-def glass_mesh() -> bpy.types.Mesh:
-    m = bpy.data.materials.new("field_glass")
-    p = m.node_tree.nodes["Principled BSDF"]
-    p.inputs["Base Color"].default_value = (0.10, 0.12, 0.13, 1)
-    p.inputs["Roughness"].default_value = 0.02
-    p.inputs["Alpha"].default_value = 0.05
-    m.surface_render_method = "BLENDED"
-    y = D["field"]["glass"][1] * CM
-    hx, hz = geom.HX * CM, geom.HZ * CM
-    me = bpy.data.meshes.new("Glass")
-    me.from_pydata([G2B @ Vector(v) for v in ((-hx, y, hz), (hx, y, hz), (hx, y, -hz), (-hx, y, -hz))], [], [(0, 1, 2, 3)])
-    me.materials.append(m)
-    return me
-
-
 def build() -> dict:
     """{node name: object}, each at its node's place."""
     obs = {}
@@ -197,9 +182,7 @@ def build() -> dict:
         bpy.context.scene.collection.objects.link(ob)
         obs[name] = ob
     obs["Board"] = bpy.data.objects.new("Board", board_mesh())
-    obs["Glass"] = bpy.data.objects.new("Glass", glass_mesh())
-    for n in ("Board", "Glass"):
-        bpy.context.scene.collection.objects.link(obs[n])
+    bpy.context.scene.collection.objects.link(obs["Board"])
     for name, row in D["markers"].items():
         e = bpy.data.objects.new(name, None)
         e.empty_display_size = 0.02
@@ -228,7 +211,7 @@ def measure(obs: dict) -> dict:
     collision under the ball's top; the problems the dims' tolerances name."""
     tol, out, problems = D["tolerance"], {}, []
     for name, ob in obs.items():
-        if name in ("Playfield", "Board", "Glass"):
+        if name in ("Playfield", "Board"):
             pts = [B2G @ (ob.matrix_world @ v.co) / CM for v in ob.data.vertices]
             reach = 0.0
         else:
@@ -269,14 +252,14 @@ def measure(obs: dict) -> dict:
         hi = [max(p[i] for p in pts) for i in range(3)]
         if lo[0] < -geom.HX - 1e-3 or hi[0] > geom.HX + 1e-3 or lo[2] < -geom.HZ - 1e-3 or hi[2] > geom.HZ + 1e-3:
             problems.append(f"{name} lies off the field: x {lo[0]:.2f}..{hi[0]:.2f}, z {lo[2]:.2f}..{hi[2]:.2f}")
-        if name != "Glass" and hi[1] > D["field"]["glass"][0] - 0.1:
+        if hi[1] > D["field"]["glass"][0] - 0.1:
             problems.append(f"{name} touches the glass: y {hi[1]:.2f}")
         out[name] = {"triangles": tris(ob), "min": [round(v, 2) for v in lo], "max": [round(v, 2) for v in hi],
                      "reach": round(reach, 3)}
     total = sum(r["triangles"] for r in out.values())
     if total > D["budget"]["triangles"]:
         problems.append(f"{total} triangles, over the budget of {D['budget']['triangles']}")
-    missing = [n for n in (*geom.BOD, *geom.INS, "Playfield", "Glass") if n not in obs]
+    missing = [n for n in (*geom.BOD, *geom.INS, "Playfield") if n not in obs]
     problems += [f"no mesh for {n}" for n in missing]
     return {"triangles": total, "nodes": out, "problems": problems}
 

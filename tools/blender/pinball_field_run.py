@@ -7,6 +7,7 @@ grey    the contract check, then the grey shape and its renders (pinball_field_b
 bake    the contract check, then the painted table (--mode bake); --maps <tag> paints over an earlier bake's maps
 shots   the tag's pinball_table.glb in the approved cabinet in our lobby hall (godot/pinball/field_shots.gd, an off-screen
         window): the seat, the bystander, straight down, the states and the likeness gate's two views, in <tag>/shots
+cost    the seated frame's GPU and CPU ms and draw calls with and without the field, and what each saving would give
 check   the package in the game's own PinballTableView, headless (godot/pinball/package_check.gd in a scratch project of
         the game's scripts under <raw>, read from its repository by `git archive`), then glTF-Validator
 like    the concept sheet's and the shots' two views on one plain ground, for the likeness gate, in <tag>/like
@@ -47,11 +48,11 @@ def contract() -> int:
                           check=False).returncode
 
 
-def godot(mode: str, out: Path) -> int:
+def godot(mode: str, out: Path, trials: bool = False) -> int:
     layout = lobby_layout.load()
     req, staged = pinball_run.request(layout, mode, out)
     staged["pinball_pinball"], staged["pinball_pinball_table"] = CABINET, out / "pinball_table.glb"
-    req["pinball"].update({"ball_r": 0.02, "svgs": [], "video": VIDEO})
+    req["pinball"].update({"ball_r": 0.02, "svgs": [], "video": VIDEO, "trials": trials})
     errors = lobby_cmd._stage(staged)
     for line in errors[:5]:
         print(f"  import: {line}")
@@ -139,7 +140,7 @@ def asset(out: Path, tag: str) -> int:
             "2026-12-22-pinball-field-sheet-l1/field_seat/image-0.png", "lobby/hall/v11/earth/earth_night_cap.jpg",
             "lobby/hall/v11/earth/earth_clouds_cap.jpg", "lobby/hall/v11/earth/earth_day.jpg", "412-pinball-field/ref/pinball_table.tscn"]
     notes = ("The lobby pinball's new playfield for prime-game's table scene levels/pinball/pinball_table.tscn (prime-game#1741, #1753): "
-             f"export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield and Glass ({build['triangles']:,} "
+             f"export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield ({build['triangles']:,} "
              "triangles, two texture sets), in the table's frame. It replaces assets/prop/pinball/export/pinball_table.glb; the "
              "cabinet there stays. Built from code in headless Blender (tools/blender/pinball_field_*.py) from its numbers "
              "tools/blender/pinball_field_dims.toml. The concepts are our own OpenAI generations, used only as a reference: no part "
@@ -163,7 +164,7 @@ def asset(out: Path, tag: str) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("step", choices=("grey", "bake", "shots", "check", "like", "asset", "turn"))
+    ap.add_argument("step", choices=("grey", "bake", "shots", "cost", "check", "like", "asset", "turn"))
     ap.add_argument("--tag", default="g1")
     ap.add_argument("--maps", default="", help="bake: the tag whose measured maps to paint over (the same shape)")
     ap.add_argument("--res", default="2048")
@@ -178,6 +179,8 @@ def main() -> int:
         return like(out)
     if args.step == "asset":
         return asset(out, args.tag)
+    if args.step == "cost":
+        return godot("shoot", out, trials=True)
     if args.step in ("shots", "check", "like", "asset", "turn"):
         code = godot("shoot" if args.step == "shots" else "video", out)
         if args.step == "turn" and code == 0:
