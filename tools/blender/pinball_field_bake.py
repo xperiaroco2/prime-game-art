@@ -309,8 +309,9 @@ def chrome(n: np.ndarray) -> np.ndarray:
     # the strip light runs along whatever it lies over: a rail shows its line whichever way it goes, on the side of the lamp
     flat = np.maximum(np.hypot(n[..., 0], n[..., 2]), 1e-4)
     lean = np.tanh(3.0 * (n[..., 0] * lamp[0] + n[..., 2] * lamp[2]) / flat / math.hypot(lamp[0], lamp[2]))
-    k = np.cos(np.arccos(np.clip(n[..., 1], -1, 1)) - math.radians(c["tilt"]) * lean)
-    v = c["black"] + sum(gain * np.exp(-((k - at) / wide) ** 2) for at, wide, gain in (c["body"], c["low"]))
+    tilt = math.radians(c["tilt"]) * (1.0 + (np.abs(lean) - 1.0) * art.smooth(0.02, 0.10, flat))      # a flat top looks past the lamp: it stays dark
+    k = n[..., 1] * np.cos(tilt) + flat * np.sin(tilt) * np.sign(lean)
+    v = c["black"] + sum(gain * np.exp(-((k - at) / wide) ** 2) for at, wide, gain in (c["body"], c["low"], c["second"]))
     return v + c["shine"][2] * art.smooth(c["shine"][0], c["shine"][1], k) + c["soft"][2] * art.smooth(c["soft"][0], c["soft"][1], k)
 
 
@@ -347,7 +348,9 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
     s = 1.0 / math.sqrt(2)
     side = np.where(x < -2.5, 1.0, -1.0)                         # the aprons are brushed along their inlanes
     u, v = (x * side + z) * s, (z - x * side) * s
-    brushed = art.sample(brush_n, u * 1.0, v * 34.0, True)
+    grain = art.noise(1024, 34, 0.1)                              # no slow part, or it blotches
+    grain /= grain.std()
+    brushed = sum(gain * art.sample(grain, u * along + 37.0 * i, v * across, True) for i, (across, along, gain) in enumerate(L["brush"]["rows"]))
     shape = (*x.shape, 3)
     base, orm, emit = np.zeros(shape, np.float32), np.zeros(shape, np.float32), np.zeros(shape, np.float32)
     # a turned cap's cone of light: which way round its own middle a texel lies
@@ -387,15 +390,14 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
         rough = rough + 0.05 * fine + 0.09 * blot
         if name == "panel":                                          # the aprons' upper plates are brushed too, darker
             at = art.smooth(4.74, 4.78, y) * art.smooth(5.0, 4.94, y) * art.smooth(20.0, 22.0, z)
-            c = c + at[..., None] * np.array(L["mat"]["sheet"]["base"], np.float32) * 0.38         # a darker sheet of the same steel
-            gain = gain + at * (0.55 * brushed + sheen(L["sheen"]["upper"]))
-            rough = rough + 0.05 * brushed * at
+            c = c + at[..., None] * np.array(L["mat"]["sheet"]["base"], np.float32) * 0.27         # a darker sheet of the same steel
+            gain = (1 - at) * gain + at * (1.0 + brushed + sheen(L["sheen"]["upper"]))
+            rough = rough + 0.15 * brushed * at
         if name == "sheet":
-            gain = gain + sheen(L["sheen"]["lower"])
-            gain = gain + 0.55 * brushed
+            gain = (1.0 + sheen(L["sheen"]["lower"])) * (1.0 + 0.8 * brushed)
             rim = art.smooth(0.0, 0.03, y - D["apron"]["y"] - D["apron"]["sheet"] + 0.02) * art.smooth(0.05, 0.03, y - D["apron"]["y"] - D["apron"]["sheet"])
             gain = gain + 0.45 * rim                                 # the raised border catches more light than its field
-            rough = rough + 0.06 * brushed
+            rough = rough + 0.15 * brushed
             seams = np.zeros(x.shape, np.float32)
             for sz in L["seams"]:
                 seams = np.maximum(seams, art.line(z - sz, 0.055, 0.05))
@@ -417,8 +419,16 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
         c = c * np.clip(gain, 0.02, 4.0)[..., None]
         if name in ("steel", "gun"):
             c = c * (1 - 0.9 * turned)[..., None] + (up * L["chrome"]["flat"] * m["chrome"] * (1.0 + 0.10 * fine) * (1 - turned)
-                                                     + turned * m["chrome"] * (0.055 + 0.62 * cap_cone))[..., None]
+                                                     + turned * m["chrome"] * (0.030 + 0.55 * cap_cone))[..., None]
             c = c * dim[..., None]
+        if name == "steel":                                          # the plates' bevels: bright up the table, dark toward the player
+            lx, lz = -0.30, -0.95
+            to = np.clip((facing[..., 0] * lx + facing[..., 2] * lz) / math.hypot(lx, lz), 0, 1)
+            least, most = L["brush"]["bevel"]
+            slope = (z > 20.0) & (y > D["apron"]["y"] - 0.25) & (y < D["apron"]["y"] + D["apron"]["sheet"] + 0.02) & (turned < 0.01) & (rad > 3.3) & (facing[..., 1] > 0.12)
+            slope &= (np.abs(x + 2.5) > 12.6) | (z > 54.0)
+            slope |= drops & (y > D["drop"]["head_y"][0]) & (facing[..., 1] > 0.12)                  # and the drops' heads'
+            c = np.where(slope[..., None], (least + 0.14 * drops + most * to ** 1.3 * (1.0 + 0.6 * brushed))[..., None] * np.ones(3, np.float32), c)
         k = m.get("wear", 0.0) * wear * (0.35 + 0.65 * np.clip(facing[..., 1] * 1.4, 0, 1))       # the edges that see the light
         c = c + k[..., None] * np.array([0.17, 0.19, 0.20], np.float32)
         rough = rough * (1 - 0.35 * k)
@@ -429,14 +439,26 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
             e = np.array(m["emit"], np.float32) * np.ones(shape, np.float32)
             if name == "teal":                                     # a tube of light: deep at its edges, bright in the middle
                 sel = w[..., i] > 0.3
-                deep = np.array([edges.find(p)[2] for p in pos[sel]], np.float32)
-                t = np.clip(deep / L["tube"], 0.0, 1.0)[..., None]
-                mid = np.array(L["tube_mid"], np.float32)
-                e[sel] = np.where(t < 0.5, np.array(L["tube_edge"], np.float32) * (1 - 2 * t) + mid * 2 * t, mid * (2 - 2 * t) + e[sel] * (2 * t - 1))
+                deep = np.zeros(x.shape, np.float32)
+                deep[sel] = [edges.find(p)[2] for p in pos[sel]]
+                half = deep.copy()                                 # half its strip's own width: the deepest texel near by
+                ways = [(s, a) for a in (0, 1) for s in (1, -1)]
+                near = [sel & np.roll(sel, s, a) & (np.abs(pos - np.roll(pos, s, a)).max(-1) < 0.2) for s, a in ways]      # its own strip only
+                for _ in range(30):
+                    for (s, a), ok in zip(ways, near):
+                        half = np.where(ok, np.maximum(half, np.roll(half, s, a)), half)
+                t = np.clip(deep[sel] / np.maximum(half[sel], 0.03), 0.0, 1.0)
+                pops = around(("Pop1", "Pop2", "Pop3"), 3.3)[sel] & (y[sel] > 3.9)          # small windows glow evenly
+                t = np.where(pops, np.minimum(t * 1.5, 0.80), t)
+                t = np.where(half[sel] < 0.055, np.minimum(t, 0.45), t)          # a strip's own low sides stay deep
+                print("PINBALL_TEAL half widths, cm", np.round(np.percentile(half[sel], [2, 10, 25, 50, 75, 90, 98]), 3), "texels per cm",
+                      round(1.0 / float(np.median(np.linalg.norm(pos - np.roll(pos, 1, 1), axis=-1)[near[2]])), 1), flush=True)
+                stops = np.array(L["tube"], np.float32)
+                e[sel] = np.stack([np.interp(t, stops[:, 0], stops[:, 1 + k]) for k in range(3)], -1)
             elif name == "foot":
                 z0, z1, least = L["foot_fade"]
                 e = e * (1.0 - (1.0 - least) * art.smooth(z0, z1, z))[..., None]
-            emit += w[..., i:i + 1] * np.where(drops, 0.62, 1.0)[..., None] * e
+            emit += w[..., i:i + 1] * np.where(drops, np.where(y > D["drop"]["head_y"][0], 1.5, 0.80), 1.0)[..., None] * e
     # the lenses: a dark glass dome with a bright rim and a ring of facets, dark when off
     for name, row in geom.INS.items():
         q = np.hypot(x - row["at"][0], z - row["at"][2])
@@ -493,7 +515,7 @@ def paint_board(maps: dict, res: tuple, lit: float) -> dict:
     base = pic * L["board_base"] * shade[..., None]
     teal = np.array(L["mat"]["teal"]["emit"], np.float32)
     emit = pic * L["board_glow"] * shade[..., None]
-    emit += (0.02 + 0.5 * pic) * np.power(light * lit, 1.5)[..., None] * teal / teal.max() * L["spill"]
+    emit += (0.045 + 0.5 * pic) * np.power(light * lit, 1.5)[..., None] * teal / teal.max() * L["spill"]
     orm = np.zeros((h, w, 3), np.float32)
     n = art.sample(art.noise(1024, 41, 1.6), ii * 0.9, jj * 0.9, True)
     orm[..., 0] = ao

@@ -46,7 +46,7 @@ arc_step_deg = 5.0               # a curved rail is smooth: one segment per this
 [outer]                          # the outer wall's drawn part: a taller liner with one steel lip and a teal line
 h = 4.6                          # the lip over it is a slim tube, 0.26 higher
 over = 0.55                      # over the ball's top the tube reaches this far in
-foot = 0.20                      # the thin light at its foot
+foot = 0.27                      # the thin light at its foot
 
 [corner]                         # the plates over the two top corners, outside the arc (part of Playfield)
 y = 4.4
@@ -54,7 +54,7 @@ inset = 0.5                      # from the liner
 screw_r = 0.7
 boss = [31.6, -60.6]             # the round brushed boss in each corner (the concept's): its middle (x mirrored), radius
 boss_r = 2.6
-arc = [[31.15, 32.65], [31.32, 32.48], [31.46, 32.34]]   # the light along the arc: its housing's, its slot's and its own radii
+arc = [[31.42, 32.38], [31.54, 32.26], [31.63, 32.17]]   # the light along the arc: its housing's, its slot's and its own radii
 
 [post]                           # round steel posts at the rails' free ends (the collision's ends are round too)
 r = 0.62
@@ -82,8 +82,11 @@ glow = [1.55, 1.75]              # the thin teal ring in the cup
 
 [drop]                           # Drop1..3: collision 4.4 x 1.2 x 4 (the concept: a steel-framed tablet with a lit window)
 h = 3.9
-frame = 0.32
-window = [2.3, 1.5]              # the window in its face
+frame = 0.42
+window = [2.5, 1.35]              # the window in its face
+head_y = [4.02, 4.24]            # its thick head, over the ball's top: from and to y
+head_out = [0.26, 0.24]          # how far that reaches out, across and toward the player; not back, where the dock's lights lie
+head_slot = [3.5, 0.50]          # the slot in it, its light sunk
 slot = 0.14                      # the slot in the field it sinks into, this much wider all round; it stays when it is down
 
 [sling]                          # SlingLeft/Right: the kicking face; the island behind it is InlaneInner's and Channel's
@@ -128,6 +131,7 @@ cut = [41.0, 52.5, 57.5]         # where the steel sheet starts, z: at the wall,
 cut_at = 0.62                    # the break's place across, from the wall
 gap = 1.0                        # the step
 border = 1.15                    # the sheet's raised border round its field
+bevel = 0.36                     # the sheet's bevelled edge
 sheet = 0.4                      # the sheet stands this high over the base
 screw_r = 0.58
 
@@ -141,7 +145,7 @@ knob_r = 1.25
                                  # game's glow (PinballTableView.INSERT_LOOKS), dark when off
 y = 0.12                         # the lens's crown over the floor (the game's flash plane lies at 0.35)
 bezel = 0.34
-rim = 0.20                       # the share of the radius that is deep-coloured glass: Playfield's, never lit by the game
+rim = 0.36                       # the share of the radius that is deep-coloured glass: Playfield's, never lit by the game
 InsertLane = 1.1
 InsertDrop = 1.0
 InsertDock = 0.75                # the blueprint's 0.5: larger, as far as Pop3's foot lets it
@@ -197,13 +201,13 @@ long = [22.0, 14.0]              # a strip longer than this (cm) takes only this
 margin = 0.0040                  # between the atlas's islands, of its width
 ao_reach = 3.0                   # cm
 ao = [0.16, 1.25]                # the darkest crevice's share of the colour, the curve's power
-sun = [-0.42, -0.34, 9.0]        # the soft light the floor's shadows fall from: toward it per cm of height (x, z), its width (degrees)
-sun_dark = [0.20, 0.55]          # what the shadow leaves of the floor's colour, and of a part's
+sun = [-0.34, -0.28, 16.0]        # the soft light the floor's shadows fall from: toward it per cm of height (x, z), its width (degrees)
+sun_dark = [0.32, 0.62]          # what the shadow leaves of the floor's colour, and of a part's
 round_r = 0.065                  # cm: how round an edge shades
 wear_r = 0.09                    # cm: how far from an edge its wear reaches
 self_lit = 0.95                  # the table lights its own field: this share of a part's colour is its own light, whatever the hall does
 lit_base = 0.12                  # and this share answers the hall's lights
-emit_scale = 2.6                 # the emission texture's white
+emit_scale = 3.2                 # the emission texture's white
 light = 6.0                      # the baked light of the strips, scaled to about 1 beside one
 spill_floor = 0.05               # the light even black takes from a strip beside it
 spill_most = 0.8                 # and never more than this
@@ -215,37 +219,42 @@ board_metal = 1.0               # its reflections held down, or the hall's cyan 
 seams = []                       # the aprons' panel seams, z: none, as on the sheet
 gloss = [[-17.0, -60.0, 1.9, 4.2, 0.045], [17.0, -60.0, 1.9, 4.2, 0.040]]   # the arch's soft reflections on the glass: x, z, half widths, gain
 
-tube = 0.27                      # cm from a light strip's edge to its full light
-tube_edge = [0.0, 0.24, 0.35]
-tube_mid = [0.0, 0.56, 0.75]      # and half way to its middle, where it burns (over the lobby's glow threshold)
+tube = [[0.0, 0.0, 0.12, 0.19], [0.40, 0.0, 0.38, 0.54], [0.72, 0.0, 0.82, 1.12], [1.0, 0.06, 1.75, 2.25]]
+                                 # a light strip from its edge (0) to its middle (1): deep-coloured sides hold the colour
+                                 # through the lobby's tone, the thin hot core burns over its glow threshold
 foot_fade = [-40.0, -12.0, 0.25] # the foot lights fade down the field: from z, to z, to this share
 
 [look.chrome]                    # the studio the bright metal shows, painted by the way a surface faces
 toward = [-0.36, 0.88, -0.24]    # the strip light
 tilt = 24.0                      # how far off the upright its line lies (degrees)
-shine = [0.960, 0.998, 0.80]     # where its line starts and is full, its gain
-soft = [0.780, 0.975, 0.22]      # the glow either side of it
-body = [0.52, 0.15, 0.17]        # the dim room: its middle, width, gain; between it and the line the metal is black
+shine = [0.958, 0.990, 0.86]     # where its line starts and is full, its gain
+soft = [0.840, 0.965, 0.07]      # the glow either side of it
+body = [0.52, 0.16, 0.055]       # the dim room: its middle, width, gain; between it and the line the metal is black
+second = [0.62, 0.045, 0.26]     # a thin second line low on its side
 low = [0.10, 0.05, 0.03]         # the light thrown up from below
 black = 0.013
 edge = 0.05                      # what a thin steel edge shows from any side
 flat = 0.17                      # a turned flat top
 
 [look.lens_core]                 # an unlit lens's faint heart, under the glow the game adds: lit, it burns
-Lane = [0.0, 0.36, 0.46]
-Multiplier = [0.0, 0.36, 0.46]
-Orbit = [0.0, 0.36, 0.46]
-Drop = [0.22, 0.05, 0.06]
-Dock = [0.24, 0.13, 0.03]
-Save = [0.24, 0.13, 0.03]
+Lane = [0.0, 0.17, 0.23]
+Multiplier = [0.0, 0.17, 0.23]
+Orbit = [0.0, 0.17, 0.23]
+Drop = [0.22, 0.0, 0.0]
+Dock = [0.24, 0.10, 0.0]
+Save = [0.24, 0.10, 0.0]
 
 [look.lens_rim]                  # the deep glass round it: at its inner edge, at its outer edge
-Lane = [[0.0, 0.44, 0.60], [0.0, 0.18, 0.26]]
-Multiplier = [[0.0, 0.44, 0.60], [0.0, 0.18, 0.26]]
-Orbit = [[0.0, 0.44, 0.60], [0.0, 0.18, 0.26]]
-Drop = [[0.38, 0.022, 0.034], [0.16, 0.006, 0.012]]
-Dock = [[0.42, 0.155, 0.006], [0.16, 0.050, 0.0]]
-Save = [[0.42, 0.155, 0.006], [0.16, 0.050, 0.0]]
+Lane = [[0.0, 0.36, 0.50], [0.0, 0.045, 0.080]]
+Multiplier = [[0.0, 0.36, 0.50], [0.0, 0.045, 0.080]]
+Orbit = [[0.0, 0.36, 0.50], [0.0, 0.045, 0.080]]
+Drop = [[0.55, 0.030, 0.042], [0.08, 0.001, 0.003]]
+Dock = [[0.60, 0.235, 0.012], [0.11, 0.032, 0.0]]
+Save = [[0.60, 0.235, 0.012], [0.11, 0.032, 0.0]]
+
+[look.brush]                     # the aprons' brushing: lines per cm across and along the grain (coarse, fine), their gains, the bevels' light
+rows = [[8.0, 0.8, 0.07], [13.0, 1.2, 0.11]]
+bevel = [0.06, 1.10]
 
 [look.sheen]                     # the light bands on the brushed aprons: offset (cm), width (cm), gain on the base
 lower = [[-1.0, 3.2, 2.4], [6.5, 2.4, 0.5], [-9.0, 5.0, 0.7]]
@@ -254,7 +263,7 @@ upper = [[-2.0, 3.0, 2.1], [5.0, 2.2, 1.2]]
 [look.mat]
 dark = { base = [0.0065, 0.0072, 0.0080], chrome = 0.022, metal = 1.0, rough = 0.70, wear = 0.9 }
 panel = { base = [0.0075, 0.0078, 0.0080], metal = 1.0, rough = 0.70, wear = 0.5 }
-sheet = { base = [0.098, 0.099, 0.099], metal = 0.90, rough = 0.40, wear = 0.6 }
+sheet = { base = [0.084, 0.085, 0.085], metal = 0.90, rough = 0.40, wear = 0.6 }
 steel = { base = [1.00, 0.99, 0.98], chrome = 0.95, metal = 0.85, rough = 0.30, wear = 0.10 }
 knob = { base = [0.34, 0.34, 0.335], metal = 0.90, rough = 0.32, wear = 0.2 }
 groove = { base = [0.0030, 0.0036, 0.0042], metal = 1.0, rough = 0.75 }
@@ -265,9 +274,9 @@ lens_teal = { base = [0.004, 0.050, 0.058], metal = 1.0, rough = 0.40, emit = [0
 lens_amber = { base = [0.080, 0.036, 0.004], metal = 1.0, rough = 0.40, emit = [0.028, 0.010, 0.0] }
 lens_rose = { base = [0.075, 0.010, 0.014], metal = 1.0, rough = 0.40, emit = [0.026, 0.002, 0.003] }
 gun = { base = [1.00, 0.99, 0.97], chrome = 0.27, metal = 1.0, rough = 0.50, wear = 0.9 }
-blade = { base = [0.042, 0.043, 0.044], metal = 0.90, rough = 0.36, wear = 0.4 }
+blade = { base = [0.030, 0.031, 0.032], metal = 0.90, rough = 0.36, wear = 0.4 }
 rim = { base = [0.0, 0.0, 0.0], metal = 1.0, rough = 0.40, emit = [0.0, 0.0, 0.0] }
-foot = { base = [0.0, 0.01, 0.02], metal = 1.0, rough = 0.5, emit = [0.0, 0.20, 0.36] }
+foot = { base = [0.0, 0.01, 0.02], metal = 1.0, rough = 0.5, emit = [0.0, 0.34, 0.54] }
 
 [states]                         # what the game changes in play, and what each state needs of the art
 flippers = ["rest"]              # drawn at rest; the game turns the mesh about its node, 55 degrees up

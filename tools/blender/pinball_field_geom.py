@@ -202,8 +202,8 @@ def ccw(p: list) -> list:
     return list(p) if area(p) > 0 else list(p)[::-1]
 
 
-def offset(p: list, d: float) -> list:
-    """The closed outline (positive area) moved outward by d (inward when negative), corners mitred."""
+def offset(p: list, d: float, blunt: float = 0.25) -> list:
+    """The closed outline (positive area) moved outward by d (inward when negative), corners mitred; one sharper than `blunt` is cut short."""
     out = []
     n = len(p)
     for i in range(n):
@@ -211,7 +211,7 @@ def offset(p: list, d: float) -> list:
         n1 = unit((b[1] - a[1], -(b[0] - a[0])))
         n2 = unit((c[1] - b[1], -(c[0] - b[0])))
         k = 1 + dot(n1, n2)
-        k = max(k, 0.25)
+        k = max(k, blunt)
         out.append((b[0] + d * (n1[0] + n2[0]) / k, b[1] + d * (n1[1] + n2[1]) / k))
     return out
 
@@ -469,7 +469,7 @@ def slings(sh: dict) -> None:
         y0, y1 = s["cover"]
         isl.plate(rounded(offset(tri, -0.3), 0.25), 0.0, y0 + 0.05, "dark")
         grow = s["cover_out"]
-        isl.plate(rounded(offset(tri, grow), grow + 0.1, 20), y0, y1, ("gun", "steel", "panel"), 0.2, 2)
+        isl.plate(rounded(offset(tri, grow, 0.02), grow + 0.1, 20), y0, y1, ("gun", "gun", "panel"), 0.2, 2)
         # the glowing outline between the posts: the two rail sides on the body, the kicking side on the Sling, so it flashes
         lw = s["line"]
         for (p0, p1), node, w in (((a, b), isl, lw), ((b, c), isl, lw), ((a, c), sl, lw * 1.7)):
@@ -479,8 +479,9 @@ def slings(sh: dict) -> None:
             if dot(n, sub(mid, p0)) < 0:
                 n = (-n[0], -n[1])
             t0 = 1.6 if p0 != a else 2.0
+            t1 = 2.4 if node is isl and p1 == c else 1.7             # the two meet at a sharp corner: the short one stops before it
             e0 = (p0[0] + u[0] * t0 + n[0] * 0.05, p0[1] + u[1] * t0 + n[1] * 0.05)
-            e1 = (p1[0] - u[0] * 1.6 + n[0] * 0.05, p1[1] - u[1] * 1.6 + n[1] * 0.05)
+            e1 = (p1[0] - u[0] * t1 + n[0] * 0.05, p1[1] - u[1] * t1 + n[1] * 0.05)
             for k, (hw, mt, top) in enumerate(((w / 2 + 0.16, "groove", 0.05), (w / 2, "teal", 0.10))):
                 bar = [(e0[0] - n[0] * hw, e0[1] - n[1] * hw), (e1[0] - n[0] * hw, e1[1] - n[1] * hw),
                        (e1[0] + n[0] * hw, e1[1] + n[1] * hw), (e0[0] + n[0] * hw, e0[1] + n[1] * hw)]
@@ -509,8 +510,8 @@ def pops(sh: dict) -> None:
                      (p["drum_r"], dy0 - 0.35), (dr - 0.25, dy0)], 28,
                 ["steel", "steel", "gun", "gun", "teal", "gun", "gun"])
         # the disc: a steel rim, a sunk ring for the windows, a steel collar round the knob
-        s.lathe(at, [(dr - 0.25, dy0), (dr, dy0 + 0.2), (dr, dy1 - 0.45), (dr - 0.05, dy1 - 0.4), (dr, dy1 - 0.35), (dr, dy1 - 0.12),
-                     (dr - 0.12, dy1), (wr1 + 0.14, dy1), (wr1 + 0.08, dy1 - 0.1), (wr0 - 0.08, dy1 - 0.1), (wr0 - 0.14, dy1),
+        s.lathe(at, [(dr - 0.25, dy0), (dr, dy0 + 0.2), (dr, dy1 - 0.45), (dr - 0.05, dy1 - 0.4), (dr, dy1 - 0.35), (dr, dy1 - 0.02),
+                     (dr - 0.12, dy1 + 0.08), (wr1 + 0.14, dy1), (wr1 + 0.08, dy1 - 0.1), (wr0 - 0.08, dy1 - 0.1), (wr0 - 0.14, dy1),
                      (kr + 0.12, dy1), (kr + 0.12, dy1 + 0.12), (kr, dy1 + 0.18)], 36,
                 ["steel", "gun", "steel", "steel", "gun", "steel", "groove", "groove", "groove", "groove", "dark", "steel",
                  "steel"])
@@ -520,7 +521,7 @@ def pops(sh: dict) -> None:
             a1 = TAU * (k + share / 2) / n
             ol = [(x + r * math.cos(a), z + r * math.sin(a)) for r, a in
                   [(wr1, a0), (wr1, (a0 + a1) / 2), (wr1, a1), (wr0, a1), (wr0, (a0 + a1) / 2), (wr0, a0)]]
-            s.plate(ol, dy1 - 0.12, dy1 + 0.03, "teal", 0.05)
+            s.plate(ol, dy1 - 0.14, dy1 - 0.03, "teal", 0.04)
         s.lathe(at, [(kr, dy1 + 0.18), (kr, ky - 0.13), (kr - 0.04, ky - 0.04), (kr - 0.13, ky), (kr * 0.62, ky),
                      (kr * 0.58, ky - 0.04), (0.0, ky - 0.04)], 28, "knob")
 
@@ -561,13 +562,27 @@ def drops(sh: dict) -> None:
         zf = z + bt / 2
         # the steel frame round the face: two stiles, a head, a foot
         for sx in (-1, 1):
-            s.box((x + sx * (bw / 2 - fw / 2), h / 2, z), (fw, h, bt), "gun", bevel=0.1)
-        s.box((x, h - fw / 2, z), (bw - fw, fw, bt - 0.02), "gun", bevel=0.1)
-        s.box((x, fw / 2, z), (bw - fw, fw, bt - 0.02), "gun", bevel=0.1)
+            s.box((x + sx * (bw / 2 - fw / 2), h / 2, z), (fw, h, bt), "gun", bevel=0.13)
+        s.box((x, h - fw / 2, z), (bw - fw, fw, bt - 0.02), "gun", bevel=0.13)
+        s.box((x, fw / 2, z), (bw - fw, fw, bt - 0.02), "gun", bevel=0.13)
         s.box((x, h / 2 + 0.15, zf - 0.22), (ww + 0.3, wh + 0.3, 0.2), "groove", bevel=0.05)
         s.box((x, h / 2 + 0.15, zf - 0.17), (ww, wh, 0.24), "teal", bevel=0.08)                    # the lit window
-        s.box((x, h - 0.01, z), (bw - 0.56, 0.06, bt - 0.42), "groove", bevel=0.02)
-        s.box((x, h + 0.0, z), (bw - 1.2, 0.10, 0.24), "teal", bevel=0.03)                          # and a line on its head
+        # its head, over the ball's top: a thick bevelled block reaching out all round, its light deep in a slot, so from the
+        # seat the block's front lip hides it
+        y0, y1 = d["head_y"]
+        hw, ht, sw, st = bw / 2 + d["head_out"][0], (bt + d["head_out"][1]) / 2, d["head_slot"][0] / 2, d["head_slot"][1] / 2
+
+        def rect(a: float, b: float, r: float, x=x, z=z + d["head_out"][1] / 2) -> list:
+            return rounded([(x - a, z - b), (x + a, z - b), (x + a, z + b), (x - a, z + b)], r, 29)
+        s.plate(rect(hw, ht, 0.16), y0, y1 - 0.2, ("gun", "gun", "gun"))
+        for a0, b0, a1, b1, ya, yb, mt in ((hw, ht, hw - 0.16, ht - 0.16, y1 - 0.2, y1 - 0.02, "steel"),
+                                           (hw - 0.16, ht - 0.16, sw, st, y1 - 0.02, y1, "dark"),
+                                           (sw, st, sw - 0.03, st - 0.03, y1, y1 - 0.19, "groove")):
+            o, i = rect(a0, b0, 0.12), rect(a1, b1, 0.06)
+            n = len(o)
+            s.solids.append(([(px, ya, pz) for px, pz in o] + [(px, yb, pz) for px, pz in i],
+                             [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)], [mt] * n))
+        s.plate(rect(sw - 0.06, st - 0.06, 0.1), y1 - 0.24, y1 - 0.17, "teal")
 
 
 def spinner(sh: dict) -> None:
@@ -690,7 +705,7 @@ def shooter_stop(sh: dict) -> None:
     w = BOD["ShooterStop"]["box"][0]
     y = 2.0
     s.box((x - 0.02, 1.7, z + 0.15), (w - 0.6, 3.4, 1.7), "dark", bevel=0.18)
-    s.box((x - 0.02, 3.42, z + 0.15), (w - 1.4, 0.12, 0.9), "steel", bevel=0.05)
+    s.box((x - 0.02, 3.42, z + 0.15), (w - 1.4, 0.12, 0.9), "gun", bevel=0.05)
     s.tube([(x, y, z - 0.95), (x, y, z - 0.6)], p["tip"][0], "rubber", 20)
     s.tube([(x, y, z + 0.9), (x, y, HZ - 0.9)], p["rod_r"], "steel", 14)
     r, wr, turns = p["spring"]
@@ -733,8 +748,7 @@ def fixed() -> Shape:
             o = rounded(arrow(name, bz + 0.06), ln["arrow_round"] + bz, 20)
             i = rounded(arrow(name, 0.03), ln["arrow_round"], 20)
             s.band(o, i, 0.0, 0.18, "steel", 0.07)
-            q = rounded(arrow(name, -ln["rim"] * 1.0), ln["arrow_round"] * 0.7, 20)
-            s.band(rounded(arrow(name, 0.05), ln["arrow_round"], 20), [nearest(q, p) for p in rounded(arrow(name, 0.05), ln["arrow_round"], 20)], -0.02, 0.07, "rim")
+            s.plate(rounded(arrow(name, 0.05), ln["arrow_round"], 20), -0.02, 0.05, "rim")          # the deep glass, under the heart too
             continue
         r = next(ln[g] for g in ("InsertLane", "InsertDrop", "InsertDock", "InsertMultiplier", "InsertSave") if name.startswith(g))
         s.lathe((x, z), [(r + bz, 0.0), (r + bz * 0.86, 0.15), (r + bz * 0.6, 0.2), (r + bz * 0.4, 0.16), (r + 0.02, 0.05)], 24,
@@ -761,7 +775,7 @@ def corners(s: Shape) -> None:
                      (r - 0.36, y + 0.5), (r - 0.55, y + 0.62), (r * 0.42, y + 0.66), (r * 0.38, y + 0.58), (0.0, y + 0.62)], 32,
                 ["gun", "gun", "gun", "groove", "teal", "knob", "knob", "knob", "knob", "knob"])
         # a thick light along the arc in a slim black housing
-        for r0, r1, y1, mat, a0 in ((*c["arc"][0], 0.22, "gun", 30.0), (*c["arc"][1], 0.24, "groove", 30.6), (*c["arc"][2], 0.32, "teal", 31.2)):
+        for r0, r1, y1, mat, a0 in ((*c["arc"][0], 0.22, "dark", 30.0), (*c["arc"][1], 0.24, "groove", 30.6), (*c["arc"][2], 0.32, "teal", 31.2)):
             aa = [a0 + (90 - 2 * a0) * k / 11 for k in range(12)]
             o = [(sx * (6.0 + r1 * math.cos(math.radians(a))), -35.0 - r1 * math.sin(math.radians(a))) for a in aa]
             i = [(sx * (6.0 + r0 * math.cos(math.radians(a))), -35.0 - r0 * math.sin(math.radians(a))) for a in aa]
@@ -836,10 +850,10 @@ def apron(s: Shape) -> None:
             u, w = (xo, zo - d), (xm, zm - d)
             return clip(p, w, u) if sx < 0 else clip(p, u, w)
         low, high = below(inner, gap), above(inner, gap)
-        s.plate(rounded(low, 0.5), y - 0.05, y + a["sheet"], ("dark", "steel", "sheet"), 0.22, 2)
+        s.plate(rounded(low, 0.5), y - 0.05, y + a["sheet"], ("dark", "steel", "sheet"), a["bevel"], 2)
         # a second, smaller sheet on the first: its edge is a fine dark line round it
         s.plate(rounded(below(offset(o, -0.75 - a["border"]), gap + a["border"]), 0.5), y, y + a["sheet"] + 0.07, ("groove", "groove", "sheet"), 0.08)
-        s.plate(rounded(high, 0.5), y - 0.05, y + 0.16, ("dark", "steel", "panel"), 0.09)
+        s.plate(rounded(high, 0.5), y - 0.05, y + 0.16, ("dark", "steel", "panel"), 0.15)
         # the light in the step
         u = unit(sub((xm, zm), (xo, zo)))
         n = (-u[1], u[0])
