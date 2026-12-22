@@ -1,0 +1,36 @@
+# art#412 step 0: the engineer's approved concept (L1 of batch 2026-12-01-pinball-playfield-concepts, prime-game#1741) laid
+# over the table's approved layout: our own grey render gives every place, L1 gives the look. field_top is the
+# straight-down sheet; field_seat the same design from the player's seat, the view the game shows. n = 1, medium.
+# No game, film or character named.
+id = "2026-12-22-pinball-field-sheet"
+service = "openai-images"
+purpose = "art#412 step 0: one combined concept of the new pinball playfield on its approved layout, straight down and from the seat."
+plan = "OpenAI API, prepaid balance (topped up by the engineer)"
+terms_url = "https://openai.com/policies/services-agreement/"
+licence = "owned by the customer: OpenAI assigns to the customer all its rights in the Output (OpenAI Services Agreement, section 4.1, read 2026-10-20); no attribution required"
+cost_cap_usd = 0.4
+approved_by = "xperiaroco2 (the engineer)"
+approved_at = "2026-10-20"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/196#issuecomment-6291187194 (the standing permission of 2026-10-20: OpenAI images within a batch's cost_cap_usd); the sheet is step 0 of art#412"
+model = "gpt-image-2.5-sunburst"
+quality = "medium"
+
+[[items]]
+id = "field_top"
+kind = "edit"
+size = "1152x2080"
+prompt = "Image 1 is a grey 3D blockout of a pinball playfield seen straight down. Image 2 is the approved art style. Paint image 1 as a finished, photorealistic premium machine in the style of image 2. KEEP THE LAYOUT OF IMAGE 1 EXACTLY: every rail, post, bumper, target, light, flipper, cover plate and gate stays at its place, in its size and count; add no parts and remove none. Materials: the thick rails are dark graphite with a satin finish, two thin brushed cold-steel lips and one thin glowing teal line between them; posts, caps and screws are machined cold steel; the three round bumpers are dark drums with a ring of small lit teal windows and a brushed steel knob; the three upright targets in the row are dark steel tiles with a small teal window; the round hole below the third bumper is a deep machined steel docking port with a teal ring inside; the two big lower cover plates are dark brushed graphite steel panels with fine panel seams and a thin teal edge; the flippers are dark with a brushed steel top and a teal inlay. The floor under smoked glass: the Earth at night from orbit, its curved blue limb across the field just above the docking port, golden city lights of Europe and the Mediterranean and thin bluish clouds below it, black space with small stars above it; the outer lanes along both sides and round the top are a dark graphite printed band with thin teal edge lines. Thin faint teal lines join the three bumpers into a triangle like a star chart. The round floor lights: teal at the top lanes, the two arrows and the arc of four; amber in the ring of seven round the port and the single one at the bottom; soft rose for the three under the targets; each a glass lens in a thin steel bezel. Colours: graphite, cold steel, deep navy, teal; warm colour only in the city lights and the amber lenses. No copper, no bronze, no text, no letters, no numbers, no logos, no ball."
+images = [
+  { file = "raw:412-pinball-field/g6/field_top.png", provenance = "own work: Blender render of the grey playfield, straight down (art #412)", sha256 = "8ece77aab96ededf754dff7732857eea062d39225659f434cd0dab409d2215ac" },
+  { file = "raw:2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png", provenance = "batch 2026-12-01-pinball-playfield-concepts item l1_orbits: the approved look", sha256 = "ab6b9c873e140e9d99512b6444d6980ecf4ab719ebeb2d3259c470367fd2201a" },
+]
+
+[[items]]
+id = "field_seat"
+kind = "edit"
+size = "1536x1536"
+prompt = "Image 1 is a grey 3D blockout of a pinball playfield seen from the player's seat. Image 2 is the finished design of the same playfield seen straight down. Paint image 1 as the finished machine of image 2, photorealistic, seen from the camera of image 1. KEEP THE CAMERA, THE LAYOUT AND EVERY SHAPE OF IMAGE 1 EXACTLY; take every material, colour, light and the floor's picture of the Earth at night from image 2, laid flat on the floor in the right perspective. Add no parts, remove none. The background stays a plain mid grey. No copper, no bronze, no text, no letters, no numbers, no logos, no ball."
+images = [
+  { file = "raw:412-pinball-field/g6/field_seat.png", provenance = "own work: Blender render of the grey playfield from the seat (art #412)", sha256 = "ecd8f8dc2379175e9a66660041b22ed629164da541f99eaf27666c3a2fb49e0a" },
+  { from = "field_top", pick = 0 },
+]

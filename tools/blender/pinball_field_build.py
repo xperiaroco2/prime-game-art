@@ -344,6 +344,10 @@ def renders(out: Path, cabinet: str, obs: dict) -> None:
     for o in cab:
         o.hide_render = True
     shoot("top", 824, 1474)
+    bo.hide_render = True          # the concept sheet's layout: the field alone, filling the picture
+    cam.data.ortho_scale = 2 * geom.HZ * CM
+    shoot("field_top", 1152, 2080)
+    bo.hide_render = False
     # in the cabinet
     for o in cab:
         o.hide_render = False
@@ -355,6 +359,17 @@ def renders(out: Path, cabinet: str, obs: dict) -> None:
     cam.matrix_world = close @ G2B
     so.matrix_world = Matrix.Translation((-1.2, 1.4, 2.6)) @ Matrix.Rotation(math.radians(-32), 4, (1, 0.8, 0))
     shoot("seat", 1600, 900)
+    for o in cab:
+        o.hide_render = True
+    bo.hide_render = True          # the field alone from the seat, framed closer
+    cam.data.angle = math.radians(38)
+    turn = cam.matrix_world.copy()
+    cam.matrix_world = turn @ Matrix.Rotation(math.radians(-7), 4, "X")
+    shoot("field_seat", 1536, 1536)
+    cam.matrix_world, cam.data.angle = turn, math.radians(50)
+    bo.hide_render = False
+    for o in cab:
+        o.hide_render = False
     eye = Vector((0.75, 2.2, 1.62))
     aim = mount.translation + Vector((0, 0.05, 0.05))
     cam.matrix_world = Matrix.Translation(eye) @ (aim - eye).to_track_quat("-Z", "Y").to_matrix().to_4x4()
