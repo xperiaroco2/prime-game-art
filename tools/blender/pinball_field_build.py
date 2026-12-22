@@ -34,6 +34,8 @@ GREY = {   # the grey shape's plain materials: base (linear), metallic, roughnes
     "rubber": ((0.04, 0.04, 0.045), 0.0, 0.8, 0.0), "teal": ((0.05, 0.62, 0.72), 0.0, 0.4, 0.5),
     "bar": ((0.60, 0.62, 0.64), 0.6, 0.25, 0.0), "lens_teal": ((0.03, 0.42, 0.52), 0.0, 0.25, 0.15),
     "lens_amber": ((0.62, 0.33, 0.08), 0.0, 0.25, 0.15), "lens_rose": ((0.62, 0.16, 0.2), 0.0, 0.25, 0.15),
+    "gun": ((0.20, 0.21, 0.22), 0.4, 0.40, 0.0), "blade": ((0.45, 0.46, 0.47), 0.4, 0.40, 0.0),
+    "rim": ((0.02, 0.20, 0.26), 0.0, 0.25, 0.10), "foot": ((0.03, 0.25, 0.40), 0.0, 0.4, 0.2),
     "board": ((0.22, 0.24, 0.25), 0.0, 0.6, 0.0), "board_side": ((0.05, 0.05, 0.05), 0.0, 0.8, 0.0),
 }
 
@@ -71,6 +73,22 @@ def node_matrix(name: str) -> Matrix:
     m = Matrix.Rotation(math.radians(row.get("yaw", 0.0)), 4, "Y")
     m.translation = Vector(row["at"]) * CM
     return m
+
+
+def round_bars(me) -> None:
+    """A rail's tube has few sides: its corners along the tube shade as one round."""
+    mats = [m.name for m in me.materials]
+    met = {}
+    for p in me.polygons:
+        for k in p.edge_keys:
+            met.setdefault(k, []).append((mats[p.material_index], p.normal.copy()))
+    sharp = me.attributes.get("sharp_edge")
+    if sharp is None:
+        return
+    for e in me.edges:
+        v = met.get(tuple(sorted(e.vertices)), [])
+        if len(v) == 2 and all(m == "field_bar" for m, _ in v) and v[0][1].dot(v[1][1]) > 0.17:
+            sharp.data[e.index].value = False
 
 
 def solids_to_mesh(name: str, solids: list, place: Matrix) -> bpy.types.Mesh:
@@ -112,7 +130,8 @@ def solids_to_mesh(name: str, solids: list, place: Matrix) -> bpy.types.Mesh:
     bm.free()
     for mn in mats:
         me.materials.append(material(mn))
-    me.set_sharp_from_angle(angle=math.radians(32))
+    me.set_sharp_from_angle(angle=math.radians(41))
+    round_bars(me)
     return me
 
 
