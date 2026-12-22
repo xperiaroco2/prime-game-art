@@ -64,6 +64,8 @@ uniform vec3 skin_color : source_color = vec3(0.39, 0.77, 0.76);
 // look's own darker skin: their lightness offset times this (1: shift as it was; alien_static.gd sets it only while no
 // skin colour is picked, so a player's colour and the maths' mirrors are unchanged)
 uniform float light_gain : hint_range(0.0, 3.0) = 1.0;
+// with it: the pale texels' lean from grey to mint, OKLab a and b per unit of their lightness over the skin
+uniform float light_mint : hint_range(0.0, 0.5) = 0.0;
 uniform sampler2D accent_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform sampler2D gill_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform vec3 lip_base : source_color = vec3(0.39, 0.77, 0.76);
@@ -105,6 +107,9 @@ uniform float limbal : hint_range(0.0, 1.0) = 0.0;
 // eye's outer corner. Where the normal opposes the triangle's own, the triangle's is used and the fold is drawn as the
 // skin in shadow, by this much (0, the default: off)
 uniform float socket : hint_range(0.0, 1.0) = 0.0;
+// the contact line round the eyes, soft and dark as in the concept, over the mask's texel staircase
+uniform float eye_line : hint_range(0.0, 1.0) = 0.0;
+uniform float socket_skin : hint_range(0.0, 1.0) = 0.15;  // on the skin: how far apart (cosine) the normals must be
 uniform int debug_mode = 0;
 uniform float gaze_on : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D sclera_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -225,7 +230,8 @@ vec3 recolour(vec3 c, vec3 acc, float gill) {
 // art #450: a recoloured texel lighter than the skin, its lightness offset times light_gain
 vec3 lift(vec3 c) {
 	vec3 x = oklab(c);
-	x.x += max(x.x - oklab(skin_color).x, 0.0) * (light_gain - 1.0);
+	float over = max(x.x - oklab(skin_color).x, 0.0);
+	x += vec3(over * (light_gain - 1.0), over * light_gain * light_mint * vec2(-1.0, 0.4));
 	return clamp(oklab_linear(x), 0.0, 1.0);
 }
 
@@ -373,12 +379,22 @@ void fragment() {
 	if (socket > 0.0) {
 		vec3 face = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 		face *= sign(dot(face, VIEW));
-		float fold = socket * (1.0 - smoothstep(mix(-0.05, 0.5, eye), mix(0.15, 0.85, eye), dot(face, NORMAL)));
+		float fold = socket * (1.0 - smoothstep(mix(socket_skin - 0.2, 0.5, eye), mix(socket_skin, 0.85, eye), dot(face, NORMAL)));
 		n = normalize(mix(n, face, fold));
 		c = mix(c, skin_color * 0.3, fold);
 		eye *= 1.0 - fold;
 		rough = mix(rough, 0.6, fold);
 	}
+	if (eye_line > 0.0) {
+		float near = textureLod(mask_tex, uv, max(3.0, textureQueryLod(mask_tex, uv).x)).r;
+		float line = eye_line * smoothstep(0.15, 0.8, 4.0 * near * (1.0 - near));
+		c = mix(c, skin_color * 0.12, line);
+		eye *= 1.0 - line;
+		rough = mix(rough, 0.6, line);
+	}
+	float pit = 1.0 - texture(mask_tex, uv).a;  // the nostrils' insides (a mask without alpha reads 1: none)
+	c = mix(c, skin_color * 0.08, pit);
+	rough = mix(rough, 0.8, pit);
 	NORMAL = n;
 	float nv = clamp(dot(n, VIEW), 0.0, 1.0);
 	c = mix(c, shade(c, 0.0, 1.15, 1.25), fuzz * pow(1.0 - nv, fuzz_power) * m.r);

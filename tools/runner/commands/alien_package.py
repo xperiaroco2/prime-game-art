@@ -49,8 +49,19 @@ TIMEOUT = 600
 # (2026-12-09-suit-abstract/neutral_a), measured in the game's lobby. "skin" is worn while no skin colour is picked,
 # "light_gain" keeps its face pale on it; less subsurface (0.85 milked the nostrils and the lids' folds) and no sheen
 # (it drew a light line round the neck's seam); "socket" shades the fold round the eyes.
-OWN_LOOK = {"chameleon": {"skin": [0.282353, 0.545098, 0.533333], "light_gain": 2.0,
-                          "params": {"sss": 0.1, "sheen": 0.0, "socket": 1.0}}}
+OWN_LOOK = {"chameleon": {"skin": [0.239216, 0.443137, 0.435294], "light_gain": 2.8,
+                          "params": {"light_knee": 5.5, "light_mint": 0.12, "sss": 0.2, "sheen": 0.0, "fuzz": 0.0,
+                                     "specular_level": 0.25, "tint_sheen": 0.3, "lids": 1.0, "under": 0.8, "skin_rough": 1.0, "soft": 0.16,
+                                     "eye_warm": 1.0, "edge_dark": 0.6, "despeck": 1.0,
+                                     "eye_smooth": 1.0, "eye_coat": 0.25, "eye_coat_rough": 0.25,
+                                     "eye_under_rough": 0.6, "socket": 1.0, "socket_skin": 0.4}}}
+# The nostrils, dark in the concept and pale inside in the GLB's paint: real pits, found by their depth behind the
+# muzzle's front (alien_look_run.pit_alpha; metres, the GLB's rest pose) and marked in the mask's alpha.
+PITS = {"chameleon": {"x": (0.008, 0.027), "y": (1.620, 1.646), "z0": 0.1695, "slope": -0.35,
+                      "depth": (0.001, 0.004)}}
+# The dark contact line round its eyes, the same way (alien_look_run.line_alpha; metres, the GLB's rest pose).
+EYE_LINES = {"chameleon": {"y": (1.60, 1.78), "z": 0.0, "core": 0.0012, "reach": 0.005, "floor": 64, "lid": 0.009,
+                           "least": 18}}
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -87,6 +98,8 @@ def look_inputs(glb: Path, name: str) -> tuple[dict, bytes]:
             "detail": L.DETAIL, "body_mask": [round(x, 6) for x in L.body_mask(mask)], "body_detail": L.DETAIL,
             "params": L.alive_params()}
     own = OWN_LOOK.get(name, {})
+    if name in PITS:
+        mask = L.with_depths(mask, glb, f"{name}_static_skin", PITS[name], EYE_LINES[name])
     look = {**look, **own, "params": {**look["params"], **own.get("params", {})}}
     return look, mask
 

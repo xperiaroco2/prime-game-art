@@ -25,22 +25,34 @@
  ],
  "params": {
   "alive_mix": 1.0,
-  "specular_level": 0.18,
-  "sss": 0.1,
+  "specular_level": 0.25,
+  "sss": 0.2,
   "transmission": 1.5,
-  "fuzz": 0.3,
+  "fuzz": 0.0,
   "fuzz_power": 2.5,
   "sheen": 0.0,
-  "eye_coat": 1.0,
-  "eye_coat_rough": 0.02,
-  "eye_under_rough": 0.3,
+  "eye_coat": 0.25,
+  "eye_coat_rough": 0.25,
+  "eye_under_rough": 0.6,
   "limbal": 0.8,
-  "socket": 1.0
+  "light_knee": 5.5,
+  "light_mint": 0.12,
+  "tint_sheen": 0.3,
+  "lids": 1.0,
+  "under": 0.8,
+  "skin_rough": 1.0,
+  "soft": 0.16,
+  "eye_warm": 1.0,
+  "edge_dark": 0.6,
+  "despeck": 1.0,
+  "eye_smooth": 1.0,
+  "socket": 1.0,
+  "socket_skin": 0.4
  },
  "skin": [
-  0.282353,
-  0.545098,
-  0.533333
+  0.239216,
+  0.443137,
+  0.435294
  ],
- "light_gain": 2.0
+ "light_gain": 2.8
 }

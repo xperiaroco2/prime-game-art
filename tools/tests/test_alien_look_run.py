@@ -58,6 +58,48 @@ class HeadMask(unittest.TestCase):
             L.head_mask(mask, encode([[255, 0, 0]], 3, [0]))
 
 
+class Pits(unittest.TestCase):
+    """art #450: the nostrils' insides in the mask's alpha."""
+    BOX = {"x": (0.0, 1.0), "y": (0.0, 1.0), "z0": 0.0, "slope": 0.0, "depth": (0.1, 0.3)}
+
+    @staticmethod
+    def quad(z, x=0.5):
+        a, b, c, d = [((x, 0.5, z), uv) for uv in ((0.0, 0.0), (0.5, 0.0), (0.5, 1.0), (0.0, 1.0))]
+        return [(a, b, c), (a, c, d)]
+
+    def test_depth_to_alpha(self):
+        for z, want in ((0.0, 255), (-0.1, 255), (-0.2, 128), (-0.5, 0)):
+            a = L.pit_alpha(8, 4, self.quad(z), bytes(32), self.BOX)
+            self.assertAlmostEqual(a[1], want, delta=1)
+            self.assertEqual(a[7], 255)  # outside the island
+        a = L.pit_alpha(8, 4, self.quad(-0.5), b"\1" * 32, self.BOX)
+        self.assertEqual((a[1], a[4]), (0, 255))  # the margin leaves another island's texel alone
+
+    def test_the_line_round_an_eye(self):
+        # a 16 mm wide strip, 1 mm a texel, its left half an eye: dark at the edge, open 4 mm away
+        a, b, c, d = [((x * 0.016, y * 0.008, 0.0), (x, y)) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))]
+        tris = [(a, b, c), (a, c, d)]
+        red = bytes(0 if x < 8 else 255 for _ in range(8) for x in range(16))
+        out = L.line_alpha(16, 8, tris, L.covered(16, 8, tris), red, 0.001, 0.004, 4)
+        row = out[4 * 16:5 * 16]
+        self.assertEqual((row[0], row[7], row[8], row[15]), (255, 0, 0, 255))
+        self.assertTrue(0 < row[10] < 255)
+        self.assertEqual(min(L.line_alpha(16, 8, tris, L.covered(16, 8, tris), red, 0.001, 0.004, 99)), 255)
+
+    def test_outside_the_box_nothing(self):
+        self.assertEqual(min(L.pit_alpha(8, 4, self.quad(-0.5, x=2.0), bytes(32), self.BOX)), 255)
+
+    def test_the_sphere_of_an_eye(self):
+        pts = [(1 + 2 * x, 2 + 2 * y, 3 + 2 * z) for x, y, z in
+               ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0.6, 0.8, 0))]
+        mid, r = L.sphere(pts)
+        self.assertEqual([round(v, 6) for v in (*mid, r)], [1, 2, 3, 2])
+
+    def test_rgba_round_trip(self):
+        px = bytes(range(24))
+        self.assertEqual(L.png_pixels(L.png_rgba(3, 2, px)), (3, 2, 4, px))
+
+
 class Png(unittest.TestCase):
     def test_every_filter(self):
         for ch in (3, 4):

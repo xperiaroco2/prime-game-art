@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import shutil
 import struct
 import sys
@@ -127,6 +128,171 @@ def head_mask(mask_png: bytes, coat_png: bytes) -> bytes:
     out = bytearray(3 * w * h)
     out[0::3], out[1::3], out[2::3] = skin, mask[1::ch], skin
     return _likeness_img.png_bytes(_likeness_img.Img(w, h, out))
+
+
+def png_rgba(w: int, h: int, px: bytes) -> bytes:
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    raw = b"".join(b"\0" + px[y * 4 * w:(y + 1) * 4 * w] for y in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def texels(w: int, h: int, tri: tuple):
+    """(index, barycentric weights, inside) of every texel a UV triangle covers, and of those within about a texel."""
+    (ax, ay), (bx, by), (cx, cy) = [(u * w - 0.5, v * h - 0.5) for _, (u, v) in tri]
+    area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+    if abs(area) < 1e-9:
+        return
+    for py in range(max(int(min(ay, by, cy)) - 1, 0), min(int(max(ay, by, cy)) + 2, h - 1) + 1):
+        for px in range(max(int(min(ax, bx, cx)) - 1, 0), min(int(max(ax, bx, cx)) + 2, w - 1) + 1):
+            q = ((px - ax) * (cy - ay) - (cx - ax) * (py - ay)) / area
+            r = ((bx - ax) * (py - ay) - (px - ax) * (by - ay)) / area
+            k = [min(max(v, 0.0), 1.0) for v in (1 - q - r, q, r)]  # a texel just outside takes the edge's values
+            t = sum(k)
+            k = [v / t for v in k]
+            nx, ny = (sum(a * b for a, b in zip(k, c)) for c in ((ax, bx, cx), (ay, by, cy)))
+            if (nx - px) ** 2 + (ny - py) ** 2 <= 2.0:
+                yield py * w + px, k, min(1 - q - r, q, r) > -1e-6
+
+
+def covered(w: int, h: int, tris: list) -> bytearray:
+    """1 on every texel inside a triangle: a neighbour island's margin must not write there."""
+    out = bytearray(w * h)
+    for t in tris:
+        for i, _, inside in texels(w, h, t):
+            if inside:
+                out[i] = 1
+    return out
+
+
+def pit_alpha(w: int, h: int, tris: list, own: bytes, box: dict) -> bytearray:
+    """The mask's alpha: 255, down to 0 on the texels deep inside a pit (the nostrils). tris: ((position, uv) x 3) in
+    metres; own: covered() of the whole mesh; box: |x| and y ranges, the front surface there as z = z0 + slope * (y - y0), and the depths behind it
+    (from, to) between which a texel goes from open to dark."""
+    out = bytearray(b"\xff" * (w * h))
+    (x0, x1), (y0, y1), (d0, d1) = box["x"], box["y"], box["depth"]
+    for t in tris:
+        if not all(x0 <= abs(p[0]) <= x1 and y0 <= p[1] <= y1 for p, _ in t):
+            continue
+        dep = [box["z0"] + box["slope"] * (p[1] - y0) - p[2] for p, _ in t]
+        if max(dep) <= d0:
+            continue
+        for i, k, inside in texels(w, h, t):
+            if own[i] and not inside:
+                continue
+            s = min(max((sum(a * b for a, b in zip(k, dep)) - d0) / (d1 - d0), 0.0), 1.0)
+            out[i] = min(out[i], round(255 * (1 - s)))
+    return out
+
+
+def line_alpha(w: int, h: int, tris: list, own: bytes, red: bytes, core: float, reach: float,
+               least: int) -> bytearray:
+    """The mask's alpha round the eyes: 0 within `core` metres of the eyes' edge (red: the mask's R, 0 on an eye), 255
+    from `reach` on; an edge texel with fewer than `least` others in reach is a stray. Measured on the mesh, not in the UV map, so nothing leaks over an island's border."""
+    out = bytearray(b"\xff" * (w * h))
+    edge, at = {}, {}
+    for t in tris:
+        p, seen = [c[0] for c in t], {}
+        for i, k, inside in texels(w, h, t):
+            seen[i] = [sum(k[n] * p[n][a] for n in range(3)) for a in range(3)]
+            if inside or not own[i]:  # a texel outside every triangle takes the nearest edge's place
+                at[i] = seen[i]
+        reds = [red[i] for i in seen]
+        if not reds or min(reds) > 127 or max(reds) < 128:
+            continue
+        for i, q in seen.items():
+            x, y = i % w, i // w
+            around = [red[b * w + a] < 128 for b in range(max(y - 3, 0), min(y + 4, h))
+                      for a in range(max(x - 3, 0), min(x + 4, w))]
+            if red[i] >= 128 and any((i + d) in seen and red[i + d] < 128 for d in (1, -1, w, -w)) \
+                    and sum(around) > 0.25 * len(around):  # an eye beside it, not a stray texel
+                edge.setdefault(tuple(int(c // reach) for c in q), []).append(q)
+
+    def beside(q: list) -> list:
+        c = [int(v // reach) for v in q]
+        return [r for e in (edge.get((c[0] + a, c[1] + b, c[2] + d), ()) for a in (-1, 0, 1) for b in (-1, 0, 1)
+                            for d in (-1, 0, 1)) for r in (math.dist(q, x) for x in e) if r < reach]
+    lone = {k: [q for q in v if len(beside(q)) < least] for k, v in edge.items()}  # a stray bit of the mask: no edge
+    edge = {k: [q for q in v if q not in lone[k]] for k, v in edge.items()}
+    for i, q in at.items():
+        s = min(max((min(beside(q), default=reach) - core) / (reach - core), 0.0), 1.0)
+        out[i] = round(255 * s * s * (3 - 2 * s))
+    return out
+
+
+def sphere(points: list) -> tuple:
+    """(centre, radius) of the least-squares sphere through the points."""
+    m = [[0.0] * 5 for _ in range(4)]
+    for q in points:
+        r = [2 * v for v in q] + [1.0]
+        t = sum(v * v for v in q)
+        for i in range(4):
+            for j in range(4):
+                m[i][j] += r[i] * r[j]
+            m[i][4] += r[i] * t
+    for i in range(4):
+        k = max(range(i, 4), key=lambda n: abs(m[n][i]))
+        m[i], m[k] = m[k], m[i]
+        for n in range(4):
+            if n != i:
+                f = m[n][i] / m[i][i]
+                m[n] = [a - f * b for a, b in zip(m[n], m[i])]
+    s = [m[i][4] / m[i][i] for i in range(4)]
+    return s[:3], math.sqrt(s[3] + sum(v * v for v in s[:3]))
+
+
+def lid_shares(w: int, h: int, tris: list, own: bytes, red: bytes, swell: float) -> bytearray:
+    """255 on the skin that covers an eyeball closely (the lids), 0 elsewhere. Each eye (x < 0, x > 0) is the sphere
+    through its texels; skin over its middle within `swell` metres of it is a lid."""
+    at = {}
+    for t in tris:
+        for i, k, inside in texels(w, h, t):
+            if inside or not own[i]:
+                at[i] = [sum(k[n] * t[n][0][a] for n in range(3)) for a in range(3)]
+    out = bytearray(w * h)
+    for side in (-1, 1):
+        eye = [q for i, q in at.items() if red[i] < 128 and q[0] * side > 0]
+        if not eye:
+            raise ValueError("no eye on one side of the head")
+        mid, r = sphere(eye)
+        mid, r = sphere([q for q in eye if abs(math.dist(q, mid) - r) < 0.1 * r])  # without the mask's stray texels
+        for i, q in at.items():
+            if red[i] >= 128 and q[0] * side > 0 and q[1] > mid[1]:
+                s = min(max((swell - (math.dist(q, mid) - r)) / (0.3 * swell), 0.0), 1.0)
+                out[i] = max(out[i], round(255 * s))
+    return out
+
+
+def with_depths(mask_png: bytes, glb: Path, material: str, box: dict, line: dict) -> bytes:
+    """The mask with the head's dark places in its alpha channel (art #450), from the GLB's mesh of that material: the
+    nostrils (pit_alpha) and the contact line round the eyes (line_alpha; line: its core and reach, the heights
+    between which the eyes are, and its lowest alpha: over the nostrils' 0, so the shader draws it lighter)."""
+    from runner.commands import _ragdoll
+    g, blob = _ragdoll.read_glb(glb)
+    tris = []
+    for prim in (p for m in g["meshes"] for p in m["primitives"] if g["materials"][p["material"]]["name"] == material):
+        pos, uv = (_ragdoll.accessor(g, blob, prim["attributes"][k]) for k in ("POSITION", "TEXCOORD_0"))
+        idx = [i[0] for i in _ragdoll.accessor(g, blob, prim["indices"])]
+        tris += [tuple((pos[i], uv[i]) for i in idx[k:k + 3]) for k in range(0, len(idx), 3)]
+    w, h, ch, px = png_pixels(mask_png)
+    own = covered(w, h, tris)
+    pits = pit_alpha(w, h, tris, own, box)
+    if min(pits) > 0:
+        raise ValueError(f"no pit of {material} in {box}")
+    y0, y1 = line["y"]
+    rim = line_alpha(w, h, [t for t in tris if all(y0 <= p[1] <= y1 and p[2] > line["z"] for p, _ in t)], own, px[0::ch],
+                     line["core"], line["reach"], line["least"])
+    if min(rim) > 0:
+        raise ValueError(f"no eye of {material} in {line}")
+    lids = lid_shares(w, h, [t for t in tris if all(y0 <= p[1] <= y1 and p[2] > line["z"] for p, _ in t)], own,
+                      px[0::ch], line["lid"])
+    out = bytearray(4 * w * h)
+    for c in range(3):
+        out[c::4] = px[c::ch]
+    out[2::4] = bytes(b * (255 - 102 * v // 255) // 255 for b, v in zip(px[2::ch], lids))
+    out[3::4] = bytes(min(p, max(r, line["floor"])) for p, r in zip(pits, rim))
+    return png_rgba(w, h, bytes(out))
 
 
 def _median(hist: list[int]) -> float:
