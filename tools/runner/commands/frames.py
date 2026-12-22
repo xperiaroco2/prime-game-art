@@ -36,6 +36,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--look", choices=("studio", "high"), default="studio",
                         help="studio: the linear review light; high: the game's look, look_presets.json's High preset "
                              "with the approved lights and the studio sky (art #196, E1b)")
+    parser.add_argument("--dress", type=Path, default=None,
+                        help="the package's <id>_look.json: the character in its game look (alien_static.gdshader on "
+                             "its *_static_skin and *_body_skin surfaces, as the game dresses it)")
     parser.add_argument("--look-env", default="",
                         help="with --look high, the Environment's tonemap_exposure and glow_* set to a map's values, "
                              "'key=value,...' (the likeness gate: the game's lobby, prime-game#1799)")
@@ -115,6 +118,11 @@ def run(args: argparse.Namespace) -> int:
             raise common.Failure(str(e)) from e
     if args.lod == "off":
         spec["lod"] = "off"
+    if args.dress:
+        try:
+            spec["dress"] = _frames.dress_spec(args.dress.resolve())
+        except ValueError as e:
+            raise common.Failure(str(e)) from e
     if args.face:
         if args.face not in by_label:
             raise common.Failure(f"unknown clip {args.face} for --face; {glb.name} has: {', '.join(sorted(by_label))}")

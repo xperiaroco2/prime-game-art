@@ -23,6 +23,12 @@ look = "high"
 look_off = "shadows"
 clip = "Idle"
 time = 0.0
+# The build in its game look (frames --dress): auto puts the package's look on a build with an alien's head
+# (`<id>_static_skin`: assets/character/alien_<id>/export/look/alien_<id>_look.json, alien_static.gdshader on its
+# head and body surfaces, as the game's character_rig dresses every player); off renders the GLB's own materials. The
+# GLB's own head material under the HDRI drew the forehead RGB 163,203,203 where the game draws it darker and the
+# concept has 96,152,150 (prime-game#1799, the suit's art#445).
+dress = "auto"
 # The default views, in the concept's order left to right: frames --closeups shots (label@x,y,z/size/yaw[/pitch]).
 # 2.4 m tall around 1.05 m: a margin above the tallest head and below the feet (render refuses a figure that
 # touches its render's edge; at 2.0 m around 0.92 the suit's crown touched it).
@@ -53,7 +59,7 @@ hue_turn_deg = 180
 grey_below = 0.15
 grey_hue_deg = 120
 grey_sat = 0.6
-# The share of the build's figure the decoy must change (gone, or a channel moved by more than 24); a build it cannot
+# The share of the build's figure the decoy must change (gone, or a channel moved by more than 16); a build it cannot
 # change enough (all black, say) gets no decoy and no round.
 min_unlike = 0.8
 
