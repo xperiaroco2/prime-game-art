@@ -15,7 +15,6 @@ const SWING: float = 55.0          # the game's PinballTableView.SWING_DEG
 var _view: SubViewport
 var _eye: Camera3D
 var _hidden: Array = []
-var _studio: Array = []            # the concept's own soft light: a key and a fill, no shadow, for the field alone
 
 
 func _stage_view(size: Vector2i) -> void:
@@ -184,30 +183,20 @@ func _one_mesh(parts: Array) -> MeshInstance3D:
 	return one
 
 
-## Only the table is drawn, on a plain grey card behind it.
+## Only the table is drawn, on a plain grey card behind it, in the lobby hall's own lights, reflections and tone: the look
+## judged is the look the ship shows.
 func _alone(on: bool) -> void:
 	for h: Node3D in _hidden:
 		h.visible = true
 	_hidden.clear()
-	for l: Node in _studio:
-		l.free()
-	_studio.clear()
 	if not on:
 		return
 	for n: Node in root.find_children("*", "VisualInstance3D", true, false):
 		var v: Node3D = n as Node3D
-		if v is ReflectionProbe or _table.is_ancestor_of(v) or not v.visible:
+		if v is ReflectionProbe or v is Light3D or _table.is_ancestor_of(v) or not v.visible:
 			continue
 		v.visible = false
 		_hidden.append(v)
-	for spec: Array in [[Vector3(-58, -32, 0), 0.8, Color(0.93, 0.97, 1.0)], [Vector3(-40, 140, 0), 0.3, Color(0.8, 0.92, 1.0)]]:
-		var sun: DirectionalLight3D = DirectionalLight3D.new()
-		sun.light_energy = spec[1]
-		sun.light_specular = 0.3        # a soft box, not a point: no hot spot on the steel
-		sun.light_color = spec[2]
-		root.add_child(sun)
-		sun.rotation_degrees = spec[0]
-		_studio.append(sun)
 
 
 func _card(at: Transform3D, distance: float) -> MeshInstance3D:
