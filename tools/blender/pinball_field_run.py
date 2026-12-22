@@ -36,7 +36,7 @@ import pinball_run  # noqa: E402  (beside this file: the cabinet in our hall)
 RAW = common.raw_dir()
 BASE = RAW / "412-pinball-field"
 SCENE = BASE / "ref" / "pinball_table.tscn"
-SHEET = RAW / "2026-12-22-pinball-field-sheet"
+SHEET = RAW / "2026-12-22-pinball-field-sheet-l1"
 ASSET = ROOT / "assets" / "prop" / "pinball_field"
 VIDEO = {"size": [1280, 720], "fps": 30, "seconds": 10.0}
 CABINET = RAW / "lobby" / "pinball" / "v6" / "pinball.glb"      # the approved cabinet (art #374), unchanged
@@ -135,8 +135,8 @@ def asset(out: Path, tag: str) -> int:
               "review": f"<raw>/412-pinball-field/{tag}/"}
     (ASSET / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
     raws = [f"412-pinball-field/{tag}/pinball_table.glb", f"412-pinball-field/{tag}/field.blend",
-            "2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png", "2026-12-22-pinball-field-sheet/field_top/image-0.png",
-            "2026-12-22-pinball-field-sheet/field_seat/image-0.png", "lobby/hall/v11/earth/earth_night_cap.jpg",
+            "2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png", "2026-12-22-pinball-field-sheet-l1/field_top/image-0.png",
+            "2026-12-22-pinball-field-sheet-l1/field_seat/image-0.png", "lobby/hall/v11/earth/earth_night_cap.jpg",
             "lobby/hall/v11/earth/earth_clouds_cap.jpg", "lobby/hall/v11/earth/earth_day.jpg", "412-pinball-field/ref/pinball_table.tscn"]
     notes = ("The lobby pinball's new playfield for prime-game's table scene levels/pinball/pinball_table.tscn (prime-game#1741, #1753): "
              f"export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield and Glass ({build['triangles']:,} "

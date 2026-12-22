@@ -1022,8 +1022,9 @@ with a dark screen in a cyan line, the night Earth on the playfield; the hall's 
 The new table inside the approved cabinet: the art over prime-game's `levels/pinball/pinball_table.tscn` (the engineer's
 blueprint, prime-game#1741, #1753). The scene is the truth for places and names; the package replaces `pinball_table.glb` of
 the section above. Concept (Gate 0): the engineer's pick `<raw>/2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png`,
-drawn again over the scene's real layout in two views (`batches/2026-12-22-pinball-field-sheet.toml`,
-`<raw>/2026-12-22-pinball-field-sheet/`). No outlanes, no copper or bronze, no text or logos.
+drawn again over the scene's real layout in two views (`batches/2026-12-22-pinball-field-sheet-l1.toml`,
+`<raw>/2026-12-22-pinball-field-sheet-l1/`; the first sheet, without `-l1`, was dropped: painted over a thin grey shape, it lost
+L1's thick double rails, solid slings, layered covers and heavy flippers). No outlanes, no copper or bronze, no text or logos.
 
 1. **The numbers (Gate 1)**: `tools/blender/pinball_field_dims.toml`, cm in the table's frame. `[bodies]` and `[inserts]` are
    the scene's, read by `pinball_field_contract.py --scene <tscn>`; the driver stops on any difference. `[states]` lists what the
