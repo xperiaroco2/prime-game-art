@@ -1,7 +1,7 @@
 """The pinball playfield's printed floor (art #412, Gate 3) in numpy, called by pinball_field_bake.py in headless Blender:
-the Earth at night from orbit under smoked glass, as in the concept sheet (batch 2026-12-22-pinball-field-sheet) - its
+the Earth at night from orbit under smoked glass, as in the concept sheet (batch 2026-12-22-pinball-field-sheet-l1) - its
 blue limb across the field between the pops and the docking port, golden city lights and thin clouds below it, stars
-above, up to the outer arch; the side lanes and the drain are near-black graphite. The star chart joins the three pops.
+above, up to the outer arch; the side lanes and the drain are near-black graphite.
 
 An orthographic view of a sphere, as pinball_art.py's: a point (east, north) cm from the sphere's middle is the point
 (east, north) / r of the unit disc, turned to latitude and longitude about the sub-point, where NASA's night and cloud
@@ -21,7 +21,7 @@ import pinball_field_geom as geom  # noqa: E402  (beside this file)
 
 D = geom.D
 CAP = {"lat": (-8.0, 82.0), "lon": (-48.0, 72.0)}     # the maps' box (lobby --earth-tex)
-GOLD = np.array([1.00, 0.62, 0.20], np.float32)
+GOLD = np.array([1.00, 0.56, 0.17], np.float32)
 ATMO = np.array([0.18, 0.54, 1.00], np.float32)
 TEAL = np.array([0.10, 0.80, 0.90], np.float32)
 
@@ -144,11 +144,11 @@ def earth(night: np.ndarray, clouds: np.ndarray, day: np.ndarray, x: np.ndarray,
     lo, la = e["limb_clouds"]
     strip = sample(clouds.mean(-1), (lo + along * 1.1 - CAP["lon"][0]) / 120.0 * cw - 0.5, (CAP["lat"][1] - la + (90.0 - far)) / 90.0 * ch - 0.5)
     cl = np.maximum(cl, strip * smooth(50.0, 66.0, far))
-    # and a bank of them over the desert, where the sheet has one
-    bank = np.exp(-((x + 9.0) / 9.0) ** 2 - ((z - 37.0) / 5.5) ** 2)
-    lo, la = e["bank"]
-    cl = np.maximum(cl * (1 - bank), 1.25 * bank * sample(clouds.mean(-1), (lo + x + 9.0 - CAP["lon"][0]) / 120.0 * cw - 0.5,
-                                                          (CAP["lat"][1] - la + z - 37.0) / 90.0 * ch - 0.5))
+    # and banks of them over the desert and the drain, where the sheet has them: middle, half widths, where they are taken from
+    for mx, mz, bx, bz, lo, la in e["banks"]:
+        bank = np.exp(-((x - mx) / bx) ** 2 - ((z - mz) / bz) ** 2)
+        cl = np.maximum(cl * (1 - bank), 1.25 * bank * sample(clouds.mean(-1), (lo + x - mx - CAP["lon"][0]) / 120.0 * cw - 0.5,
+                                                              (CAP["lat"][1] - la + z - mz) / 90.0 * ch - 0.5))
     dh, dw = day.shape[:2]
     land = sample(blur(smooth(-0.10, -0.02, day[..., 0] - day[..., 2]), 0.8), (lon + 180.0) / 360.0 * dw - 0.5, (90.0 - lat) / 180.0 * dh - 0.5)
     inside = smooth(0.0, 0.10, (1.0 - rho) * r)
@@ -157,7 +157,7 @@ def earth(night: np.ndarray, clouds: np.ndarray, day: np.ndarray, x: np.ndarray,
     core = np.power(lights, 1.15) * e["light_gain"]
     web = np.power(smooth(e["web_from"], 0.42, lum), 1.3) * land          # the roads between the towns
     sea = np.array([0.010, 0.070, 0.120], np.float32)
-    soil = np.array([0.046, 0.050, 0.062], np.float32) + np.clip(lum, 0, 1)[..., None] * np.array([0.16, 0.15, 0.14], np.float32)
+    soil = np.array([0.026, 0.040, 0.066], np.float32) + np.clip(lum, 0, 1)[..., None] * np.array([0.16, 0.15, 0.14], np.float32)
     ground = sea * (1 - land[..., None]) + soil * land[..., None]
     coast = np.clip(1.0 - np.abs(land - 0.5) * 2.4, 0, 1)
     ground = ground + coast[..., None] * np.array([0.20, 0.140, 0.055], np.float32)
@@ -207,23 +207,16 @@ def board(earth_dir: Path, width: int) -> dict:
     # the picture sinks into the dark toward its edge, more at the flippers than at the top
     low = smooth(26.0, 50.0, z)
     sky = 1.0 - smooth(-52.0, -34.0, z)                                  # over the top lanes it runs on to the outer arch
-    img = img * (0.12 + 0.88 * np.maximum(smooth(0.0, 2.2 + 6.8 * low, d), sky))[..., None]
-    # the star chart: the pops joined
-    pops = [(geom.BOD[f"Pop{i}"]["at"][0], geom.BOD[f"Pop{i}"]["at"][2]) for i in (1, 2, 3)]
-    chart = np.zeros(x.shape, np.float32)
-    for a, b in ((0, 1), (1, 2), (2, 0)):
-        q = seg(x, z, pops[a], pops[b])
-        chart = np.maximum(chart, 0.55 * line(q, 0.045, 0.05) + 0.10 * np.exp(-q / 0.35))
-    for p in pops:
-        chart = chart * smooth(3.4, 3.8, np.hypot(x - p[0], z - p[1]))
-    img = img + chart[..., None] * TEAL * 0.9
+    lane = 1.0 - smooth(-20.0, 2.0, z)                                   # the orbits' floor is dark; below, the picture runs on
+    img = img * (0.12 + 0.88 * np.maximum(np.maximum(smooth(0.0, 2.2, d), sky), 1.0 - lane))[..., None]
+    img = img * (1.0 - 0.45 * low * smooth(0.0, -14.0, d))[..., None]
     # the graphite band
     grain = sample(noise(1024, 21, 1.0), x * 14.0, z * 14.0, True)
     brush = sample(noise(1024, 22, 0.9), x * 26.0, z * 1.1, True)
     bv = 0.088 + 0.012 * grain + 0.014 * brush
     band_col = bv[..., None] * np.array([0.90, 1.04, 1.10], np.float32)
-    band = 1.0 - smooth(-0.62 - 1.5 * low, -0.55 + 8.0 * low, d)          # a hard edge at the rails, a soft one at the flippers
-    band = band * (1.0 - sky)
+    band = (1.0 - smooth(-0.62, -0.55, d)) * (1.0 - sky) * lane           # a hard edge at the rails
+    band = np.maximum(band, smooth(30.0, 30.5, x) * (1.0 - sky))                        # the shooter lane's all the way down
     img = img * (1 - band[..., None]) + band_col * band[..., None]
     return {"art": np.clip(img, 0.0, 1.0).astype(np.float32), "band": band.astype(np.float32)}
 

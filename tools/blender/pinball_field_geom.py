@@ -309,13 +309,44 @@ def rail_profile(half: float, h: float, lip: float, line: float, steel_h: float 
     s = D["rail"]["line_sink"]
     b = D["rail"]["bevel"]
     fh, fs = D["rail"]["foot"][0], 0.12
-    left = [(-half + fs, 0.0, "glow"), (-half + fs, fh - 0.15, "dark"), (-half, fh, "dark"),
+    left = [(-half + fs, 0.0, "teal"), (-half + fs, fh - 0.15, "dark"), (-half, fh, "dark"),
             (-half, h - steel_h, "groove"), (-half + 0.05, h - steel_h + 0.05, "steel"), (-half, h - steel_h + 0.1, "steel"),
             (-half, h - b, "steel"), (-half + b, h, "steel"), (-half + lip, h, "groove"), (-line / 2, h - s, "teal")]
     right = [(-o, y) for o, y, _ in left[::-1]]
     mats = [m for _, _, m in left[:-1]][::-1]
     out = left + [(o, y, mats[i] if i < len(mats) else "") for i, (o, y) in enumerate(right)]
     return lambda i: out
+
+
+def double_rail(half: float):
+    """The approved concept's rail: a dark body on a teal foot light, carrying two round steel bars with a dark gap between.
+    The bars overhang the body only over the ball's top, where nothing meets them."""
+    r = D["rail"]
+    fh, fs = r["foot"][0], 0.12
+    (y0, y1), out, gap = r["bar_y"], half + r["bar_out"], r["bar_gap"] / 2
+    mid = (out + gap) / 2
+    e = (out - gap) * 0.22
+    left = [(-half + fs, 0.0, "teal"), (-half + fs, fh - 0.15, "dark"), (-half, fh, "dark"), (-half, y0, "bar"),
+            (-out, (y0 + y1) / 2 - 0.1, "bar"), (-out + e, y1 - 0.12, "bar"), (-mid, y1, "bar"), (-gap - e, y1 - 0.12, "bar"),
+            (-gap, (y0 + y1) / 2, "groove"), (-gap, y0 + 0.1, "groove")]
+    right = [(-o, y) for o, y, _ in left[::-1]]
+    mats = [m for _, _, m in left[:-1]][::-1]
+    out_ = left + [(o, y, mats[i] if i < len(mats) else "") for i, (o, y) in enumerate(right)]
+    return lambda i: out_
+
+
+def clip(p: list, a, b) -> list:
+    """The outline's part to the right of the line a -> b (x right, z toward the player: seen from above)."""
+    def side(q):
+        return (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])
+    out = []
+    for q, w in zip(p, p[1:] + p[:1]):
+        s0, s1 = side(q), side(w)
+        if s0 >= 0:
+            out.append(q)
+        if (s0 >= 0) != (s1 >= 0):
+            out.append(lerp2(q, w, s0 / (s0 - s1)))
+    return out
 
 
 def arc_path(centre, r: float, a0: float, a1: float, pieces: int) -> tuple[list, list]:
@@ -336,7 +367,7 @@ def post(s: Shape, at, r: float | None = None, h: float | None = None, segs: int
     s.lathe(at, [(p["hex"] + 0.03, h + 0.005), (p["hex"] - 0.02, h - 0.2), (0.0, h - 0.2)], 6, "groove", turn=0.3)
 
 
-def screw(s: Shape, at, y: float, r: float, segs: int = 14) -> None:
+def screw(s: Shape, at, y: float, r: float, segs: int = 10) -> None:
     s.lathe(at, [(r + 0.1, y + 0.02), (r, y + 0.03), (r, y + 0.1), (r - 0.09, y + 0.17), (r * 0.42, y + 0.17)],
             segs, ["groove", "steel", "steel", "steel"])
     s.lathe(at, [(r * 0.42, y + 0.17), (r * 0.38, y + 0.02), (0.0, y + 0.02)], 6, "groove", turn=0.5)
@@ -359,15 +390,15 @@ def walls(sh: dict) -> None:
             c = (-6.0, -35.0) if x < 0 else (6.0, -35.0)
             u = unit((x - c[0], z - c[1]))
             out = min(0.9, 30.0 / max(abs(u[0]), abs(u[1])) - 30.0)
-        return [(-out, 0.0, "dark"), (-out, h, "steel"), (0.02, h, "teal"), (lin * 0.85, h - 0.3, "steel"),
-                (lin, h - 0.36, "steel"), (lin, h - 0.75, "dark"), (lin, 0.4, "glow"), (lin * 0.6, 0.3, "glow"),
+        return [(-out, 0.0, "dark"), (-out, h, "steel"), (0.02, h, "steel"), (lin * 0.85, h - 0.3, "steel"),
+                (lin, h - 0.36, "steel"), (lin, h - 0.75, "dark"), (lin, 0.4, "teal"), (lin * 0.6, 0.3, "teal"),
                 (lin * 0.6, 0.0, "")]
     sweep(sh, path, own, prof, cap=False)
 
 
 def inner_rails(sh: dict) -> None:
     r = D["rail"]
-    full = rail_profile(0.5, r["h"], r["lip"], r["line"])
+    full = double_rail(0.5)
     al, ol = arc_path((-6.0, -35.0), 23.0, 180.0, 220.0, 4)
     ar, or_ = arc_path((6.0, -35.0), 18.0, 360.0, 320.0, 4)
     sweep(sh, [(-29.0, -8.0), *al], ["OrbitLeftWall"] + [f"OrbitLeftArc{k + 1}" for k in ol], full)
@@ -385,10 +416,10 @@ def inner_rails(sh: dict) -> None:
         e = ends(f"InlaneOuter{side}")
         e = e if e[0][1] < e[1][1] else e[::-1]       # from the wall down to the flipper
         d = unit(sub(e[1], e[0]))
-        s0 = (e[0][0] + d[0] * 0.75, e[0][1] + d[1] * 0.75)
+        s0 = (e[0][0] + d[0] * 1.15, e[0][1] + d[1] * 1.15)
         sweep(sh, [s0, e[1]], [f"InlaneOuter{side}"], full)
         post(sh[f"InlaneOuter{side}"], e[1])
-    thin = rail_profile(0.4, r["h"], 0.24, 0.2)
+    thin = double_rail(0.4)
     sweep(sh, [(30.5, 62.0), (30.5, -33.0)], ["ShooterWall"], thin)
     post(sh["ShooterWall"], (30.5, -33.0), r=0.55)
     for i in range(1, 5):          # the top lanes' guides: short blades with round steel ends
@@ -405,39 +436,48 @@ def slings(sh: dict) -> None:
         def q(p, m=m):
             return p if m > 0 else (-5.0 - p[0], p[1])
         a, b, c = q((-29.0, 10.0)), q((-29.0, 18.87)), q((-20.0, 28.6))
-        d = unit(sub(c, a))
-        out = (d[1], -d[0]) if m > 0 else (-d[1], d[0])     # toward the open field
         sl = sh[f"Sling{side}"]
-        # the band: a rubber bar bulging to the collision's face, between the two posts
+        # the kicking face, on the Sling's own node: a rubber bar bulging to the collision's face, a lit line along it
         half = 0.5
         y0, y1 = s["band"]
         ym = (y0 + y1) / 2
-        pr = [(-half * 0.5, y0, "rubber"), (half * 0.7, y0, "rubber"), (half, ym - 0.35, "rubber"), (half, ym + 0.35, "rubber"),
-              (half * 0.7, y1, "rubber"), (-half * 0.5, y1, "rubber"), (-half * 0.5, y0, "")]
-        sg = m           # the profile's right is the path's right: from a to c the field lies on the left for m > 0
-        lft = [(-o * sg, y, mt) for o, y, mt in pr]
-        if sg > 0:
-            lft = [(o, y, "rubber") for o, y, _ in lft[::-1]]
-        sweep(sh, [a, c], [f"Sling{side}"], lambda i, p=lft: p)
-        # the kicker's cap over it: a steel-lipped rail with the teal line, seen from above
-        e0 = (a[0] + d[0] * 0.9, a[1] + d[1] * 0.9)
-        e1 = (c[0] - d[0] * 0.9, c[1] - d[1] * 0.9)
-        cap = [(-0.5, 2.85, "steel"), (-0.5, 3.6, "steel"), (-0.42, 3.7, "steel"), (-0.22, 3.7, "groove"), (-0.17, 3.64, "teal"),
-               (0.17, 3.64, "groove"), (0.22, 3.7, "steel"), (0.42, 3.7, "steel"), (0.5, 3.6, "steel"), (0.5, 2.85, "steel"),
-               (-0.5, 2.85, "")]
-        sweep(sh, [e0, e1], [f"Sling{side}"], lambda i, p=cap: p)
-        # the island's plate between the three walls, on InlaneInner (it does not flash with the kick)
+        pr = [(-half * 0.5, y0, "rubber"), (half * 0.7, y0, "rubber"), (half, ym - 0.4, "rubber"), (half, ym - 0.18, "teal"),
+              (half, ym + 0.18, "rubber"), (half, ym + 0.4, "rubber"), (half * 0.7, y1, "rubber"), (-half * 0.5, y1, "rubber"),
+              (-half * 0.5, y0, "")]
+        if m > 0:                                    # from a to c the field lies on the path's left
+            pr = [(-o, y, pr[len(pr) - 2 - k][2] if k < len(pr) - 1 else "") for k, (o, y, _) in enumerate(pr[::-1])]
+        sweep(sh, [a, c], [f"Sling{side}"], lambda i, p=pr: p)
+        # the body: solid between the three walls, its cover over the ball's top reaching over all three rails
         isl = sh[f"InlaneInner{side}"]
         tri = ccw([a, b, c])
-        inner = rounded(offset(tri, -0.42), [0.25, 0.25, 0.25])
-        isl.plate(inner, 0.0, s["plate"][0], ("dark", "dark", "panel"), 0.05)
-        mid = ((a[0] + b[0] * 2 + c[0]) / 4, (a[1] + b[1] * 2 + c[1]) / 4)
-        for t in (0.0, 1.0):
-            at = lerp2(mid, lerp2(a, c, 0.55), 0.18 + 0.0 * t)
-        screw(isl, at, s["plate"][0], 0.5)
+        y0, y1 = s["cover"]
+        isl.plate(rounded(offset(tri, -0.3), 0.25), 0.0, y0 + 0.05, "dark")
+        grow = s["cover_out"]
+        isl.plate(rounded(offset(tri, grow), grow + 0.1, 20), y0, y1, ("dark", "steel", "dark"), 0.2, 2)
+        isl.plate(rounded(offset(tri, grow - 0.42), 0.5, 20), y1 - 0.05, y1 + 0.06, ("dark", "dark", "panel"), 0.05)
+        # the glowing outline between the posts: the two rail sides on the body, the kicking side on the Sling, so it flashes
+        lw = s["line"]
+        for (p0, p1), node, w in (((a, b), isl, lw), ((b, c), isl, lw), ((a, c), sl, lw * 1.7)):
+            u = unit(sub(p1, p0))
+            n = (-u[1], u[0])
+            mid = ((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3)
+            if dot(n, sub(mid, p0)) < 0:
+                n = (-n[0], -n[1])
+            t0 = 1.6 if p0 != a else 2.0
+            e0 = (p0[0] + u[0] * t0 + n[0] * 0.05, p0[1] + u[1] * t0 + n[1] * 0.05)
+            e1 = (p1[0] - u[0] * 1.6 + n[0] * 0.05, p1[1] - u[1] * 1.6 + n[1] * 0.05)
+            for k, (hw, mt, top) in enumerate(((w / 2 + 0.14, "groove", 0.09), (w / 2, "teal", 0.16))):
+                bar = [(e0[0] - n[0] * hw, e0[1] - n[1] * hw), (e1[0] - n[0] * hw, e1[1] - n[1] * hw),
+                       (e1[0] + n[0] * hw, e1[1] + n[1] * hw), (e0[0] + n[0] * hw, e0[1] + n[1] * hw)]
+                node.plate(rounded(bar, hw * 0.9), y1 - 0.02, y1 + top, mt, 0.04 if k else 0.0)
+        # the sunk panel in the middle and its screw
+        isl.plate(rounded(offset(tri, -1.55), 0.4), y1, y1 + 0.13, ("steel", "steel", "panel"), 0.06)
+        mid = ((a[0] + b[0] * 1.6 + c[0]) / 3.6, (a[1] + b[1] * 1.6 + c[1]) / 3.6)
+        screw(isl, mid, y1 + 0.12, 0.5)
         for p in (a, b, c):
-            post(isl, p, r=s["post_r"], h=4.6)
-        _ = out, sl
+            isl.lathe(p, [(0.98, y1 - 0.02), (0.98, y1 + 0.3), (0.86, y1 + 0.42), (0.62, y1 + 0.42), (0.6, y1 + 0.34), (0.42, y1 + 0.34),
+                          (0.4, y1 + 0.5), (0.27, y1 + 0.55)], 20, ["steel", "steel", "steel", "groove", "groove", "knob", "knob"])
+            isl.lathe(p, [(0.27, y1 + 0.55), (0.24, y1 + 0.36), (0.0, y1 + 0.36)], 6, "groove")
 
 
 def pops(sh: dict) -> None:
@@ -611,17 +651,17 @@ def flippers(sh: dict) -> None:
         pi = f["plate_in"]
         s.plate(outline(pi), y0, b0 + 0.05, "dark")
         s.plate(outline(0.0), b0, b1, ("rubber", "rubber", "rubber"), 0.12, 2)
-        s.plate(outline(pi), b1 - 0.05, y1, ("steel", "steel", "steel"), 0.14, 2)
-        s.plate(outline(0.42), y1 - 0.05, y1 + 0.05, ("dark", "dark", "dark"), 0.03)
+        s.plate(outline(pi), b1 - 0.05, y1, ("steel", "steel", "steel"), f["bevel"], 2)       # the heavy brushed top
+        s.plate(outline(pi + f["bevel"] + 0.06), y1 - 0.05, y1 + 0.06, ("groove", "dark", "dark"), 0.04)
         lw = f["line"]
-        x0, x1 = f["pivot_r"] + 1.1, ln - 0.15
-        bar = [fr((px, 0, pz)) for px, pz in rounded([(x0, -lw / 2 * 1.25), (x1, -lw / 2 * 0.8), (x1, lw / 2 * 0.8), (x0, lw / 2 * 1.25)], 0.14)]
-        s.plate([(p[0], p[2]) for p in bar], y1, y1 + 0.12, "teal", 0.05)
+        x0, x1 = f["pivot_r"] + 0.75, ln - 0.3
+        bar = [fr((px, 0, pz)) for px, pz in rounded([(x0, -lw / 2 * 1.3), (x1, -lw / 2 * 0.62), (x1, lw / 2 * 0.62), (x0, lw / 2 * 1.3)], 0.14)]
+        s.plate([(p[0], p[2]) for p in bar], y1, y1 + 0.14, "teal", 0.05)
         c = (b["at"][0], b["at"][2])
         pr = f["pivot_r"]
-        s.lathe(c, [(pr + 0.25, y1), (pr + 0.25, y1 + 0.12), (pr + 0.15, y1 + 0.2), (pr, y1 + 0.2), (pr, y1 + 0.5), (pr - 0.1, y1 + 0.6),
-                    (0.28, y1 + 0.6)], 24, ["steel", "steel", "groove", "knob", "knob", "knob"])
-        s.lathe(c, [(0.28, y1 + 0.6), (0.24, y1 + 0.4), (0.0, y1 + 0.4)], 6, "groove")
+        s.lathe(c, [(pr + 0.2, y1), (pr + 0.2, y1 + 0.16), (pr + 0.1, y1 + 0.26), (pr, y1 + 0.26), (pr, y1 + 0.62), (pr - 0.12, y1 + 0.74),
+                    (0.3, y1 + 0.74)], 24, ["steel", "steel", "groove", "knob", "knob", "knob"])
+        s.lathe(c, [(0.3, y1 + 0.74), (0.26, y1 + 0.5), (0.0, y1 + 0.5)], 6, "groove")
 
 
 def shooter_stop(sh: dict) -> None:
@@ -747,23 +787,59 @@ def apron_outline(sx: int) -> list:
 
 
 def apron(s: Shape) -> None:
+    """The concept's layered cover: a dark base with a steel edge, a brushed steel sheet over its lower part, cut on a slant, a
+    dark plate with a recess along the inlane, and one light in the step between the two."""
     a = D["apron"]
     y = a["y"]
     for sx in (-1, 1):
         raw = apron_outline(sx)
         rs = [0.3, 0.3, 0.5, 1.2, 1.5, 0.6, 0.0, 0.0]
+        o, r = (raw, rs) if area(raw) > 0 else (raw[::-1], rs[::-1])
+        s.plate(rounded(o, r), 0.0, y, ("dark", "steel", "dark"), 0.2, 2)
+        inner = offset(o, -0.75)
+        xo, xi = raw[0][0], raw[5][0]                                    # the wall's side, the drain's side
+        (zo, zm), zi = a["cut"][:2], a["cut"][2]
+        xm = xo + (xi - xo) * a["cut_at"]
+        gap = a["gap"] / 2
 
-        def inset(d: float, raw=raw, rs=rs) -> list:
-            """The outline set in by d, then rounded: an arc set in by more than its radius would cross itself."""
-            o, r = (raw, rs) if area(raw) > 0 else (raw[::-1], rs[::-1])
-            return rounded(offset(o, -d), [max(v, 0.3) for v in r] if d else r)
-        s.plate(inset(0.0), 0.0, y, ("dark", "steel", "panel"), 0.14, 2)
-        # the inlay: a brushed steel sheet set in from the edge, a teal line round it
-        s.band(inset(0.75), inset(0.75 + a["line"]), y - 0.05, y + 0.08, "teal", 0.03)
-        s.plate(inset(1.2), y - 0.05, y + 0.12, ("steel", "steel", "sheet"), 0.05)
-        side = -(HX - 2.6) if sx < 0 else 27.8
-        for p in ((side, 62.2), (-2.5 + sx * 9.2, 62.2), (side, 36.0 if sx < 0 else 33.8)):
-            screw(s, p, y + 0.12, 0.62)
+        def below(p: list, d: float, sx=sx, xo=xo, xm=xm, xi=xi) -> list:
+            """The part nearer the player than the broken cut line, d in from it."""
+            q = [(xo, zo + d), (xm, zm + d), (xi, zi + d)]
+            for u, w in zip(q, q[1:]):
+                p = clip(p, u, w) if sx < 0 else clip(p, w, u)
+            return p
+
+        def above(p: list, d: float, sx=sx, xo=xo, xm=xm) -> list:
+            u, w = (xo, zo - d), (xm, zm - d)
+            return clip(p, w, u) if sx < 0 else clip(p, u, w)
+        low, high = below(inner, gap), above(inner, gap)
+        s.plate(rounded(low, 0.5), y - 0.05, y + a["sheet"], ("dark", "steel", "sheet"), 0.16, 2)
+        # a second, smaller sheet on the first: its edge is the shadow line along the drain
+        s.plate(rounded(below(offset(o, -2.1), gap + 1.5), 0.6), y, y + a["sheet"] + 0.22, ("groove", "steel", "sheet"), 0.1)
+        s.plate(rounded(high, 0.5), y - 0.05, y + 0.16, ("dark", "steel", "panel"), 0.09)
+        # the light in the step
+        u = unit(sub((xm, zm), (xo, zo)))
+        n = (-u[1], u[0])
+        e0 = (xo - sx * 1.5, zo + u[1] / u[0] * (-sx * 1.5))
+        k = math.dist((xo, zo), (xm, zm)) - 3.4
+        e1 = (e0[0] + u[0] * k, e0[1] + u[1] * k)
+        w = a["line"] / 2
+        s.plate(rounded(ccw([(e0[0] - n[0] * w, e0[1] - n[1] * w), (e1[0] - n[0] * w, e1[1] - n[1] * w),
+                             (e1[0] + n[0] * w, e1[1] + n[1] * w), (e0[0] + n[0] * w, e0[1] + n[1] * w)]), w * 0.8), y - 0.02, y + 0.13, "teal", 0.04)
+        # the dark plate's recess: two long slots along the inlane
+        d = unit(sub(raw[2], raw[1]))
+        nn = (-d[1], d[0]) if (-d[1]) * sx > 0 else (d[1], -d[0])
+        for off, t0, t1 in ((2.5, 5.2, 15.0), (4.1, 6.8, 13.4)):
+            c0 = (raw[1][0] + d[0] * t0 + nn[0] * off, raw[1][1] + d[1] * t0 + nn[1] * off)
+            c1 = (raw[1][0] + d[0] * t1 + nn[0] * off, raw[1][1] + d[1] * t1 + nn[1] * off)
+            for hw, y1, mt in ((0.42, 0.24, "steel"), (0.26, 0.26, "groove")):
+                q = [(c[0] + sg * nn[0] * hw + e * d[0] * hw, c[1] + sg * nn[1] * hw + e * d[1] * hw)
+                     for c, sg, e in ((c0, -1, -1), (c1, -1, 1), (c1, 1, 1), (c0, 1, -1))]
+                s.plate(rounded(ccw(q), hw * 0.95), y, y + y1, mt, 0.03 if mt == "steel" else 0.0)
+        # screws: two on the dark plate, the sheet's corners
+        for p, h in (((xo - sx * 2.0, zo - 9.5), 0.16), ((xo - sx * 2.0, zo - 2.4), 0.16),
+                     ((xo - sx * 1.45, 63.0), a["sheet"]), ((xi + sx * 1.45, 63.0), a["sheet"]), ((xo - sx * 1.45, zo + 2.9), a["sheet"])):
+            screw(s, p, y + h, 0.5)
 
 
 def slot_outline(i: int) -> list:

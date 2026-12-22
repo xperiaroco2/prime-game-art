@@ -18,6 +18,7 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
+from mathutils import kdtree
 
 
 import pinball_field_art as art
@@ -25,8 +26,8 @@ import pinball_field_geom as geom
 
 D = geom.D
 L = D["look"]
-MATS = ("dark", "panel", "sheet", "steel", "knob", "groove", "rubber", "teal", "glow", "lens_teal", "lens_amber", "lens_rose")
-LIT = {"teal": 1.0, "glow": 0.35}          # the strips' light in the bake, relative
+MATS = ("dark", "panel", "sheet", "steel", "knob", "groove", "rubber", "teal", "bar", "lens_teal", "lens_amber", "lens_rose")
+LIT = {"teal": 1.0}          # the strips' light in the bake, relative
 P0, PS = -80.0, 160.0                      # a place in cm as (p - P0) / PS, 0..1
 MOVERS = ("Flipper", "Drop", "Spinner")
 
@@ -86,6 +87,7 @@ def part_of(ob, keep, name: str):
     bm.from_mesh(me)
     layer = bm.faces.layers.int["node"]
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep(f[layer])], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")      # a lone point would stretch the bounds
     bm.to_mesh(me)
     bm.free()
     o = bpy.data.objects.new(name, me)
@@ -209,7 +211,30 @@ def soften(a: np.ndarray, sigma: float) -> np.ndarray:
     return art.blur(a.astype(np.float32), sigma)
 
 
-def paint_parts(maps: dict, lit: float) -> dict:
+def teal_edges(ob) -> kdtree.KDTree:
+    """Points along every edge where a light strip meets another material: how deep in its strip a texel lies."""
+    me = ob.data
+    is_teal = [m.name == "field_teal" for m in me.materials]
+    seen = {}
+    for p in me.polygons:
+        for k in p.edge_keys:
+            seen.setdefault(k, set()).add(is_teal[p.material_index])
+    ends = [k for k, v in seen.items() if len(v) == 2]
+    if not ends:
+        raise SystemExit("no light strip found: is its material still field_teal?")
+    pts = []
+    for a, b in ends:
+        a, b = me.vertices[a].co * 100.0, me.vertices[b].co * 100.0          # cm, as the baked places
+        n = max(1, math.ceil((b - a).length / 0.05))
+        pts += [a.lerp(b, k / n) for k in range(n + 1)]
+    tree = kdtree.KDTree(len(pts))
+    for i, p in enumerate(pts):
+        tree.insert(p, i)
+    tree.balance()
+    return tree
+
+
+def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
     pos = maps["pos"] * PS + P0
     x, y, z = pos[..., 0], pos[..., 2], -pos[..., 1]            # the table's frame, cm
     ao, wear = maps["ao"].astype(np.float32), np.clip(maps["wear"].astype(np.float32), 0, 1)
@@ -237,6 +262,12 @@ def paint_parts(maps: dict, lit: float) -> dict:
         ang = np.where(near, np.arctan2(z - cz, x - cx), ang)
     cone = np.abs(np.cos(ang - 0.7)) ** 5
     rings = art.sample(brush_n, rad * 40.0, ang * 1.5 + 7.0, True)
+    mid = (-2.5 - side * 20.0)
+
+    def sheen(rows: list) -> np.ndarray:
+        """The broad bands of light a brushed sheet shows across its grain: [offset from the plate's middle, width, gain]."""
+        t = (x - mid) * side + (z - 50.0) * 0.32
+        return sum(k * np.exp(-((t - o) / b) ** 2) for o, b, k in rows)
     for i, name in enumerate(MATS):
         m = L["mat"][name]
         c = np.array(m["base"], np.float32) * np.ones(shape, np.float32)
@@ -244,7 +275,15 @@ def paint_parts(maps: dict, lit: float) -> dict:
         metal = m["metal"]
         gain = 1.0 + 0.10 * fine + 0.12 * blot
         rough = rough + 0.05 * fine + 0.09 * blot
+        if name == "panel":                                          # the aprons' upper plates are brushed too, darker
+            at = art.smooth(4.74, 4.78, y) * art.smooth(5.0, 4.94, y) * art.smooth(20.0, 22.0, z)
+            gain = gain + at * (0.30 * brushed + sheen(L["sheen"]["upper"]) - 0.0)
+            rough = rough + 0.05 * brushed * at
+        elif name == "bar":                                          # a polished round bar: dark flanks, a bright line on its crest
+            t = (y - D["rail"]["bar_y"][0]) / (D["rail"]["bar_y"][1] - D["rail"]["bar_y"][0])
+            gain = gain * (0.20 + 0.45 * art.smooth(0.15, 0.55, t) + 1.35 * art.smooth(0.66, 0.97, t))
         if name == "sheet":
+            gain = gain + sheen(L["sheen"]["lower"])
             gain = gain + 0.24 * brushed
             rough = rough + 0.06 * brushed
             seams = np.zeros(x.shape, np.float32)
@@ -253,7 +292,7 @@ def paint_parts(maps: dict, lit: float) -> dict:
                 gain = gain + 0.5 * art.line(z - sz - 0.13, 0.03, 0.05)
             gain = gain * (1 - 0.8 * seams)
         elif name == "knob":
-            gain = gain + 0.30 * rings - 0.34 + 0.95 * cone * np.clip(rad / 0.5, 0, 1)
+            gain = gain + 0.22 * rings - 0.42 + 1.15 * cone * np.clip(rad / 0.5, 0, 1)
             rough = rough + 0.06 * rings
         elif name == "steel":
             gain = gain + 0.10 * art.sample(brush_n, (x + z) * 3.0, y * 40.0, True)
@@ -265,7 +304,15 @@ def paint_parts(maps: dict, lit: float) -> dict:
         orm[..., 1] += w[..., i] * np.clip(rough, 0.06, 0.95)
         orm[..., 2] += w[..., i] * metal
         if "emit" in m:
-            emit += w[..., i:i + 1] * np.array(m["emit"], np.float32)
+            e = np.array(m["emit"], np.float32) * np.ones(shape, np.float32)
+            if name == "teal":                                     # a tube of light: deep at its edges, bright in the middle
+                sel = w[..., i] > 0.3
+                deep = np.array([edges.find(p)[2] for p in pos[sel]], np.float32)
+                core = art.smooth(0.0, L["tube"], deep)[..., None]
+                e[sel] = np.array(L["tube_edge"], np.float32) * (1 - core) + e[sel] * core
+                foot = (y < 0.6) & ~((np.abs(z + 30.0) < 1.6) & (x * side < -20.0))       # the walls' foot lights are faint
+                e = e * np.where(foot, L["foot_light"], 1.0)[..., None]
+            emit += w[..., i:i + 1] * e
     # the lenses: a dark glass dome with a bright rim and a ring of facets, dark when off
     for name, row in geom.INS.items():
         q = np.hypot(x - row["at"][0], z - row["at"][2])
@@ -362,7 +409,7 @@ def run(build, obs: dict, out: Path, a: dict) -> None:
         parts_maps = measure([fixed, movers], (res, res), modes, hidden, out, "parts")
         board_maps = measure([board], (bres[0] // 2, bres[1] // 2), {"ao": n, "light": n * 4}, hidden, out, "board")
     lit = L["light"]
-    m_parts = final("field", paint_parts(parts_maps, lit), out)
+    m_parts = final("field", paint_parts(parts_maps, lit, teal_edges(every)), out)
     m_board = final("board", paint_board(board_maps, bres, lit), out)
     # the parts back at their nodes, with the atlas
     for i, n in enumerate(names):

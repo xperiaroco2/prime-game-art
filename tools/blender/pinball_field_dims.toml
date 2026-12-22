@@ -37,7 +37,10 @@ line = 0.24                      # the teal line between them, sunk by line_sink
 line_sink = 0.06
 foot = [0.5, 0.35]               # the steel foot along the floor: its height, how far it is set back (none outward)
 bevel = 0.1
-arc_step_deg = 3.75              # a curved rail is smooth: one segment per this many degrees
+bar_y = [4.02, 4.8]              # the two round steel bars on top (L1's double rails): over the ball's top, so they may
+bar_out = 0.34                   # overhang the body this much on each side
+bar_gap = 0.5                    # the dark gap between them
+arc_step_deg = 5.0               # a curved rail is smooth: one segment per this many degrees
 
 [outer]                          # the outer wall's drawn part: a taller liner with one steel lip and a teal line
 h = 4.6
@@ -63,7 +66,7 @@ drum_r = 2.45
 disc = [3.2, 3.1, 4.3]           # the disc's radius, from and to y
 windows = 14                     # the lit windows round it
 window = [2.05, 2.8, 0.68]       # from r, to r, their share of the ring
-knob = [1.5, 5.6]                # the brushed knob's radius and top
+knob = [1.72, 5.0]               # the brushed knob's radius and top
 pop_ring_floor = 3.9             # a printed ring round its foot
 
 [dock]                           # Dock: collision r 2.8 (the concept L2: a hatch in a segmented steel docking ring)
@@ -81,9 +84,9 @@ slot = 0.14                      # the slot in the field it sinks into, this muc
 
 [sling]                          # SlingLeft/Right: the kicking face; the island behind it is InlaneInner's and Channel's
 band = [1.1, 2.7]                # the rubber band's y from and to
-plate = [3.0, 3.6]               # the island's top plate: y from and to
-line = 0.35                      # the teal line round the plate
-post_r = 0.69
+cover = [4.02, 5.1]              # the solid body's cover: y from and to, over the ball's top
+cover_out = 0.95                 # and how far it reaches past the three walls' middle lines
+line = 0.24                      # the lit outline's width; the kicking side's is 1.7 times that
 
 [spinner]                        # Spinner: a sensor 7 x 1 on the floor; the plate hangs over the ball
 axle_y = 4.75
@@ -104,17 +107,22 @@ wire = [2.6, 0.13]               # a rollover's steel wire: its length along z, 
 bar = [4.6, 0.5, 0.16]           # across, along, high
 
 [flipper]                        # FlipperLeft/Right: a tapered capsule, r 1.4 at the pivot, 0.7 at 10.5
-y = [0.35, 3.1]
-band = [0.9, 2.3]                # the dark rubber's y from and to
+y = [0.35, 4.3]
+band = [0.9, 2.7]                # the dark rubber's y from and to
 band_out = 0.0                   # it is the collision's outline; the steel above it is set back
-plate_in = 0.16
-line = 0.42                      # the teal line inlaid along the top
-pivot_r = 0.62
+plate_in = 0.1
+bevel = 0.3                      # the brushed steel top's
+line = 0.62                      # the teal line inlaid along the top
+pivot_r = 0.9 
 
 [apron]                          # the plates under the inlanes, either side of the drain (part of Playfield)
 y = 4.7                          # over the ball: a drained ball rolls under them, as under a real apron
 drain = 6.4                      # the drain's half width between them, about x -2.5
-line = 0.2
+line = 0.26                      # the light in the step between the plates
+cut = [41.0, 52.5, 57.5]         # where the steel sheet starts, z: at the wall, at the break, at the drain
+cut_at = 0.62                    # the break's place across, from the wall
+gap = 1.0                        # the step
+sheet = 0.4                      # the sheet stands this high over the base
 
 [plunger]                        # drawn on ShooterStop: the ball rests against it (BallStart z 56, the stop's face z 59)
 rod_r = 0.45
@@ -139,12 +147,13 @@ centre = [14.0, 86.0]            # the sphere's middle on the field
 r = 112.0
 sub = [6.0, 20.5]                # latitude, longitude under the middle
 light_from = 0.26                # the night map's luminance where a city light starts
-light_gain = 0.95
-halo_gain = 0.9                  # the towns' glow round their lights
+light_gain = 0.72
+halo_gain = 0.7                  # the towns' glow round their lights
 cloud_from = 0.34
 web_from = 0.085                 # and where the roads between them start
 web_gain = 0.60
-bank = [18.0, 63.0]              # the desert's clouds: the longitude and latitude on the cloud map they are taken from
+banks = [[-9.0, 37.5, 12.0, 6.5, 18.0, 62.5], [0.0, 56.0, 12.0, 8.0, 30.0, 60.0]]   # the clouds over the desert and the drain: middle x, z,
+                                 # half widths, and the longitude and latitude on the cloud map they are taken from
 limb_clouds = [40.0, 81.0]       # the limb's, the same: the strip's middle at the limb
 
 [look]                           # Gate 3: the bake and the paint (pinball_field_bake.py); colours linear
@@ -156,11 +165,15 @@ ao = [0.28, 1.0]                 # the darkest crevice's share of the colour, th
 wear_r = 0.09                    # cm: how far from an edge its wear reaches
 emit_scale = 1.4                 # the emission texture's white
 light = 6.0                      # the baked light of the strips, scaled to about 1 beside one
-spill = 0.45                     # how much of it the emission texture carries
+spill = 0.65                     # how much of it the emission texture carries
 board_base = [0.55, 1.0]         # the printed picture's and the band's share of the base colour
-board_glow = 1.15                # the picture lit from behind
+board_glow = 1.00                # the picture lit from behind
 board_rough = [0.16, 0.42]       # the smoked glass over the picture, the graphite band
 seams = []                       # the aprons' panel seams, z: none, as on the sheet
+
+tube = 0.10                      # cm from a light strip's edge to its full light
+foot_light = 0.45                # the walls' foot lights against the strips on top
+tube_edge = [0.0, 0.22, 0.25]
 
 [look.lens_core]                 # an unlit lens's faint heart, under the glow the game adds
 Lane = [0.10, 0.36, 0.38]
@@ -170,16 +183,20 @@ Drop = [0.40, 0.12, 0.13]
 Dock = [0.42, 0.28, 0.08]
 Save = [0.42, 0.28, 0.08]
 
+[look.sheen]                     # the light bands on the brushed aprons: offset (cm), width (cm), gain on the base
+lower = [[-1.0, 3.2, 1.7], [6.5, 2.2, 0.7], [-9.0, 4.0, 0.5]]
+upper = [[-2.0, 3.0, 2.6], [5.0, 1.8, 1.2]]
+
 [look.mat]
-dark = { base = [0.020, 0.025, 0.028], metal = 0.35, rough = 0.42, wear = 0.7 }
-panel = { base = [0.030, 0.036, 0.040], metal = 0.35, rough = 0.45, wear = 0.8 }
-sheet = { base = [0.052, 0.056, 0.059], metal = 0.75, rough = 0.42, wear = 0.8 }
-steel = { base = [0.42, 0.45, 0.47], metal = 0.9, rough = 0.30, wear = 0.6 }
-knob = { base = [0.60, 0.63, 0.65], metal = 0.9, rough = 0.27, wear = 0.3 }
+dark = { base = [0.012, 0.015, 0.017], metal = 0.35, rough = 0.42, wear = 0.7 }
+panel = { base = [0.022, 0.025, 0.027], metal = 0.35, rough = 0.42, wear = 0.8 }
+sheet = { base = [0.135, 0.138, 0.138], metal = 0.50, rough = 0.38, wear = 0.8 }
+steel = { base = [0.60, 0.62, 0.63], metal = 0.60, rough = 0.26, wear = 0.6 }
+knob = { base = [0.62, 0.65, 0.67], metal = 0.5, rough = 0.27, wear = 0.3 }
 groove = { base = [0.008, 0.010, 0.011], metal = 0.0, rough = 0.6 }
 rubber = { base = [0.014, 0.015, 0.016], metal = 0.0, rough = 0.62, wear = 0.15 }
-teal = { base = [0.004, 0.090, 0.100], metal = 0.0, rough = 0.40, emit = [0.0, 0.76, 0.83] }
-glow = { base = [0.02, 0.12, 0.14], metal = 0.0, rough = 0.4, emit = [0.0, 0.22, 0.26] }
+teal = { base = [0.004, 0.090, 0.100], metal = 0.0, rough = 0.40, emit = [0.00, 0.74, 0.84] }
+bar = { base = [0.52, 0.54, 0.55], metal = 0.60, rough = 0.20, wear = 0.0 }
 lens_teal = { base = [0.004, 0.050, 0.058], metal = 0.0, rough = 0.10, emit = [0.002, 0.030, 0.036] }
 lens_amber = { base = [0.080, 0.036, 0.004], metal = 0.0, rough = 0.10, emit = [0.040, 0.018, 0.003] }
 lens_rose = { base = [0.075, 0.010, 0.014], metal = 0.0, rough = 0.10, emit = [0.036, 0.006, 0.009] }
@@ -192,7 +209,7 @@ hits = ["rest", "flash"]         # pop, sling, spinner, dock, rollover: 80 ms of
 spinner = ["still"]              # the game does not turn it yet; its node stands on the axle, so it could
 
 [budget]
-triangles = 38000                # the whole table, about the cabinet's own 36.7k (one per lobby); the posts, pops and
+triangles = 42000                # the whole table, about the cabinet's own 36.7k (one per lobby); the posts, pops and
                                  # screws keep round outlines from the seat, 0.9 m away
 
 # --- from the game's scene, written by pinball_field_contract.py; never by hand ---
