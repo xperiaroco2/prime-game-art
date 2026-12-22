@@ -167,7 +167,7 @@ def main() -> int:
     ap.add_argument("step", choices=("grey", "bake", "shots", "cost", "check", "like", "asset", "turn"))
     ap.add_argument("--tag", default="g1")
     ap.add_argument("--maps", default="", help="bake: the tag whose measured maps to paint over (the same shape)")
-    ap.add_argument("--res", default="2048")
+    ap.add_argument("--res", default="3072")
     ap.add_argument("--samples", default="48")
     ap.add_argument("--game", default="origin/main", help="check: the game's commit")
     args = ap.parse_args()
@@ -193,7 +193,7 @@ def main() -> int:
     more = ["--cabinet", str(CABINET)] if args.step == "grey" else ["--res", args.res, "--samples", args.samples]
     if args.maps:
         more += ["--maps", str(BASE / args.maps)]
-    r = blender.run_script("pinball_field_build.py", ["--out", str(out), "--mode", args.step, *more], timeout=1500)
+    r = blender.run_script("pinball_field_build.py", ["--out", str(out), "--mode", args.step, *more], timeout=3400)
     print(*[x for x in (r.stdout or "").splitlines() if x.startswith("PINBALL_")], sep="\n", flush=True)
     print(out.as_posix())
     return 0

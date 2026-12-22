@@ -358,14 +358,18 @@ def arc_path(centre, r: float, a0: float, a1: float, pieces: int) -> tuple[list,
     return pts, [k // per for k in range(n)]
 
 
+TURNED = []        # the turned steel caps drawn so far: (x, z, radius), so the paint can lay their light round each middle
+
+
 def post(s: Shape, at, r: float | None = None, h: float | None = None, segs: int = 14) -> None:
     """A steel post: a waisted body and a chamfered cap with a hex socket."""
     p = D["post"]
     r, h = r or p["r"], h or p["h"]
+    TURNED.append((*at, r + p["cap"] + 0.1))
     if h > D["tolerance"]["ball_top"]:             # over the ball's top a wide turned cap with its socket, as on the sheet
         y, c, h = D["tolerance"]["ball_top"] + 0.04, r + p["cap"], p["cap_top"]
         s.lathe(at, [(r, 0.0), (r, 0.45), (r * 0.8, 0.6), (r * 0.8, y)], segs, "steel")
-        s.lathe(at, [(r * 0.8, y), (c, y + 0.06), (c, h - 0.2), (c - 0.2, h), (0.50, h), (0.44, h - 0.1), (0.0, h - 0.1)], 20,
+        s.lathe(at, [(r * 0.8, y), (c, y + 0.06), (c, h - 0.28), (c - 0.24, h), (0.50, h), (0.44, h - 0.1), (0.0, h - 0.1)], 20,
                 ["dark", "steel", "steel", "steel", "groove", "groove"])
         s.lathe(at, [(0.36, h - 0.1), (0.36, h - 0.02), (0.22, h - 0.02), (0.0, h - 0.09)], 10, ["steel", "steel", "groove"])
         return
@@ -398,8 +402,12 @@ def walls(sh: dict) -> None:
             u = unit((x - c[0], z - c[1]))
             out = min(0.9, 30.0 / max(abs(u[0]), abs(u[1])) - 30.0)
         w = out + lin                # the lip is a slim bright tube
-        return [(-out, 0.0, "dark"), (-out, h - 0.25, "bar"), (-out + 0.18 * w, h + 0.10, "bar"), ((lin - out) / 2, h + 0.26, "bar"),
-                (lin - 0.18 * w, h + 0.10, "bar"), (lin, h - 0.25, "dark"), (lin, D["outer"]["foot"], "foot"), (lin * 0.6, D["outer"]["foot"] - 0.06, "foot"),
+        y = D["tolerance"]["ball_top"]
+        inn = lin + o["over"]        # over the ball's top it reaches in, so the wall below stays in its shade
+        w += o["over"]
+        return [(-out, 0.0, "dark"), (-out, h - 0.35, "bar"), (-out + 0.16 * w, h + 0.10, "bar"), ((inn - out) / 2, h + 0.30, "bar"),
+                (inn - 0.16 * w, h + 0.10, "bar"), (inn, h - 0.30, "bar"), (inn - 0.16, y + 0.05, "groove"), (lin, y + 0.03, "dark"),
+                (lin, D["outer"]["foot"], "foot"), (lin * 0.6, D["outer"]["foot"] - 0.06, "foot"),
                 (lin * 0.6, 0.0, "")]
     sweep(sh, path, own, prof, cap=False)
 
@@ -432,7 +440,7 @@ def inner_rails(sh: dict) -> None:
     post(sh["ShooterWall"], (30.5, -33.0), r=0.55)
     for i in range(1, 5):          # the top lanes' guides: short blades with round steel ends
         x, _, z = BOD[f"LaneGuide{i}"]["at"]
-        g = rail_profile(0.4, D["lane"]["guide_h"], 0.15, 0.40, 0.36)
+        g = rail_profile(0.4, D["lane"]["guide_h"], 0.17, 0.26, 0.36)
         sweep(sh, [(x, z - 3.25 + 0.42), (x, z + 3.25 - 0.42)], [f"LaneGuide{i}"], g)
         for sz in (-1, 1):
             post(sh[f"LaneGuide{i}"], (x, z + sz * 2.83), r=0.42, h=D["lane"]["guide_h"] + 0.15, segs=16)
@@ -477,12 +485,12 @@ def slings(sh: dict) -> None:
                 bar = [(e0[0] - n[0] * hw, e0[1] - n[1] * hw), (e1[0] - n[0] * hw, e1[1] - n[1] * hw),
                        (e1[0] + n[0] * hw, e1[1] + n[1] * hw), (e0[0] + n[0] * hw, e0[1] + n[1] * hw)]
                 node.plate(rounded(bar, hw * 0.9), y1 - 0.02, y1 + top, mt, 0.04 if k else 0.0)
-        # a fine engraved line in the middle of the solid cover, and its screw
-        isl.plate(rounded(offset(tri, -1.75), 0.4), y1, y1 + 0.05, ("groove", "gun", "panel"), 0.045)
+        # its screw
         mid = ((a[0] + b[0] * 1.6 + c[0]) / 3.6, (a[1] + b[1] * 1.6 + c[1]) / 3.6)
         screw(isl, mid, y1 + 0.03, 0.5)
         for p in (a, b, c):
-            isl.lathe(p, [(0.98, y1 - 0.02), (0.98, y1 + 0.3), (0.86, y1 + 0.42), (0.62, y1 + 0.42), (0.6, y1 + 0.34), (0.42, y1 + 0.34),
+            TURNED.append((*p, 1.2))
+            isl.lathe(p, [(1.12, y1 - 0.02), (1.12, y1 + 0.26), (0.92, y1 + 0.44), (0.60, y1 + 0.44), (0.56, y1 + 0.34), (0.42, y1 + 0.34),
                           (0.4, y1 + 0.5), (0.27, y1 + 0.55)], 20, ["steel", "steel", "steel", "groove", "groove", "knob", "knob"])
             isl.lathe(p, [(0.27, y1 + 0.55), (0.24, y1 + 0.36), (0.0, y1 + 0.36)], 6, "groove")
 
@@ -559,7 +567,7 @@ def drops(sh: dict) -> None:
         s.box((x, h / 2 + 0.15, zf - 0.22), (ww + 0.3, wh + 0.3, 0.2), "groove", bevel=0.05)
         s.box((x, h / 2 + 0.15, zf - 0.17), (ww, wh, 0.24), "teal", bevel=0.08)                    # the lit window
         s.box((x, h - 0.01, z), (bw - 0.56, 0.06, bt - 0.42), "groove", bevel=0.02)
-        s.box((x, h + 0.0, z), (bw - 1.0, 0.10, 0.30), "teal", bevel=0.03)                          # and a line on its head
+        s.box((x, h + 0.0, z), (bw - 1.2, 0.10, 0.24), "teal", bevel=0.03)                          # and a line on its head
 
 
 def spinner(sh: dict) -> None:
@@ -659,7 +667,9 @@ def flippers(sh: dict) -> None:
         pi = f["plate_in"]
         s.plate(outline(pi), y0, b0 + 0.05, "dark")
         s.plate(outline(0.0), b0, b1, ("rubber", "rubber", "rubber"), 0.12, 2)
-        s.plate(outline(pi), b1 - 0.05, y1, ("gun", "steel", "blade"), f["bevel"], 2)       # the heavy brushed top
+        yc = D["tolerance"]["ball_top"] + 0.03
+        s.plate(outline(pi), b1 - 0.05, yc, "dark")
+        s.plate(outline(-f["cover_out"]), yc, y1, ("gun", "steel", "blade"), f["bevel"], 2)       # the heavy brushed top, over the ball
         lw = f["line"]
         x0, x1 = f["pivot_r"] + 0.75, ln - 0.3
         for m, mt, up in ((0.15, "groove", 0.05), (0.0, "teal", 0.11)):          # the light in its black slot
@@ -728,7 +738,7 @@ def fixed() -> Shape:
             continue
         r = next(ln[g] for g in ("InsertLane", "InsertDrop", "InsertDock", "InsertMultiplier", "InsertSave") if name.startswith(g))
         s.lathe((x, z), [(r + bz, 0.0), (r + bz * 0.86, 0.15), (r + bz * 0.6, 0.2), (r + bz * 0.4, 0.16), (r + 0.02, 0.05)], 24,
-                ["steel", "steel", "steel", "groove"])
+                ["gun", "gun", "steel", "groove"])
         k = 1 - ln["rim"]
         s.lathe((x, z), [(r + 0.03, 0.04), (r * k - 0.03, 0.05)], 24, "rim")
     corners(s)
@@ -826,9 +836,9 @@ def apron(s: Shape) -> None:
             u, w = (xo, zo - d), (xm, zm - d)
             return clip(p, w, u) if sx < 0 else clip(p, u, w)
         low, high = below(inner, gap), above(inner, gap)
-        s.plate(rounded(low, 0.5), y - 0.05, y + a["sheet"], ("dark", "steel", "sheet"), 0.16, 2)
+        s.plate(rounded(low, 0.5), y - 0.05, y + a["sheet"], ("dark", "steel", "sheet"), 0.22, 2)
         # a second, smaller sheet on the first: its edge is a fine dark line round it
-        s.plate(rounded(below(offset(o, -1.45), gap + 0.75), 0.5), y, y + a["sheet"] + 0.07, ("groove", "groove", "sheet"), 0.065)
+        s.plate(rounded(below(offset(o, -0.75 - a["border"]), gap + a["border"]), 0.5), y, y + a["sheet"] + 0.07, ("groove", "groove", "sheet"), 0.08)
         s.plate(rounded(high, 0.5), y - 0.05, y + 0.16, ("dark", "steel", "panel"), 0.09)
         # the light in the step
         u = unit(sub((xm, zm), (xo, zo)))
@@ -851,8 +861,8 @@ def apron(s: Shape) -> None:
                 s.plate(rounded(ccw(q), hw * 0.95), y, y + y1, mt, 0.03 if mt == "steel" else 0.0)
         # screws: two on the dark plate, the sheet's corners
         for p, h in (((xo - sx * 2.0, zo - 9.5), 0.16), ((xo - sx * 2.0, zo - 2.4), 0.16),
-                     ((xo - sx * 2.5, 62.2), a["sheet"]), ((xi + sx * 1.9, 62.6), a["sheet"]), ((xo - sx * 2.5, zo + 5.2), a["sheet"]),
-                     ((xo - sx * 1.0, zo + 0.0), -0.05)):
+                     ((xo - sx * 2.9, 61.9), a["sheet"]), ((xi + sx * 2.9, 61.9), a["sheet"]), ((xo - sx * 2.9, zo + 8.4), a["sheet"]),
+                     ((xo - sx * 1.25, zo + 2.9), -0.05)):
             screw(s, p, y + h + (0.05 if h == a["sheet"] else 0.0), a["screw_r"])
 
 
@@ -872,11 +882,11 @@ def drop_slots(s: Shape) -> None:
         v = [(x, 0.0, z) for x, z in ol] + [(x, -1.2, z) for x, z in ol]
         f = [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)] + [tuple(range(2 * n - 1, n - 1, -1))]
         s.solids.append((v, f, ["groove"] * len(f)))
-        o = rounded(offset(ol, 0.3), 0.3)
+        o = rounded(offset(ol, 0.22), 0.22)
         r = rounded(ol, 0.02, 15)
         while len(r) < len(o):
             r.append(r[-1])
-        s.band(o, [nearest(ol, p) for p in o], 0.0, 0.07, "steel", 0.02)
+        s.band(o, [nearest(ol, p) for p in o], 0.0, 0.07, "gun", 0.02)
 
 
 def nearest(poly: list, p) -> tuple:

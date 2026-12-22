@@ -196,7 +196,7 @@ def device() -> str:
     return "CPU"
 
 
-def grown(got: dict, on: np.ndarray, steps: int = 10) -> dict:
+def grown(got: dict, on: np.ndarray, steps: int = 14) -> dict:
     """Every map with each island's own edge spread round it: Blender's margin takes the next face's instead, and black
     would creep into a bright edge, and the second object's margin would run over the first one's islands."""
     got, on = {k: a.astype(np.float32) for k, a in got.items()}, on.copy()
@@ -311,15 +311,24 @@ def chrome(n: np.ndarray) -> np.ndarray:
     lean = np.tanh(3.0 * (n[..., 0] * lamp[0] + n[..., 2] * lamp[2]) / flat / math.hypot(lamp[0], lamp[2]))
     k = np.cos(np.arccos(np.clip(n[..., 1], -1, 1)) - math.radians(c["tilt"]) * lean)
     v = c["black"] + sum(gain * np.exp(-((k - at) / wide) ** 2) for at, wide, gain in (c["body"], c["low"]))
-    return v + c["shine"][2] * art.smooth(c["shine"][0], c["shine"][1], k)
+    return v + c["shine"][2] * art.smooth(c["shine"][0], c["shine"][1], k) + c["soft"][2] * art.smooth(c["soft"][0], c["soft"][1], k)
 
 
 def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
     pos = maps["pos"] * PS + P0
     x, y, z = pos[..., 0], pos[..., 2], -pos[..., 1]            # the table's frame, cm
     ao, wear = maps["ao"].astype(np.float32), np.clip(maps["wear"].astype(np.float32), 0, 1)
-    light = maps["light"].astype(np.float32)
     w = np.concatenate([maps[f"mask{k}"] for k in range(MASKS)], -1)[..., :len(MATS)].astype(np.float32)
+    light = np.minimum(np.power(np.clip(maps["light"].astype(np.float32) * lit, 0.0, None), 1.5), L["spill_most"]) / lit
+
+    def around(names: tuple, r: float) -> np.ndarray:
+        got = np.zeros(x.shape, bool)
+        for n in names:
+            got |= (np.abs(x - geom.BOD[n]["at"][0]) < r) & (np.abs(z - geom.BOD[n]["at"][2]) < r)
+        return got
+    drops = around(("Drop1", "Drop2", "Drop3"), 2.3)
+    dim = 1.0 - 0.55 * (around(("Spinner",), 3.6) & (y > 4.0)) - 0.35 * around(("Dock",), 3.8)       # painted metal, not bare
+    light = np.where(drops, light * 0.25, np.where(around(("FlipperLeft", "FlipperRight"), 11.0) & (y > 3.5) & (w[..., MATS.index("blade")] > 0.3), light * 0.35, light))
     facing = maps["nrm"].astype(np.float32) * 2.0 - 1.0
     facing = np.stack([facing[..., 0], facing[..., 2], -facing[..., 1]], -1)
     facing /= np.maximum(np.linalg.norm(facing, axis=-1, keepdims=True), 1e-4)
@@ -352,6 +361,16 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
         rad = np.where(near, q, rad)
         ang = np.where(near, np.arctan2(z - cz, x - cx), ang)
     cone = np.abs(np.cos(ang + 0.55)) ** 9 + 0.35 * np.abs(np.cos(ang - 1.0)) ** 14
+    turned, cap_cone = np.zeros(x.shape, np.float32), np.zeros(x.shape, np.float32)          # the posts' caps, the same light on each
+    for cx, cz, r in geom.TURNED:
+        near = (np.hypot(x - cx, z - cz) < r) & (y > 4.2)
+        a = np.arctan2(z - cz, x - cx)
+        cap_cone = np.where(near, np.abs(np.cos(a + 0.55)) ** 8 + 0.3 * np.abs(np.cos(a - 1.0)) ** 14, cap_cone)
+        turned = np.where(near, art.smooth(0.45, 0.75, facing[..., 1]), turned)
+    boss = np.zeros(x.shape, np.float32)                         # the corner bosses' turned grooves
+    for sx in (-1, 1):
+        q = np.hypot(x - sx * D["corner"]["boss"][0], z - D["corner"]["boss"][1])
+        boss = np.maximum(boss, np.maximum(art.line(q - 1.72, 0.035, 0.05), art.line(q - 1.05, 0.05, 0.05)))
     rings = art.sample(brush_n, rad * 9.0, np.full(rad.shape, 7.0, np.float32), True)
     mid = (-2.5 - side * 20.0)
 
@@ -368,12 +387,14 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
         rough = rough + 0.05 * fine + 0.09 * blot
         if name == "panel":                                          # the aprons' upper plates are brushed too, darker
             at = art.smooth(4.74, 4.78, y) * art.smooth(5.0, 4.94, y) * art.smooth(20.0, 22.0, z)
-            c = c + at[..., None] * np.array(L["mat"]["sheet"]["base"], np.float32) * 0.30         # a darker sheet of the same steel
-            gain = gain + at * (0.34 * brushed + sheen(L["sheen"]["upper"]))
+            c = c + at[..., None] * np.array(L["mat"]["sheet"]["base"], np.float32) * 0.38         # a darker sheet of the same steel
+            gain = gain + at * (0.55 * brushed + sheen(L["sheen"]["upper"]))
             rough = rough + 0.05 * brushed * at
         if name == "sheet":
             gain = gain + sheen(L["sheen"]["lower"])
-            gain = gain + 0.34 * brushed
+            gain = gain + 0.55 * brushed
+            rim = art.smooth(0.0, 0.03, y - D["apron"]["y"] - D["apron"]["sheet"] + 0.02) * art.smooth(0.05, 0.03, y - D["apron"]["y"] - D["apron"]["sheet"])
+            gain = gain + 0.45 * rim                                 # the raised border catches more light than its field
             rough = rough + 0.06 * brushed
             seams = np.zeros(x.shape, np.float32)
             for sz in L["seams"]:
@@ -381,7 +402,9 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
                 gain = gain + 0.5 * art.line(z - sz - 0.13, 0.03, 0.05)
             gain = gain * (1 - 0.8 * seams)
         elif name == "knob":
-            gain = (0.48 + 0.10 * rings + 2.3 * cone * np.clip(rad / 0.5, 0, 1)) * up + (1 - up) * 2.6 * mirror
+            flat = art.smooth(0.78, 0.92, facing[..., 1])
+            gain = (0.48 + 0.14 * rings + 2.3 * cone * np.clip(rad / 0.5, 0, 1)) * flat + (1 - flat) * 2.6 * mirror
+            gain = gain * (1.0 - 0.75 * boss)
             rough = rough + 0.06 * rings
         elif name == "blade":                                        # the flippers' brushed tops
             gain = gain + 0.30 * art.sample(brush_n, z * 30.0, x * 1.5, True) + 1.1 * np.exp(-(((x + 2.5) * side + 10.5 + (z - 43.0) * 0.5) / 1.5) ** 2)
@@ -390,10 +413,12 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
         if name == "steel":                                          # a thin edge shows its light from any side
             gain = gain + L["chrome"]["edge"] * m["chrome"]
         if name == "gun":                                            # its upright sides stay near black
-            gain = gain * (0.35 + 0.65 * np.clip(facing[..., 1] * 2.0, 0, 1))
+            gain = gain * (0.55 + 0.45 * np.clip(facing[..., 1] * 2.0, 0, 1))
         c = c * np.clip(gain, 0.02, 4.0)[..., None]
         if name in ("steel", "gun"):
-            c = c + (up * L["chrome"]["flat"] * m["chrome"] * (1.0 + 0.10 * fine))[..., None]
+            c = c * (1 - 0.9 * turned)[..., None] + (up * L["chrome"]["flat"] * m["chrome"] * (1.0 + 0.10 * fine) * (1 - turned)
+                                                     + turned * m["chrome"] * (0.055 + 0.62 * cap_cone))[..., None]
+            c = c * dim[..., None]
         k = m.get("wear", 0.0) * wear * (0.35 + 0.65 * np.clip(facing[..., 1] * 1.4, 0, 1))       # the edges that see the light
         c = c + k[..., None] * np.array([0.17, 0.19, 0.20], np.float32)
         rough = rough * (1 - 0.35 * k)
@@ -411,7 +436,7 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
             elif name == "foot":
                 z0, z1, least = L["foot_fade"]
                 e = e * (1.0 - (1.0 - least) * art.smooth(z0, z1, z))[..., None]
-            emit += w[..., i:i + 1] * e
+            emit += w[..., i:i + 1] * np.where(drops, 0.62, 1.0)[..., None] * e
     # the lenses: a dark glass dome with a bright rim and a ring of facets, dark when off
     for name, row in geom.INS.items():
         q = np.hypot(x - row["at"][0], z - row["at"][2])
@@ -444,7 +469,7 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
     emit += L["self_lit"] * base * (1 - lights)[..., None]
     base *= L["lit_base"]
     teal = np.array(L["mat"]["teal"]["emit"], np.float32)
-    emit += (base + 0.02) * (light * lit)[..., None] * teal / teal.max() * L["spill"] * (1 - lights)[..., None]
+    emit += (base + L["spill_floor"]) * (light * lit)[..., None] * teal / teal.max() * L["spill"] * (1 - lights)[..., None]
     orm[..., 0] = np.clip(ao, 0, 1)
     return {"base": srgb(base), "orm": orm, "emit": srgb(emit / L["emit_scale"])}
 
@@ -484,7 +509,10 @@ def final(name: str, tex: dict, out: Path) -> bpy.types.Material:
 
     def image(key: str, data: bool):
         path = out / f"{name}_{key}.jpg"
-        art.save(tex[key], path)
+        a = tex[key]
+        if name == "field" and key != "emit":        # the parts' own light carries their look: the rest at half its size
+            a = (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
+        art.save(a, path)
         im = bpy.data.images.load(str(path))
         im.colorspace_settings.name = "Non-Color" if data else "sRGB"
         t = nt.nodes.new("ShaderNodeTexImage")
