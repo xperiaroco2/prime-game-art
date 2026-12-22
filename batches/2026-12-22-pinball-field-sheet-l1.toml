@@ -1,0 +1,37 @@
+# art#412 step 0, the one rework of 2026-12-22-pinball-field-sheet: that sheet was painted over a thin grey shape and lost five
+# things of the approved concept L1 (thick double rails, solid slings, layered covers, heavy flippers, metal before teal).
+# Here the grey render (g7) already carries them, and L1 is the style for both views. n = 1, high: focused work on one piece.
+# No game, film or character named.
+id = "2026-12-22-pinball-field-sheet-l1"
+service = "openai-images"
+purpose = "art#412 step 0: the combined concept of the pinball playfield reworked toward the approved L1, straight down and from the seat."
+plan = "OpenAI API, prepaid balance (topped up by the engineer)"
+terms_url = "https://openai.com/policies/services-agreement/"
+licence = "owned by the customer: OpenAI assigns to the customer all its rights in the Output (OpenAI Services Agreement, section 4.1, read 2026-10-20); no attribution required"
+cost_cap_usd = 0.8
+approved_by = "xperiaroco2 (the engineer)"
+approved_at = "2026-10-20"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/196#issuecomment-6291187194 (the standing permission of 2026-10-20: OpenAI images within a batch's cost_cap_usd); the sheet is step 0 of art#412"
+model = "gpt-image-2.5-sunburst"
+quality = "high"
+
+[[items]]
+id = "field_top"
+kind = "edit"
+size = "1152x2080"
+prompt = "Image 1 is a 3D blockout of a pinball playfield seen straight down, in plain grey. Image 2 is the approved art style: match its materials, depth, light and finish closely. Paint image 1 as a finished, photorealistic premium machine that looks built by the same workshop as image 2. KEEP THE LAYOUT OF IMAGE 1 EXACTLY: every rail, post, bumper, target, light, flipper, cover plate and gate stays at its place, in its outline and count; add no parts and remove none. Five things must come from image 2. (1) The rails: thick DOUBLE rails, two polished round cold-steel bars side by side with a dark channel between them, standing high over the floor with real depth, highlights and soft shadows; only a faint teal light at their foot. (2) The two triangular kickers: SOLID black machined bodies with real height, a thin glowing teal outline set in the top and a heavy steel post cap at each of the three corners; NO round light inside them. (3) The two big covers at the bottom: LAYERED plates, a heavy brushed cold-steel sheet with visible grain and a bevelled bright edge lying over a black plate, the slanted cut between them with one thin teal light in it, two dark slots, steel screws. (4) The flippers: heavy black bats with a wide bevelled brushed-steel top, a big turned steel pivot cap and one teal light bar inlaid. (5) Overall it reads as dark METAL: cold steel and black first, teal only as a few thin accents; no teal outline round every part. The two corner brackets are cast dark steel with a brushed round boss. The three round bumpers are black drums with a ring of small lit teal windows and a tall turned brushed-steel knob; the three upright targets in the row are dark steel tiles with a small teal window; the round hole below the third bumper is a deep machined steel docking port with a teal ring inside. The floor under smoked glass: the Earth at night from orbit exactly in the manner of image 2, its curved blue limb across the field just above the docking port, golden city lights of Europe and the Mediterranean and thin bluish clouds below it, black space with small stars above it; the floor of the lanes along both sides and round the top is near-black graphite. The round floor lights: teal at the top lanes, the two arrows and the arc of four; amber in the ring of seven round the port and the single one at the bottom; soft rose for the three under the targets; each a glass lens in a thin steel bezel. Colours: black, graphite, cold steel, deep navy, a little teal; warm colour only in the city lights and the amber lenses. No copper, no bronze, no text, no letters, no numbers, no logos, no ball."
+images = [
+  { file = "raw:412-pinball-field/g7/field_top.png", provenance = "own work: Blender render of the grey playfield, straight down (art #412)", sha256 = "c9af6924bb312dd0c26e4bbc60d00863f9ce0f62ebbe707a24e700d3fb006da1" },
+  { file = "raw:2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png", provenance = "batch 2026-12-01-pinball-playfield-concepts item l1_orbits: the approved look", sha256 = "ab6b9c873e140e9d99512b6444d6980ecf4ab719ebeb2d3259c470367fd2201a" },
+]
+
+[[items]]
+id = "field_seat"
+kind = "edit"
+size = "1536x1536"
+prompt = "Image 1 is a grey 3D blockout of a pinball playfield seen from the player's seat. Image 2 is the finished design of the same playfield seen straight down. Image 3 is the approved art style. Paint image 1 as the finished machine of image 2, photorealistic, seen from the camera of image 1. KEEP THE CAMERA, THE LAYOUT AND EVERY SHAPE OF IMAGE 1 EXACTLY; take every material, colour, light and the floor's picture of the Earth at night from image 2, the floor's picture laid flat on the floor in the right perspective, and the weight of the metal from image 3: thick double polished steel rails with a dark channel between the bars, solid black triangular kickers with real height, a thin teal outline and three steel post caps and no light inside, heavy black flippers with a bevelled brushed-steel top and a big pivot cap, layered covers of brushed steel sheet over black plate. Steel and black first, teal only as thin accents. Add no parts, remove none. The background stays a plain mid grey. No copper, no bronze, no text, no letters, no numbers, no logos, no ball."
+images = [
+  { file = "raw:412-pinball-field/g7/field_seat.png", provenance = "own work: Blender render of the grey playfield from the seat (art #412)", sha256 = "9c6e8cc8d68707cc0ce2a836213cd7832022939a30d1944a2dc2f13f440a7133" },
+  { from = "field_top", pick = 0 },
+  { file = "raw:2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png", provenance = "batch 2026-12-01-pinball-playfield-concepts item l1_orbits: the approved look", sha256 = "ab6b9c873e140e9d99512b6444d6980ecf4ab719ebeb2d3259c470367fd2201a" },
+]
