@@ -186,41 +186,6 @@ def pit_alpha(w: int, h: int, tris: list, own: bytes, box: dict) -> bytearray:
     return out
 
 
-def line_alpha(w: int, h: int, tris: list, own: bytes, red: bytes, core: float, reach: float,
-               least: int) -> bytearray:
-    """The mask's alpha round the eyes: 0 within `core` metres of the eyes' edge (red: the mask's R, 0 on an eye), 255
-    from `reach` on; an edge texel with fewer than `least` others in reach is a stray. Measured on the mesh, not in the UV map, so nothing leaks over an island's border."""
-    out = bytearray(b"\xff" * (w * h))
-    edge, at = {}, {}
-    for t in tris:
-        p, seen = [c[0] for c in t], {}
-        for i, k, inside in texels(w, h, t):
-            seen[i] = [sum(k[n] * p[n][a] for n in range(3)) for a in range(3)]
-            if inside or not own[i]:  # a texel outside every triangle takes the nearest edge's place
-                at[i] = seen[i]
-        reds = [red[i] for i in seen]
-        if not reds or min(reds) > 127 or max(reds) < 128:
-            continue
-        for i, q in seen.items():
-            x, y = i % w, i // w
-            around = [red[b * w + a] < 128 for b in range(max(y - 3, 0), min(y + 4, h))
-                      for a in range(max(x - 3, 0), min(x + 4, w))]
-            if red[i] >= 128 and any((i + d) in seen and red[i + d] < 128 for d in (1, -1, w, -w)) \
-                    and sum(around) > 0.25 * len(around):  # an eye beside it, not a stray texel
-                edge.setdefault(tuple(int(c // reach) for c in q), []).append(q)
-
-    def beside(q: list) -> list:
-        c = [int(v // reach) for v in q]
-        return [r for e in (edge.get((c[0] + a, c[1] + b, c[2] + d), ()) for a in (-1, 0, 1) for b in (-1, 0, 1)
-                            for d in (-1, 0, 1)) for r in (math.dist(q, x) for x in e) if r < reach]
-    lone = {k: [q for q in v if len(beside(q)) < least] for k, v in edge.items()}  # a stray bit of the mask: no edge
-    edge = {k: [q for q in v if q not in lone[k]] for k, v in edge.items()}
-    for i, q in at.items():
-        s = min(max((min(beside(q), default=reach) - core) / (reach - core), 0.0), 1.0)
-        out[i] = round(255 * s * s * (3 - 2 * s))
-    return out
-
-
 def sphere(points: list) -> tuple:
     """(centre, radius) of the least-squares sphere through the points."""
     m = [[0.0] * 5 for _ in range(4)]
@@ -242,26 +207,129 @@ def sphere(points: list) -> tuple:
     return s[:3], math.sqrt(s[3] + sum(v * v for v in s[:3]))
 
 
-def lid_shares(w: int, h: int, tris: list, own: bytes, red: bytes, swell: float) -> bytearray:
-    """255 on the skin that covers an eyeball closely (the lids), 0 elsewhere. Each eye (x < 0, x > 0) is the sphere
-    through its texels; skin over its middle within `swell` metres of it is a lid."""
+def rim_curve(points: list, sigma: float):
+    """An eye's edge as a smooth closed curve: from (angle round the eye's front, angle off it) pairs in radians, a
+    function giving the second for any first (a local line under a Gaussian window of `sigma`, up to
+    four times that where the points are sparse, in 1 degree steps)."""
+    at = []
+    for n in range(360):
+        for width in (sigma, 2 * sigma, 4 * sigma):
+            w = wx = wy = wxx = wxy = 0.0
+            for a, v in points:
+                x = (a - math.radians(n) + math.pi) % (2 * math.pi) - math.pi
+                if abs(x) < 4 * width:
+                    g = math.exp(-0.5 * (x / width) ** 2)
+                    w, wx, wy, wxx, wxy = w + g, wx + g * x, wy + g * v, wxx + g * x * x, wxy + g * x * v
+            det = w * wxx - wx * wx
+            if w > 1.0 and det > 0.05 * w * w * width ** 2:
+                break
+        else:
+            raise ValueError("an eye's edge has a gap wider than its smoothing")
+        at.append((wy * wxx - wx * wxy) / det)
+
+    def curve(a: float) -> float:
+        d = math.degrees(a) % 360.0
+        n = int(d)
+        return at[n % 360] + (d - n) * (at[(n + 1) % 360] - at[n % 360])
+    return curve
+
+
+def cap(units: list) -> tuple[list, float]:
+    """(axis, half angle) of the circle on the unit sphere through the points: the least-squares plane u . axis = cos,
+    twice, the second time without the points over 0.02 off the first (the glint's edge)."""
+    for _ in range(2):
+        m = [[sum(u[a] * u[b] for u in units) for b in range(3)] + [sum(u[a] for u in units)] for a in range(3)]
+        for i in range(3):
+            k = max(range(i, 3), key=lambda n: abs(m[n][i]))
+            m[i], m[k] = m[k], m[i]
+            for n in range(3):
+                if n != i:
+                    f = m[n][i] / m[i][i]
+                    m[n] = [x - f * y for x, y in zip(m[n], m[i])]
+        v = [m[i][3] / m[i][i] for i in range(3)]
+        size = math.hypot(*v)
+        axis, cos = [x / size for x in v], 1 / size
+        units = [u for u in units if abs(sum(x * y for x, y in zip(u, axis)) - cos) < 0.02]
+    return axis, math.acos(cos)
+
+
+def iris_field(u: list, axis: list, half: float, glint: tuple) -> float:
+    """The iris at a direction of the eye: 0 outside it, up to 0.8 at its middle, and 0.8 to 1 in the glint (its place
+    in iris radii toward +X and up, and its radius: 0.9 is its edge)."""
+    off = math.acos(min(max(sum(a * b for a, b in zip(u, axis)), -1.0), 1.0)) / half
+    if off >= 1.0:
+        return 0.0
+    far = math.hypot((u[0] - axis[0]) / half - glint[0], (u[1] - axis[1]) / half - glint[1])
+    g = 1.0 - far / (2 * glint[2])
+    return 0.8 + 0.2 * g if g > 0 else 0.8 * (1.0 - off)
+
+
+def eye_layers(w: int, h: int, tris: list, own: bytes, red: bytes, dark: bytes, white: bytes,
+               line: dict) -> tuple:
+    """(R, iris, line, lids), one byte a texel each, of the head's two eyes, measured on the mesh. An eye is the sphere
+    through its texels; its edge a smooth curve through the painted, ragged one (rim_curve), and R follows it. iris:
+    iris_field (dark: 1 on the paint's iris and pupil, white: on its white). line: the contact line's alpha, 0 on the edge, 255 from
+    `inner` metres on the eye's side and `reach` on the skin's. lids: 255 on the skin close over an eye's middle."""
     at = {}
     for t in tris:
         for i, k, inside in texels(w, h, t):
-            if inside or not own[i]:
+            if inside or (not own[i] and i not in at):
                 at[i] = [sum(k[n] * t[n][0][a] for n in range(3)) for a in range(3)]
-    out = bytearray(w * h)
+    r_out, iris, alpha, lids = bytearray(red), bytearray(w * h), bytearray(b"\xff" * (w * h)), bytearray(w * h)
     for side in (-1, 1):
-        eye = [q for i, q in at.items() if red[i] < 128 and q[0] * side > 0]
+        half = {i: q for i, q in at.items() if q[0] * side > 0}
+        eye = [q for i, q in half.items() if red[i] < 128]
         if not eye:
             raise ValueError("no eye on one side of the head")
         mid, r = sphere(eye)
-        mid, r = sphere([q for q in eye if abs(math.dist(q, mid) - r) < 0.1 * r])  # without the mask's stray texels
-        for i, q in at.items():
-            if red[i] >= 128 and q[0] * side > 0 and q[1] > mid[1]:
-                s = min(max((swell - (math.dist(q, mid) - r)) / (0.3 * swell), 0.0), 1.0)
-                out[i] = max(out[i], round(255 * s))
-    return out
+        for _ in range(3):  # without the mask's stray texels
+            mid, r = sphere([q for q in eye if abs(math.dist(q, mid) - r) < 0.03 * r])
+        unit, off = {}, {}
+        for i, q in half.items():
+            d = math.dist(q, mid)
+            unit[i], off[i] = [(a - b) / d for a, b in zip(q, mid)], d - r
+        near = [i for i in half if abs(off[i]) < 0.03 * r]
+        f = [sum(unit[i][a] for i in near if red[i] < 128) for a in range(3)]
+        f = [v / math.hypot(*f) for v in f]
+        ex = [v / math.hypot(f[2], f[0]) for v in (f[2], 0.0, -f[0])]
+        ey = [f[1] * ex[2] - f[2] * ex[1], f[2] * ex[0] - f[0] * ex[2], f[0] * ex[1] - f[1] * ex[0]]
+
+        def polar(u: list) -> tuple:
+            x, y, z = (sum(a * b for a, b in zip(u, e)) for e in (ex, ey, f))
+            return math.atan2(y, x), math.acos(min(max(z, -1.0), 1.0))
+        beside = {i: [i + d for d in (1, -1, w, -w) if i + d in half] for i in near}
+        cells, step = {}, line["inner"]  # neighbours on the mesh: the edge runs along a seam of the UV map in places
+        for i in near:
+            if red[i] < 128:
+                cells.setdefault(tuple(int(c // step) for c in half[i]), []).append(half[i])
+        edge = []
+        for i in half:
+            if red[i] >= 128 and abs(off[i]) < 0.06 * r:
+                c = [int(v // step) for v in half[i]]
+                if any(math.dist(half[i], q) < step for a in (-1, 0, 1) for b in (-1, 0, 1) for d in (-1, 0, 1)
+                       for q in cells.get((c[0] + a, c[1] + b, c[2] + d), ())):
+                    edge.append(polar(unit[i]))
+        curve = rim_curve(edge, math.radians(line["smooth"]))
+        axis, wide = cap([unit[i] for i in near if red[i] < 128 and dark[i]
+                          and any(red[k] < 128 and not dark[k] for k in beside[i])])
+        for i, u in unit.items():
+            a, v = polar(u)
+            s = (v - curve(a)) * r  # metres past the edge, on the ball
+            if abs(off[i]) < 0.05 * r:
+                if s >= 0:
+                    r_out[i] = 255
+                elif s > -1.5 * line["inner"] and off[i] < 0.01 * r:  # not the socket's skin beside the ball
+                    r_out[i] = 0
+                if s < line["inner"]:
+                    iris[i] = round(255 * iris_field(u, axis, wide * line["iris"], line["glint"]))
+            t = -s / line["inner"] if s < 0 else math.hypot(s, max(abs(off[i]) - 0.02 * r, 0.0)) / line["reach"]
+            t = min(t, 1.0)
+            alpha[i] = min(alpha[i], round(255 * t * t * (3 - 2 * t))) if abs(off[i]) < line["reach"] + 0.02 * r else 255
+            if (red[i] < 128 or white[i]) and abs(off[i]) < 0.3 * r and (s >= 0 or abs(off[i]) >= 0.05 * r):  # the eye's paint past its edge: in the line's colour
+                r_out[i], alpha[i] = 255, 0
+            if s >= 0 and half[i][1] > mid[1]:
+                lids[i] = round(255 * min(max((line["lid"] - off[i]) / (0.3 * line["lid"]), 0.0), 1.0))
+    return r_out, iris, alpha, lids
 
 
 def neck_share(q: tuple, seam: float, full: float, top: float, end: float, z: tuple) -> float:
@@ -274,11 +342,12 @@ def neck_share(q: tuple, seam: float, full: float, top: float, end: float, z: tu
     return s * s * (3 - 2 * s)
 
 
-def with_depths(mask_png: bytes, glb: Path, material: str, box: dict, line: dict, neck: dict) -> bytes:
-    """The mask with the head's dark places in its alpha channel (art #450), from the GLB's mesh of that material: the
-    nostrils (pit_alpha) and the contact line round the eyes (line_alpha; line: its core and reach, the heights
-    between which the eyes are, and its lowest alpha: over the nostrils' 0, so the shader draws it lighter). Its B is
-    lowered under its R on the lids (lid_shares) and on the neck under the jaw (neck_share), for the shader's `lids`."""
+def with_depths(mask_png: bytes, albedo_png: bytes, glb: Path, material: str, box: dict, line: dict,
+                neck: dict) -> bytes:
+    """The mask with the head's drawn parts (art #450), from the GLB's mesh of that material. R: the eyes' edge smoothed
+    (eye_layers). Alpha: the nostrils (pit_alpha: 0) and the contact line round the eyes (down to line's `floor`, so
+    the shader draws it lighter). B: on the eyes the iris and its glint (iris_field); on the skin lowered under R by
+    0.4 on the lids and 0.8 on the neck under the jaw (neck_share), for the shader's `lids`."""
     from runner.commands import _ragdoll
     g, blob = _ragdoll.read_glb(glb)
     tris = []
@@ -287,17 +356,18 @@ def with_depths(mask_png: bytes, glb: Path, material: str, box: dict, line: dict
         idx = [i[0] for i in _ragdoll.accessor(g, blob, prim["indices"])]
         tris += [tuple((pos[i], uv[i]) for i in idx[k:k + 3]) for k in range(0, len(idx), 3)]
     w, h, ch, px = png_pixels(mask_png)
+    aw, ah, ac, paint = png_pixels(albedo_png)
+    if (aw, ah) != (w, h):
+        raise ValueError(f"the albedo is {aw}x{ah}, the mask {w}x{h}")
     own = covered(w, h, tris)
     pits = pit_alpha(w, h, tris, own, box)
     if min(pits) > 0:
         raise ValueError(f"no pit of {material} in {box}")
     y0, y1 = line["y"]
-    rim = line_alpha(w, h, [t for t in tris if all(y0 <= p[1] <= y1 and p[2] > line["z"] for p, _ in t)], own, px[0::ch],
-                     line["core"], line["reach"], line["least"])
-    if min(rim) > 0:
-        raise ValueError(f"no eye of {material} in {line}")
-    lids = lid_shares(w, h, [t for t in tris if all(y0 <= p[1] <= y1 and p[2] > line["z"] for p, _ in t)], own,
-                      px[0::ch], line["lid"])
+    dark = bytes(sum(paint[k:k + 3]) < 270 for k in range(0, len(paint), ac))
+    white = bytes(min(paint[k:k + 3]) > 222 for k in range(0, len(paint), ac))
+    red, iris, rim, lids = eye_layers(w, h, [t for t in tris if all(y0 <= p[1] <= y1 and p[2] > line["z"] for p, _ in t)],
+                                      own, px[0::ch], dark, white, line)
     lids = bytearray(v // 2 for v in lids)  # half the neck's shade
     for t in tris:
         if min(p[1] for p, _ in t) < neck["end"]:
@@ -306,9 +376,8 @@ def with_depths(mask_png: bytes, glb: Path, material: str, box: dict, line: dict
                     q = tuple(sum(k[n] * t[n][0][a] for n in range(3)) for a in range(3))
                     lids[i] = max(lids[i], round(255 * neck_share(q, **neck)))
     out = bytearray(4 * w * h)
-    for c in range(3):
-        out[c::4] = px[c::ch]
-    out[2::4] = bytes(b * (255 - 204 * v // 255) // 255 for b, v in zip(px[2::ch], lids))
+    out[0::4], out[1::4] = red, px[1::ch]
+    out[2::4] = bytes(e if r < 128 else r * (255 - 204 * v // 255) // 255 for r, v, e in zip(red, lids, iris))
     out[3::4] = bytes(min(p, max(r, line["floor"])) for p, r in zip(pits, rim))
     return png_rgba(w, h, bytes(out))
 

@@ -190,7 +190,7 @@ class CommittedPackageTest(unittest.TestCase):
                 self.assertEqual((ch, red), (3, sss))
                 continue
             # the chameleon's B under its R marks the lids, its alpha the nostrils (0) and the eyes' contact line
-            self.assertTrue(all(b <= r for r, b in zip(red, sss)))
+            self.assertTrue(all(b <= r for r, b in zip(red, sss) if r > 127))
             self.assertGreater(sum(r - b > 90 for r, b in zip(red, sss)), 20000)
             self.assertGreater(px[3::4].count(0), 500)
             self.assertGreater(px[3::4].count(255) / (w * h), 0.95)

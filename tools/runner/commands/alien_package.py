@@ -52,16 +52,18 @@ TIMEOUT = 600
 OWN_LOOK = {"chameleon": {"skin": [0.243137, 0.435294, 0.427451], "light_gain": 2.6,
                           "params": {"light_knee": 6.0, "light_mint": 0.12, "sss": 0.2, "sheen": 0.0, "fuzz": 0.0,
                                      "specular_level": 0.33, "tint_sheen": 0.3, "lids": 1.0, "under": 0.8, "skin_rough": 1.0, "soft": 0.16,
-                                     "eye_warm": 1.0, "edge_dark": 0.6, "despeck": 1.0,
+                                     "eye_warm": 0.0, "eye_paint": 1.0, "edge_dark": 0.6, "despeck": 1.0,
                                      "eye_smooth": 1.0, "eye_coat": 0.25, "eye_coat_rough": 0.25,
                                      "eye_under_rough": 0.6, "socket": 1.0, "socket_skin": 0.4}}}
 # The nostrils, dark in the concept and pale inside in the GLB's paint: real pits, found by their depth behind the
 # muzzle's front (alien_look_run.pit_alpha; metres, the GLB's rest pose) and marked in the mask's alpha.
 PITS = {"chameleon": {"x": (0.008, 0.027), "y": (1.620, 1.646), "z0": 0.1695, "slope": -0.35,
                       "depth": (0.001, 0.004)}}
-# The dark contact line round its eyes, the same way (alien_look_run.line_alpha; metres, the GLB's rest pose).
-EYE_LINES = {"chameleon": {"y": (1.60, 1.78), "z": 0.0, "core": 0.0012, "reach": 0.005, "floor": 64, "lid": 0.009,
-                           "least": 18}}
+# Its eyes, measured the same way (alien_look_run.eye_layers): where they are (y, z), the edge's smoothing (degrees), the
+# contact line's width on the eye and on the skin, the lids' height over the ball (metres, the GLB's rest pose), the
+# iris's size (times the paint's) and its glint (toward +X, up, radius, in iris radii).
+EYES = {"chameleon": {"y": (1.60, 1.78), "z": -0.03, "smooth": 4.0, "inner": 0.0016, "reach": 0.005, "floor": 64,
+                      "lid": 0.009, "iris": 1.14, "glint": (0.24, 0.06, 0.12)}}
 # The jaw's shade on its neck (alien_look_run.neck_share; metres, the GLB's rest pose), none at the body's seam.
 NECKS = {"chameleon": {"seam": 1.452, "full": 1.472, "top": 1.53, "end": 1.56, "z": (0.02, 0.05)}}
 
@@ -101,7 +103,8 @@ def look_inputs(glb: Path, name: str) -> tuple[dict, bytes]:
             "params": L.alive_params()}
     own = OWN_LOOK.get(name, {})
     if name in PITS:
-        mask = L.with_depths(mask, glb, f"{name}_static_skin", PITS[name], EYE_LINES[name], NECKS[name])
+        mask = L.with_depths(mask, images[f"{name}_albedo"], glb, f"{name}_static_skin", PITS[name], EYES[name],
+                             NECKS[name])
     look = {**look, **own, "params": {**look["params"], **own.get("params", {})}}
     return look, mask
 

@@ -116,6 +116,9 @@ uniform float eye_warm : hint_range(0.0, 1.0) = 0.0;  // the eyes' paint toward 
 uniform float skin_rough : hint_range(0.0, 2.0) = 1.0;  // the skin's roughness times this: under 1 a satin sheen
 uniform float lids : hint_range(0.0, 1.0) = 0.0;  // the lids (the mask's B under its R) deeper and with a crisper sheen
 uniform float under : hint_range(0.0, 1.0) = 0.0;  // the parts that face down in a warm shade: a studio's soft sky
+uniform float eye_paint : hint_range(0.0, 1.0) = 0.0;  // the eyes drawn from the mask's B (the iris, 0.8 its middle, over it the glint)
+uniform vec3 eye_white : source_color = vec3(0.82, 0.80, 0.77);
+uniform vec3 eye_brown : source_color = vec3(0.25, 0.165, 0.13);
 uniform float tint_sheen : hint_range(0.0, 1.0) = 0.0;  // the skin's highlights in its own colour, not the light's grey
 uniform float soft : hint_range(0.0, 1.0) = 0.0;
 uniform float socket_skin : hint_range(0.0, 1.0) = 0.15;  // on the skin: how far apart (cosine) the normals must be
@@ -353,6 +356,13 @@ void fragment() {
 		float dark = dot(a, vec3(0.333)) / max(dot(wide, vec3(0.333)), 0.001);
 		a = mix(a, wide, despeck * (1.0 - smoothstep(0.45, 0.6, dark)) * (m.r > 0.5 ? 1.0 : smoothstep(0.5, 0.6, dot(wide, vec3(0.333)))));
 	}
+	if (eye_paint > 0.0) {
+		float ib = m.b;
+		vec3 iris_c = eye_brown * mix(0.45, 1.15, smoothstep(0.02, 0.22, ib));  // a dark ring at its edge
+		iris_c = mix(iris_c, vec3(0.006, 0.004, 0.003), smoothstep(0.20, 0.42, ib));
+		iris_c = mix(iris_c, vec3(0.9), smoothstep(0.87, 0.93, ib));
+		a = mix(a, mix(eye_white, iris_c, smoothstep(0.005, 0.045, ib)), eye_paint * (1.0 - m.r));
+	}
 	if (alive_mix != 1.0) {
 		a = clamp(mix(texture(plain_tex, uv).rgb, a, alive_mix), 0.0, 1.0);
 	}
@@ -431,8 +441,8 @@ void fragment() {
 	ROUGHNESS = mix(mix(rough, max(rough, eye_under_rough), eye * step(0.001, eye_coat)), max(rough, bead_rough), br);
 	CLEARCOAT = eye_coat * eye * mix(1.0, bead_reflect, br);
 	CLEARCOAT_ROUGHNESS = eye_coat_rough;
-	SSS_STRENGTH = sss * m.b * (1.0 - deep);
-	RIM = sheen * m.b;
+	SSS_STRENGTH = sss * min(m.b, m.r) * (1.0 - deep);
+	RIM = sheen * min(m.b, m.r);
 	RIM_TINT = sheen_tint;
 	vec3 scatter = mix(scatter_color, shade(c, 0.0, 1.3, 1.0), scatter_from_skin);
 	BACKLIGHT = scatter * transmission * d.g * m.r + vec3(soft * (1.0 - deep));

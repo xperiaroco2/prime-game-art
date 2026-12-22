@@ -1,6 +1,7 @@
 """The plain-Python parts of the recovered aliens' look driver (tools/blender/alien_look_run.py, art #393): the GLB's
 embedded images, the PNG reader under every row filter, the body mask and the median."""
 import json
+import math
 import struct
 import sys
 import unittest
@@ -75,16 +76,22 @@ class Pits(unittest.TestCase):
         a = L.pit_alpha(8, 4, self.quad(-0.5), b"\1" * 32, self.BOX)
         self.assertEqual((a[1], a[4]), (0, 255))  # the margin leaves another island's texel alone
 
-    def test_the_line_round_an_eye(self):
-        # a 16 mm wide strip, 1 mm a texel, its left half an eye: dark at the edge, open 4 mm away
-        a, b, c, d = [((x * 0.016, y * 0.008, 0.0), (x, y)) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        tris = [(a, b, c), (a, c, d)]
-        red = bytes(0 if x < 8 else 255 for _ in range(8) for x in range(16))
-        out = L.line_alpha(16, 8, tris, L.covered(16, 8, tris), red, 0.001, 0.004, 4)
-        row = out[4 * 16:5 * 16]
-        self.assertEqual((row[0], row[7], row[8], row[15]), (255, 0, 0, 255))
-        self.assertTrue(0 < row[10] < 255)
-        self.assertEqual(min(L.line_alpha(16, 8, tris, L.covered(16, 8, tris), red, 0.001, 0.004, 99)), 255)
+    def test_a_ragged_edge_becomes_a_smooth_curve(self):
+        pts = [(math.radians(d), 1.0 + (0.05 if d % 2 else -0.05)) for d in range(360)]
+        curve = L.rim_curve(pts, math.radians(4))
+        self.assertTrue(all(abs(curve(math.radians(d)) - 1.0) < 0.002 for d in range(-180, 180, 7)))
+        with self.assertRaisesRegex(ValueError, "gap"):
+            L.rim_curve(pts[:180], math.radians(4))
+
+    def test_the_iris_s_circle_and_its_field(self):
+        ring = [(math.sin(0.3) * math.cos(a), math.sin(0.3) * math.sin(a), math.cos(0.3)) for a in range(30)]
+        axis, half = L.cap(ring + [(0.0, 0.1, math.sqrt(0.99))])  # one point off it: the glint's
+        self.assertAlmostEqual(half, 0.3, places=5)
+        self.assertAlmostEqual(axis[2], 1.0, places=5)
+        glint = (0.3, 0.0, 0.1)
+        self.assertAlmostEqual(L.iris_field([0, 0, 1], axis, half, glint), 0.8, places=5)
+        self.assertEqual(L.iris_field([1, 0, 0], axis, half, glint), 0.0)
+        self.assertAlmostEqual(L.iris_field([0.09, 0, math.sqrt(1 - 0.0081)], axis, half, glint), 1.0, places=3)
 
     def test_outside_the_box_nothing(self):
         self.assertEqual(min(L.pit_alpha(8, 4, self.quad(-0.5, x=2.0), bytes(32), self.BOX)), 255)
