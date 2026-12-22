@@ -264,10 +264,21 @@ def lid_shares(w: int, h: int, tris: list, own: bytes, red: bytes, swell: float)
     return out
 
 
-def with_depths(mask_png: bytes, glb: Path, material: str, box: dict, line: dict) -> bytes:
+def neck_share(q: tuple, seam: float, full: float, top: float, end: float, z: tuple) -> float:
+    """The jaw's shade on the neck at a point: 0 at the head's seam with the body, 1 from `full` to `top`, 0 again by
+    `end`; behind the chin only (fading out between the two z)."""
+    up = min(max((q[1] - seam) / (full - seam), 0.0), 1.0)
+    down = min(max((end - q[1]) / (end - top), 0.0), 1.0)
+    back = min(max((z[1] - q[2]) / (z[1] - z[0]), 0.0), 1.0)
+    s = up * down * back
+    return s * s * (3 - 2 * s)
+
+
+def with_depths(mask_png: bytes, glb: Path, material: str, box: dict, line: dict, neck: dict) -> bytes:
     """The mask with the head's dark places in its alpha channel (art #450), from the GLB's mesh of that material: the
     nostrils (pit_alpha) and the contact line round the eyes (line_alpha; line: its core and reach, the heights
-    between which the eyes are, and its lowest alpha: over the nostrils' 0, so the shader draws it lighter)."""
+    between which the eyes are, and its lowest alpha: over the nostrils' 0, so the shader draws it lighter). Its B is
+    lowered under its R on the lids (lid_shares) and on the neck under the jaw (neck_share), for the shader's `lids`."""
     from runner.commands import _ragdoll
     g, blob = _ragdoll.read_glb(glb)
     tris = []
@@ -287,10 +298,17 @@ def with_depths(mask_png: bytes, glb: Path, material: str, box: dict, line: dict
         raise ValueError(f"no eye of {material} in {line}")
     lids = lid_shares(w, h, [t for t in tris if all(y0 <= p[1] <= y1 and p[2] > line["z"] for p, _ in t)], own,
                       px[0::ch], line["lid"])
+    lids = bytearray(v // 2 for v in lids)  # half the neck's shade
+    for t in tris:
+        if min(p[1] for p, _ in t) < neck["end"]:
+            for i, k, inside in texels(w, h, t):
+                if inside or not own[i]:
+                    q = tuple(sum(k[n] * t[n][0][a] for n in range(3)) for a in range(3))
+                    lids[i] = max(lids[i], round(255 * neck_share(q, **neck)))
     out = bytearray(4 * w * h)
     for c in range(3):
         out[c::4] = px[c::ch]
-    out[2::4] = bytes(b * (255 - 102 * v // 255) // 255 for b, v in zip(px[2::ch], lids))
+    out[2::4] = bytes(b * (255 - 204 * v // 255) // 255 for b, v in zip(px[2::ch], lids))
     out[3::4] = bytes(min(p, max(r, line["floor"])) for p, r in zip(pits, rim))
     return png_rgba(w, h, bytes(out))
 

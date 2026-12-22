@@ -186,7 +186,14 @@ class CommittedPackageTest(unittest.TestCase):
             red, sss = px[0::ch], px[2::ch]
             self.assertGreater(red.count(0) / (w * h), least, name)
             self.assertGreater(red.count(255) / (w * h), 0.9, name)
-            self.assertEqual(red, sss, name)
+            if name == "axolotl":
+                self.assertEqual((ch, red), (3, sss))
+                continue
+            # the chameleon's B under its R marks the lids, its alpha the nostrils (0) and the eyes' contact line
+            self.assertTrue(all(b <= r for r, b in zip(red, sss)))
+            self.assertGreater(sum(r - b > 90 for r, b in zip(red, sss)), 20000)
+            self.assertGreater(px[3::4].count(0), 500)
+            self.assertGreater(px[3::4].count(255) / (w * h), 0.95)
 
     def test_the_look_scripts_preload_relative_paths(self):
         for f in alien_package.LOOK_FILES:

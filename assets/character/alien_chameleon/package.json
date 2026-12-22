@@ -47,12 +47,12 @@
   {
    "name": "look/alien_chameleon_look.json",
    "bytes": 798,
-   "sha256": "c2fc052610940a2cc10d5a8d68ad71e690c7b9461e09a628b445bdfdbbc2e2ab"
+   "sha256": "0333c87c25705221cc7ec7fcbc8f3cb31bfd129671600d00f055ebd8ef4e07bf"
   },
   {
    "name": "look/alien_chameleon_mask.png",
-   "bytes": 492652,
-   "sha256": "18e3b2e048a3d22f8db89e88f52a7aa60228eb6335d1e002f90c2e718f1cf92f"
+   "bytes": 553529,
+   "sha256": "42b93f9b6ffec82dfa34bb187f969f280cf493f05dc0e5f2a1791ba5c0dc0c88"
   },
   {
    "name": "look/alien_chameleon_mask.png.import",
@@ -71,8 +71,8 @@
   },
   {
    "name": "look/alien_static.gdshader",
-   "bytes": 29040,
-   "sha256": "e32c3ccd2974812bea971573b1719f13ad162f163581bb2da453635ee32866a1"
+   "bytes": 29447,
+   "sha256": "31794fb12596a84108d05291ffe9933c08d4bb9c41ee8caadf9831fabd7156ee"
   },
   {
    "name": "look/alien_static_288.gdshader",

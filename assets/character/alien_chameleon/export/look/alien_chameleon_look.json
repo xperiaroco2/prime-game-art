@@ -25,7 +25,7 @@
  ],
  "params": {
   "alive_mix": 1.0,
-  "specular_level": 0.25,
+  "specular_level": 0.33,
   "sss": 0.2,
   "transmission": 1.5,
   "fuzz": 0.0,
@@ -35,7 +35,7 @@
   "eye_coat_rough": 0.25,
   "eye_under_rough": 0.6,
   "limbal": 0.8,
-  "light_knee": 5.5,
+  "light_knee": 6.0,
   "light_mint": 0.12,
   "tint_sheen": 0.3,
   "lids": 1.0,
@@ -50,9 +50,9 @@
   "socket_skin": 0.4
  },
  "skin": [
-  0.239216,
-  0.443137,
-  0.435294
+  0.243137,
+  0.435294,
+  0.427451
  ],
- "light_gain": 2.8
+ "light_gain": 2.6
 }

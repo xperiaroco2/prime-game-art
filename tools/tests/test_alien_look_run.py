@@ -89,6 +89,11 @@ class Pits(unittest.TestCase):
     def test_outside_the_box_nothing(self):
         self.assertEqual(min(L.pit_alpha(8, 4, self.quad(-0.5, x=2.0), bytes(32), self.BOX)), 255)
 
+    def test_the_neck_s_shade_is_none_at_the_body_s_seam(self):
+        neck = {"seam": 1.0, "full": 1.1, "top": 1.2, "end": 1.3, "z": (0.0, 0.1)}
+        at = [L.neck_share(q, **neck) for q in ((0, 1.0, 0), (0, 1.15, 0), (0, 1.3, 0), (0, 1.15, 0.1))]
+        self.assertEqual(at, [0, 1, 0, 0])
+
     def test_the_sphere_of_an_eye(self):
         pts = [(1 + 2 * x, 2 + 2 * y, 3 + 2 * z) for x, y, z in
                ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0.6, 0.8, 0))]

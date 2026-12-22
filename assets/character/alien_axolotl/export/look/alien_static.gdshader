@@ -65,6 +65,7 @@ uniform vec3 skin_color : source_color = vec3(0.39, 0.77, 0.76);
 // skin colour is picked, so a player's colour and the maths' mirrors are unchanged)
 uniform float light_gain : hint_range(0.0, 3.0) = 1.0;
 // with it: the pale texels' lean from grey to mint, OKLab a and b per unit of their lightness over the skin
+uniform float light_knee : hint_range(0.0, 10.0) = 0.0;  // the bands lifted more than the already pale face
 uniform float light_mint : hint_range(0.0, 0.5) = 0.0;
 uniform sampler2D accent_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform sampler2D gill_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
@@ -107,8 +108,16 @@ uniform float limbal : hint_range(0.0, 1.0) = 0.0;
 // eye's outer corner. Where the normal opposes the triangle's own, the triangle's is used and the fold is drawn as the
 // skin in shadow, by this much (0, the default: off)
 uniform float socket : hint_range(0.0, 1.0) = 0.0;
-// the contact line round the eyes, soft and dark as in the concept, over the mask's texel staircase
-uniform float eye_line : hint_range(0.0, 1.0) = 0.0;
+// how much of a light the skin and the eyes let through to its far side: the soft terminator of a studio's light
+uniform float edge_dark : hint_range(0.0, 1.0) = 0.0;  // the skin and the eyes darker toward their outline
+uniform float despeck : hint_range(0.0, 1.0) = 0.0;  // the paint's stray dark texels taken from its blur
+uniform float eye_smooth : hint_range(0.0, 1.0) = 0.0;  // the eyes without the normal map, the skin without its notches
+uniform float eye_warm : hint_range(0.0, 1.0) = 0.0;  // the eyes' paint toward a warm, greyer white and a deeper iris
+uniform float skin_rough : hint_range(0.0, 2.0) = 1.0;  // the skin's roughness times this: under 1 a satin sheen
+uniform float lids : hint_range(0.0, 1.0) = 0.0;  // the lids (the mask's B under its R) deeper and with a crisper sheen
+uniform float under : hint_range(0.0, 1.0) = 0.0;  // the parts that face down in a warm shade: a studio's soft sky
+uniform float tint_sheen : hint_range(0.0, 1.0) = 0.0;  // the skin's highlights in its own colour, not the light's grey
+uniform float soft : hint_range(0.0, 1.0) = 0.0;
 uniform float socket_skin : hint_range(0.0, 1.0) = 0.15;  // on the skin: how far apart (cosine) the normals must be
 uniform int debug_mode = 0;
 uniform float gaze_on : hint_range(0.0, 1.0) = 0.0;
@@ -231,7 +240,8 @@ vec3 recolour(vec3 c, vec3 acc, float gill) {
 vec3 lift(vec3 c) {
 	vec3 x = oklab(c);
 	float over = max(x.x - oklab(skin_color).x, 0.0);
-	x += vec3(over * (light_gain - 1.0), over * light_gain * light_mint * vec2(-1.0, 0.4));
+	float up = over * light_gain / (1.0 + light_knee * over);
+	x += vec3(up - over, up * light_mint * vec2(-0.6, 0.7));
 	return clamp(oklab_linear(x), 0.0, 1.0);
 }
 
@@ -338,6 +348,11 @@ void fragment() {
 		}
 	}
 	vec3 a = texture(albedo_tex, uv).rgb;
+	if (despeck > 0.0) {
+		vec3 wide = textureLod(albedo_tex, uv, 2.0).rgb;
+		float dark = dot(a, vec3(0.333)) / max(dot(wide, vec3(0.333)), 0.001);
+		a = mix(a, wide, despeck * (1.0 - smoothstep(0.45, 0.6, dark)) * (m.r > 0.5 ? 1.0 : smoothstep(0.5, 0.6, dot(wide, vec3(0.333)))));
+	}
 	if (alive_mix != 1.0) {
 		a = clamp(mix(texture(plain_tex, uv).rgb, a, alive_mix), 0.0, 1.0);
 	}
@@ -356,12 +371,14 @@ void fragment() {
 	c = mix(c, shade(c, cavity_warm, 1.35, 0.55), crease);
 	c = mix(c, shade(c, -0.02, 1.25, 0.9), flush * d.b * m.r);
 	c *= 1.0 - limbal * d.a * eye * mix(1.0, gaze_limbal, gaze_on);  // A3c: the painted ring sat at the old iris
+	float by_eye = 1.0 - smoothstep(0.9, 1.0, textureLod(mask_tex, uv, 5.0).r);  // the eye and the lids round it
 	// the normal map as Godot's own NORMAL_MAP does it, then the micro grain on top
 	vec3 n = NORMAL;
 	if (debug_mode != 2) {
 		vec2 nxy = texture(normal_tex, uv).xy * 2.0 - 1.0;
 		vec3 nm = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
-		float ns = normal_strength * mix(1.0, sclera_normal_map, gaze_on * eye);
+		float ns = normal_strength * mix(1.0, sclera_normal_map, gaze_on * eye) * (1.0 - eye_smooth * by_eye);
+		ns *= 1.0 - eye_smooth * smoothstep(0.15, 0.4, length(nxy - (textureLod(normal_tex, uv, 5.0).xy * 2.0 - 1.0)));
 		n = normalize(mix(NORMAL, TANGENT * nm.x + BINORMAL * nm.y + NORMAL * nm.z, ns));
 	}
 	if (micro_strength > 0.0 && debug_mode == 0) {
@@ -376,40 +393,48 @@ void fragment() {
 		n = normalize(n - micro_strength * fade * gv);
 		rough = clamp(rough + rough_breakup * fade * (g0 - 0.5) * 2.0, 0.05, 1.0);
 	}
+	float deep = 0.0;  // the folds, the eyes' contact line and the nostrils: no light glints in there
 	if (socket > 0.0) {
 		vec3 face = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 		face *= sign(dot(face, VIEW));
-		float fold = socket * (1.0 - smoothstep(mix(socket_skin - 0.2, 0.5, eye), mix(socket_skin, 0.85, eye), dot(face, NORMAL)));
+		float fold = socket * by_eye * (1.0 - smoothstep(mix(socket_skin - 0.2, 0.5, eye), mix(socket_skin, 0.85, eye), dot(face, NORMAL)));
 		n = normalize(mix(n, face, fold));
-		c = mix(c, skin_color * 0.3, fold);
+		c = mix(c, skin_color * 0.6, fold);
 		eye *= 1.0 - fold;
 		rough = mix(rough, 0.6, fold);
+		deep = fold;
 	}
-	if (eye_line > 0.0) {
-		float near = textureLod(mask_tex, uv, max(3.0, textureQueryLod(mask_tex, uv).x)).r;
-		float line = eye_line * smoothstep(0.15, 0.8, 4.0 * near * (1.0 - near));
-		c = mix(c, skin_color * 0.12, line);
-		eye *= 1.0 - line;
-		rough = mix(rough, 0.6, line);
-	}
-	float pit = 1.0 - texture(mask_tex, uv).a;  // the nostrils' insides (a mask without alpha reads 1: none)
-	c = mix(c, skin_color * 0.08, pit);
+	// the nostrils' insides and the contact line round the eyes (a mask without alpha reads 1: none)
+	float pit = 1.0 - texture(mask_tex, uv).a;
+	float iris = 1.0 - smoothstep(0.1, 0.4, dot(c, vec3(0.333)));
+	c = mix(c, c * mix(vec3(0.78, 0.75, 0.70), vec3(0.5, 0.55, 0.55), iris), eye_warm * eye);
+	eye *= 1.0 - pit;
+	float lid = lids * clamp((m.r - m.b) / 0.4, 0.0, 2.0);  // 1 on the lids, 2 on the neck under the jaw
+	c *= 1.0 - lid * vec3(0.3, 0.18, 0.18);
+	rough *= mix(1.0, skin_rough, m.r) * (1.0 - 0.15 * min(lid, 1.0));
+	c = mix(c, skin_color * mix(0.6, 0.12, smoothstep(0.75, 1.0, pit)), smoothstep(0.0, 0.7, pit));
 	rough = mix(rough, 0.8, pit);
+	deep = max(deep, pit);
 	NORMAL = n;
 	float nv = clamp(dot(n, VIEW), 0.0, 1.0);
-	c = mix(c, shade(c, 0.0, 1.15, 1.25), fuzz * pow(1.0 - nv, fuzz_power) * m.r);
-	ALBEDO = c;
-	METALLIC = 0.0;
+	c = mix(c, shade(c, 0.0, 1.15, 1.25), (1.0 - deep) * fuzz * pow(1.0 - nv, fuzz_power) * m.r);
+	float down = under * smoothstep(0.1, -0.9, dot(n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+	c *= mix(vec3(1.0), mix(vec3(0.55, 0.34, 0.33), vec3(0.42, 0.42, 0.41), eye), down * (1.0 - deep));
+	float edge = edge_dark * mix(smoothstep(0.1, 0.9, 1.0 - nv), 1.3 * (1.0 - nv), eye);  // rounder on the eyeball
+	c = mix(c, vec3(dot(c, vec3(0.333))), 0.25 * edge * m.r) * (1.0 - edge);
+	float tinted = tint_sheen * m.r * (1.0 - deep) * smoothstep(0.55, 0.95, nv) * (1.0 - 0.85 * smoothstep(0.15, 0.4, dot(c, vec3(0.333))));
+	ALBEDO = min(c / (1.0 - tinted), vec3(1.0));
+	METALLIC = tinted;
 	float br = step(0.5, bead) * gaze_on * eye;  // the bead's own eye texels (0 on the chameleon)
-	SPECULAR = specular_level * mix(1.0, bead_reflect, br);
+	SPECULAR = specular_level * mix(1.0, bead_reflect, br) * (1.0 - deep) * mix(1.0, smoothstep(0.55, 0.95, nv), min(2.0 * edge_dark, 1.0) * m.r);
 	ROUGHNESS = mix(mix(rough, max(rough, eye_under_rough), eye * step(0.001, eye_coat)), max(rough, bead_rough), br);
 	CLEARCOAT = eye_coat * eye * mix(1.0, bead_reflect, br);
 	CLEARCOAT_ROUGHNESS = eye_coat_rough;
-	SSS_STRENGTH = sss * m.b;
+	SSS_STRENGTH = sss * m.b * (1.0 - deep);
 	RIM = sheen * m.b;
 	RIM_TINT = sheen_tint;
 	vec3 scatter = mix(scatter_color, shade(c, 0.0, 1.3, 1.0), scatter_from_skin);
-	BACKLIGHT = scatter * transmission * d.g * m.r;
+	BACKLIGHT = scatter * transmission * d.g * m.r + vec3(soft * (1.0 - deep));
 	if (debug_mode == 1 || debug_mode == 2) {
 		ALBEDO = vec3(0.5);
 		ROUGHNESS = 0.35;
