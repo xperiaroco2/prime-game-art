@@ -19,7 +19,8 @@ flipper_swing_deg = 55.0
 [field]                          # Playfield: drawn only, the board with its printed art and every fixed part that is no body
 size = [72.0, 130.0]             # nothing of the art lies outside x -36..36, z -65..65
 thick = 1.5
-glass = [9.5, 10.0]              # Glass: drawn only, y from and to (the cabinet's)
+glass = [9.5, 10.0]              # the cabinet's glass, y from and to: nothing stands up to it. Not drawn: at the seat it changed
+                                 # 3.6 % of the pixels by at most 11 of 255 and cost 0.8 ms, a third of the field
 liner = 0.25                     # the side and top walls' bodies lie outside the field, inside the cabinet's own
                                  # walls: what is drawn of them is a liner this thick on the field's edge
 
@@ -147,11 +148,12 @@ centre = [14.0, 86.0]            # the sphere's middle on the field
 r = 112.0
 sub = [6.0, 20.5]                # latitude, longitude under the middle
 light_from = 0.26                # the night map's luminance where a city light starts
-light_gain = 0.72
-halo_gain = 0.7                  # the towns' glow round their lights
+light_gain = 0.44               # held down, so the ball is the brightest thing on the floor
+halo_gain = 0.42                 # the towns' glow round their lights
 cloud_from = 0.34
 web_from = 0.085                 # and where the roads between them start
-web_gain = 0.60
+web_gain = 0.38
+cloud_gain = 0.55                # the clouds, for the same reason
 banks = [[-9.0, 37.5, 12.0, 6.5, 18.0, 62.5], [0.0, 56.0, 12.0, 8.0, 30.0, 60.0]]   # the clouds over the desert and the drain: middle x, z,
                                  # half widths, and the longitude and latitude on the cloud map they are taken from
 limb_clouds = [40.0, 81.0]       # the limb's, the same: the strip's middle at the limb

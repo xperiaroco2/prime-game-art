@@ -166,6 +166,7 @@ def earth(night: np.ndarray, clouds: np.ndarray, day: np.ndarray, x: np.ndarray,
     cloud = np.power(smooth(e["cloud_from"] - 0.10 * near, 0.86, cl), 1.05) * (0.50 + 0.50 * near)
     img = ground + halo[..., None] * np.array([1.0, 0.58, 0.18], np.float32) * e["halo_gain"]
     img = img + web[..., None] * GOLD * e["web_gain"]
+    cloud = cloud * e["cloud_gain"]
     img = img + core[..., None] * (GOLD + np.clip(core - 0.85, 0, 1)[..., None] * np.array([0.3, 0.6, 0.6], np.float32))
     img = img * (1 - 0.75 * cloud[..., None]) + cloud[..., None] * np.array([0.46, 0.54, 0.66], np.float32)
     img = img * (1 - 0.45 * haze) + haze * ATMO * 0.40
