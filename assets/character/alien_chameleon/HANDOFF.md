@@ -20,7 +20,9 @@ mesh's normals in the fold round it point inward, its normal map has notches at 
 black texels. The GLB stays as it is, so the look draws over them. `eye_layers` measures the eyeball, the opening's
 smooth edge and the iris on the mesh and writes them into the mask; the shader (`eye_paint`) draws the white, a brown
 iris under the lid, the pupil and one soft glint from them, and a dark contact line along the edge. What the look
-cannot fix is the mesh: a GLB whose socket normals point outward would let the fold be lit instead of shaded flat.
+cannot fix is the mesh: from the side, very close, the contact line's outer border is still slightly wavy, because the
+paint and the socket's faces it follows are. A GLB with a clean socket (its normals outward, the eye's paint ending on
+the ball) would remove that and let the fold be lit instead of shaded flat.
 
 The mask's channels now: R skin (255) or eye (0), its edge smoothed; G roughness; B on the skin a shade (lowered on the
 lids and on the neck under the jaw), on the eyes the iris's field (0 to 0.8 from its edge to its centre, over 0.8 the
@@ -36,8 +38,8 @@ folds), `sheen` 0.3 -> 0 (a light line round the neck). In the game's lobby (mea
 | After | 90, 134, 136 | 102, 146, 139 | 158, 172, 162 |
 | The concept (its own light) | 92, 145, 143 | 92, 145, 143 | 182, 201, 190 |
 
-**Its cost.** The lobby at 1920x1080, eight aliens at 4 m, GPU time of the frame, the two looks taking turns: 23.8 and
-23.5 ms with the old look, 23.4 and 24.4 ms with the new one (two runs of 80 frames each; 17.1 ms with no alien). The
+**Its cost.** The lobby at 1920x1080, eight aliens at 4 m, GPU time of the frame, the two looks taking turns: 22.5 and
+22.4 ms with the old look, 22.3 and 22.6 ms with the new one (two runs of 80 frames each; 15.9 and 16.6 ms with no alien). The
 difference is inside the noise. The PC was shared with other sessions.
 
 **What the game takes** (one prime-game change):
@@ -232,11 +234,11 @@ ragdoll are in the bones' frames and scale with it).
 | `export/alien_chameleon.glb` | `assets/characters/alien_chameleon/alien_chameleon.glb` | 9,919,072 |
 | `export/alien_chameleon.ragdoll.json` | `assets/characters/alien_chameleon/alien_chameleon.ragdoll.json` | 10,541 |
 | `export/look/alien_chameleon_look.json` | `assets/characters/alien_chameleon/look/alien_chameleon_look.json` | 818 |
-| `export/look/alien_chameleon_mask.png` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png` | 560,025 |
+| `export/look/alien_chameleon_mask.png` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png` | 554,990 |
 | `export/look/alien_chameleon_mask.png.import` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png.import` | 254 |
 | `export/look/alien_dress.gd` | `assets/characters/alien_chameleon/look/alien_dress.gd` | 4,438 |
 | `export/look/alien_static.gd` | `assets/characters/alien_chameleon/look/alien_static.gd` | 16,552 |
-| `export/look/alien_static.gdshader` | `assets/characters/alien_chameleon/look/alien_static.gdshader` | 30,337 |
+| `export/look/alien_static.gdshader` | `assets/characters/alien_chameleon/look/alien_static.gdshader` | 30,867 |
 | `export/look/alien_static_288.gdshader` | `assets/characters/alien_chameleon/look/alien_static_288.gdshader` | 2,540 |
 
 The GLB through LFS with its `.import` committed (prime-game `docs/ARCHITECTURE.md` 11.1 and 11.2); the mask keeps

@@ -324,7 +324,14 @@ void fragment() {
 	vec2 gy = dFdy(UV);
 	float ge = -1.0;  // the geometric eye share; -1: the mask decides
 	float rim_d = 0.0;
-	vec3 m = texture(mask_tex, UV).rgb;
+	vec4 mask = texture(mask_tex, UV);
+	if (eye_paint > 0.0) {  // at a UV seam the derivatives jump: no mip past the fifth there, or the seam shows as dots
+		float cap = 16.0 / float(textureSize(mask_tex, 0).x) / max(max(length(gx), length(gy)), 1.0e-9);
+		gx *= min(cap, 1.0);
+		gy *= min(cap, 1.0);
+		mask = textureGrad(mask_tex, UV, gx, gy);
+	}
+	vec3 m = mask.rgb;
 	float m_eye = 1.0 - m.r;
 	if (gaze_on > 0.0 && eye_sphere_l.w > 0.0) {  // a uniform branch: the derivatives below stay defined
 		bool lft = distance(v_obj, eye_sphere_l.xyz) < distance(v_obj, eye_sphere_r.xyz);
@@ -351,6 +358,9 @@ void fragment() {
 		}
 	}
 	vec3 a = texture(albedo_tex, uv).rgb;
+	if (eye_paint > 0.0) {
+		a = textureGrad(albedo_tex, uv, gx, gy).rgb;
+	}
 	if (despeck > 0.0) {
 		vec3 wide = textureLod(albedo_tex, uv, 2.0).rgb;
 		float dark = dot(a, vec3(0.333)) / max(dot(wide, vec3(0.333)), 0.001);
@@ -385,7 +395,7 @@ void fragment() {
 	// the normal map as Godot's own NORMAL_MAP does it, then the micro grain on top
 	vec3 n = NORMAL;
 	if (debug_mode != 2) {
-		vec2 nxy = texture(normal_tex, uv).xy * 2.0 - 1.0;
+		vec2 nxy = (eye_paint > 0.0 ? textureGrad(normal_tex, uv, gx, gy) : texture(normal_tex, uv)).xy * 2.0 - 1.0;
 		vec3 nm = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
 		float ns = normal_strength * mix(1.0, sclera_normal_map, gaze_on * eye) * (1.0 - eye_smooth * by_eye);
 		ns *= 1.0 - eye_smooth * smoothstep(0.15, 0.4, length(nxy - (textureLod(normal_tex, uv, 5.0).xy * 2.0 - 1.0)));
@@ -409,7 +419,7 @@ void fragment() {
 		face *= sign(dot(face, VIEW));
 		float fold = socket * by_eye * (1.0 - smoothstep(mix(socket_skin - 0.2, 0.5, eye), mix(socket_skin, 0.85, eye), dot(face, NORMAL)));
 		// with the drawn eyes the contact line covers the fold: it stays inside it, or its triangles show as teeth
-		fold *= mix(1.0, smoothstep(0.05, 0.6, 1.0 - texture(mask_tex, uv).a), eye_paint);
+		fold *= mix(1.0, smoothstep(0.05, 0.6, 1.0 - mask.a), eye_paint);
 		n = normalize(mix(n, VIEW, fold));  // one normal for the fold: its triangles' own turned the line into teeth
 		c = mix(c, skin_color * 0.42, fold);
 		eye *= 1.0 - fold;
@@ -417,12 +427,13 @@ void fragment() {
 		deep = fold;
 	}
 	// the nostrils' insides and the contact line round the eyes (a mask without alpha reads 1: none)
-	float pit = 1.0 - texture(mask_tex, uv).a;
+	float pit = 1.0 - mask.a;
 	float iris = 1.0 - smoothstep(0.1, 0.4, dot(c, vec3(0.333)));
 	c = mix(c, c * mix(vec3(0.78, 0.75, 0.70), vec3(0.5, 0.55, 0.55), iris), eye_warm * eye);
 	eye *= 1.0 - pit;
 	float lid = lids * clamp((m.r - m.b) / 0.4, 0.0, 2.0);  // 1 on the lids, 2 on the neck under the jaw
-	c *= mix(1.0 - min(lid, 1.0) * vec3(0.38, 0.2, 0.2), vec3(0.6, 0.6, 0.57), max(lid - 1.0, 0.0));
+	vec3 shade_in = 0.2 + 0.26 * (1.0 - skin_color / max(max(skin_color.r, max(skin_color.g, skin_color.b)), 0.001));
+	c *= mix(1.0 - min(lid, 1.0) * shade_in, vec3(0.6, 0.6, 0.57), max(lid - 1.0, 0.0));
 	rough *= mix(1.0, skin_rough, m.r) * (1.0 - 0.15 * min(lid, 1.0));
 	c = mix(c, skin_color * mix(mix(0.55, 0.38, smoothstep(0.3, 0.75, pit)), 0.12, smoothstep(0.75, 1.0, pit)), smoothstep(0.0, 0.7, pit));
 	rough = mix(rough, 0.8, pit);

@@ -60,10 +60,10 @@ OWN_LOOK = {"chameleon": {"skin": [0.243137, 0.435294, 0.427451], "light_gain": 
 PITS = {"chameleon": {"x": (0.008, 0.022), "y": (1.620, 1.646), "z0": 0.1695, "slope": -0.35,
                       "depth": (0.001, 0.004), "far": 0.05}}
 # Its eyes, measured the same way (alien_look_run.eye_layers): where they are (y, z), the edge's smoothing (degrees), the
-# contact line's width on the eye and on the skin, the lids' height over the ball (metres, the GLB's rest pose), the
+# contact line's width on the eye and on the skin and its fade past stray paint, the lids' height over the ball (metres, the GLB's rest pose), the
 # iris's size (times the paint's), its shift up under the lid (in its radii) and its glint (toward +X, up, radius, in
 # iris radii).
-EYES = {"chameleon": {"y": (1.60, 1.78), "z": -0.03, "smooth": 4.0, "inner": 0.0045, "reach": 0.007, "floor": 64,
+EYES = {"chameleon": {"y": (1.60, 1.78), "z": -0.03, "smooth": 4.0, "inner": 0.0045, "reach": 0.007, "soft": 0.005, "floor": 64,
                       "lid": 0.009, "iris": 1.14, "up": 0.16, "glint": (0.30, -0.02, 0.09)}}
 # The jaw's shade on its neck (alien_look_run.neck_share; metres, the GLB's rest pose), none at the body's seam.
 NECKS = {"chameleon": {"seam": 1.452, "full": 1.472, "top": 1.53, "end": 1.56, "z": (0.02, 0.05)}}

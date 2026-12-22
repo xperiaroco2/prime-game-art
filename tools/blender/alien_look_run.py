@@ -269,8 +269,9 @@ def eye_layers(w: int, h: int, tris: list, own: bytes, red: bytes, dark: bytes, 
                line: dict) -> tuple:
     """(R, iris, line, lids), one byte a texel each, of the head's two eyes, measured on the mesh. An eye is the sphere
     through its texels; its edge a smooth curve through the painted, ragged one (rim_curve), and R follows it. iris:
-    iris_field (dark: 1 on the paint's iris and pupil, white: on its white). line: the contact line's alpha, 0 on the edge, 255 from
-    `inner` metres on the eye's side and `reach` on the skin's. lids: 255 on the skin close over an eye's middle."""
+    iris_field (dark: 1 on the paint's iris and pupil; white: the paint's lowest channel). line: the contact line's
+    alpha, 0 on the edge, 255 from `inner` metres on the eye's side and `reach` on the skin's, `soft` past the eye's
+    stray paint. lids: 255 on the skin close over an eye's middle."""
     at = {}
     for t in tris:
         for i, k, inside in texels(w, h, t):
@@ -315,6 +316,7 @@ def eye_layers(w: int, h: int, tris: list, own: bytes, red: bytes, dark: bytes, 
                           and any(red[k] < 128 and not dark[k] for k in beside[i])])
         axis = [axis[0], axis[1] + line["up"] * wide, axis[2]]
         axis = [v / math.hypot(*axis) for v in axis]
+        wall, soft = {}, line["soft"]
         for i, u in unit.items():
             a, v = polar(u)
             s = (v - curve(a)) * r  # metres past the edge, on the ball
@@ -330,10 +332,24 @@ def eye_layers(w: int, h: int, tris: list, own: bytes, red: bytes, dark: bytes, 
                 t = math.hypot(max(s, 0.0), max(abs(off[i]) - 0.02 * r, 0.0)) / line["reach"]
             t = min(t, 1.0)
             alpha[i] = round(255 * t * t * (3 - 2 * t))
-            if (red[i] < 128 or white[i]) and abs(off[i]) < 0.3 * r and (s >= 0 or abs(off[i]) >= 0.05 * r):  # the eye's paint past its edge: in the line's colour
+            # the eye's paint past its edge or off its ball (the socket's wall; the outer corner's half-mixed paint too):
+            # in the line's colour
+            pale = red[i] < 128 or white[i] > 222 or (white[i] > 121 and u[0] * side > f[0] * side + 0.4)
+            if pale and abs(off[i]) < 0.3 * r and (s >= 0 or off[i] >= 0.022 * r or off[i] <= -0.05 * r):
                 r_out[i], alpha[i] = 255, 0
+                if s < 2 * line["reach"]:
+                    wall.setdefault(tuple(int(c // soft) for c in half[i]), []).append(half[i])
+                else:
+                    alpha[i] = 128  # a stray speck in the lid's crease
             if s >= 0 and half[i][1] > mid[1]:
-                lids[i] = round(255 * min(max((line["lid"] - off[i]) / (0.3 * line["lid"]), 0.0), 1.0))
+                lids[i] = round(255 * min(max((line["lid"] - off[i]) / line["lid"], 0.0), 1.0))
+        for i, q in half.items():  # the painted border is ragged: the line fades out past it
+            if r_out[i] > 127 and alpha[i]:
+                c = [int(v // soft) for v in q]
+                far = [math.dist(q, p) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)
+                       for p in wall.get((c[0] + x, c[1] + y, c[2] + z), ())]
+                t = min(min(far) / soft, 1.0) if len(far) > 12 else 1.0  # not past a lone speck
+                alpha[i] = min(alpha[i], round(255 * t * t * (3 - 2 * t)))
     return r_out, iris, alpha, lids
 
 
@@ -370,7 +386,7 @@ def with_depths(mask_png: bytes, albedo_png: bytes, glb: Path, material: str, bo
         raise ValueError(f"no pit of {material} in {box}")
     y0, y1 = line["y"]
     dark = bytes(sum(paint[k:k + 3]) < 270 for k in range(0, len(paint), ac))
-    white = bytes(min(paint[k:k + 3]) > 222 for k in range(0, len(paint), ac))
+    white = bytes(min(paint[k:k + 3]) for k in range(0, len(paint), ac))
     red, iris, rim, lids = eye_layers(w, h, [t for t in tris if all(y0 <= p[1] <= y1 and p[2] > line["z"] for p, _ in t)],
                                       own, px[0::ch], dark, white, line)
     lids = bytearray(v // 2 for v in lids)  # half the neck's shade
