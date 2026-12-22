@@ -11,7 +11,7 @@
   "6": "art #422, the jumps' hands (alien-grips on version 4's GLB, Talk_Upper as in version 5 and the three jump clips listed with thighs_clear): Jump_Start, Jump_Air and Jump_Land take their Hands H1 grips (art #196: the crouch relaxed, flat in the air, closing to relaxed on landing; was the A3 cap), their finger spread capped at 8 degrees and the thumb's swing at 20 (flat's 18 and -30 laid the right ring finger 12.4 mm into the little one; part-check now 0.12 mm); Jump_Start's left upper arm turned up to 3.5 degrees at keys 0-11 so the left index and middle fingers no longer sink 2.85 cm into the left thigh (keys 4-5): no finger within 4.5 mm of its thigh in any jump; every other clip, clip names, lengths and loops unchanged; every file but the GLB unchanged",
   "7": "art #422 item 3, the backpedal's feet (alien-feet on version 6's GLB, tools/blender/anim_sets/alien_feet.toml): in Jog_Bwd, Jog_Bwd_Left and Jog_Bwd_Right each foot's planted keys lifted onto the floor (were up to 1.2 cm under it) and its swing keys lifted by 5 cm * sin(pi * s) (the ankle straight up, two-bone IK, the foot's world rotation kept), so each foot touches down once a cycle (the left three times before) and clears the floor by 2.0-8.2 cm in the swing (was 0.6-3.7); only those clips' thigh, shin and foot rotations changed: no Hips, trunk, arm, toe or other clip; clip names, lengths, loops and speeds unchanged; every file but the GLB unchanged",
   "8": "art #431, the four-digit hand (alien-hand4 on version 7's GLB): both hands rebuilt with a thumb and three fingers (the first-person hand's design in the centred layout the engineer drew, thumb_br: the middle finger on the forearm's axis, the others fanned either side, the thumb straight, at k 1.269), the finger joints moved and the three fingers' rest frames turned along their bones (keys carried over), every clip's finger keys four-digit grips (runs and crouches a fist with the thumb folded down across the index's middle phalanx, Idle/Walk/Talk relaxed, jumps relaxed into flat); part-check 0 mm in every clip; the Hand socket re-measured (2.3 cm in RightHand's frame), the hands' and forearms' ragdoll bodies re-measured; Talk_Upper's upper arms turned up to 3.0 degrees further out so the larger hands stay 5 cm apart, and in Crouch_Fwd and Crouch_Run the right upper arm up to 6.0 degrees out so the fist's fingers stay out of the thigh; no other bone's key, clip name, length, loop or speed changed",
-  "9": "art #450: the look only: the mask's eyes restored (the glTF export had lost them, so the eyes were drawn as skin under a milky film), the look's own skin #488b88 with light_gain 2 while no colour is picked, sss 0.1, sheen 0, the eye socket's fold shaded; the GLB, ragdoll, clips and sockets are version 8's"
+  "9": "art #450: the look only: the mask's eyes restored (the glTF export had lost them, so the eyes were drawn as skin under a milky film), the look's own skin #3e6f6d with light_gain 2.6 while no colour is picked, sss 0.2, sheen 0, the eyes' edge, iris and glint and the nostrils drawn from the mask; the GLB, ragdoll, clips and sockets are version 8's"
  },
  "clip_notes": {
   "Idle": "v2: made symmetric (each frame averaged with its mirror), feet under the hips 26 cm apart and turned 7 degrees out, no foot slide, a 2.5 cm weight sway; trunk 5.7 -> 4.6 deg, face -12.7 -> -11.2 deg",
@@ -51,8 +51,8 @@
   },
   {
    "name": "look/alien_chameleon_mask.png",
-   "bytes": 537639,
-   "sha256": "55e390294bbb3b4dd4beb97b534da35aa56f924a8cc1300e0d594f5c6680edae"
+   "bytes": 560088,
+   "sha256": "65ade6375c6d0af66caf4b83cc4693635bac7a14c928c2600b3e58dca99e288b"
   },
   {
    "name": "look/alien_chameleon_mask.png.import",
@@ -71,8 +71,8 @@
   },
   {
    "name": "look/alien_static.gdshader",
-   "bytes": 30142,
-   "sha256": "c1456a43f15f3cdac8f25fa568b4d3bbf9552dae1a3656d200bbefb11b87e1b8"
+   "bytes": 30337,
+   "sha256": "6f80b4cfc7c0ac0498b1141af73b4cc143a3d463801b7d5e225f24f364c705a7"
   },
   {
    "name": "look/alien_static_288.gdshader",

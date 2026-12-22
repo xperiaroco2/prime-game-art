@@ -324,9 +324,11 @@ def eye_layers(w: int, h: int, tris: list, own: bytes, red: bytes, dark: bytes, 
                     r_out[i] = 0
                 if s < line["reach"]:
                     iris[i] = round(255 * iris_field(u, axis, wide * line["iris"], line["glint"]))
-            t = -s / line["inner"] if s < 0 else math.hypot(s, max(abs(off[i]) - 0.02 * r, 0.0)) / line["reach"]
+            t = -s / line["inner"]
+            if s >= 0 or r_out[i] > 127:  # the skin; inside the curve it is the socket's, over the ball
+                t = math.hypot(max(s, 0.0), max(abs(off[i]) - 0.02 * r, 0.0)) / line["reach"]
             t = min(t, 1.0)
-            alpha[i] = min(alpha[i], round(255 * t * t * (3 - 2 * t))) if abs(off[i]) < line["reach"] + 0.02 * r else 255
+            alpha[i] = round(255 * t * t * (3 - 2 * t))
             if (red[i] < 128 or white[i]) and abs(off[i]) < 0.3 * r and (s >= 0 or abs(off[i]) >= 0.05 * r):  # the eye's paint past its edge: in the line's colour
                 r_out[i], alpha[i] = 255, 0
             if s >= 0 and half[i][1] > mid[1]:

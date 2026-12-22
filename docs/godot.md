@@ -1479,7 +1479,8 @@ M8's base alien is the recovered chameleon (the engineer, 2026-11-23): `assets/c
   preloads, `<id>_look.json` (the stand-ins above, the base skin, the levers) and `<id>_mask.png` with a lossless
   `.import` ("The colour slots' masks"). The mask's R and B come from the GLB's coat map: the glTF export writes 255
   into both, which drew the eyes as skin (art #450). `OWN_LOOK` in `alien_package.py` holds a look's own values (the
-  chameleon's darker `skin`); `--look-only --name N --asset DIR` writes `look/` again from the packaged GLB;
+  chameleon's darker `skin`), and `PITS`, `EYES`, `NECKS` beside it the nostrils, the eyes and the jaw's shade measured
+  on the mesh into the mask (its channels: the chameleon's HANDOFF, "Version 9"); `--look-only --name N --asset DIR` writes `look/` again from the packaged GLB;
 - `export/<id>.ragdoll.json` (the contract rig's table, "The ragdoll");
 - `package.json`: the files and hashes, the game's clips and bones on this skeleton, the sockets, the heights and per
   clip its ground speed at rate 1.0 (the median horizontal speed of a foot's ball while it is within 2 cm of its

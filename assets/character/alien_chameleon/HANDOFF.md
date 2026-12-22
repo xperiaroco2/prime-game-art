@@ -10,22 +10,35 @@ a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the g
 
 Only `export/look/` changed; the GLB, the ragdoll, the clips, the bones and the sockets are version 8's.
 
-**The eyes.** The look's mask was the GLB's metallicRoughness image, and Blender's glTF export had written 255 into its
-R (skin or eye) and B (subsurface) channels. The shader read the eyes as skin: subsurface 0.85 blurred the lids' light
-over them (the milky film), with no wet coat. The mask's R and B are restored from the GLB's clear coat map, which
-kept the eyes (`tools/blender/alien_look_run.py` `head_mask`). With the film gone, a fold round the eyes showed brown
-and white crumbs: the mesh's normals there point inward. The shader's new `socket` lever shades that fold.
+**The cause of the pale eyes.** The look's mask was the GLB's metallicRoughness image, and Blender's glTF export had
+written 255 into its R (skin or eye) and B (subsurface) channels. The shader read the eyes as skin: subsurface 0.85
+blurred the lids' light over them (the milky film), with no wet coat, and a player's colour tinted them. The mask's R
+and B are restored from the GLB's clear coat map, which kept the eyes (`tools/blender/alien_look_run.py` `head_mask`).
 
-**The skin.** `alien_chameleon_look.json` has two new keys: `skin` (sRGB #488b88), worn while no skin colour is picked,
-and `light_gain` (2.0), which keeps the face and the bands pale on it. `base_skin` stays: it is the paint's median, the
-base every recolour starts from. `sss` 0.85 -> 0.1 (it milked the nostrils and the folds), `sheen` 0.3 -> 0 (it drew a
-light line round the neck). In the game's lobby (forehead, muzzle; mean sRGB, one spot for all):
+**The eyes, drawn.** Without the film the GLB's own faults showed close up: the painted border of the eye is ragged, the
+mesh's normals in the fold round it point inward, its normal map has notches at the lids and its albedo a few stray
+black texels. The GLB stays as it is, so the look draws over them. `eye_layers` measures the eyeball, the opening's
+smooth edge and the iris on the mesh and writes them into the mask; the shader (`eye_paint`) draws the white, a brown
+iris under the lid, the pupil and one soft glint from them, and a dark contact line along the edge. What the look
+cannot fix is the mesh: a GLB whose socket normals point outward would let the fold be lit instead of shaded flat.
 
-| | Forehead | Muzzle |
-|---|---|---|
-| Before | 139, 182, 182 | 196, 200, 198 |
-| After | 90, 147, 145 | 183, 191, 190 |
-| The concept (its own light) | 92, 145, 143 | 182, 201, 190 |
+The mask's channels now: R skin (255) or eye (0), its edge smoothed; G roughness; B on the skin a shade (lowered on the
+lids and on the neck under the jaw), on the eyes the iris's field (0 to 0.8 from its edge to its centre, over 0.8 the
+glint); A the nostrils (0) and the eyes' contact line.
+
+**The skin.** The look wears its own `skin` #3e6f6d with `light_gain` 2.6 while no colour is picked, so the bands and the
+light face stay; `base_skin` is still what every recolour starts from. `sss` 0.85 -> 0.2 (it milked the nostrils and the
+folds), `sheen` 0.3 -> 0 (a light line round the neck). In the game's lobby (mean sRGB, the same spots in both):
+
+| | Forehead, left | Forehead, middle | Muzzle |
+|---|---|---|---|
+| Before | 130, 174, 182 | 145, 187, 186 | 193, 198, 197 |
+| After | 90, 134, 136 | 102, 146, 139 | 158, 172, 162 |
+| The concept (its own light) | 92, 145, 143 | 92, 145, 143 | 182, 201, 190 |
+
+**Its cost.** The lobby at 1920x1080, eight aliens at 4 m, GPU time of the frame, the two looks taking turns: 23.8 and
+23.5 ms with the old look, 23.4 and 24.4 ms with the new one (two runs of 80 frames each; 17.1 ms with no alien). The
+difference is inside the noise. The PC was shared with other sessions.
 
 **What the game takes** (one prime-game change):
 1. `look/alien_chameleon_look.json`, `look/alien_chameleon_mask.png`, `look/alien_static.gdshader` as they are.
@@ -34,6 +47,7 @@ light line round the neck). In the game's lobby (forehead, muzzle; mean sRGB, on
    - `alien_dress.gd`: the last lines of `dress()` (`if look.has("skin")`).
 
    Without step 2 the eyes are right and the skin stays pale.
+   The look file's new `params` need no code: `apply()` sets every key it finds.
 3. Check: `character_rig.gd` needs no change. A white tint calls `set_colours(_skins, {})`, which now gives the look's
    own skin; a player's colour gives exactly that colour, as before.
 
@@ -217,12 +231,12 @@ ragdoll are in the bones' frames and scale with it).
 |---|---|---|
 | `export/alien_chameleon.glb` | `assets/characters/alien_chameleon/alien_chameleon.glb` | 9,919,072 |
 | `export/alien_chameleon.ragdoll.json` | `assets/characters/alien_chameleon/alien_chameleon.ragdoll.json` | 10,541 |
-| `export/look/alien_chameleon_look.json` | `assets/characters/alien_chameleon/look/alien_chameleon_look.json` | 565 |
-| `export/look/alien_chameleon_mask.png` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png` | 359,347 |
+| `export/look/alien_chameleon_look.json` | `assets/characters/alien_chameleon/look/alien_chameleon_look.json` | 818 |
+| `export/look/alien_chameleon_mask.png` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png` | 560,088 |
 | `export/look/alien_chameleon_mask.png.import` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png.import` | 254 |
 | `export/look/alien_dress.gd` | `assets/characters/alien_chameleon/look/alien_dress.gd` | 4,438 |
 | `export/look/alien_static.gd` | `assets/characters/alien_chameleon/look/alien_static.gd` | 16,552 |
-| `export/look/alien_static.gdshader` | `assets/characters/alien_chameleon/look/alien_static.gdshader` | 25,584 |
+| `export/look/alien_static.gdshader` | `assets/characters/alien_chameleon/look/alien_static.gdshader` | 30,337 |
 | `export/look/alien_static_288.gdshader` | `assets/characters/alien_chameleon/look/alien_static_288.gdshader` | 2,540 |
 
 The GLB through LFS with its `.import` committed (prime-game `docs/ARCHITECTURE.md` 11.1 and 11.2); the mask keeps

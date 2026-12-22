@@ -408,6 +408,8 @@ void fragment() {
 		vec3 face = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 		face *= sign(dot(face, VIEW));
 		float fold = socket * by_eye * (1.0 - smoothstep(mix(socket_skin - 0.2, 0.5, eye), mix(socket_skin, 0.85, eye), dot(face, NORMAL)));
+		// with the drawn eyes the contact line covers the fold: it stays inside it, or its triangles show as teeth
+		fold *= mix(1.0, smoothstep(0.05, 0.6, 1.0 - texture(mask_tex, uv).a), eye_paint);
 		n = normalize(mix(n, VIEW, fold));  // one normal for the fold: its triangles' own turned the line into teeth
 		c = mix(c, skin_color * 0.42, fold);
 		eye *= 1.0 - fold;
