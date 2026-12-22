@@ -6,6 +6,60 @@ loss, `docs/research/2026-11-18-d-loss.md`), one skinned mesh on the art contrac
 contract's 56 and three crest springs under `Head`) with its locomotion clips, the approved static look (art #196) as
 a shader, the ragdoll data and the game's sockets. It replaces slice_m1 as the game's character.
 
+## Version 9: the skin as dark as the concept, the eyes clear and brown (art #450)
+
+Only `export/look/` changed; the GLB, the ragdoll, the clips, the bones and the sockets are version 8's.
+
+**The cause of the pale eyes.** The look's mask was the GLB's metallicRoughness image, and Blender's glTF export had
+written 255 into its R (skin or eye) and B (subsurface) channels. The shader read the eyes as skin: subsurface 0.85
+blurred the lids' light over them (the milky film), with no wet coat, and a player's colour tinted them. The mask's R
+and B are restored from the GLB's clear coat map, which kept the eyes (`tools/blender/alien_look_run.py` `head_mask`).
+
+**The eyes, drawn.** Without the film the GLB's own faults showed close up: the painted border of the eye is ragged, the
+mesh's normals in the fold round it point inward, its normal map has notches at the lids and its albedo a few stray
+black texels. The GLB stays as it is, so the look draws over them. `eye_layers` measures the eyeball, the opening's
+smooth edge and the iris on the mesh and writes them into the mask; the shader (`eye_paint`) draws the white, a brown
+iris under the lid, the pupil and one soft glint from them, and a dark contact line along the edge. What the look
+cannot fix is the mesh: from the side, very close, the contact line's outer border is still slightly wavy, because the
+paint and the socket's faces it follows are. A GLB with a clean socket (its normals outward, the eye's paint ending on
+the ball) would remove that and let the fold be lit instead of shaded flat.
+
+The mask's channels now: R skin (255) or eye (0), its edge smoothed; G roughness; B on the skin a shade (lowered on the
+lids and on the neck under the jaw), on the eyes the iris's field (0 to 0.8 from its edge to its centre, over 0.8 the
+glint); A the nostrils (0) and the eyes' contact line.
+
+**The skin.** The look wears its own `skin` #3e6f6d with `light_gain` 2.6 while no colour is picked, so the bands and the
+light face stay; `base_skin` is still what every recolour starts from. `sss` 0.85 -> 0.2 (it milked the nostrils and the
+folds), `sheen` 0.3 -> 0 (a light line round the neck). In the game's lobby (mean sRGB, the same spots in both):
+
+| | Forehead, left | Forehead, middle | Muzzle |
+|---|---|---|---|
+| Before | 130, 174, 182 | 145, 187, 186 | 193, 198, 197 |
+| After | 90, 134, 136 | 102, 146, 139 | 158, 172, 162 |
+| The concept (its own light) | 92, 145, 143 | 92, 145, 143 | 182, 201, 190 |
+
+**Its cost.** The lobby at 1920x1080, eight aliens at 4 m, GPU time of the frame, the two looks taking turns: 22.5 and
+22.4 ms with the old look, 22.3 and 22.6 ms with the new one (two runs of 80 frames each; 15.9 and 16.6 ms with no alien). The
+difference is inside the noise. The PC was shared with other sessions.
+
+**What the game takes** (one prime-game change):
+1. `look/alien_chameleon_look.json`, `look/alien_chameleon_mask.png`, `look/alien_static.gdshader` as they are.
+2. The client's port, `client/player/character/alien_look/`, which does not read the new keys yet:
+   - `alien_static.gd`: `set_own_skin()` and `set_colours()`'s `own_skin` / `own_gain` branch;
+   - `alien_dress.gd`: the last lines of `dress()` (`if look.has("skin")`).
+
+   Without step 2 the eyes are right and the skin stays pale.
+   The look file's new `params` need no code: `dress()` sets every key it finds.
+3. Check: `character_rig.gd` needs no change. A white tint calls `set_colours(_skins, {})`, which now gives the look's
+   own skin; a player's colour gives exactly that colour, as before.
+
+**A player's colour** (the ten of `BodyColours`, at 4 m in the lobby): each reads as before; the eyes are now white
+and brown on every one, where they took the skin's film.
+
+**It reaches the suit.** The look dresses every head whose material is `chameleon_static_skin`, so the suit of art #439
+gets this head with no change to its GLB. Its likeness renders (`dress = "auto"`) from this merge on show the darker
+head. The bare first-person hands have their own material and stay as they are.
+
 ## Version 8: the four-digit hand (art #431)
 
 The engineer on 2026-12-04: the hand looked odd; he wants it very high quality, ideally with four digits. Made by
@@ -177,14 +231,14 @@ ragdoll are in the bones' frames and scale with it).
 
 | From (this folder) | To (prime-game) | Bytes |
 |---|---|---|
-| `export/alien_chameleon.glb` | `assets/characters/alien_chameleon/alien_chameleon.glb` | 9,523,980 |
-| `export/alien_chameleon.ragdoll.json` | `assets/characters/alien_chameleon/alien_chameleon.ragdoll.json` | 10,547 |
-| `export/look/alien_chameleon_look.json` | `assets/characters/alien_chameleon/look/alien_chameleon_look.json` | 479 |
-| `export/look/alien_chameleon_mask.png` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png` | 508,668 |
+| `export/alien_chameleon.glb` | `assets/characters/alien_chameleon/alien_chameleon.glb` | 9,919,072 |
+| `export/alien_chameleon.ragdoll.json` | `assets/characters/alien_chameleon/alien_chameleon.ragdoll.json` | 10,541 |
+| `export/look/alien_chameleon_look.json` | `assets/characters/alien_chameleon/look/alien_chameleon_look.json` | 818 |
+| `export/look/alien_chameleon_mask.png` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png` | 554,990 |
 | `export/look/alien_chameleon_mask.png.import` | `assets/characters/alien_chameleon/look/alien_chameleon_mask.png.import` | 254 |
-| `export/look/alien_dress.gd` | `assets/characters/alien_chameleon/look/alien_dress.gd` | 2,886 |
-| `export/look/alien_static.gd` | `assets/characters/alien_chameleon/look/alien_static.gd` | 15,727 |
-| `export/look/alien_static.gdshader` | `assets/characters/alien_chameleon/look/alien_static.gdshader` | 24,089 |
+| `export/look/alien_dress.gd` | `assets/characters/alien_chameleon/look/alien_dress.gd` | 4,438 |
+| `export/look/alien_static.gd` | `assets/characters/alien_chameleon/look/alien_static.gd` | 16,552 |
+| `export/look/alien_static.gdshader` | `assets/characters/alien_chameleon/look/alien_static.gdshader` | 30,973 |
 | `export/look/alien_static_288.gdshader` | `assets/characters/alien_chameleon/look/alien_static_288.gdshader` | 2,540 |
 
 The GLB through LFS with its `.import` committed (prime-game `docs/ARCHITECTURE.md` 11.1 and 11.2); the mask keeps

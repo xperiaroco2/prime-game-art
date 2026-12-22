@@ -8,6 +8,11 @@
    "sha256": "00bf24eba67a0cedd09fbdcb8e59e081b4fb3e2fccc6272465453c6ac6bb5e78"
   },
   {
+   "name": "alien_axolotl.ragdoll.json",
+   "bytes": 10600,
+   "sha256": "1988291e5600d89297b070f20ef49fb2e02098c85400f97832b3714b5343806d"
+  },
+  {
    "name": "look/alien_axolotl_accent.png",
    "bytes": 1467652,
    "sha256": "cb79d1d53b3c86968dabede9b281478b504074cbac745df0bf06cb2d9bc62b47"
@@ -34,8 +39,8 @@
   },
   {
    "name": "look/alien_axolotl_mask.png",
-   "bytes": 951711,
-   "sha256": "981e63a23e1865d1e82556264b3d5da22657c13ff3363f1eefd941ed7ad9d278"
+   "bytes": 677754,
+   "sha256": "90cc13ce808fa072cbbc1e9c4c3ee0d179c145602ac1bcec8dba7e81892ea028"
   },
   {
    "name": "look/alien_axolotl_mask.png.import",
@@ -44,28 +49,23 @@
   },
   {
    "name": "look/alien_dress.gd",
-   "bytes": 4079,
-   "sha256": "f2702d08d54af530f5f45f369e41a6554516e65a126e7b8c55da7d37d57d7167"
+   "bytes": 4438,
+   "sha256": "dd9539671c86a594743ec507d23d0f7e903020ca7c9845c5b693b12f902b48a1"
   },
   {
    "name": "look/alien_static.gd",
-   "bytes": 15727,
-   "sha256": "e467d68966759f77f15b59195c83f7e2523390d1a3d1fc00ec8a4a508fe3998a"
+   "bytes": 16552,
+   "sha256": "a6bfa250634dbec2351364dc43b9cf0509d43e41214ca5d973de5d89033b3b8d"
   },
   {
    "name": "look/alien_static.gdshader",
-   "bytes": 24089,
-   "sha256": "4f77041144e31c7f0cacdf277acc206be6e35c793a468fdb5188f62c6190d411"
+   "bytes": 30973,
+   "sha256": "9c75987f479e2551d6a3c4f434df4074f4e81feefefbbb1bf000f58c77128036"
   },
   {
    "name": "look/alien_static_288.gdshader",
    "bytes": 2540,
    "sha256": "f166c3a568881167febbcffc96382f4d18b4c6c129caba0f5f3c4cb34a065cea"
-  },
-  {
-   "name": "alien_axolotl.ragdoll.json",
-   "bytes": 10600,
-   "sha256": "1988291e5600d89297b070f20ef49fb2e02098c85400f97832b3714b5343806d"
   }
  ],
  "game": {

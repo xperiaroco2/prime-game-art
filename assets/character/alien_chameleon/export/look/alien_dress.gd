@@ -9,6 +9,14 @@ extends RefCounted
 ## The look file holds the mask's file name (beside it; imported lossless, its .import shipped), the base skin (sRGB),
 ## the constant maps that stand in for the sidecar maps lost with D: ([r, g, b, a]: a 4 x 4 texture) and the shader's
 ## "alive" levers.
+## The colour slots (body B's axolotl, art body-b-m8 step 2; optional, the chameleon's file has none): "accent" and
+## "gill" (the head's slot masks, file names beside the look file: accent R lips, G details, B the pale front; gill
+## grey, the whole gills) and "bases" (the regions' sRGB medians {"skin", "lips", "detail", "front", "gill_tips",
+## "gill_whole"}), so AlienStatic.set_colours(mats, {"skin": .., "lips": .., "detail": ..}) recolours each slot:
+##   AlienDress.AlienStatic.set_colours(mats, {"skin": Color("e39c8c"), "lips": Color("a2575a"),
+##       "detail": Color("a2575a")})
+## The look's own skin (art #450; optional): "skin" (sRGB) is worn while no skin colour is picked, "light_gain" with it;
+## "base_skin" stays the paint's median, the recolour's base.
 
 const AlienStatic = preload("alien_static.gd")
 
@@ -25,14 +33,27 @@ static func dress_from(model: Node, look_path: String) -> Array[ShaderMaterial]:
 	if mask == null:
 		push_error("alien_dress: no mask %s beside %s" % [look["mask"], look_path])
 		return []
-	return dress(model, look, mask)
+	var slots: Array[Texture2D] = []
+	for k: String in ["accent", "gill"]:
+		if not look.has(k):
+			slots.append(null)
+			continue
+		var tex := AlienStatic.data_texture(look_path.get_base_dir().path_join(str(look[k])))
+		if tex == null:
+			push_error("alien_dress: no %s mask %s beside %s" % [k, look[k], look_path])
+			return []
+		slots.append(tex)
+	return dress(model, look, mask, slots[0], slots[1])
 
 
 ## The look on model's surfaces: the head (`*_static_skin`) first, then the body (`*_body_skin`) with the head's
-## material and colour slots.
-static func dress(model: Node, look: Dictionary, mask: Texture2D) -> Array[ShaderMaterial]:
+## material and colour slots. accent and gill: the head's slot masks (null without colour slots); the look's
+## "bases" with them.
+static func dress(model: Node, look: Dictionary, mask: Texture2D, accent: Texture2D = null,
+		gill: Texture2D = null) -> Array[ShaderMaterial]:
+	var bases: Dictionary = look.get("bases", {})
 	var mats: Array[ShaderMaterial] = AlienStatic.apply(model, mask, _col(look["base_skin"]),
-		_const_tex(look["detail"]))
+		_const_tex(look["detail"]), null, null, accent, bases, gill)
 	if mats.is_empty():
 		push_error("alien_dress: no *_static_skin surface under %s" % model.name)
 		return mats
@@ -42,6 +63,8 @@ static func dress(model: Node, look: Dictionary, mask: Texture2D) -> Array[Shade
 	for sm: ShaderMaterial in mats:
 		for k: String in params:
 			sm.set_shader_parameter(k, params[k])
+	if look.has("skin"):  # the look's own skin, darker than the build's paint (art #450)
+		AlienStatic.set_own_skin(mats, _col(look["skin"]), float(look.get("light_gain", 1.0)))
 	return mats
 
 
