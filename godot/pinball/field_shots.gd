@@ -66,39 +66,122 @@ func _light_all(on: bool) -> void:
 				mesh.material_overlay = m
 
 
-## What the field and the cabinet each cost at the seat, 1920x1080, MSAA 4x: the median GPU ms and the draw calls of a frame with
-## both, without the field and without the cabinet.
+## What the field and the cabinet each cost at the seat, 1920x1080, MSAA 4x: the GPU and CPU ms of a frame, its draw calls and
+## its shadows' draw calls, with both, without the field, without the cabinet; then, with how much of the picture each changes:
+## the same again (the measure's own noise: a run whose "again" is not "both" within 0.1 ms counts for nothing), the field
+## casting shadows, all of it one mesh.
 func _cost() -> Dictionary:
 	var vp: RID = _view.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
 	var cab: Array = []
 	for n: Node in _cab.find_children("*", "VisualInstance3D", true, false):
-		if not _table.is_ancestor_of(n) and (n as Node3D).visible:
+		if not _table.is_ancestor_of(n) and n != _ball and (n as Node3D).visible:
 			cab.append(n)
-	var got: Dictionary = {"both": [], "no_field": [], "no_cabinet": []}
+	var parts: Array = _table.find_children("*", "MeshInstance3D", true, false)
+	var casts: Dictionary = {}
+	for n: Node in parts:
+		casts[n] = (n as MeshInstance3D).cast_shadow
+	var one: MeshInstance3D = _one_mesh(parts)
+	var states: Array = ["both", "no_field", "no_cabinet", "again", "shadows", "one_mesh"]        # again: both once more, the measure's own noise
+	var gpu: Dictionary = {}
+	var cpu: Dictionary = {}
 	var calls: Dictionary = {}
-	for lap: int in 3:                     # in turns, so a slow drift of the clock falls on all three alike
-		for state: String in got:
-			_table.visible = state != "no_field"
+	var pics: Dictionary = {}
+	for state: String in states:
+		gpu[state] = []
+		cpu[state] = []
+	for lap: int in 40:                    # in short turns, so a drift of the clock falls on all alike
+		for state: String in states:
+			_table.visible = state not in ["no_field", "one_mesh"]
+			one.visible = state == "one_mesh"
 			for n: Node3D in cab:
 				n.visible = state != "no_cabinet"
-			for i: int in 50:
+			for n: Node in parts:
+				(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if state == "shadows" else casts[n]
+			var g: Array = []
+			var c: Array = []
+			for i: int in 10:              # the measured frame lags by up to three
 				await RenderingServer.frame_post_draw
-				if i >= 10:
-					(got[state] as Array).append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
-			calls[state] = RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
-					RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+				if i >= 5:
+					g.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+					c.append(RenderingServer.viewport_get_measured_render_time_cpu(vp))
+			(gpu[state] as Array).append_array(g)
+			(cpu[state] as Array).append_array(c)
+			if lap == 39 and state not in ["no_field", "no_cabinet"]:
+				for i: int in 20:          # the glow and the ambient occlusion settle
+					await process_frame
+				await RenderingServer.frame_post_draw
+				pics[state] = _view.get_texture().get_image()
+				_save(pics[state], _out.path_join("cost_%s.png" % state))
+			calls[state] = [_calls(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE), _calls(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW)]
 	_table.visible = true
+	_light_all(true)
 	for n: Node3D in cab:
 		n.visible = true
+	for n: Node in parts:
+		(n as MeshInstance3D).cast_shadow = casts[n]
+		(n as Node3D).visible = true
+	one.free()
 	RenderingServer.viewport_set_measure_render_time(vp, false)
 	var out: Dictionary = {}
-	for state: String in got:
-		var ms: Array = got[state]
-		ms.sort()
-		out[state] = {"gpu_ms": snappedf(ms[ms.size() / 2], 0.001), "draw_calls": calls[state]}
-	print("PINBALL field cost ", out)
+	for state: String in states:
+		out[state] = {"gpu_ms": _fast(gpu[state]), "cpu_ms": _fast(cpu[state]), "draw_calls": calls[state][0], "shadow_calls": calls[state][1]}
+		if pics.has(state):
+			out[state]["changed"] = _changed(pics["both"], pics[state])
+		print("PINBALL cost %s %s" % [state, out[state]])
 	return out
+
+
+func _calls(vp: RID, type: RenderingServer.ViewportRenderInfoType) -> int:
+	return RenderingServer.viewport_get_render_info(vp, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+
+
+## The fastest tenth's edge: the frames no other program's work on the card stretched.
+func _fast(ms: Array) -> float:
+	ms.sort()
+	return snappedf(ms[ms.size() / 10], 0.001)
+
+
+## [the share of the frame's pixels that differ by more than 6 of 255 in any channel, the largest difference], percent and 0..255.
+func _changed(a: Image, b: Image) -> Array:
+	var pa: PackedByteArray = _rgb(a)
+	var pb: PackedByteArray = _rgb(b)
+	var count: int = 0
+	var most: int = 0
+	for i: int in range(0, pa.size(), 3):
+		var d: int = maxi(absi(pa[i] - pb[i]), maxi(absi(pa[i + 1] - pb[i + 1]), absi(pa[i + 2] - pb[i + 2])))
+		most = maxi(most, d)
+		if d > 6:
+			count += 1
+	return [snappedf(100.0 * count / (pa.size() / 3.0), 0.01), most]
+
+
+func _rgb(image: Image) -> PackedByteArray:
+	var copy: Image = image.duplicate() as Image
+	copy.convert(Image.FORMAT_RGB8)
+	return copy.get_data()
+
+
+## Every part in one mesh, a surface per material: the least the field could cost.
+func _one_mesh(parts: Array) -> MeshInstance3D:
+	var tools: Dictionary = {}
+	for n: Node in parts:
+		var mi: MeshInstance3D = n as MeshInstance3D
+		for k: int in mi.mesh.get_surface_count():
+			var mat: Material = mi.get_active_material(k)
+			if not tools.has(mat):
+				tools[mat] = SurfaceTool.new()
+			(tools[mat] as SurfaceTool).append_from(mi.mesh, k, _table.global_transform.affine_inverse() * mi.global_transform)
+	var made: ArrayMesh = ArrayMesh.new()
+	for mat: Material in tools:
+		(tools[mat] as SurfaceTool).commit(made)
+		made.surface_set_material(made.get_surface_count() - 1, mat)
+	var one: MeshInstance3D = MeshInstance3D.new()
+	one.mesh = made
+	_mount.add_child(one)
+	one.transform = _table.transform
+	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return one
 
 
 ## Only the table is drawn, on a plain grey card behind it.
@@ -117,8 +200,6 @@ func _alone(on: bool) -> void:
 			continue
 		v.visible = false
 		_hidden.append(v)
-	var glass: Node3D = _table.find_child("Glass", true, false) as Node3D
-	glass.visible = false
 	for spec: Array in [[Vector3(-58, -32, 0), 0.8, Color(0.93, 0.97, 1.0)], [Vector3(-40, 140, 0), 0.3, Color(0.8, 0.92, 1.0)]]:
 		var sun: DirectionalLight3D = DirectionalLight3D.new()
 		sun.light_energy = spec[1]
@@ -127,7 +208,6 @@ func _alone(on: bool) -> void:
 		root.add_child(sun)
 		sun.rotation_degrees = spec[0]
 		_studio.append(sun)
-	_hidden.append(glass)
 
 
 func _card(at: Transform3D, distance: float) -> MeshInstance3D:
@@ -154,6 +234,18 @@ func _animate(_t: float) -> void:
 	pass
 
 
+## The field casts no shadow, and the shots' stand-in for the ball, which the game draws itself (no part of the package): as bright as the game's
+## (PinballTableView.BALL_COLOUR, a matt near-white), with a polished highlight. A full mirror only shows the dark hall.
+func _as_in_play() -> void:
+	for n: Node in _table.find_children("*", "MeshInstance3D", true, false):       # as the handoff's import sets it
+		(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = Color(0.92, 0.93, 0.95)
+	m.metallic = 0.12
+	m.roughness = 0.2
+	_ball.material_override = m
+
+
 func _shoot() -> void:
 	await process_frame          # the tree is not running in _initialize: every global place would read as none
 	_pinball_scene()
@@ -168,12 +260,16 @@ func _shoot() -> void:
 	ahead.y = 0.0
 	ahead = ahead.normalized()
 	var sideways: Vector3 = ahead.cross(Vector3.UP)
+	_as_in_play()
 	_ball.position = Vector3(0.02, float(_pb["ball_r"]), 0.27)
 	_light_all(false)
 	await _snap("seat_off", Vector2i(1920, 1080), seat, fov, shots)
 	_light_all(true)
 	await _snap("seat", Vector2i(1920, 1080), seat, fov, shots)
-	var cost: Dictionary = await _cost()
+	if _pb.get("trials", false):
+		_write("cost.json", await _cost())
+		quit(0)
+		return
 	var floor_y: float = (_cab as Node3D).global_position.y
 	var eye: Vector3 = Vector3(mid.x, floor_y + 1.6, mid.z) + ahead * 1.65 + sideways * 0.90
 	var by: Transform3D = Transform3D(Basis(), eye).looking_at(mid + Vector3(0, 0.05, 0), Vector3.UP)
@@ -204,7 +300,7 @@ func _shoot() -> void:
 	await _snap("like_seat", Vector2i(1536, 1536), near, 38.0, shots)
 	card.free()
 	_alone(false)
-	_write("shots.json", {"shots": shots, "cost": cost, "seat": str(seat), "eye": str(eye), "eye_to_field": eye.distance_to(mid)})
+	_write("shots.json", {"shots": shots, "seat": str(seat), "eye": str(eye), "eye_to_field": eye.distance_to(mid)})
 	print("PINBALL field shots %d, the bystander's eye %.2f m from the field" % [shots.size(), eye.distance_to(mid)])
 	quit(0)
 
@@ -220,6 +316,7 @@ func _video() -> void:
 	var dir: String = _out.path_join("frames")
 	DirAccess.make_dir_recursive_absolute(dir)
 	_light_all(true)
+	_as_in_play()
 	_ball.position = Vector3(0.02, float(_pb["ball_r"]), 0.27)
 	var size: Vector2i = Vector2i(int(v["size"][0]), int(v["size"][1]))
 	_stage_view(size)

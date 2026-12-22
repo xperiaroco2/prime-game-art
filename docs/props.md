@@ -1041,7 +1041,7 @@ L1's thick double rails, solid slings, layered covers and heavy flippers). No ou
    game's commit (`godot/pinball/package_check.gd`): every body and insert dressed, the flippers' pivots and swing, the drops,
    the bounds; then glTF-Validator.
 
-The driver is `$PYTHON_BIN tools/blender/pinball_field_run.py <step> --tag <tag>`, steps `grey`, `bake`, `shots`, `check`,
+The driver is `$PYTHON_BIN tools/blender/pinball_field_run.py <step> --tag <tag>`, steps `grey`, `bake`, `shots`, `cost`, `check`,
 `like`, `turn`, `asset`; output in `<raw>/412-pinball-field/<tag>/`. A full bake takes about 4 minutes, so run it in the
 background. `tools/tests/test_props_pinball_field.py` checks the numbers and the shapes.
 
