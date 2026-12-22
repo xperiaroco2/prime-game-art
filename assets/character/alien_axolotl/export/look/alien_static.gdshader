@@ -60,6 +60,10 @@ uniform sampler2D plain_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform float alive_mix : hint_range(0.0, 2.0) = 1.0;
 uniform vec3 base_skin : source_color = vec3(0.39, 0.77, 0.76);
 uniform vec3 skin_color : source_color = vec3(0.39, 0.77, 0.76);
+// art #450: how strongly the texels lighter than the skin's base (the pale face, the light bands) stand out of the
+// look's own darker skin: their lightness offset times this (1: shift as it was; alien_static.gd sets it only while no
+// skin colour is picked, so a player's colour and the maths' mirrors are unchanged)
+uniform float light_gain : hint_range(0.0, 3.0) = 1.0;
 uniform sampler2D accent_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform sampler2D gill_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform vec3 lip_base : source_color = vec3(0.39, 0.77, 0.76);
@@ -96,6 +100,11 @@ uniform float eye_coat : hint_range(0.0, 1.0) = 0.0;
 uniform float eye_coat_rough : hint_range(0.0, 1.0) = 0.03;
 uniform float eye_under_rough : hint_range(0.0, 1.0) = 0.3;
 uniform float limbal : hint_range(0.0, 1.0) = 0.0;
+// art #450: the fold between the eyeball and the lids. The mesh's normals there point away from the surface (smoothed
+// over from the ball) and the paint is the eye's, so it caught the light behind the head: brown and white crumbs at the
+// eye's outer corner. Where the normal opposes the triangle's own, the triangle's is used and the fold is drawn as the
+// skin in shadow, by this much (0, the default: off)
+uniform float socket : hint_range(0.0, 1.0) = 0.0;
 uniform int debug_mode = 0;
 uniform float gaze_on : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D sclera_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -213,6 +222,13 @@ vec3 recolour(vec3 c, vec3 acc, float gill) {
 	return clamp(oklab_linear(t), 0.0, 1.0);
 }
 
+// art #450: a recoloured texel lighter than the skin, its lightness offset times light_gain
+vec3 lift(vec3 c) {
+	vec3 x = oklab(c);
+	x.x += max(x.x - oklab(skin_color).x, 0.0) * (light_gain - 1.0);
+	return clamp(oklab_linear(x), 0.0, 1.0);
+}
+
 // hue (turns), saturation gain, value gain
 vec3 shade(vec3 c, float dh, float ks, float kv) {
 	vec3 h = rgb2hsv(c);
@@ -325,6 +341,9 @@ void fragment() {
 	vec4 d = texture(detail_tex, uv);
 	float eye = 1.0 - m.r;
 	vec3 c = mix(a, recolour(a, texture(accent_tex, uv).rgb, texture(gill_tex, uv).r), m.r);
+	if (light_gain != 1.0) {
+		c = mix(c, lift(c), m.r);
+	}
 	float rough = m.g;
 	// the creases deeper and more saturated, the lips and lids a little flushed (skin only)
 	float crease = (1.0 - d.r) * cavity * m.r;
@@ -350,6 +369,15 @@ void fragment() {
 		gv -= n * dot(gv, n);
 		n = normalize(n - micro_strength * fade * gv);
 		rough = clamp(rough + rough_breakup * fade * (g0 - 0.5) * 2.0, 0.05, 1.0);
+	}
+	if (socket > 0.0) {
+		vec3 face = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+		face *= sign(dot(face, VIEW));
+		float fold = socket * (1.0 - smoothstep(mix(-0.05, 0.5, eye), mix(0.15, 0.85, eye), dot(face, NORMAL)));
+		n = normalize(mix(n, face, fold));
+		c = mix(c, skin_color * 0.3, fold);
+		eye *= 1.0 - fold;
+		rough = mix(rough, 0.6, fold);
 	}
 	NORMAL = n;
 	float nv = clamp(dot(n, VIEW), 0.0, 1.0);

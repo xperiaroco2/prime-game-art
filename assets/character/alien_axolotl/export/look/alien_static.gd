@@ -147,6 +147,16 @@ static func data_texture(path: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
+## The look's own skin (art #450; the look file's "skin" and "light_gain"): what these materials wear while no skin
+## colour is picked. The build's paint stays the maths' base, so a player's pick looks as it did; gain is the
+## shader's light_gain with it (how far the pale face and the bands stand out).
+static func set_own_skin(mats: Array[ShaderMaterial], skin: Color, gain: float = 1.0) -> void:
+	for sm: ShaderMaterial in mats:
+		sm.set_meta("own_skin", skin)
+		sm.set_meta("own_gain", gain)
+	set_colours(mats, {})
+
+
 ## The player's colour slots on every material apply() made: picks holds any of "skin", "lips", "detail" (Color,
 ## "#rrggbb" or [r, g, b]), "detail_on" (default: true when "detail" is picked), "gills" ("skin", "gradient"
 ## (default), "whole"), "front" ("keep" (default), "follow").
@@ -155,10 +165,16 @@ static func data_texture(path: String) -> Texture2D:
 static func set_colours(mats: Array[ShaderMaterial], picks: Dictionary) -> Dictionary:
 	var u: Dictionary = {}
 	for sm: ShaderMaterial in mats:
-		u = slot_colours(sm.get_meta("colour_bases", {}), picks)
+		var own: bool = sm.has_meta("own_skin") and not picks.has("skin")  # no pick: the look's own skin (art #450)
+		var worn: Dictionary = picks
+		if own:
+			worn = picks.duplicate()
+			worn["skin"] = sm.get_meta("own_skin")
+		u = slot_colours(sm.get_meta("colour_bases", {}), worn)
 		if u.is_empty():
 			return u
 		_put(sm, u)
+		sm.set_shader_parameter("light_gain", sm.get_meta("own_gain") if own else 1.0)
 	return u
 
 

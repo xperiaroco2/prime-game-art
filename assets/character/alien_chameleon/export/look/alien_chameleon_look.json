@@ -26,14 +26,21 @@
  "params": {
   "alive_mix": 1.0,
   "specular_level": 0.18,
-  "sss": 0.85,
+  "sss": 0.1,
   "transmission": 1.5,
   "fuzz": 0.3,
   "fuzz_power": 2.5,
-  "sheen": 0.3,
+  "sheen": 0.0,
   "eye_coat": 1.0,
   "eye_coat_rough": 0.02,
   "eye_under_rough": 0.3,
-  "limbal": 0.8
- }
+  "limbal": 0.8,
+  "socket": 1.0
+ },
+ "skin": [
+  0.282353,
+  0.545098,
+  0.533333
+ ],
+ "light_gain": 2.0
 }
