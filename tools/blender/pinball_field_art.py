@@ -131,7 +131,14 @@ def floor(plate: np.ndarray, x: np.ndarray, z: np.ndarray) -> np.ndarray:
     space = smooth(0.5, 5.0, np.hypot(x - cx, z - cz) - r)                    # cm above the Earth's edge
     gain = f["gain"] * (1.0 - (1.0 - f["cloud"]) * smooth(0.20, 0.50, lum)) * (1 - space) + f["space"] * space
     cool = img * gain[..., None] + space[..., None] * np.array(f["black"], np.float32)
-    return cool * (1 - town[..., None]) + img * np.array(f["towns"], np.float32) * town[..., None]
+    # the star river held down to the sheet's: where the sky round a place is bright, far from the Earth's edge
+    level, least, points = f["river"]
+    sky = blur(lum * space, 14.0)
+    far = space * smooth(3.0, 11.0, np.hypot(x - cx, z - cz) - r)
+    cool = cool * (1.0 - far * ((1.0 - least) * smooth(level[0], level[1], sky) + points * smooth(0.15, 0.45, lum)))[..., None]
+    # the web's threads finer than the picture's, its towns as bright
+    fine = np.power(np.clip(lum / 0.72, 0.0, 1.0), f["threads"])
+    return cool * (1 - town[..., None]) + img * (np.array(f["towns"], np.float32) * fine[..., None]) * town[..., None]
 
 
 def board(plate: Path, width: int) -> dict:
@@ -156,8 +163,14 @@ def board(plate: Path, width: int) -> dict:
     img = img * (1 - k) + k * (0.150 + 0.040 * grain)[..., None] * np.array([0.92, 1.03, 1.06], np.float32)
     low = smooth(30.0, 52.0, z)
     img = img * (1.0 - 0.15 * low * smooth(0.0, -14.0, d))[..., None]
+    # what the sheet has darker: behind the slings, the towns on the right, the clouds round the flippers
+    gold = smooth(0.02, 0.22, img[..., 0] - img[..., 2])
+    behind, right, cloud = e["dim"]
+    img = img * (1.0 - (1.0 - behind) * outside * smooth(-8.0, 2.0, z))[..., None]
+    img = img * (1.0 - (1.0 - right) * outside * gold * smooth(12.0, 16.0, x))[..., None]
+    img = img * (1.0 - (1.0 - cloud) * smooth(24.0, 34.0, z) * smooth(0.12, 0.40, img.mean(-1)) * (1.0 - gold))[..., None]
     # the shooter lane's bare graphite
-    bv = 0.135 + 0.050 * grain
+    bv = 0.157 + 0.052 * grain
     band = smooth(30.0, 30.5, x) * smooth(-35.5, -33.0, z)
     img = img * (1 - band[..., None]) + bv[..., None] * np.array([0.94, 1.02, 1.08], np.float32) * band[..., None]
     return {"art": np.clip(img, 0.0, 1.0).astype(np.float32), "band": band.astype(np.float32)}

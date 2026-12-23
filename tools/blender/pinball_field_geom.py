@@ -318,12 +318,12 @@ def rail_profile(half: float, h: float, lip: float, line: float, steel_h: float 
     return lambda i: out
 
 
-def double_rail(half: float):
+def double_rail(half: float, over: float | None = None):
     """The approved concept's rail: a dark body on a teal foot light, carrying two round steel bars with a dark gap between.
     The bars overhang the body only over the ball's top, where nothing meets them."""
     r = D["rail"]
     fh, fs = r["foot"][0], 0.12
-    (y0, y1), out, gap = r["bar_y"], half + r["bar_out"], r["bar_gap"] / 2
+    (y0, y1), out, gap = r["bar_y"], half + (r["bar_out"] if over is None else over), r["bar_gap"] / 2
     mid = (out + gap) / 2
     e = (out - gap) * 0.22
     left = [(-half + fs, 0.0, "foot"), (-half + fs, fh - 0.15, "dark"), (-half, fh, "dark"), (-half, y0, "bar"),
@@ -333,6 +333,22 @@ def double_rail(half: float):
     mats = [m for _, _, m in left[:-1]][::-1]
     out_ = left + [(o, y, mats[i] if i < len(mats) else "") for i, (o, y) in enumerate(right)]
     return lambda i: out_
+
+
+def run_in(path: list, owners: list, half: float, starts: bool = True, stops: bool = True) -> tuple:
+    """A double rail's path, owners and profile with its bars drawn together where an end runs into its post."""
+    near = D["rail"]["run_in"]
+    path, owners, thin = list(path), list(owners), []
+    if starts:
+        path.insert(1, lerp2(path[0], path[1], min(0.8, near / math.dist(path[0], path[1]))))
+        owners.insert(0, owners[0])
+        thin.append(0)
+    if stops:
+        path.insert(-1, lerp2(path[-1], path[-2], min(0.8, near / math.dist(path[-1], path[-2]))))
+        owners.append(owners[-1])
+        thin.append(len(path) - 1)
+    wide, slim = double_rail(half)(0), double_rail(half, D["rail"]["bar_out_end"])(0)
+    return path, owners, lambda i: slim if i in thin else wide
 
 
 def clip(p: list, a, b) -> list:
@@ -368,10 +384,10 @@ def post(s: Shape, at, r: float | None = None, h: float | None = None, segs: int
     TURNED.append((*at, r + p["cap"] + 0.1))
     if h > D["tolerance"]["ball_top"]:             # over the ball's top a wide turned cap with its socket, as on the sheet
         y, c, h = D["tolerance"]["ball_top"] + 0.04, r + p["cap"], p["cap_top"]
-        s.lathe(at, [(r, 0.0), (r, 0.45), (r * 0.8, 0.6), (r * 0.8, y)], segs, "steel")
-        s.lathe(at, [(r * 0.8, y), (c, y + 0.06), (c, h - 0.28), (c - 0.24, h), (0.50, h), (0.44, h - 0.1), (0.0, h - 0.1)], 20,
-                ["dark", "steel", "steel", "steel", "groove", "groove"])
-        s.lathe(at, [(0.36, h - 0.1), (0.36, h - 0.02), (0.22, h - 0.02), (0.0, h - 0.09)], 10, ["steel", "steel", "groove"])
+        s.lathe(at, [(r + 0.08, 0.0), (r + 0.08, 0.26), (r, 0.36), (r, y)], 18, "steel")
+        s.lathe(at, [(r, y), (c, y + 0.06), (c, h - 0.24), (c - 0.05, h - 0.1), (c - 0.17, h), (p["hole"] + 0.06, h), (p["hole"], h - 0.05),
+                     (p["hole"] - 0.03, h - 0.4), (0.0, h - 0.4)], 20,
+                ["dark", "steel", "bar", "bar", "steel", "groove", "groove", "groove"])
         return
     s.lathe(at, [(r, 0.0), (r, 0.45), (r * 0.8, 0.6), (r * 0.8, h - 0.95), (r, h - 0.8), (r, h - 0.1), (r - 0.1, h), (p["hex"], h)],
             segs, "steel")
@@ -414,11 +430,10 @@ def walls(sh: dict) -> None:
 
 def inner_rails(sh: dict) -> None:
     r = D["rail"]
-    full = double_rail(0.5)
     al, ol = arc_path((-6.0, -35.0), 23.0, 180.0, 220.0, 4)
     ar, or_ = arc_path((6.0, -35.0), 18.0, 360.0, 320.0, 4)
-    sweep(sh, [(-29.0, -8.0), *al], ["OrbitLeftWall"] + [f"OrbitLeftArc{k + 1}" for k in ol], full)
-    sweep(sh, [(24.0, -8.0), *ar], ["OrbitRightWall"] + [f"OrbitRightArc{4 - k}" for k in or_], full)
+    sweep(sh, *run_in([(-29.0, -8.0), *al], ["OrbitLeftWall"] + [f"OrbitLeftArc{k + 1}" for k in ol], 0.5))
+    sweep(sh, *run_in([(24.0, -8.0), *ar], ["OrbitRightWall"] + [f"OrbitRightArc{4 - k}" for k in or_], 0.5))
     post(sh["OrbitLeftWall"], (-29.0, -8.0))
     post(sh["OrbitLeftArc4"], al[-1])
     post(sh["OrbitRightWall"], (24.0, -8.0))
@@ -427,20 +442,23 @@ def inner_rails(sh: dict) -> None:
         def q(x, z, m=m):
             return (x, z) if m > 0 else (-5.0 - x, z)
         a, b, c = q(-29.0, 0.0), q(-29.0, 18.87), q(-20.0, 28.6)
-        sweep(sh, [a, b, c], [f"Channel{side}", f"InlaneInner{side}"], full)
+        sweep(sh, *run_in([a, b, c], [f"Channel{side}", f"InlaneInner{side}"], 0.5))
         post(sh[f"Channel{side}"], a)
         e = ends(f"InlaneOuter{side}")
         e = e if e[0][1] < e[1][1] else e[::-1]       # from the wall down to the flipper
         d = unit(sub(e[1], e[0]))
         s0 = (e[0][0] + d[0] * 1.15, e[0][1] + d[1] * 1.15)
-        sweep(sh, [s0, e[1]], [f"InlaneOuter{side}"], full)
+        sweep(sh, *run_in([s0, e[1]], [f"InlaneOuter{side}"], 0.5, starts=False))
         post(sh[f"InlaneOuter{side}"], e[1])
-    thin = double_rail(0.4)
-    sweep(sh, [(30.5, 62.0), (30.5, -33.0)], ["ShooterWall"], thin)
-    post(sh["ShooterWall"], (30.5, -33.0), r=0.55)
+    sweep(sh, *run_in([(30.5, 62.0), (30.5, -33.0)], ["ShooterWall"], 0.4, starts=False))
+    post(sh["ShooterWall"], (30.5, -33.0), r=0.5)
     for i in range(1, 5):          # the top lanes' guides: short blades with round steel ends
         x, _, z = BOD[f"LaneGuide{i}"]["at"]
-        g = rail_profile(0.4, D["lane"]["guide_h"], 0.17, 0.26, 0.36)
+        ln = D["lane"]
+        g = rail_profile(0.4, ln["guide_h"], 0.4 - ln["guide_line"] / 2 - 0.03, ln["guide_line"], 0.36)
+        w, l1 = 0.4 + ln["housing"][0], 3.25 + ln["housing"][0]                     # the dark housing it stands in
+        sh[f"LaneGuide{i}"].plate(rounded([(x - w, z - l1), (x + w, z - l1), (x + w, z + l1), (x - w, z + l1)], w * 0.96, 24),
+                                  0.0, ln["housing"][1], ("dark", "steel", "dark"), 0.12)
         sweep(sh, [(x, z - 3.25 + 0.42), (x, z + 3.25 - 0.42)], [f"LaneGuide{i}"], g)
         for sz in (-1, 1):
             post(sh[f"LaneGuide{i}"], (x, z + sz * 2.83), r=0.42, h=D["lane"]["guide_h"] + 0.15, segs=16)
@@ -491,7 +509,7 @@ def slings(sh: dict) -> None:
         screw(isl, mid, y1 + 0.03, 0.5)
         for p in (a, b, c):
             TURNED.append((*p, 1.2))
-            isl.lathe(p, [(1.12, y1 - 0.02), (1.12, y1 + 0.26), (0.92, y1 + 0.44), (0.60, y1 + 0.44), (0.56, y1 + 0.34), (0.42, y1 + 0.34),
+            isl.lathe(p, [(1.02, y1 - 0.02), (1.02, y1 + 0.26), (0.84, y1 + 0.44), (0.60, y1 + 0.44), (0.56, y1 + 0.34), (0.42, y1 + 0.34),
                           (0.4, y1 + 0.5), (0.27, y1 + 0.55)], 20, ["steel", "steel", "steel", "groove", "groove", "knob", "knob"])
             isl.lathe(p, [(0.27, y1 + 0.55), (0.24, y1 + 0.36), (0.0, y1 + 0.36)], 6, "groove")
 
@@ -505,16 +523,15 @@ def pops(sh: dict) -> None:
         s = sh[f"Pop{i}"]
         x, _, z = BOD[f"Pop{i}"]["at"]
         at = (x, z)
-        sk, skh = p["skirt"]
-        s.lathe(at, [(sk, 0.0), (sk, skh - 0.12), (sk - 0.15, skh), (p["drum_r"], skh), (p["drum_r"], 0.9), (p["drum_r"], 1.15),
-                     (p["drum_r"], dy0 - 0.35), (dr - 0.25, dy0)], 28,
-                ["steel", "steel", "gun", "gun", "teal", "gun", "gun"])
-        # the disc: a steel rim, a sunk ring for the windows, a steel collar round the knob
-        s.lathe(at, [(dr - 0.25, dy0), (dr, dy0 + 0.2), (dr, dy1 - 0.45), (dr - 0.05, dy1 - 0.4), (dr, dy1 - 0.35), (dr, dy1 - 0.02),
-                     (dr - 0.12, dy1 + 0.08), (wr1 + 0.14, dy1), (wr1 + 0.08, dy1 - 0.1), (wr0 - 0.08, dy1 - 0.1), (wr0 - 0.14, dy1),
-                     (kr + 0.12, dy1), (kr + 0.12, dy1 + 0.12), (kr, dy1 + 0.18)], 36,
-                ["steel", "gun", "steel", "steel", "gun", "steel", "groove", "groove", "groove", "groove", "dark", "steel",
-                 "steel"])
+        sk, skh = p["skirt"][0] if i < 3 else p["skirt3"], p["skirt"][1]
+        dm = sk - p["drum_in"]
+        s.lathe(at, [(sk, 0.0), (sk, skh - 0.2), (sk - 0.08, skh - 0.05), (sk - 0.22, skh), (dm, skh), (dm, skh + 0.14), (dm, skh + 0.26),
+                     (dm, dy0 - 0.3), (dr - 0.3, dy0)], 28,
+                ["steel", "bar", "bar", "steel", "gun", "teal", "gun", "gun"])
+        # the disc: a round steel rim, a sunk black ring for the windows round the knob
+        s.lathe(at, [(dr - 0.3, dy0), (dr, dy0 + 0.2), (dr, dy1 - 0.28), (dr - 0.05, dy1 - 0.04), (dr - 0.17, dy1 + 0.07), (dr - 0.30, dy1 + 0.02),
+                     (wr1 + 0.08, dy1 - 0.1), (kr, dy1 - 0.1)], 36,
+                ["steel", "gun", "bar", "bar", "bar", "groove", "groove"])
         n = p["windows"]
         for k in range(n):         # the lit windows, low blocks in the sunk ring
             a0 = TAU * (k - share / 2) / n
@@ -522,7 +539,7 @@ def pops(sh: dict) -> None:
             ol = [(x + r * math.cos(a), z + r * math.sin(a)) for r, a in
                   [(wr1, a0), (wr1, (a0 + a1) / 2), (wr1, a1), (wr0, a1), (wr0, (a0 + a1) / 2), (wr0, a0)]]
             s.plate(ol, dy1 - 0.14, dy1 - 0.03, "teal", 0.04)
-        s.lathe(at, [(kr, dy1 + 0.18), (kr, ky - 0.13), (kr - 0.04, ky - 0.04), (kr - 0.13, ky), (kr * 0.62, ky),
+        s.lathe(at, [(kr, dy1 - 0.1), (kr, ky - 0.13), (kr - 0.04, ky - 0.04), (kr - 0.13, ky), (kr * 0.62, ky),
                      (kr * 0.58, ky - 0.04), (0.0, ky - 0.04)], 28, "knob")
 
 
@@ -558,31 +575,31 @@ def drops(sh: dict) -> None:
         bw, _, bt = b["box"]
         h, fw = d["h"], d["frame"]
         s = sh[f"Drop{i}"]
-        s.box((x, h / 2 - 0.35, z - 0.1), (bw - 0.24, h + 0.5, bt - 0.4), "dark", bevel=0.08)     # the core, sunk in its slot
+        s.box((x, h / 2 - 0.35, z - 0.1), (bw - 0.24, h - 0.3, bt - 0.4), "dark", bevel=0.08)     # the core, sunk in its slot
         zf = z + bt / 2
         # the steel frame round the face: two stiles, a head, a foot
         for sx in (-1, 1):
             s.box((x + sx * (bw / 2 - fw / 2), h / 2, z), (fw, h, bt), "gun", bevel=0.13)
-        s.box((x, h - fw / 2, z), (bw - fw, fw, bt - 0.02), "gun", bevel=0.13)
+        s.box((x, h - fw / 2, zf - 0.15), (bw - fw, fw, 0.28), "gun", bevel=0.1)
         s.box((x, fw / 2, z), (bw - fw, fw, bt - 0.02), "gun", bevel=0.13)
         s.box((x, h / 2 + 0.15, zf - 0.22), (ww + 0.3, wh + 0.3, 0.2), "groove", bevel=0.05)
         s.box((x, h / 2 + 0.15, zf - 0.17), (ww, wh, 0.24), "teal", bevel=0.08)                    # the lit window
         # its head, over the ball's top: a thick bevelled block reaching out all round, its light deep in a slot, so from the
         # seat the block's front lip hides it
         y0, y1 = d["head_y"]
-        hw, ht, sw, st = bw / 2 + d["head_out"][0], (bt + d["head_out"][1]) / 2, d["head_slot"][0] / 2, d["head_slot"][1] / 2
+        hw, ht, sw, st = bw / 2 + d["head_out"][0], (bt + d["head_out"][1] + d["head_out"][2]) / 2, d["head_slot"][0] / 2, d["head_slot"][1] / 2
 
-        def rect(a: float, b: float, r: float, x=x, z=z + d["head_out"][1] / 2) -> list:
+        def rect(a: float, b: float, r: float, x=x, z=z + (d["head_out"][1] - d["head_out"][2]) / 2) -> list:
             return rounded([(x - a, z - b), (x + a, z - b), (x + a, z + b), (x - a, z + b)], r, 29)
-        s.plate(rect(hw, ht, 0.16), y0, y1 - 0.2, ("gun", "gun", "gun"))
-        for a0, b0, a1, b1, ya, yb, mt in ((hw, ht, hw - 0.16, ht - 0.16, y1 - 0.2, y1 - 0.02, "steel"),
+        deep = d["head_slot"][2]
+        for a0, b0, a1, b1, ya, yb, mt in ((hw - 0.01, ht - 0.01, hw, ht, y0, y1 - 0.2, "gun"), (hw, ht, hw - 0.16, ht - 0.16, y1 - 0.2, y1 - 0.02, "steel"),
                                            (hw - 0.16, ht - 0.16, sw, st, y1 - 0.02, y1, "dark"),
-                                           (sw, st, sw - 0.03, st - 0.03, y1, y1 - 0.19, "groove")):
+                                           (sw, st, sw - 0.03, st - 0.03, y1, y1 - deep, "groove")):
             o, i = rect(a0, b0, 0.12), rect(a1, b1, 0.06)
             n = len(o)
             s.solids.append(([(px, ya, pz) for px, pz in o] + [(px, yb, pz) for px, pz in i],
                              [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)], [mt] * n))
-        s.plate(rect(sw - 0.06, st - 0.06, 0.1), y1 - 0.24, y1 - 0.17, "teal")
+        s.plate(rect(sw - 0.06, st - 0.06, 0.1), y1 - deep - 0.05, y1 - deep + 0.02, "teal")
 
 
 def spinner(sh: dict) -> None:
@@ -644,9 +661,9 @@ def rollovers(sh: dict) -> None:
         x, _, z = BOD[f"Lane{i}"]["at"]
         z0 = z + 1.65
         s = sh[f"Lane{i}"]
-        s.plate(rounded([(x - 0.35, z0), (x + 0.35, z0), (x + 0.35, z0 + 1.7), (x - 0.35, z0 + 1.7)], 0.34), 0.0, 0.1, "steel", 0.05)
-        s.plate(rounded([(x - 0.18, z0 + 0.2), (x + 0.18, z0 + 0.2), (x + 0.18, z0 + 1.5), (x - 0.18, z0 + 1.5)], 0.17), 0.0, 0.12, "groove")
-        s.tube([(x, 0.0, z0 + 0.35), (x, 0.22, z0 + 0.6), (x, 0.22, z0 + 1.1), (x, 0.0, z0 + 1.35)], ln[1], "steel", 8)
+        s.plate(rounded([(x - 0.55, z0), (x + 0.55, z0), (x + 0.55, z0 + 2.0), (x - 0.55, z0 + 2.0)], 0.54), 0.0, 0.1, "steel", 0.05)
+        s.plate(rounded([(x - 0.28, z0 + 0.3), (x + 0.28, z0 + 0.3), (x + 0.28, z0 + 1.7), (x - 0.28, z0 + 1.7)], 0.27), 0.0, 0.12, "groove")
+        s.tube([(x, 0.0, z0 + 0.45), (x, 0.22, z0 + 0.7), (x, 0.22, z0 + 1.3), (x, 0.0, z0 + 1.55)], ln[1], "steel", 8)
     w, dp, h = D["orbit"]["bar"]
     for name in ("OrbitLeft", "OrbitRight"):
         x, _, z = BOD[name]["at"]
@@ -684,7 +701,7 @@ def flippers(sh: dict) -> None:
         s.plate(outline(0.0), b0, b1, ("rubber", "rubber", "rubber"), 0.12, 2)
         yc = D["tolerance"]["ball_top"] + 0.03
         s.plate(outline(pi), b1 - 0.05, yc, "dark")
-        s.plate(outline(-f["cover_out"]), yc, y1, ("gun", "steel", "blade"), f["bevel"], 2)       # the heavy brushed top, over the ball
+        s.plate(outline(-f["cover_out"]), yc, y1, ("gun", "bar", "blade"), f["bevel"], 2)       # the heavy brushed top, over the ball
         lw = f["line"]
         x0, x1 = f["pivot_r"] + 0.75, ln - 0.3
         for m, mt, up in ((0.15, "groove", 0.05), (0.0, "teal", 0.11)):          # the light in its black slot
@@ -704,8 +721,9 @@ def shooter_stop(sh: dict) -> None:
     x, _, z = BOD["ShooterStop"]["at"]
     w = BOD["ShooterStop"]["box"][0]
     y = 2.0
-    s.box((x - 0.02, 1.7, z + 0.15), (w - 0.6, 3.4, 1.7), "dark", bevel=0.18)
-    s.box((x - 0.02, 3.42, z + 0.15), (w - 1.4, 0.12, 0.9), "gun", bevel=0.05)
+    hw, hd = (w - 0.6) / 2, 0.85
+    s.plate([(x - 0.02 - hw, z + 0.15 - hd), (x - 0.02 + hw, z + 0.15 - hd), (x - 0.02 + hw, z + 0.15 + hd), (x - 0.02 - hw, z + 0.15 + hd)], 0.0, 3.4,
+            ("blade", "bar", "blade"), 0.2)
     s.tube([(x, y, z - 0.95), (x, y, z - 0.6)], p["tip"][0], "rubber", 20)
     s.tube([(x, y, z + 0.9), (x, y, HZ - 0.9)], p["rod_r"], "steel", 14)
     r, wr, turns = p["spring"]
@@ -775,7 +793,7 @@ def corners(s: Shape) -> None:
                      (r - 0.36, y + 0.5), (r - 0.55, y + 0.62), (r * 0.42, y + 0.66), (r * 0.38, y + 0.58), (0.0, y + 0.62)], 32,
                 ["gun", "gun", "gun", "groove", "teal", "knob", "knob", "knob", "knob", "knob"])
         # a thick light along the arc in a slim black housing
-        for r0, r1, y1, mat, a0 in ((*c["arc"][0], 0.22, "dark", 30.0), (*c["arc"][1], 0.24, "groove", 30.6), (*c["arc"][2], 0.32, "teal", 31.2)):
+        for r0, r1, y1, mat, a0 in ((*c["arc"][0], 0.22, "steel", c["arc_from"] - 0.35), (*c["arc"][1], 0.24, "groove", c["arc_from"] - 0.15), (*c["arc"][2], 0.32, "teal", c["arc_from"])):
             aa = [a0 + (90 - 2 * a0) * k / 11 for k in range(12)]
             o = [(sx * (6.0 + r1 * math.cos(math.radians(a))), -35.0 - r1 * math.sin(math.radians(a))) for a in aa]
             i = [(sx * (6.0 + r0 * math.cos(math.radians(a))), -35.0 - r0 * math.sin(math.radians(a))) for a in aa]
