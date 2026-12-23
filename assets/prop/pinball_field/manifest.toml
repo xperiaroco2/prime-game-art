@@ -1,10 +1,10 @@
 # The lobby pinball's playfield (art #412).
-# Built by tools/blender/pinball_field_run.py --tag e5 (bake, check, asset); a rebuild changes the hashes below.
+# Built by tools/blender/pinball_field_run.py --tag f7 (bake, check, asset); a rebuild changes the hashes below.
 id = "pinball_field"
 kind = "prop"
 slot = ""
 title = "The lobby pinball's playfield"
-notes = "The lobby pinball's new playfield for prime-game's table scene levels/pinball/pinball_table.tscn (prime-game#1741, #1753): export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield (41,587 triangles, two texture sets), in the table's frame. It replaces assets/prop/pinball/export/pinball_table.glb; the cabinet there stays. Built from code in headless Blender (tools/blender/pinball_field_*.py) from its numbers tools/blender/pinball_field_dims.toml. The shape and the parts' textures are own work. The floor's picture (the Earth, clouds, city lights and stars) is an OpenAI generation: the approved concept sheet's own floor with the parts taken away (batches/2026-12-23-pinball-floor-plate.toml). No NASA data is left in it."
+notes = "The lobby pinball's new playfield for prime-game's table scene levels/pinball/pinball_table.tscn (prime-game#1741, #1753): export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield (41,653 triangles, two texture sets), in the table's frame. It replaces assets/prop/pinball/export/pinball_table.glb; the cabinet there stays. Built from code in headless Blender (tools/blender/pinball_field_*.py) from its numbers tools/blender/pinball_field_dims.toml. The shape and the parts' textures are own work. The floor's picture (the Earth, clouds, city lights and stars) is an OpenAI generation: the approved concept sheet's own floor with the parts taken away (batches/2026-12-23-pinball-floor-plate.toml). No NASA data is left in it."
 tools = ["blender 5.2.2", "prime-game-art pinball_field_run.py", "glTF-Validator 2.0.0-dev.3.10", "Godot 4.7.2 (shots, check)", "gpt-image-2.5-sunburst (the floor's picture)"]
 licence = "owned-paid-output"
 licence_url = "https://openai.com/policies/services-agreement/"
@@ -23,12 +23,12 @@ generated_at = 2026-12-23T00:36:46+00:00
 url = "https://github.com/xperiaroco2/prime-game-art/issues/412"
 
 [[raw]]
-file = "412-pinball-field/e5/pinball_table.glb"
-sha256 = "80a5ebfcd85da13d0a4b6e7232632a1d5cc1aa6e83ff1ccafbdcd99285d9d924"
+file = "412-pinball-field/f7/pinball_table.glb"
+sha256 = "5c916371128f0bcf524497da202d049afa34a6adc35c653fb4d82c8dc783a741"
 
 [[raw]]
-file = "412-pinball-field/e5/field.blend"
-sha256 = "90d3bae06ac389b454d091af87ba37b859318ea2c0e091ca1c395b07b7652f26"
+file = "412-pinball-field/f7/field.blend"
+sha256 = "4bd852b06ad49927f17d85064e7014088f1d9280bd92199848d91c95320b88e5"
 
 [[raw]]
 file = "2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png"
