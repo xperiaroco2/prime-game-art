@@ -54,6 +54,21 @@ The floor's lights are about as bright as the concept sheet's, and the ball stil
 camera) the ball's median brightness is 167 of 255. Round it, over Italy, 98 % of the floor lies below 158 and 1.1 % of it is
 brighter than the ball; over the sea 0.4 %.
 
+## Known differences from the approved sheet
+
+The engineer saw this build beside the sheet and accepts it if its official likeness score is 7 of 10 (art #412, 2026-12-23,
+issuecomment-7988273983). What still differs:
+
+- **The metal is more matte.** The rails, aprons and caps have a softer, more even sheen than the sheet's polished steel.
+- **The cyan lights are paler**, on the inserts and in the thin strips. The deeper lens colour above is the untested way to
+  bring the inserts nearer in the game (#1762).
+- **The target bank from above** is a plain steel block with a lit slot; the sheet has a black step round the slot. The sheet's two
+  views disagree there, and the build follows the seat's.
+- **The plunger's block is narrower**, 3.5 cm against about 4.2 cm, so that the lane's rail does not hide its bevel; the black
+  button on its front is faint.
+- **The floor's picture** follows the sheet's straight-down view. The sheet's seat view draws Britain and the river of stars a
+  little differently.
+
 ## Cost
 
 What a part adds to the frame from the seat in the art repo's lobby hall, 1920 x 1080, MSAA 4x, Radeon 860M

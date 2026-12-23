@@ -133,7 +133,7 @@ band_out = 0.0                   # it is the collision's outline; the steel abov
 plate_in = 0.1
 bevel = 0.24                     # the brushed steel top's
 line = 0.70                      # the teal line inlaid along the top
-pivot_r = 1.15 
+pivot_r = 1.15
 
 [apron]                          # the plates under the inlanes, either side of the drain (part of Playfield)
 y = 4.7                          # over the ball: a drained ball rolls under them, as under a real apron
