@@ -122,6 +122,28 @@ def heal_slivers(ob) -> None:
         if high < 2.0:
             for k in p.loop_indices:
                 uv[k].uv = middle
+    # and so do the flippers' necks, black strips a few texels wide; the narrow faces round the ends of their rubber take the
+    # middle of its longest one. At their outline, seen from afar, both would take in whatever light lies beside them
+    reach = geom.BOD["FlipperLeft"]["box"][0] + 2.5
+    for name in ("FlipperLeft", "FlipperRight"):
+        a, rubber = geom.BOD[name]["at"], []
+        for p in me.polygons:
+            c = p.center * 100.0
+            if abs(p.normal.z) > 0.5 or c.z > 4.1 or (c.x + 2.5) * (a[0] + 2.5) < 0.0 or math.hypot(c.x - a[0], -c.y - a[2]) > reach:
+                continue
+            mat = me.materials[p.material_index].name
+            if mat == "field_rubber":
+                rubber.append(p)
+            elif mat == "field_dark" and c.z > D["flipper"]["band"][1] - 0.2:
+                for k in p.loop_indices:
+                    uv[k].uv = middle
+        most = max(rubber, key=lambda p: p.area)
+        ks = list(most.loop_indices)
+        at = sum((uv[k].uv for k in ks[1:]), uv[ks[0]].uv.copy()) / len(ks)
+        for p in rubber:
+            if p.area < 0.3 * most.area:
+                for k in p.loop_indices:
+                    uv[k].uv = at
 
 
 def part_of(ob, keep, name: str):
@@ -450,8 +472,7 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
             least, most = L["brush"]["bevel"]
             slope = (z > 20.0) & (y > D["apron"]["y"] - 0.25) & (y < D["apron"]["y"] + D["apron"]["sheet"] + 0.02) & (turned < 0.01) & (rad > 3.3) & (facing[..., 1] > 0.12)
             slope &= (np.abs(x + 2.5) > 12.6) | (z > 54.0)
-            slope |= drops & (y > D["drop"]["head_y"][0]) & (facing[..., 1] > 0.12)                  # and the drops' heads'
-            c = np.where(slope[..., None], (least + 0.14 * drops + most * to ** 1.3 * (1.0 + 0.6 * brushed))[..., None] * np.ones(3, np.float32), c)
+            c = np.where(slope[..., None], (least + most * to ** 1.3 * (1.0 + 0.6 * brushed))[..., None] * np.ones(3, np.float32), c)
         k = m.get("wear", 0.0) * wear * (0.35 + 0.65 * np.clip(facing[..., 1] * 1.4, 0, 1))       # the edges that see the light
         c = c + k[..., None] * np.array([0.17, 0.19, 0.20], np.float32)
         rough = rough * (1 - 0.35 * k)
@@ -481,7 +502,7 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
             elif name == "foot":
                 z0, z1, least = L["foot_fade"]
                 e = e * (1.0 - (1.0 - least) * art.smooth(z0, z1, z))[..., None]
-            emit += w[..., i:i + 1] * np.where(drops, np.where(y > 3.2, 1.5, 1.0), 1.0)[..., None] * e
+            emit += w[..., i:i + 1] * np.where(drops, np.where((y > 2.95) & (z < -1.7), 1.5, 1.0), 1.0)[..., None] * e
     # the lenses: a dark glass dome with a bright rim and a ring of facets, dark when off
     for name, row in geom.INS.items():
         q = np.hypot(x - row["at"][0], z - row["at"][2])
@@ -510,6 +531,7 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
     bright = sum(w[..., MATS.index(m)] for m in ("bar", "steel", "knob"))         # polished metal keeps its lights in the shade
     shade = shade * (1 - bright) + np.sqrt(shade) * bright
     base *= (shade * np.where(under, L["step"], 1.0))[..., None]
+    base, light = plain_steel(x, y, z, facing, w, 0.5 * brushed, np.clip(ao, 0, 1), base, light, orm)
     lights = w[..., MATS.index("teal")] + w[..., MATS.index("rim")] + w[..., MATS.index("foot")]
     emit += L["self_lit"] * base * (1 - lights)[..., None]
     base *= L["lit_base"]
@@ -517,6 +539,57 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
     emit += (base + L["spill_floor"]) * (light * lit)[..., None] * teal / teal.max() * L["spill"] * (1 - lights)[..., None]
     orm[..., 0] = np.clip(ao, 0, 1)
     return {"base": srgb(base), "orm": orm, "emit": srgb(emit / L["emit_scale"])}
+
+
+def plain_steel(x, y, z, n, w, brushed, ao, base, light, orm) -> tuple:
+    """The target bank and the plunger, small parts whose measured shine breaks up: each side gets the sheet's own shade."""
+    s, d, p = L["plain_steel"], D["drop"], D["plunger"]
+    metal = w[..., MATS.index("gun")] + w[..., MATS.index("steel")] + w[..., MATS.index("blade")]
+    bank = (np.abs(x + 2.5) < 7.75) & (z > -3.1) & (z < -0.9)
+    up, toward = n[..., 1], n[..., 2]
+
+    def put(on, tone, hue=(1.0, 1.0, 1.0)) -> None:
+        base[on] = (np.broadcast_to(tone, x.shape)[on])[..., None] * np.array(hue, np.float32)
+        light[on] = 0.0
+        orm[on, 1] = np.maximum(orm[on, 1], s["rough"])              # no coloured glints from the room in parts this thin
+    # the targets: the frame's face, its lit bevels, the head's sloping top, and the slot's back wall in the top's own steel
+    on = bank & (y > 0.1) & (metal > 0.5)
+    low, mid, high = s["face"]
+    face = low + (mid - low) * art.smooth(0.6, 3.3, y) + (high - mid) * art.smooth(3.45, 3.6, y)
+    edge = np.maximum(art.smooth(0.25, 0.70, up), 0.6 * art.smooth(0.30, 0.65, np.abs(n[..., 0])))
+    tone = np.where(toward > 0.25, face + (s["bevel"] - face) * edge, np.where(up > 0.2, s["bevel"], s["side"]))
+    top = (up > 0.7) & (toward < -0.35) & (np.abs(n[..., 0]) < 0.3) & (y > d["head_slot"][3])
+    tone = np.where(top, s["top"] * (1.0 + brushed), tone)
+    back = (toward > 0.6) & (y > d["head_slot"][3] - 0.02) & (z < -2.0)
+    tone = np.where(back, s["top"], tone)
+    put(on, tone * (0.75 + 0.25 * ao))
+    put(on & (toward > 0.25), (tone * (0.75 + 0.25 * ao)), s["face_hue"])
+    put(bank & (y > 0.1) & (w[..., MATS.index("dark")] > 0.5), s["side"] * 0.5)
+    put(bank & (y < 0.1) & (metal > 0.5), np.where(up > 0.5, s["tray"], 0.6 * s["tray"]))
+    # the plunger: a bright bevelled block over a dark underside, and a clean round spring
+    bx, bz, _, hd, high, _ = p["block"]
+    stop = (x > 31.0) & (x < 35.7) & (z > 59.2)
+    left, right, near, far = s["block_bevels"]
+    turn = np.where(np.abs(n[..., 0]) > np.abs(toward), np.where(n[..., 0] < 0, left, right), np.where(toward > 0, near, far))
+    put(stop & (y > high - 0.5) & (z < bz + hd + 0.05) & (metal > 0.5), np.where(up > 0.93, s["block"] * (1.0 + 0.5 * brushed) * (0.80 + 0.20 * art.smooth(-1.6, 0.6, (x - bx) - 0.8 * (z - bz))), turn))
+    put(stop & (y < high + 0.05) & (w[..., MATS.index("rubber")] > 0.5),
+        s["side"] * 0.6 + np.where(z < bz - hd, s["tip"] * art.smooth(0.75, 1.0, up), 0.0))
+    shine = np.exp(-((x - geom.BOD["ShooterStop"]["at"][0] + 0.05) / s["coil"][1]) ** 2)
+    put(stop & (z > bz + hd + 0.02) & (w[..., MATS.index("steel")] > 0.5), (s["coil"][2] + s["coil"][0] * shine) * np.clip(up, 0, 1) ** 1.5 + 0.004)
+    # the flippers' rounded rims, two texels wide: one even fall of light, whichever way they lie in the atlas
+    for name in ("FlipperLeft", "FlipperRight"):
+        f = geom.BOD[name]
+        a, e = f["at"], geom.yaw_frame(f["at"], f["yaw"])((f["box"][0], 0, 0))
+        dx, dz = e[0] - a[0], e[2] - a[2]
+        t = np.clip(((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+        r = f["box"][2] / 2 + (f["tip_r"] - f["box"][2] / 2) * t + D["flipper"]["cover_out"] + 0.1
+        here = np.hypot(x - a[0] - t * dx, z - a[2] - t * dz) < r
+        low, line, high = s["flipper_rim"]
+        put(here & (y > 4.0) & (w[..., MATS.index("bar")] > 0.3),
+            low + (line - low) * art.smooth(0.15, 0.55, up) + (high - line) * art.smooth(0.75, 0.98, up))
+        sides = w[..., MATS.index("gun")] + w[..., MATS.index("dark")] + w[..., MATS.index("rubber")]
+        light[here & (sides > 0.3) & (y > 0.2)] = 0.0                 # their black sides see none of the strips
+    return base, light
 
 
 def paint_board(maps: dict, res: tuple, lit: float) -> dict:

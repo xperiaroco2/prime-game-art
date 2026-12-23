@@ -169,6 +169,9 @@ def board(plate: Path, width: int) -> dict:
     img = img * (1.0 - (1.0 - behind) * outside * smooth(-8.0, 2.0, z))[..., None]
     img = img * (1.0 - (1.0 - right) * outside * gold * smooth(12.0, 16.0, x))[..., None]
     img = img * (1.0 - (1.0 - cloud) * smooth(24.0, 34.0, z) * smooth(0.12, 0.40, img.mean(-1)) * (1.0 - gold))[..., None]
+    for qx, qz, rx, rz, share in e["quiet"]:                       # and the two places where the towns run together
+        near = np.exp(-(((x - qx) / rx) ** 2 + ((z - qz) / rz) ** 2) ** 2)
+        img = img * (1.0 - (1.0 - share) * near * gold)[..., None]
     # the shooter lane's bare graphite
     bv = 0.157 + 0.052 * grain
     band = smooth(30.0, 30.5, x) * smooth(-35.5, -33.0, z)

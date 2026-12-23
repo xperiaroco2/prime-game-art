@@ -89,9 +89,14 @@ glow = [1.55, 1.75]              # the thin teal ring in the cup
 h = 3.9
 frame = 0.42
 window = [2.5, 1.35]              # the window in its face
-head_y = [4.02, 4.24]            # its thick head, over the ball's top: from and to y
-head_out = [0.26, 0.27, 0.20]    # how far that reaches out, across, toward the player and back, where the dock's lights lie
-head_slot = [3.52, 0.56, 0.70]   # the slot in it, its light sunk so deep that the seat does not see it
+front = 0.06                     # its frame stands this far out of the collision
+head_top = 4.24                  # its head, one closed steel block: the top's height at its front edge
+head_fall = 36.0                 # and how steeply it falls away from the player (degrees; the seat looks down at 48)
+head_side = 0.24                 # how far it reaches out across, toward the player and back
+head_front = 0.15
+head_back = 0.19
+head_bevel = 0.16
+head_slot = [1.78, -0.34, 0.26, 3.05]   # the slot of light in it: half its length, from and to z about the middle, its floor's height
 slot = 0.14                      # the slot in the field it sinks into, this much wider all round; it stays when it is down
 
 [sling]                          # SlingLeft/Right: the kicking face; the island behind it is InlaneInner's and Channel's
@@ -143,9 +148,9 @@ sheet = 0.4                      # the sheet stands this high over the base
 screw_r = 0.58
 
 [plunger]                        # drawn on ShooterStop: the ball rests against it (BallStart z 56, the stop's face z 59)
-rod_r = 0.45
+block = [33.22, 60.2, 1.74, 0.75, 3.4, 0.32]   # the steel block: middle x and z, half sizes, top, bevel (the sheet's)
 tip = [1.0, 1.1]
-spring = [0.95, 0.14, 7]         # radius, wire, turns
+spring = [0.95, 0.19, 6]         # radius, wire, turns
 knob_r = 1.25
 
 [lens]                           # the inserts: flush lenses in thin steel bezels, each its own mesh; colours as the
@@ -173,6 +178,7 @@ towns = [1.02, 0.92, 0.75]       # the golden lights: deeper than the picture's,
 threads = 0.35                   # the web's threads: over 0 they are finer and dimmer beside their towns
 river = [[0.09, 0.24], 0.55, 0.22]   # the star river: the sky's light from and to which it is held, down to this share; the stars in it, less
 dim = [0.72, 0.25, 0.72]         # the share left behind the slings, of the towns there on the right, of the clouds by the flippers
+quiet = [[-4.2, 8.7, 4.6, 4.2, 0.74], [4.0, 18.0, 4.4, 2.4, 0.80]]   # Britain, northern Italy: middle, half sizes, the share left of their light
 limb = [2.0, 57.0, 77.0]         # the Earth's edge: middle x, z and radius
 lane_grey = 0.80                 # the graphite over it there
 lane_clear = [-22.0, -8.0]       # where down the lanes the picture comes clear
@@ -240,14 +246,28 @@ Drop = [[0.70, 0.075, 0.095], [0.22, 0.008, 0.014]]
 Dock = [[0.72, 0.330, 0.050], [0.22, 0.075, 0.004]]
 Save = [[0.72, 0.330, 0.050], [0.22, 0.075, 0.004]]
 
+[look.plain_steel]               # the target bank's and the plunger's shades, read off the sheet's seat view
+rough = 0.45
+face_hue = [1.05, 0.97, 0.94]    # the frames are a warmer steel than their tops
+face = [0.045, 0.060, 0.080]     # the frame's face: low, high, and the head's over it
+bevel = 0.27
+top = 0.165                       # the head's top and the back wall of its slot
+side = 0.012
+tray = 0.13
+block = 0.80
+block_bevels = [0.17, 0.045, 0.065, 0.20]   # left, right, toward the player, away
+coil = [0.85, 0.32, 0.06]       # the spring's line of light: gain, half width, and the rest of a coil
+tip = 0.06
+flipper_rim = [0.04, 0.36, 0.20]  # the flippers' rounded edges: low, their line of light, and where they meet the top
+
 [look.brush]                     # the aprons' brushing: lines per cm across and along the grain (coarse, fine), their gains, the bevels' light
 slant = 31.0                     # degrees
-rows = [[21.0, 0.9, 0.14], [23.0, 0.5, 0.12]]
-bevel = [0.10, 1.50]
+rows = [[27.0, 0.9, 0.08], [39.0, 0.6, 0.09]]
+bevel = [0.06, 1.90]
 
 [look.sheen]                     # the light bands on the brushed aprons: offset (cm), width (cm), gain on the base
-lower = [[-1.7, 2.5, 3.0], [6.0, 2.6, 0.45], [-7.0, 4.0, 0.75]]
-upper = [[-4.4, 3.0, 2.8], [2.0, 2.4, 0.7], [-11.0, 4.0, 0.35]]
+lower = [[-1.7, 3.6, 2.7], [6.0, 3.2, 0.45], [-7.0, 4.0, 0.75]]
+upper = [[-4.4, 4.0, 2.5], [2.0, 3.0, 0.7], [-11.0, 4.0, 0.35]]
 
 [look.mat]
 dark = { base = [0.0045, 0.0055, 0.0066], chrome = 0.022, metal = 1.0, rough = 0.70, wear = 0.9 }

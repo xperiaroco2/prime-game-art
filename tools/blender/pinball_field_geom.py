@@ -569,37 +569,38 @@ def dock(sh: dict) -> None:
 def drops(sh: dict) -> None:
     d = D["drop"]
     ww, wh = d["window"]
+    fw, front = d["frame"], d["front"]
     for i in (1, 2, 3):
         b = BOD[f"Drop{i}"]
         x, _, z = b["at"]
         bw, _, bt = b["box"]
-        h, fw = d["h"], d["frame"]
         s = sh[f"Drop{i}"]
-        s.box((x, h / 2 - 0.35, z - 0.1), (bw - 0.24, h - 0.3, bt - 0.4), "dark", bevel=0.08)     # the core, sunk in its slot
-        zf = z + bt / 2
-        # the steel frame round the face: two stiles, a head, a foot
-        for sx in (-1, 1):
-            s.box((x + sx * (bw / 2 - fw / 2), h / 2, z), (fw, h, bt), "gun", bevel=0.13)
-        s.box((x, h - fw / 2, zf - 0.15), (bw - fw, fw, 0.28), "gun", bevel=0.1)
-        s.box((x, fw / 2, z), (bw - fw, fw, bt - 0.02), "gun", bevel=0.13)
-        s.box((x, h / 2 + 0.15, zf - 0.22), (ww + 0.3, wh + 0.3, 0.2), "groove", bevel=0.05)
-        s.box((x, h / 2 + 0.15, zf - 0.17), (ww, wh, 0.24), "teal", bevel=0.08)                    # the lit window
-        # its head, over the ball's top: a thick bevelled block reaching out all round, its light deep in a slot, so from the
-        # seat the block's front lip hides it
-        y0, y1 = d["head_y"]
-        hw, ht, sw, st = bw / 2 + d["head_out"][0], (bt + d["head_out"][1] + d["head_out"][2]) / 2, d["head_slot"][0] / 2, d["head_slot"][1] / 2
+        zf = z + bt / 2 + front                                   # the frame's face
+        s.box((x, 1.375, z - 0.15), (bw - 0.1, 3.15, 0.7), "dark", bevel=0.08)                     # the core, sunk in its slot
+        for sx in (-1, 1):                                         # the steel frame round the face: two stiles and a foot
+            s.box((x + sx * (bw / 2 + front - fw / 2), 1.76, zf - 0.33), (fw, 3.52, 0.66), "gun", bevel=0.10)
+        s.box((x, fw / 2, zf - 0.33), (bw - fw, fw, 0.66), "gun", bevel=0.10)
+        s.box((x, 1.95, zf - 0.28), (bw - 2 * fw + 0.2, 3.1, 0.2), "groove", bevel=0.05)
+        s.box((x, d["h"] / 2 + 0.15, zf - 0.23), (ww, wh, 0.24), "teal", bevel=0.08)               # the lit window
+        # its head: one closed steel block, its top falling away from the player, so the seat sees plain steel over the face and
+        # the dock's lights behind it. The slot of light in it is seen from above only: from the seat its back wall is more steel
+        z0, z1, hw = z - bt / 2 - d["head_back"], z + bt / 2 + d["head_front"], bw / 2 + d["head_side"]
+        c, (sw, s0, s1, sy) = d["head_bevel"], d["head_slot"]
+        y1, fall = d["head_top"], math.tan(math.radians(d["head_fall"]))
 
-        def rect(a: float, b: float, r: float, x=x, z=z + (d["head_out"][1] - d["head_out"][2]) / 2) -> list:
-            return rounded([(x - a, z - b), (x + a, z - b), (x + a, z + b), (x - a, z + b)], r, 29)
-        deep = d["head_slot"][2]
-        for a0, b0, a1, b1, ya, yb, mt in ((hw - 0.01, ht - 0.01, hw, ht, y0, y1 - 0.2, "gun"), (hw, ht, hw - 0.16, ht - 0.16, y1 - 0.2, y1 - 0.02, "steel"),
-                                           (hw - 0.16, ht - 0.16, sw, st, y1 - 0.02, y1, "dark"),
-                                           (sw, st, sw - 0.03, st - 0.03, y1, y1 - deep, "groove")):
-            o, i = rect(a0, b0, 0.12), rect(a1, b1, 0.06)
-            n = len(o)
-            s.solids.append(([(px, ya, pz) for px, pz in o] + [(px, yb, pz) for px, pz in i],
-                             [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)], [mt] * n))
-        s.plate(rect(sw - 0.06, st - 0.06, 0.1), y1 - deep - 0.05, y1 - deep + 0.02, "teal")
+        def top(pz: float, z1=z1 - c) -> float:
+            return y1 + (pz - z1) * fall
+
+        def rect(a: float, za: float, zb: float, r: float, x=x) -> list:
+            return rounded([(x - a, za), (x + a, za), (x + a, zb), (x - a, zb)], r, 29)
+        o, m, w = rect(hw, z0, z1, 0.16), rect(hw - c, z0 + c, z1 - c, 0.08), rect(sw, z + s0, z + s1, 0.06)
+        n = len(o)
+        rings = [[(px, top(q[1]) - 0.62, pz) for (px, pz), q in zip(o, m)], [(px, top(q[1]) - c, pz) for (px, pz), q in zip(o, m)],
+                 [(px, top(pz), pz) for px, pz in m], [(px, top(pz), pz) for px, pz in w], [(px, sy, pz) for px, pz in w]]
+        s.solids.append(([p for r in rings for p in r],
+                         [(lv * n + k, lv * n + n + k, lv * n + n + (k + 1) % n, lv * n + (k + 1) % n) for lv in range(4) for k in range(n)]
+                         + [tuple(range(5 * n - 1, 4 * n - 1, -1))], ["gun"] * 4 * n + ["groove"]))
+        s.plate(rect(sw - 0.10, z + s0 + 0.08, z + s1 - 0.08, 0.1), sy - 0.02, sy + 0.05, "teal")
 
 
 def spinner(sh: dict) -> None:
@@ -721,15 +722,14 @@ def shooter_stop(sh: dict) -> None:
     x, _, z = BOD["ShooterStop"]["at"]
     w = BOD["ShooterStop"]["box"][0]
     y = 2.0
-    hw, hd = (w - 0.6) / 2, 0.85
-    s.plate([(x - 0.02 - hw, z + 0.15 - hd), (x - 0.02 + hw, z + 0.15 - hd), (x - 0.02 + hw, z + 0.15 + hd), (x - 0.02 - hw, z + 0.15 + hd)], 0.0, 3.4,
-            ("blade", "bar", "blade"), 0.2)
-    s.tube([(x, y, z - 0.95), (x, y, z - 0.6)], p["tip"][0], "rubber", 20)
-    s.tube([(x, y, z + 0.9), (x, y, HZ - 0.9)], p["rod_r"], "steel", 14)
+    bx, bz, hw, hd, top, bevel = p["block"]
+    s.plate([(bx - hw, bz - hd), (bx + hw, bz - hd), (bx + hw, bz + hd), (bx - hw, bz + hd)], 0.0, top, ("rubber", "steel", "blade"), bevel)
+    s.tube([(x, y, z - 0.95), (x, y, bz - hd + 0.1)], p["tip"][0], "rubber", 20)
     r, wr, turns = p["spring"]
-    k = 8 * turns
-    s.tube([(x + r * math.cos(TAU * j / 8), y + r * math.sin(TAU * j / 8), z + 1.05 + (HZ - z - 2.6) * j / k) for j in range(k + 1)],
-           wr, "steel", 5)
+    z0, z1, k = bz + hd + 0.05, HZ - 1.0, 10 * turns
+    s.tube([(x, y, bz + hd - 0.05), (x, y, z1)], r - wr * 0.6, "rubber", 14)                                    # the dark rod inside it
+    s.tube([(x + r * math.cos(TAU * j / 10), y + r * math.sin(TAU * j / 10), z0 + wr + (z1 - z0 - 2 * wr) * j / k) for j in range(k + 1)],
+           wr, "steel", 6)
     s.box((x, 1.6, HZ - 0.75), (w - 0.6, 3.2, 1.2), "dark", bevel=0.18)
 
 
