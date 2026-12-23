@@ -154,47 +154,22 @@ InsertSave = 1.45
 InsertOrbit = [3.4, 4.0]         # the arrows: across, along; pointing up the table
 arrow_round = 0.35
 
-[earth]                          # the floor's picture: the concept sheet's framing (twelve places and the limb measured on it)
-globe = [2.34, 30.2, 76.6]       # the globe the continents are laid on: its middle x, z and radius
-sub = [36.15, 7.98, 0.6]         # latitude, longitude under its middle, its roll
-limb = [2.0, 57.0, 77.0]         # the limb's arc: middle x, z and radius
-flat = 9.0                       # from this z up the globe is squeezed toward that limb
-glow_at = 1.0                    # where along x the limb glows most
-river = [1.0, -22.0, 17.0, -50.0, 7.0]   # the river of stars: from x, z, to x, z, its half width
-river_gain = 0.55
-light_from = 0.26                # the night map's luminance where a city light starts
-light_gain = 0.92                # held down, so the ball is the brightest thing on the floor
-halo_gain = 0.58                 # the towns' glow round their lights
-shore_rag = 0.55                 # how ragged the shores are (cm)
-soil = [0.028, 0.080, 0.128]     # the dark land
-coast_width = 0.050
-coast_gain = 1.15                # the lit shores
-towns = 620                      # the web: how many of the night map's towns it links, how far apart they lie (cm)
-towns_apart = 0.85
-web_links = 3
-web_reach = 4.6                  # no road longer than this (cm)
-web_width = 0.030
-web_gain = 0.50                  # dim: the ball wins over it
-web_north = [-9.0, -3.0]         # no town above this z
-dust_gain = 0.80                 # the villages between them
-sparks = 26                      # the largest towns glint
-spark_gain = 1.10
-cloud_box = [-46.0, -15.0, 20.5, 42.0]   # NASA's cloud map where the small broken clouds lie: longitudes, latitudes
-cloud_axis = [10.0, 91.0, 111.0] # the arc their rows bend along
-cloud_full = 1.5                 # how softly a puff ends
-cloud_gain = 1.00
-cloud_tint = [0.31, 0.335, 0.38]
-streak = 30.0                    # the wind the clouds are combed along: degrees off across, rising to the right
-cloud_fields = [                 # middle x, z, half widths, gain, longitude, latitude, cm per degree
-    [-24.0, 22.0, 14.0, 17.0, 1.25, -30.0, 35.0, 0.95], [-24.0, 2.0, 17.0, 17.0, 1.35, -25.0, 33.0, 1.0],
-    [8.0, -12.5, 30.0, 7.5, 2.1, -23.0, 38.5, 1.1], [-6.0, -6.0, 16.0, 9.0, 1.5, -38.0, 33.0, 1.0],
-    [17.0, -9.0, 13.0, 9.0, 1.7, -30.0, 36.0, 1.0], [-6.0, 45.0, 16.0, 9.5, 0.95, -28.0, 34.0, 1.0], [0.0, 56.0, 10.0, 8.0, 0.65, -26.0, 36.0, 1.0]]
+[floor]                          # the floor's picture: the concept sheet's own, the parts taken away (batch 2026-12-23-pinball-floor-plate)
+shift = [0.09, -0.03]            # cm: where the picture lies against the sheet, measured on 15 places (all within 0.06 of this)
+heal = [[3.40, -2.05, 1.5, 0.2, 2.6]]    # marks of removed parts: middle x, z, radius, and how far off the patch is taken from
+crisp = 0.35                     # sharpened a little: 1728 px over the board's 2048
+gain = 0.92                      # the picture's light, set so its windows measure as the sheet's do in the lobby's tone
+cloud = 0.84                     # its brightest clouds, of that
+space = 0.80                     # the stars above the limb
+black = [0.020, 0.030, 0.022]    # and what the sheet's space has over black
+towns = [0.98, 0.84, 0.63]       # the golden lights: deeper than the picture's, for the lobby's tone pales them; as bright as the ball allows
+limb = [2.0, 57.0, 77.0]         # the Earth's edge: middle x, z and radius
 lane_grey = 0.80                 # the graphite over it there
 lane_clear = [-22.0, -8.0]       # where down the lanes the picture comes clear
 lane_dark = 0.75                 # its share above that
 
 [look]                           # Gate 3: the bake and the paint (pinball_field_bake.py); colours linear
-earth_dir = "C:/prime-art-raw/lobby/hall/v11/earth"
+floor = "C:/prime-art-raw/2026-12-23-pinball-floor-plate/floor_top/image-0.png"
 board_px = [2048, 3696]
 plain_scale = 0.40               # the plain black faces' share of the atlas, by length
 long = [22.0, 14.0]              # a strip longer than this (cm) takes only this much of the atlas along its length
@@ -253,17 +228,18 @@ Dock = [[0.60, 0.235, 0.012], [0.11, 0.032, 0.0]]
 Save = [[0.60, 0.235, 0.012], [0.11, 0.032, 0.0]]
 
 [look.brush]                     # the aprons' brushing: lines per cm across and along the grain (coarse, fine), their gains, the bevels' light
-rows = [[8.0, 0.8, 0.07], [13.0, 1.2, 0.11]]
+slant = 24.0                     # degrees
+rows = [[9.0, 0.60, 0.05], [19.0, 1.10, 0.17]]
 bevel = [0.06, 1.10]
 
 [look.sheen]                     # the light bands on the brushed aprons: offset (cm), width (cm), gain on the base
-lower = [[-1.0, 3.2, 2.4], [6.5, 2.4, 0.5], [-9.0, 5.0, 0.7]]
-upper = [[-2.0, 3.0, 2.1], [5.0, 2.2, 1.2]]
+lower = [[-1.7, 2.5, 3.0], [6.0, 2.6, 0.45], [-7.0, 4.0, 0.75]]
+upper = [[-4.4, 3.0, 2.8], [2.0, 2.4, 0.7], [-11.0, 4.0, 0.35]]
 
 [look.mat]
 dark = { base = [0.0065, 0.0072, 0.0080], chrome = 0.022, metal = 1.0, rough = 0.70, wear = 0.9 }
 panel = { base = [0.0075, 0.0078, 0.0080], metal = 1.0, rough = 0.70, wear = 0.5 }
-sheet = { base = [0.084, 0.085, 0.085], metal = 0.90, rough = 0.40, wear = 0.6 }
+sheet = { base = [0.062, 0.0625, 0.0625], metal = 0.90, rough = 0.40, wear = 0.6 }
 steel = { base = [1.00, 0.99, 0.98], chrome = 0.95, metal = 0.85, rough = 0.30, wear = 0.10 }
 knob = { base = [0.34, 0.34, 0.335], metal = 0.90, rough = 0.32, wear = 0.2 }
 groove = { base = [0.0030, 0.0036, 0.0042], metal = 1.0, rough = 0.75 }

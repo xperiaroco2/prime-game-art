@@ -345,9 +345,9 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
     fine = art.sample(art.noise(1024, 31, 0.8), x * 17.0 + y * 9.0, z * 17.0 + y * 13.0, True)
     blot = art.sample(art.noise(1024, 32, 2.2), x * 6.0 + y * 5.0, z * 6.0 + y * 7.0, True)
     brush_n = art.noise(1024, 33, 0.7)
-    s = 1.0 / math.sqrt(2)
-    side = np.where(x < -2.5, 1.0, -1.0)                         # the aprons are brushed along their inlanes
-    u, v = (x * side + z) * s, (z - x * side) * s
+    side = np.where(x < -2.5, 1.0, -1.0)                         # the aprons are brushed slantwise, down toward the drain
+    c, s = math.cos(math.radians(L["brush"]["slant"])), math.sin(math.radians(L["brush"]["slant"]))
+    u, v = x * side * c + z * s, z * c - x * side * s
     grain = art.noise(1024, 34, 0.1)                              # no slow part, or it blotches
     grain /= grain.std()
     brushed = sum(gain * art.sample(grain, u * along + 37.0 * i, v * across, True) for i, (across, along, gain) in enumerate(L["brush"]["rows"]))
@@ -390,7 +390,7 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
         rough = rough + 0.05 * fine + 0.09 * blot
         if name == "panel":                                          # the aprons' upper plates are brushed too, darker
             at = art.smooth(4.74, 4.78, y) * art.smooth(5.0, 4.94, y) * art.smooth(20.0, 22.0, z)
-            c = c + at[..., None] * np.array(L["mat"]["sheet"]["base"], np.float32) * 0.27         # a darker sheet of the same steel
+            c = c + at[..., None] * np.array(L["mat"]["sheet"]["base"], np.float32) * 0.37         # a darker sheet of the same steel
             gain = (1 - at) * gain + at * (1.0 + brushed + sheen(L["sheen"]["upper"]))
             rough = rough + 0.15 * brushed * at
         if name == "sheet":
@@ -416,7 +416,7 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
             gain = gain + L["chrome"]["edge"] * m["chrome"]
         if name == "gun":                                            # its upright sides stay near black
             gain = gain * (0.55 + 0.45 * np.clip(facing[..., 1] * 2.0, 0, 1))
-        c = c * np.clip(gain, 0.02, 4.0)[..., None]
+        c = c * np.clip(gain, 0.02, 7.0 if name in ("sheet", "panel") else 4.0)[..., None]
         if name in ("steel", "gun"):
             c = c * (1 - 0.9 * turned)[..., None] + (up * L["chrome"]["flat"] * m["chrome"] * (1.0 + 0.10 * fine) * (1 - turned)
                                                      + turned * m["chrome"] * (0.030 + 0.55 * cap_cone))[..., None]
@@ -497,8 +497,7 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
 
 
 def paint_board(maps: dict, res: tuple, lit: float) -> dict:
-    earth = Path(L["earth_dir"])
-    got = art.board(earth, res[0])
+    got = art.board(Path(L["floor"]), res[0])
     pic, band = linear(got["art"]).astype(np.float32), got["band"]
     h, w = pic.shape[:2]
     mh, mw = maps["ao"].shape
