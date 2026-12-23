@@ -85,6 +85,15 @@ const THEME := preload("res://client/ui/theme/game_theme.tres")
 """
 
 
+def dressed(glb: Path, work: Path) -> tuple[dict, int, str]:
+    """package_check.gd on the GLB in a ready scratch copy of the game's scripts: (what it found, its exit code, its output)."""
+    shutil.copyfile(ROOT / "godot" / "pinball" / "package_check.gd", work / "package_check.gd")
+    r = subprocess.run([os.environ[pins.GODOT_ENV], "--headless", "--path", str(work), "-s", "res://package_check.gd", "--", str(glb)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, check=False)
+    lines = [x for x in r.stdout.splitlines() if x.startswith("PACKAGE ")]
+    return json.loads(lines[0][8:]) if lines else {}, r.returncode, lines[0] if lines else r.stdout[-1500:] + r.stderr[-1500:]
+
+
 def check(glb: Path, ref: str) -> int:
     """The game's own view wears the GLB; `ref`: the game's commit."""
     sha = subprocess.run(["git", "-C", str(GAME), "rev-parse", ref], capture_output=True, text=True, check=True).stdout.strip()
@@ -104,16 +113,13 @@ def check(glb: Path, ref: str) -> int:
         (work / "client" / "ui" / "game_ui.gd").write_text(THEME, encoding="utf-8")
         subprocess.run([exe, "--headless", "--path", str(work), "--import"], capture_output=True, timeout=170, check=False)
         (work / "ready").write_text(sha + "\n", encoding="utf-8")
-    shutil.copyfile(ROOT / "godot" / "pinball" / "package_check.gd", work / "package_check.gd")
-    r = subprocess.run([exe, "--headless", "--path", str(work), "-s", "res://package_check.gd", "--", str(glb)],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, check=False)
-    lines = [x for x in r.stdout.splitlines() if x.startswith("PACKAGE ")]
-    print(f"game {sha[:9]}:", *lines or [r.stdout[-1500:] + r.stderr[-1500:]], sep="\n", flush=True)
+    found, code, text = dressed(glb, work)
+    print(f"game {sha[:9]}:", text, sep="\n", flush=True)
     passed, text = _export.verdict(_export.validate(glb, glb.with_suffix(".validator.json")))
     print(f"validator: {text}", flush=True)
-    if lines:
-        (glb.parent / "package.json").write_text(json.dumps({"game": sha, "glb_sha256": sha256(glb), **json.loads(lines[0][8:])}, indent=1) + "\n", encoding="utf-8")
-    return 0 if lines and r.returncode == 0 and passed else 1
+    if found:
+        (glb.parent / "package.json").write_text(json.dumps({"game": sha, "glb_sha256": sha256(glb), **found}, indent=1) + "\n", encoding="utf-8")
+    return 0 if found and code == 0 and passed else 1
 
 
 def like(out: Path) -> int:

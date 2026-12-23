@@ -2,7 +2,7 @@ extends SceneTree
 ## The pinball table's package in the game's own code (art #412): PinballTableView of prime-game, untouched, reads the
 ## game's table scene and wears the packaged GLB. Runs headless inside a scratch copy of the game's scripts, set up by
 ## tools/blender/pinball_field_run.py check; never part of this project's own runs.
-## Checks: the art is taken (no body keeps its greybox), every body and insert has its mesh at the scene's place and turn,
+## Checks: the art is taken (no body keeps its greybox), every body and insert has its mesh at the scene's place, height, turn and size,
 ## the flippers turn about the scene's pivots, a fallen drop's mesh hides, nothing but Playfield and Glass is drawn without
 ## a body, nothing stands off the 720 x 1300 field. Prints PACKAGE <json>; exits 1 on a problem.
 
@@ -53,10 +53,12 @@ func _initialize() -> void:
 			continue
 		var a: Transform3D = _in_root(mine)
 		var b: Transform3D = _in_root(theirs)
-		var off: float = Vector2(a.origin.x - b.origin.x, a.origin.z - b.origin.z).length()
+		var off: float = a.origin.distance_to(b.origin)
 		farthest = maxf(farthest, off)
-		if off > 0.0002 or a.basis.x.normalized().distance_to(b.basis.x.normalized()) > 0.001:
-			problems.append("%s stands %.1f mm from its body, or turned" % [w, off * 1000.0])
+		if off > 0.0002:
+			problems.append("%s stands %.1f mm from its body" % [w, off * 1000.0])
+		if maxf(a.basis.x.distance_to(b.basis.x), maxf(a.basis.y.distance_to(b.basis.y), a.basis.z.distance_to(b.basis.z))) > 0.001:
+			problems.append("%s is turned, tilted or scaled off its body" % w)
 	for n: Variant in names:
 		if not wanted.has(n) and not String(n) in ["Playfield", "Glass"]:
 			problems.append("%s is no body of the scene" % n)

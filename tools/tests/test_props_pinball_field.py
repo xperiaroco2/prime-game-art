@@ -4,16 +4,23 @@ body and insert, nothing off the field or at the glass, every light and drop whe
 
 from __future__ import annotations
 
+import json
+import math
+import os
+import struct
 import sys
+import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
-from runner import common
+from runner import common, pins
 
 BLENDER = common.ROOT / "tools" / "blender"
 sys.path.insert(0, str(BLENDER))
 import pinball_field_contract as contract  # noqa: E402
 import pinball_field_geom as geom  # noqa: E402
+import pinball_field_run as run  # noqa: E402
 
 SCENE = common.raw_dir() / "412-pinball-field" / "ref" / "pinball_table.tscn"
 KINDS = {"wall": 49, "gate": 2, "orbit": 2, "spinner": 1, "sling": 2, "lane": 3, "pop": 3, "dock": 1, "drop": 3, "flipper": 2}
@@ -38,10 +45,54 @@ class PinballField(unittest.TestCase):
         for what, text in {"a moved parent": node % ("Inserts", "Node3D", ".", moved),
                            "a turned shape": node % ("Shape", "CollisionShape3D", "Pop1", turned),
                            "a shape switched off": node % ("Shape", "CollisionShape3D", "Pop1", "disabled = true"),
-                           "an unknown node": node % ("Ramp", "Area3D", ".", "")}.items():
+                           "an unknown node": node % ("Ramp", "Area3D", ".", ""),
+                           "an instance": '[node name="Ramp" parent="." instance=ExtResource("1_a")]\n'}.items():
             self.assertEqual(len(contract.strange(text)), 1, what)
+        contract.parse('[node name="Ramp" parent="." instance=ExtResource("1_a")]\n')       # reads past it, so strange() can name it
         for text in (node % ("Shape", "CollisionShape3D", "Pop1", moved), node % ("Inserts", "Node3D", ".", "")):
             self.assertEqual(contract.strange(text), [])
+
+    def test_a_changed_body_is_seen(self):
+        node = '[node name="%s" type="%s" parent="%s"]\ntransform = Transform3D(%s, 0.1, 0.02, 0.2)\n'
+        shape = '[node name="%s" type="CollisionShape3D" parent="Pop1"]\n'
+        same, once = "1, 0, 0, 0, 1, 0, 0, 0, 1", shape % "Shape"
+        turned = "0.8, 0, 0.6, 0, 1, 0, -0.6, 0, 0.8"                                # about y: the art knows it
+        self.assertEqual(contract.strange(node % ("Pop1", "StaticBody3D", ".", turned) + once), [])
+        for what, text in {"tilted": node % ("Pop1", "StaticBody3D", ".", "1, 0, 0, 0, 0.8, -0.6, 0, 0.6, 0.8") + once,
+                           "scaled": node % ("Pop1", "StaticBody3D", ".", "2, 0, 0, 0, 2, 0, 0, 0, 2") + once,
+                           "mirrored": node % ("Pop1", "StaticBody3D", ".", "1, 0, 0, 0, 1, 0, 0, 0, -1") + once,
+                           "with a second shape": node % ("Pop1", "StaticBody3D", ".", same) + shape % "More" + once,
+                           "with no shape": node % ("Pop1", "StaticBody3D", ".", same),
+                           "inside another": node % ("Pop1", "StaticBody3D", "Dock", same) + once,
+                           "a turned insert": node % ("InsertLane1", "Marker3D", ".", turned)}.items():
+            self.assertEqual(len(contract.strange(text)), 1, what)
+
+    def test_the_package_check_sees_a_mesh_off_its_body(self):
+        exe = os.environ.get(pins.GODOT_ENV, "")
+        copies = sorted((common.raw_dir() / "412-pinball-field" / "pkg").glob("*/ready"), key=lambda p: p.stat().st_mtime)
+        glb = common.ROOT / "assets" / "prop" / "pinball_field" / "export" / "pinball_table.glb"
+        if not copies or not Path(exe).is_file() or glb.stat().st_size < 10_000:
+            self.skipTest("no Godot, no scratch copy of the game's scripts, or the GLB is an LFS pointer")
+        data = glb.read_bytes()
+        size = struct.unpack("<I", data[12:16])[0]
+        gltf = json.loads(data[20:20 + size])
+        for n in gltf["nodes"]:
+            if n["name"] == "Pop1":
+                n["translation"][1] += 0.01
+            if n["name"] == "Pop2":
+                n["rotation"] = [math.sin(0.1), 0, 0, math.cos(0.1)]                 # tilted toward the player
+            if n["name"] == "Pop3":
+                n["scale"] = [1.05, 1.05, 1.05]
+        text = json.dumps(gltf).encode()
+        text += b" " * (-len(text) % 4)
+        with tempfile.TemporaryDirectory() as folder:
+            bad = Path(folder) / "bad.glb"
+            bad.write_bytes(data[:8] + struct.pack("<III", 20 + len(text) + len(data) - 20 - size, len(text), 0x4E4F534A) + text
+                            + data[20 + size:])
+            found = {g: run.dressed(g, copies[-1].parent)[0]["problems"] for g in (glb, bad)}
+        self.assertEqual(found[glb], [])
+        self.assertEqual(found[bad], ["Pop1 stands 10.0 mm from its body", "Pop2 is turned, tilted or scaled off its body",
+                                      "Pop3 is turned, tilted or scaled off its body"])
 
     def test_the_lane_wall_is_drawn_low_beside_its_whole_collision(self):
         verts = [v for vs, _, _ in self.nodes["ShooterWall"].solids for v in vs]

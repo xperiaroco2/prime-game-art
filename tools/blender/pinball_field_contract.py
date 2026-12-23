@@ -39,7 +39,8 @@ def parse(text: str) -> tuple[dict, dict, dict]:
             continue
         name = re.search(r'name="([^"]+)"', head).group(1)
         parent = re.search(r'parent="([^"]+)"', head)
-        kind = re.search(r'type="(\w+)"', head).group(1)
+        kind = re.search(r'type="(\w+)"', head)
+        kind = kind.group(1) if kind else ""                       # an instance: strange() names it
         at, yaw = [0.0, 0.0, 0.0], 0.0
         if "transform" in props:
             t = [float(v) for v in re.findall(r"-?[\d.]+(?:e-?\d+)?", props["transform"].split("(")[1])]
@@ -61,9 +62,10 @@ def parse(text: str) -> tuple[dict, dict, dict]:
 
 
 def strange(text: str) -> list[str]:
-    """What the scene holds that parse() does not read, so that no layout change passes unseen: a moved parent, a turned or
-    switched-off shape, another kind of node."""
-    found = []
+    """What the scene holds that parse() does not read, so that no layout change passes unseen: a moved parent, a body that
+    is tilted, scaled or mirrored, a turned insert, a turned or switched-off shape, a body with no shape or a second one, a
+    body inside another, another kind of node."""
+    found, plain, shapes = [], {"."}, {}
     for block in re.split(r"\n(?=\[)", text):
         head = block.splitlines()[0]
         if not head.startswith("[node"):
@@ -74,15 +76,34 @@ def strange(text: str) -> list[str]:
         kind = kind.group(1) if kind else "an instance"
         if kind not in ("Node3D", "StaticBody3D", "AnimatableBody3D", "CollisionShape3D", "Marker3D"):
             found.append(f"{name}: {kind} is no kind of node the art knows")
-        if kind == "Node3D" and "transform" in props:
-            found.append(f"{name}: a parent is moved, so all it holds is")
-        if kind == "CollisionShape3D":
-            t = [float(v) for v in re.findall(r"-?[\d.]+(?:e-?\d+)?", props.get("transform", "").partition("(")[2])]
-            if t and any(abs(v - w) > 1e-5 for v, w in zip(t, (1, 0, 0, 0, 1, 0, 0, 0, 1))):
-                found.append(f"{name} of {re.search(r'parent="([^"]+)"', head).group(1)}: a turned or scaled shape")
+        parent = re.search(r'parent="([^"]+)"', head)
+        parent = parent.group(1) if parent else "."
+        t = [float(v) for v in re.findall(r"-?[\d.]+(?:e-?\d+)?", props.get("transform", "").partition("(")[2])][:9]
+        t = t or [1, 0, 0, 0, 1, 0, 0, 0, 1]
+
+        def turned(by: tuple) -> bool:
+            return any(abs(v - w) > 1e-5 for v, w in zip(t, by))
+        if kind == "Node3D":
+            plain.add(name)
+            if "transform" in props:
+                found.append(f"{name}: a parent is moved, so all it holds is")
+        elif kind in ("StaticBody3D", "AnimatableBody3D"):
+            shapes[name] = 0
+            size = math.hypot(t[0], t[2]) or 1.0
+            c, s = t[0] / size, t[2] / size
+            if turned((c, 0, s, 0, 1, 0, -s, 0, c)):
+                found.append(f"{name}: a body tilted, scaled or mirrored; the art knows only a turn about y")
+        elif kind == "Marker3D" and turned((1, 0, 0, 0, 1, 0, 0, 0, 1)):
+            found.append(f"{name}: a turned or scaled marker")
+        elif kind == "CollisionShape3D":
+            if turned((1, 0, 0, 0, 1, 0, 0, 0, 1)):
+                found.append(f"{name} of {parent}: a turned or scaled shape")
             if props.get("disabled") == "true":
-                found.append(f"{name} of {re.search(r'parent="([^"]+)"', head).group(1)}: a shape switched off")
-    return found
+                found.append(f"{name} of {parent}: a shape switched off")
+            shapes[parent] = shapes.get(parent, 0) + 1
+        if kind in ("StaticBody3D", "AnimatableBody3D", "Marker3D") and parent not in plain:
+            found.append(f"{name}: it hangs on {parent}, so it moves with it")
+    return found + [f"{body}: {n} shapes, not one" for body, n in shapes.items() if n != 1]
 
 
 def fmt(v) -> str:
@@ -128,11 +149,12 @@ def main() -> int:
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
     scene = args.scene.read_text(encoding="utf-8")
+    odd = strange(scene)
     tables = parse(scene)
     if args.write:
         text = DIMS.read_text(encoding="utf-8")
         DIMS.write_text(text.split(MARK)[0].rstrip("\n") + "\n\n" + table(tables), encoding="utf-8", newline="\n")
-    found = strange(scene) + differences(tomllib.loads(DIMS.read_text(encoding="utf-8")), tables)
+    found = odd + differences(tomllib.loads(DIMS.read_text(encoding="utf-8")), tables)
     print(*found, sep="\n")
     kinds: dict[str, int] = {}
     for b in tables[0].values():
