@@ -14,7 +14,6 @@
 repo = "xperiaroco2/prime-game"
 path = "levels/pinball/pinball_table.tscn"
 ball_r = 2.0                     # pinball_table_spec.tres; its centre runs at y 2
-flipper_swing_deg = 55.0
 
 [field]                          # Playfield: drawn only, the board with its printed art and every fixed part that is no body
 size = [72.0, 130.0]             # nothing of the art lies outside x -36..36, z -65..65
@@ -27,13 +26,9 @@ liner = 0.25                     # the side and top walls' bodies lie outside th
 [tolerance]                      # what the checks allow (cm)
 reach = 0.2                      # a body's drawn part stands at most this far out of its collision, below ball_top
 ball_top = 4.0                   # over it a cap may overhang
-place = 0.01                     # a node's origin against the scene's
-lane = 6.0                       # the narrowest clear way a ball (4 cm) runs through between two drawn walls
-                                 # (the drain between the flippers' tips aside)
 
 [rail]                           # every wall 0.8-1 cm thick (the concept: dark graphite-teal, steel lips, a thin teal line)
 h = 3.6                          # the top (the collision is 4 cm; lower, so the ball behind it stays in sight)
-lip = 0.3                        # the brushed-steel lips along both top edges
 line = 0.24                      # the teal line between them, sunk by line_sink
 line_sink = 0.06
 foot = [0.32, 0.35]              # the thin light along the floor: 0.15 under its height, how far it is set back
@@ -45,6 +40,13 @@ run_in = 1.6
 bar_gap = 0.42                   # the dark gap between them
 arc_step_deg = 5.0               # a curved rail is smooth: one segment per this many degrees
 
+[lane_wall]                      # ShooterWall's drawn part: [rail]'s, 3 cm lower (the engineer's V1, 2026-12-23, art #412)
+bar_y = [1.25, 1.9]              # its bars lie beside the ball, so they stay within [tolerance] reach
+bar_out = 0.18
+bar_out_end = 0.05
+bar_gap = 0.26
+post = [0.5, 2.1]                # the round posts closing both ends: radius, top
+
 [outer]                          # the outer wall's drawn part: a taller liner with one steel lip and a teal line
 h = 4.6                          # the lip over it is a slim tube, 0.26 higher
 over = 0.55                      # over the ball's top the tube reaches this far in
@@ -52,7 +54,6 @@ foot = 0.27                      # the thin light at its foot
 
 [corner]                         # the plates over the two top corners, outside the arc (part of Playfield)
 y = 4.4
-inset = 0.5                      # from the liner
 screw_r = 0.7
 boss = [31.6, -60.6]             # the round brushed boss in each corner (the concept's): its middle (x mirrored), radius
 boss_r = 2.6
@@ -76,12 +77,12 @@ disc = [3.3, 3.1, 4.3]           # the disc's radius, from and to y
 windows = 14                     # the lit windows round it
 window = [2.05, 2.8, 0.68]       # from r, to r, their share of the ring
 knob = [1.62, 4.68]               # the brushed knob's radius and top
-pop_ring_floor = 3.9             # a printed ring round its foot
 
 [dock]                           # Dock: collision r 2.8 (the concept L2: a hatch in a segmented steel docking ring)
 cup = [2.45, 1.1]                # the cup's radius at the floor, its depth (the board is 1.5 thick)
 floor_r = 1.35
-ring = [2.45, 3.45, 0.35]        # the hatch ring: from r, to r, its height (the ball rolls over it: low)
+ring = [2.45, 3.45, 0.39]        # the hatch ring: from r, to r, its height (the ball rolls over it: low; the game's flash
+                                 # plane lies at 0.35, so no top there)
 teeth = 12                       # its segments
 glow = [1.55, 1.75]              # the thin teal ring in the cup
 
@@ -129,7 +130,6 @@ bar = [4.6, 0.5, 0.16]           # across, along, high
 y = [0.35, 4.85]
 cover_out = 0.22                 # over the ball's top the steel reaches past the outline this far
 band = [0.9, 2.7]                # the dark rubber's y from and to
-band_out = 0.0                   # it is the collision's outline; the steel above it is set back
 plate_in = 0.1
 bevel = 0.24                     # the brushed steel top's
 line = 0.70                      # the teal line inlaid along the top
@@ -151,7 +151,6 @@ screw_r = 0.58
 block = [33.22, 60.2, 1.74, 0.75, 3.4, 0.32]   # the steel block: middle x and z, half sizes, top, bevel (the sheet's)
 tip = [1.0, 1.1]
 spring = [0.95, 0.19, 6]         # radius, wire, turns
-knob_r = 1.25
 
 [lens]                           # the inserts: flush lenses in thin steel bezels, each its own mesh; colours as the
                                  # game's glow (PinballTableView.INSERT_LOOKS), dark when off
@@ -185,7 +184,7 @@ lane_clear = [-22.0, -8.0]       # where down the lanes the picture comes clear
 lane_dark = 0.75                 # its share above that
 
 [look]                           # Gate 3: the bake and the paint (pinball_field_bake.py); colours linear
-floor = "C:/prime-art-raw/2026-12-23-pinball-floor-plate/floor_top/image-0.png"
+floor = "2026-12-23-pinball-floor-plate/floor_top/image-0.png"
 board_px = [2048, 3696]
 plain_scale = 0.40               # the plain black faces' share of the atlas, by length
 long = [22.0, 14.0]              # a strip longer than this (cm) takes only this much of the atlas along its length
@@ -216,6 +215,7 @@ tube = [[0.0, 0.0, 0.18, 0.26], [0.30, 0.0, 0.50, 0.70], [0.58, 0.0, 1.20, 1.60]
                                  # a light strip from its edge (0) to its middle (1): deep-coloured sides hold the colour
                                  # through the lobby's tone, the thin hot core burns over its glow threshold
 foot_fade = [-40.0, -12.0, 0.25] # the foot lights fade down the field: from z, to z, to this share
+foot_line = [0.15, -42.0, -28.0] # the line they lay on the floor beside the arcs: its width, gone from z to z
 
 [look.chrome]                    # the studio the bright metal shows, painted by the way a surface faces
 toward = [-0.36, 0.88, -0.24]    # the strip light
@@ -258,6 +258,8 @@ block = 0.80
 block_bevels = [0.17, 0.045, 0.065, 0.20]   # left, right, toward the player, away
 coil = [0.85, 0.32, 0.06]       # the spring's line of light: gain, half width, and the rest of a coil
 tip = 0.06
+lane_bar = [0.10, 0.80]          # the low lane wall's bars: their dark sides, the line along their crowns
+lane_hue = [1.0, 0.97, 0.94]
 flipper_rim = [0.04, 0.36, 0.20]  # the flippers' rounded edges: low, their line of light, and where they meet the top
 
 [look.brush]                     # the aprons' brushing: lines per cm across and along the grain (coarse, fine), their gains, the bevels' light

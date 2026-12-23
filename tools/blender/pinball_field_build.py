@@ -2,11 +2,14 @@
 mesh per node of the game's table scene, named and placed as the node, plus the drawn-only Playfield.
 
   blender -b --factory-startup --python-exit-code 1 --python tools/blender/pinball_field_build.py -- --out <dir>
-      [--mode grey|bake] [--cabinet <pinball.glb>]
+      [--mode grey|bake] [--cabinet <pinball.glb>] [--raw <the raw root> --res 3072 --samples 48 [--maps <an earlier out>]]
 
 grey (Gate 2's shape): plain materials, pinball_table_grey.glb, field_grey.blend, build.json (triangles and bounds per
 node, the checks) and, with --cabinet, three renders in the approved cabinet: seat.png (its CloseUp marker, fov 50),
 bystander.png (a 1.6 m eye 2 m away) and top.png (straight down, orthographic, the field alone).
+
+bake (Gate 3's look, pinball_field_bake.py): the measured maps (--maps: an earlier bake's), both texture sets,
+pinball_table.glb, field.blend, build.json; --raw is where [look] floor lies.
 """
 from __future__ import annotations
 

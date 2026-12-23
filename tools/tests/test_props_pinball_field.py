@@ -27,9 +27,29 @@ class PinballField(unittest.TestCase):
     def test_the_numbers_are_the_scenes(self):
         if not SCENE.is_file():
             self.skipTest("no raw copy of the game's scene")
-        found = contract.differences(tomllib.loads(contract.DIMS.read_text(encoding="utf-8")),
-                                     contract.parse(SCENE.read_text(encoding="utf-8")))
-        self.assertEqual(found, [])
+        text = SCENE.read_text(encoding="utf-8")
+        dims = tomllib.loads(contract.DIMS.read_text(encoding="utf-8"))
+        self.assertEqual(contract.strange(text) + contract.differences(dims, contract.parse(text)), [])
+
+    def test_a_changed_scene_is_seen(self):
+        node = '[node name="%s" type="%s" parent="%s"]\n%s\n'
+        moved = "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0, 0)"
+        turned = "transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, 0)"
+        for what, text in {"a moved parent": node % ("Inserts", "Node3D", ".", moved),
+                           "a turned shape": node % ("Shape", "CollisionShape3D", "Pop1", turned),
+                           "a shape switched off": node % ("Shape", "CollisionShape3D", "Pop1", "disabled = true"),
+                           "an unknown node": node % ("Ramp", "Area3D", ".", "")}.items():
+            self.assertEqual(len(contract.strange(text)), 1, what)
+        for text in (node % ("Shape", "CollisionShape3D", "Pop1", moved), node % ("Inserts", "Node3D", ".", "")):
+            self.assertEqual(contract.strange(text), [])
+
+    def test_the_lane_wall_is_drawn_low_beside_its_whole_collision(self):
+        verts = [v for vs, _, _ in self.nodes["ShooterWall"].solids for v in vs]
+        box = geom.BOD["ShooterWall"]
+        self.assertAlmostEqual(max(v[1] for v in verts), geom.D["rail"]["bar_y"][1] + 0.1 - 3.0, delta=0.15)    # 3 cm under the rails
+        self.assertEqual(box["box"][1], 4)                                       # the scene's body stays as tall as the others
+        self.assertLessEqual(max(abs(v[0] - box["at"][0]) for v in verts), box["box"][2] / 2 + geom.D["tolerance"]["reach"] + 1e-6)
+        self.assertGreaterEqual(min(v[1] for v in verts), 0.0)
 
     def test_the_element_list(self):
         kinds = {}

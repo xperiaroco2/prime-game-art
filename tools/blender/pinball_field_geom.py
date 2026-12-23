@@ -318,11 +318,10 @@ def rail_profile(half: float, h: float, lip: float, line: float, steel_h: float 
     return lambda i: out
 
 
-def double_rail(half: float, over: float | None = None):
+def double_rail(half: float, over: float | None = None, r: dict = D["rail"]):
     """The approved concept's rail: a dark body on a teal foot light, carrying two round steel bars with a dark gap between.
-    The bars overhang the body only over the ball's top, where nothing meets them."""
-    r = D["rail"]
-    fh, fs = r["foot"][0], 0.12
+    The bars overhang the body only over the ball's top, where nothing meets them; `r`: the bars' numbers."""
+    fh, fs = D["rail"]["foot"][0], 0.12
     (y0, y1), out, gap = r["bar_y"], half + (r["bar_out"] if over is None else over), r["bar_gap"] / 2
     mid = (out + gap) / 2
     e = (out - gap) * 0.22
@@ -335,7 +334,7 @@ def double_rail(half: float, over: float | None = None):
     return lambda i: out_
 
 
-def run_in(path: list, owners: list, half: float, starts: bool = True, stops: bool = True) -> tuple:
+def run_in(path: list, owners: list, half: float, starts: bool = True, stops: bool = True, r: dict = D["rail"]) -> tuple:
     """A double rail's path, owners and profile with its bars drawn together where an end runs into its post."""
     near = D["rail"]["run_in"]
     path, owners, thin = list(path), list(owners), []
@@ -347,7 +346,7 @@ def run_in(path: list, owners: list, half: float, starts: bool = True, stops: bo
         path.insert(-1, lerp2(path[-1], path[-2], min(0.8, near / math.dist(path[-1], path[-2]))))
         owners.append(owners[-1])
         thin.append(len(path) - 1)
-    wide, slim = double_rail(half)(0), double_rail(half, D["rail"]["bar_out_end"])(0)
+    wide, slim = double_rail(half, r=r)(0), double_rail(half, r["bar_out_end"], r)(0)
     return path, owners, lambda i: slim if i in thin else wide
 
 
@@ -449,9 +448,19 @@ def inner_rails(sh: dict) -> None:
         d = unit(sub(e[1], e[0]))
         s0 = (e[0][0] + d[0] * 1.15, e[0][1] + d[1] * 1.15)
         sweep(sh, *run_in([s0, e[1]], [f"InlaneOuter{side}"], 0.5, starts=False))
+        if side == "Right":        # it stands over the low lane wall: its end cut along that wall and closed in steel
+            v, f, m = sh["InlaneOuterRight"].solids[-1]
+            for i in range(len(double_rail(0.5)(0))):
+                t = (30.5 - 0.4 - 0.03 - v[i][0]) / d[0]
+                v[i] = (v[i][0] + d[0] * t, v[i][1], v[i][2] + d[1] * t)
+            m[next(k for k, q in enumerate(f) if len(q) > 4 and 0 in q)] = "steel"
         post(sh[f"InlaneOuter{side}"], e[1])
-    sweep(sh, *run_in([(30.5, 62.0), (30.5, -33.0)], ["ShooterWall"], 0.4, starts=False))
-    post(sh["ShooterWall"], (30.5, -33.0), r=0.5)
+    # the launch lane's wall, drawn low so the ball behind it shows from the seat (the engineer, 2026-12-23, art #412); its
+    # collision stays 4 cm. The ball rolls beside its bars, so they keep within the tolerance's reach
+    lw = D["lane_wall"]
+    sweep(sh, *run_in([(30.5, 62.0), (30.5, -33.0)], ["ShooterWall"], 0.4, r=lw))
+    for z in (62.0, -33.0):
+        post(sh["ShooterWall"], (30.5, z), r=lw["post"][0], h=lw["post"][1])
     for i in range(1, 5):          # the top lanes' guides: short blades with round steel ends
         x, _, z = BOD[f"LaneGuide{i}"]["at"]
         ln = D["lane"]
@@ -637,7 +646,10 @@ def gates(sh: dict) -> None:
             a = a if b[0] > a[0] else (a[0] + d[0] * 0.55, a[1] + d[1] * 0.55)
         n = (-d[1], d[0])
         n = n if dot(n, to) > 0 else (-n[0], -n[1])         # the way the ball goes through
-        s.tube([(a[0] + d[0] * 0.35, y, a[1] + d[1] * 0.35), (b[0] - d[0] * 0.35, y, b[1] - d[1] * 0.35)], 0.14, "steel", 10)
+        ia, ib = 0.35, 0.35            # how far in from its ends the posts stand
+        if name == "ShooterGate":      # its inner post rises from the middle of the low lane wall's end post
+            ia, ib = (0.0, ib) if a[0] < b[0] else (ia, 0.0)
+        s.tube([(a[0] + d[0] * ia, y, a[1] + d[1] * ia), (b[0] - d[0] * ib, y, b[1] - d[1] * ib)], 0.14, "steel", 10)
         ln = math.dist(a, b)
         dn, up = g["wire"] * math.cos(sw), g["wire"] * math.sin(sw)
         lo, hi = 1.3, ln - 1.3
@@ -650,8 +662,8 @@ def gates(sh: dict) -> None:
             s.tube([at(t, 0), at(t, 1.0)], g["wire_r"], "steel", 8)
         for f in (lo, hi):
             s.tube([at(f - 0.22, 0), at(f + 0.22, 0)], 0.27, "steel", 12)
-        for q in (a, b):
-            c = (q[0] + (d[0] if q is a else -d[0]) * 0.35, q[1] + (d[1] if q is a else -d[1]) * 0.35)
+        for q, inn in ((a, ia), (b, -ib)):
+            c = (q[0] + d[0] * inn, q[1] + d[1] * inn)
             s.lathe(c, [(0.36, 0.0), (0.36, 0.3), (0.26, 0.4), (0.26, y - 0.3), (0.36, y - 0.2), (0.36, y + 0.2), (0.28, y + 0.28),
                         (0.0, y + 0.28)], 14, "steel")
 

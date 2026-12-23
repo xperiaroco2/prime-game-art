@@ -542,7 +542,8 @@ def paint_parts(maps: dict, lit: float, edges: kdtree.KDTree) -> dict:
 
 
 def plain_steel(x, y, z, n, w, brushed, ao, base, light, orm) -> tuple:
-    """The target bank and the plunger, small parts whose measured shine breaks up: each side gets the sheet's own shade."""
+    """The target bank, the plunger and the low lane wall, small parts whose measured shine breaks up: each side gets the
+    sheet's own shade."""
     s, d, p = L["plain_steel"], D["drop"], D["plunger"]
     metal = w[..., MATS.index("gun")] + w[..., MATS.index("steel")] + w[..., MATS.index("blade")]
     bank = (np.abs(x + 2.5) < 7.75) & (z > -3.1) & (z < -0.9)
@@ -576,6 +577,16 @@ def plain_steel(x, y, z, n, w, brushed, ao, base, light, orm) -> tuple:
         s["side"] * 0.6 + np.where(z < bz - hd, s["tip"] * art.smooth(0.75, 1.0, up), 0.0))
     shine = np.exp(-((x - geom.BOD["ShooterStop"]["at"][0] + 0.05) / s["coil"][1]) ** 2)
     put(stop & (z > bz + hd + 0.02) & (w[..., MATS.index("steel")] > 0.5), (s["coil"][2] + s["coil"][0] * shine) * np.clip(up, 0, 1) ** 1.5 + 0.004)
+    # the low lane wall: a line of light along the crown of each bar, and its two posts
+    lw, wall = D["lane_wall"], geom.BOD["ShooterWall"]
+    off, end = np.abs(x - wall["at"][0]), np.abs(np.abs(z - wall["at"][2]) - wall["box"][0] / 2)
+    here = (off < 0.65) & (end > -1.0) & (np.abs(z - wall["at"][2]) < wall["box"][0] / 2 + 0.6) & (y < lw["post"][1] + 0.05)
+    low, line = s["lane_bar"]
+    crown = off - (wall["box"][2] / 2 + lw["bar_out"] + lw["bar_gap"] / 2) / 2
+    put(here & (y > lw["bar_y"][0] - 0.05) & (w[..., MATS.index("bar")] > 0.4),
+        low + (line - low) * np.exp(-(crown / 0.13) ** 2) * np.clip(up, 0, 1), s["lane_hue"])
+    put(here & (end < 0.62) & (w[..., MATS.index("steel")] > 0.4),
+        low + (line - low) * np.maximum(0.7 * art.smooth(0.3, 0.9, up), 0.6 * np.exp(-((n[..., 0] + 0.35) / 0.25) ** 2)), s["lane_hue"])
     # the flippers' rounded rims, two texels wide: one even fall of light, whichever way they lie in the atlas
     for name in ("FlipperLeft", "FlipperRight"):
         f = geom.BOD[name]
@@ -592,8 +603,8 @@ def plain_steel(x, y, z, n, w, brushed, ao, base, light, orm) -> tuple:
     return base, light
 
 
-def paint_board(maps: dict, res: tuple, lit: float) -> dict:
-    got = art.board(Path(L["floor"]), res[0])
+def paint_board(maps: dict, res: tuple, lit: float, plate: Path) -> dict:
+    got = art.board(plate, res[0])
     pic, band = linear(got["art"]).astype(np.float32), got["band"]
     h, w = pic.shape[:2]
     mh, mw = maps["ao"].shape
@@ -611,6 +622,8 @@ def paint_board(maps: dict, res: tuple, lit: float) -> dict:
     teal = np.array(L["mat"]["teal"]["emit"], np.float32)
     emit = pic * L["board_glow"] * shade[..., None]
     emit += (L["halo"][0] + 0.5 * pic) * np.power(light * lit, L["halo"][1])[..., None] * teal / teal.max() * L["spill"]
+    line = art.foot_line(x, z, *L["foot_line"])[..., None]
+    emit = emit * (1.0 - line) + line * np.array(L["mat"]["foot"]["emit"], np.float32)
     orm = np.zeros((h, w, 3), np.float32)
     n = art.sample(art.noise(1024, 41, 1.6), ii * 0.9, jj * 0.9, True)
     orm[..., 0] = ao
@@ -647,7 +660,6 @@ def final(name: str, tex: dict, out: Path) -> bpy.types.Material:
 
 
 def run(build, obs: dict, out: Path, a: dict) -> None:
-    rep = {}
     kind = device()
     every, names = joined(obs)
     unwrap(every)
@@ -674,7 +686,7 @@ def run(build, obs: dict, out: Path, a: dict) -> None:
         board_maps = measure([board], (bres[0] // 2, bres[1] // 2), {"ao": n * 3, "sun": n * 3, "light": n * 4}, hidden, out, "board")
     lit = L["light"]
     m_parts = final("field", paint_parts(parts_maps, lit, teal_edges(every)), out)
-    m_board = final("board", paint_board(board_maps, bres, lit), out)
+    m_board = final("board", paint_board(board_maps, bres, lit, Path(a["raw"]) / L["floor"]), out)
     heal_slivers(every)
     # the parts back at their nodes, with the atlas
     for i, n in enumerate(names):

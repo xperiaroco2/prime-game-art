@@ -141,6 +141,21 @@ def floor(plate: np.ndarray, x: np.ndarray, z: np.ndarray) -> np.ndarray:
     return cool * (1 - town[..., None]) + img * (np.array(f["towns"], np.float32) * fine[..., None]) * town[..., None]
 
 
+def foot_line(x: np.ndarray, z: np.ndarray, wide: float, z0: float, z1: float) -> np.ndarray:
+    """0..1: the light the arch's and the orbit rails' feet lay on the floor beside them where they run up the table. The feet
+    are thinner than a pixel from the seat and break into dots there; this line is one, and fades down the field."""
+    lin, half, out = geom.D["field"]["liner"] * 0.8, 0.5, np.zeros(x.shape, np.float32)
+    # (the arc's middle x, its radius at the drawn foot's face, how far round from the side it runs in degrees)
+    for cx, r, most in ((-6.0, 30.0 - lin, 90.0), (6.0, 30.0 - lin, 90.0), (-6.0, 23.0 - half, 40.0), (6.0, 18.0 - half, 40.0)):
+        dx, dz = (x - cx) * math.copysign(1.0, cx), np.minimum(z + 35.0, 0.0)
+        q = np.hypot(dx, dz)
+        steep = smooth(0.35, 0.80, dx / np.maximum(q, 1e-3))              # across the table the foot itself is wide enough
+        on = (dx > 0) & (np.degrees(np.arctan2(-dz, np.maximum(dx, 1e-3))) <= most)
+        d = r - q                                                         # from the body's face into the field; the foot is 0.12 in
+        out = np.maximum(out, on * smooth(-0.16, -0.12, d) * smooth(wide * steep + 0.03, wide * steep - 0.03, d) * smooth(0.05, 0.3, steep))
+    return (out * (1.0 - smooth(z0, z1, z))).astype(np.float32)
+
+
 def board(plate: Path, width: int) -> dict:
     """{'art': the printed picture (stored sRGB values), 'band': 0..1 where the bare graphite is}, the top row first."""
     w, h = width, round(width * geom.HZ / geom.HX / 4) * 4

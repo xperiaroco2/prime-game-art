@@ -1027,8 +1027,11 @@ drawn again over the scene's real layout in two views (`batches/2026-12-22-pinba
 L1's thick double rails, solid slings, layered covers and heavy flippers). No outlanes, no copper or bronze, no text or logos.
 
 1. **The numbers (Gate 1)**: `tools/blender/pinball_field_dims.toml`, cm in the table's frame. `[bodies]` and `[inserts]` are
-   the scene's, read by `pinball_field_contract.py --scene <tscn>`; the driver stops on any difference. `[states]` lists what the
+   the scene's, read by `pinball_field_contract.py --scene <tscn>`; the driver reads the scene from the game's `origin/main` and
+   stops on any difference. `[states]` lists what the
    game changes in play.
+   One drawn part leaves its body on purpose: `[lane_wall]`, the launch lane's wall, 3 cm lower than the other rails so the ball
+   behind it shows from the seat (the engineer's V1, 2026-12-23).
 2. **The shape (Gate 2)**: `pinball_field_geom.py` (plain Python: every part from the numbers) and `pinball_field_build.py`
    (headless Blender: one mesh per body and insert at its node, `Playfield`, checks, renders).
 3. **The look (Gate 3)**: `pinball_field_art.py` prints the floor: the concept sheet's own picture of the Earth with the
@@ -1037,9 +1040,9 @@ L1's thick double rails, solid slings, layered covers and heavy flippers). No ou
    Cycles (`parts_maps.npz`, `board_maps.npz`), and paints both texture sets from them. `bake --maps <tag>` paints again over an
    earlier tag's maps in about two minutes, for the same shape only.
 4. **The shots**: `godot/pinball/field_shots.gd`, in the lobby hall inside the approved cabinet: the seat, a bystander 2 m away,
-   straight down, the states, and the field alone in a soft studio light for the likeness gate; `turn` films the turntable.
+   straight down, the states, and the field alone on a plain card in the hall's own lights for the likeness gate; `turn` films the turntable.
 5. **The package check**: `check` puts the GLB on the game's own `PinballTableView`, headless, in a scratch project made from the
-   game's commit (`godot/pinball/package_check.gd`): every body and insert dressed, the flippers' pivots and swing, the drops,
+   game's commit (`godot/pinball/package_check.gd`): every body and insert dressed at its place, the flippers' pivots and swing, the drops,
    the bounds; then glTF-Validator.
 
 The driver is `$PYTHON_BIN tools/blender/pinball_field_run.py <step> --tag <tag>`, steps `grey`, `bake`, `shots`, `cost`, `check`,
