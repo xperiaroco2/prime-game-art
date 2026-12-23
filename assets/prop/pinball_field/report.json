@@ -1,7 +1,7 @@
 {
   "asset": "pinball_field",
-  "built_by": "tools/blender/pinball_field_run.py bake, check, asset --tag g6",
-  "triangles": 41737,
+  "built_by": "tools/blender/pinball_field_run.py bake, check, asset --tag h3",
+  "triangles": 41795,
   "nodes": {
     "WallLeft": 20,
     "WallRight": 20,
@@ -30,7 +30,7 @@
     "CornerRight10": 40,
     "CornerRight11": 40,
     "CornerRight12": 40,
-    "ShooterWall": 520,
+    "ShooterWall": 578,
     "ShooterStop": 918,
     "ShooterGate": 636,
     "OrbitLeftWall": 502,
@@ -95,12 +95,14 @@
   },
   "package_check": {
     "game": "dd79db4f6aa3e989fe400ee136607a43e062d516",
+    "glb_sha256": "fb39b267731e7f820afb3a83210407274a62cd7b720c5c9a2a3d4e0f3bc8958f",
     "bodies_and_inserts": 88,
     "bounds_mm": [
       "(-360.0032, -15.0, -650.0032)",
       "(360.0031, 56.5, 650.0001)"
     ],
     "drops": 3,
+    "farthest_mm": 0.00625820393906906,
     "flippers": {
       "FlipperLeft": {
         "origin_moved_mm": 0.0,
@@ -122,5 +124,5 @@
     "numWarnings": 0,
     "numInfos": 8
   },
-  "review": "<raw>/412-pinball-field/g6/"
+  "review": "<raw>/412-pinball-field/h3/"
 }

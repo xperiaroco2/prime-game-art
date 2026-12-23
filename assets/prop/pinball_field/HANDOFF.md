@@ -20,13 +20,13 @@ Two materials with textures: `field` (every part: emission 3072 x 3072, base col
 - **Swap:** put the GLB at `PinballTableView.ART`. The view takes it as it is: no code change is needed. The old
   `pinball_table.glb` and its three textures can go; the cabinet's own files stay.
 - **Names:** the view keeps its greybox if the art has any mesh that is no body or insert of the scene. A layout change
-  therefore needs a rebuild here first: `pinball_field_run.py` compares its numbers with the scene and stops on a
+  therefore needs a rebuild here first: `pinball_field_run.py` compares its numbers with the scene of the game's `origin/main` and stops on a
   difference.
 - **Flippers:** each mesh's origin is the scene's pivot, drawn at rest. The view turns it 55 degrees.
 - **Drops:** the view hides a fallen target's mesh; `Playfield` holds the slot that shows then.
 - **Inserts:** each insert's mesh is the heart of its lens only, dark when off. The deep-coloured glass rim round it and the
-  steel bezel belong to `Playfield`, so a lit insert is a bright heart in a coloured rim. They are a little larger than the
-  greybox's discs.
+  steel bezel belong to `Playfield`, so a lit insert is a bright heart in a coloured rim. The bezel is a little larger than the
+  greybox's disc; the heart that lights has about half the disc's radius, so its glow covers a fifth to a third of the area.
 - **The held flipper's glow:** the view adds `FLIPPER_COLOUR` (red, 0.95, 0.25, 0.3) over a held flipper. That is the
   greybox's look; over this art a teal or a dim white fits better. It is the game's choice (#1762).
 - **A lit insert's colour:** the view adds one even colour over the heart, and the lobby's tone turns it pale and flat. A
@@ -38,6 +38,11 @@ Two materials with textures: `field` (every part: emission 3072 x 3072, base col
   shadow draw calls off a frame. One line in `PinballTableView._dress()` does it, or the GLB's import settings, a
   `"PATH:<node>": {"mesh_instance/cast_shadow": 0}` per mesh under `_subresources`' `nodes`; the second was tried in a copy of
   the game and held through `_dress()`. Leave the ball's own shadow on.
+- **The launch lane's wall is drawn low:** `ShooterWall`'s mesh is 1.9 cm high (its end posts 2.1) over a body of 4 cm, so the ball
+  behind it shows from the seat. It is the engineer's choice (V1, 2026-12-23, art #412,
+  issuecomment-7988527001). Its bars are slimmer than the other rails', 1.16 cm across, because at that height they stand beside
+  the ball and must stay within 0.2 cm of the collision. The body, the contract and the ball's motion are unchanged: a ball that
+  seems to clear the wall still bounces off it.
 - **No glass:** the old table drew a `Glass` pane. It cost a third of the field's GPU time and could not be told from none at the
   seat (3.6 % of the pixels, by at most 11 of 255), so this one has none. The view does not need it.
 - **The ball** is the game's own (`BALL_COLOUR`, matt near-white) and stands out well over this floor; the package has none. Do
@@ -45,20 +50,30 @@ Two materials with textures: `field` (every part: emission 3072 x 3072, base col
 
 ## What the seat sees
 
-The cabinet's top rails overhang the field by 6 cm on both sides and hide its outer strips from the player's seat. Counted
-in pixels through the game's own seated camera (game 8504d601e, this field): a ball at `BallStart` shows 2 % of itself,
-between `ShooterWall` and the cabinet's right rail; a ball in the left orbit (x -32.5 cm) 30 %. It is the cabinet's shape and
-the camera, not the field's art. The way out is still to be picked (art #412); this package assumes today's cabinet and camera.
+The cabinet's top rails overhang the field by 6 cm on both sides and hide its outer strips from the player's seat. The engineer's
+answer (V1, 2026-12-23, art #412) has two halves: the launch lane's wall drawn 3 cm lower, which is in this package, and the
+cabinet's rails 3.5 cm narrower on the inside, which is art #454. Counted in pixels through the game's own seated camera (game
+8504d601e, this field), a place counts as seen when at least half of the ball shows:
+
+| | a ball at `BallStart` | a ball in the left orbit (x -32.5, z -5 cm) | places seen, of 121 |
+|---|---|---|---|
+| this field in today's cabinet | 10 % of it | 30 % of it | 84 |
+| this field and the narrower rails of art #454 (a trial in the frame, not built) | 100 % | 100 % | 118 |
+
+The three places left are the ball right under the spinner's plate and twice in the drain, half under an apron. **Until art #454
+is in, the ball at its start and along the launch lane still shows only a tenth of itself.**
 
 The floor's lights are about as bright as the concept sheet's, and the ball still leads. In the game's lobby light (the seat's
-camera) the ball's median brightness is 167 of 255. Round it, over Italy, 98 % of the floor lies below 158 and 1.1 % of it is
+camera) the ball's median brightness is 167 of 255. Round it, over Italy, 98 % of the floor lies below 158 and 1.0 % of it is
 brighter than the ball; over the sea 0.4 %.
 
 ## Known differences from the approved sheet
 
-The engineer saw this build beside the sheet and accepts it if its official likeness score is 7 of 10 (art #412, 2026-12-23,
-issuecomment-7988273983). What still differs:
+The engineer saw the build before this one (`g6`) beside the sheet and accepts it if its official likeness score is 7 of 10
+(art #412, 2026-12-23, issuecomment-7988273983). This build adds his low lane wall, the unbroken foot light and nothing else to
+see. What still differs from the sheet:
 
+- **The launch lane's wall is lower and its bars slimmer** than the sheet's: his choice, see "In the game".
 - **The metal is more matte.** The rails, aprons and caps have a softer, more even sheen than the sheet's polished steel.
 - **The cyan lights are paler**, on the inserts and in the thin strips. The deeper lens colour above is the untested way to
   bring the inserts nearer in the game (#1762).
@@ -74,17 +89,17 @@ issuecomment-7988273983). What still differs:
 What a part adds to the frame from the seat in the art repo's lobby hall, 1920 x 1080, MSAA 4x, Radeon 860M
 (`pinball_field_run.py cost`; the fastest tenth of 200 frames, the states in turns):
 
-| | CPU ms | draw calls | shadow draw calls |
-|---|---|---|---|
-| the field as delivered, casting no shadow | about 0.3 | 110 | 0 |
-| the cabinet | 0.1 or less | 10 | 7 |
+| | GPU ms | CPU ms | draw calls | shadow draw calls |
+|---|---|---|---|---|
+| the field, casting no shadow | 1.2 | 0.2 | 110 | 0 |
+| the cabinet | 0.9 | 0.1 | 10 | 7 |
 
-- **GPU time: not measured reliably.** Another game was using the card in every later run. The first build (smaller textures)
-  cost 1.6 ms against the cabinet's 1.1 ms in one quiet enough run; later runs gave 1 to 2.7 ms. Measure it again in the game.
+- Measured on this build; the same state timed again differed by 0.1 ms GPU. Other programs used the card in earlier runs, which
+  gave 1 to 2.7 ms, so measure it again in the game.
 - The 110 calls are the contract's: one mesh per body and insert (88), the floor and its fixed parts (2), and the glow the
   shots lay over all 20 inserts, which the game lays only over the lit ones. Drawn as one mesh the field would take 2 calls and
-  0.35 to 0.5 ms less CPU. That needs the view to accept walls without a mesh of their own.
-- The field is 41,737 triangles.
+  about 0.25 ms less CPU. That needs the view to accept walls without a mesh of their own.
+- The field is 41,795 triangles.
 
 ## Provenance
 
