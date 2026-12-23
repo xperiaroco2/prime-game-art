@@ -1030,11 +1030,12 @@ L1's thick double rails, solid slings, layered covers and heavy flippers). No ou
    the scene's, read by `pinball_field_contract.py --scene <tscn>`; the driver stops on any difference. `[states]` lists what the
    game changes in play.
 2. **The shape (Gate 2)**: `pinball_field_geom.py` (plain Python: every part from the numbers) and `pinball_field_build.py`
-   (headless Blender: one mesh per body and insert at its node, `Playfield`, `Glass`, checks, renders).
-3. **The look (Gate 3)**: `pinball_field_art.py` prints the floor (NASA's night Earth, clouds and coastlines);
+   (headless Blender: one mesh per body and insert at its node, `Playfield`, checks, renders).
+3. **The look (Gate 3)**: `pinball_field_art.py` prints the floor: the concept sheet's own picture of the Earth with the
+   parts taken away (`batches/2026-12-23-pinball-floor-plate.toml`, the engineer's choice of 2026-12-23), its light set in `[floor]`;
    `pinball_field_bake.py` unwraps all parts into one atlas, measures masks, worn edges, occlusion and the teal strips' light with
    Cycles (`parts_maps.npz`, `board_maps.npz`), and paints both texture sets from them. `bake --maps <tag>` paints again over an
-   earlier tag's maps in under a minute, for the same shape only.
+   earlier tag's maps in about two minutes, for the same shape only.
 4. **The shots**: `godot/pinball/field_shots.gd`, in the lobby hall inside the approved cabinet: the seat, a bystander 2 m away,
    straight down, the states, and the field alone in a soft studio light for the likeness gate; `turn` films the turntable.
 5. **The package check**: `check` puts the GLB on the game's own `PinballTableView`, headless, in a scratch project made from the
@@ -1042,7 +1043,7 @@ L1's thick double rails, solid slings, layered covers and heavy flippers). No ou
    the bounds; then glTF-Validator.
 
 The driver is `$PYTHON_BIN tools/blender/pinball_field_run.py <step> --tag <tag>`, steps `grey`, `bake`, `shots`, `cost`, `check`,
-`like`, `turn`, `asset`; output in `<raw>/412-pinball-field/<tag>/`. A full bake takes about 4 minutes, so run it in the
+`like`, `turn`, `asset`; output in `<raw>/412-pinball-field/<tag>/`. A full bake takes about 12 minutes, so run it in the
 background. `tools/tests/test_props_pinball_field.py` checks the numbers and the shapes.
 
 ## The lobby's bar, mirror and match console (art #389, #390, #391)

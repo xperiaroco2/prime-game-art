@@ -137,24 +137,26 @@ def asset(out: Path, tag: str) -> int:
     (ASSET / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
     raws = [f"412-pinball-field/{tag}/pinball_table.glb", f"412-pinball-field/{tag}/field.blend",
             "2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png", "2026-12-22-pinball-field-sheet-l1/field_top/image-0.png",
-            "2026-12-22-pinball-field-sheet-l1/field_seat/image-0.png", "lobby/hall/v11/earth/earth_night_cap.jpg",
-            "lobby/hall/v11/earth/earth_clouds_cap.jpg", "lobby/hall/v11/earth/earth_day.jpg", "412-pinball-field/ref/pinball_table.tscn"]
+            "2026-12-22-pinball-field-sheet-l1/field_seat/image-0.png", "2026-12-23-pinball-floor-plate/floor_top/image-0.png",
+            "412-pinball-field/ref/pinball_table.tscn"]
+    plate = json.loads((RAW / "2026-12-23-pinball-floor-plate" / "floor_top" / "generation.json").read_text(encoding="utf-8"))
     notes = ("The lobby pinball's new playfield for prime-game's table scene levels/pinball/pinball_table.tscn (prime-game#1741, #1753): "
              f"export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield ({build['triangles']:,} "
              "triangles, two texture sets), in the table's frame. It replaces assets/prop/pinball/export/pinball_table.glb; the "
              "cabinet there stays. Built from code in headless Blender (tools/blender/pinball_field_*.py) from its numbers "
-             "tools/blender/pinball_field_dims.toml. The concepts are our own OpenAI generations, used only as a reference: no part "
-             "of the model or its textures was generated. The floor's Earth is cut from NASA's Black Marble and cloud maps "
-             "(sources/nasa_earth_lobby.toml).")
+             "tools/blender/pinball_field_dims.toml. The shape and the parts' textures are own work. The floor's picture (the Earth, "
+             "clouds, city lights and stars) is an OpenAI generation: the approved concept sheet's own floor with the parts taken away "
+             "(batches/2026-12-23-pinball-floor-plate.toml). No NASA data is left in it.")
     lines = ["# The lobby pinball's playfield (art #412).",
              f"# Built by tools/blender/pinball_field_run.py --tag {tag} (bake, check, asset); a rebuild changes the hashes below.",
              'id = "pinball_field"', 'kind = "prop"', 'slot = ""', "title = \"The lobby pinball's playfield\"",
              f'notes = "{notes}"',
-             'tools = ["blender 5.2.2", "prime-game-art pinball_field_run.py", "glTF-Validator 2.0.0-dev.3.10", "Godot 4.7.2 (shots, check)"]',
-             'licence = "own-work"', 'licence_url = "https://github.com/xperiaroco2/prime-game"', 'credit = "Earth imagery: NASA"',
-             "public_repo_ok = true", "ai_generated = false", "approved_by = []", 'approved_at = ""', 'approval_pr = ""', "",
-             "[source]", 'service = "own"', 'plan = "own-work"', 'model_version = ""', "task_ids = []",
-             f"generated_at = {datetime.date.today().isoformat()}", 'url = "https://github.com/xperiaroco2/prime-game-art/issues/412"']
+             'tools = ["blender 5.2.2", "prime-game-art pinball_field_run.py", "glTF-Validator 2.0.0-dev.3.10", "Godot 4.7.2 (shots, check)", "gpt-image-2.5-sunburst (the floor\'s picture)"]',
+             'licence = "owned-paid-output"', f'licence_url = "{plate["terms_url"]}"',
+             "public_repo_ok = true", "ai_generated = true", "approved_by = []", 'approved_at = ""', 'approval_pr = ""', "",
+             "[source]", 'service = "openai-images"', f'plan = "{plate["plan"]}"',
+             f'model_version = "{plate["model"]}"', f'task_ids = ["{plate["requests"][-1]["request_id"]}"]',
+             f'generated_at = {plate["finished_at"]}', 'url = "https://github.com/xperiaroco2/prime-game-art/issues/412"']
     for rel in raws:
         lines += ["", "[[raw]]", f'file = "{rel}"', f'sha256 = "{sha256(RAW / rel)}"']
     (ASSET / "manifest.toml").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")

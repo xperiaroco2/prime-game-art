@@ -1,35 +1,34 @@
 # The lobby pinball's playfield (art #412).
-# Built by tools/blender/pinball_field_run.py --tag b14 (bake, check, asset); a rebuild changes the hashes below.
+# Built by tools/blender/pinball_field_run.py --tag e5 (bake, check, asset); a rebuild changes the hashes below.
 id = "pinball_field"
 kind = "prop"
 slot = ""
 title = "The lobby pinball's playfield"
-notes = "The lobby pinball's new playfield for prime-game's table scene levels/pinball/pinball_table.tscn (prime-game#1741, #1753): export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield (40,120 triangles, two texture sets), in the table's frame. It replaces assets/prop/pinball/export/pinball_table.glb; the cabinet there stays. Built from code in headless Blender (tools/blender/pinball_field_*.py) from its numbers tools/blender/pinball_field_dims.toml. The concepts are our own OpenAI generations, used only as a reference: no part of the model or its textures was generated. The floor's Earth is cut from NASA's Black Marble and cloud maps (sources/nasa_earth_lobby.toml)."
-tools = ["blender 5.2.2", "prime-game-art pinball_field_run.py", "glTF-Validator 2.0.0-dev.3.10", "Godot 4.7.2 (shots, check)"]
-licence = "own-work"
-licence_url = "https://github.com/xperiaroco2/prime-game"
-credit = "Earth imagery: NASA"
+notes = "The lobby pinball's new playfield for prime-game's table scene levels/pinball/pinball_table.tscn (prime-game#1741, #1753): export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield (41,587 triangles, two texture sets), in the table's frame. It replaces assets/prop/pinball/export/pinball_table.glb; the cabinet there stays. Built from code in headless Blender (tools/blender/pinball_field_*.py) from its numbers tools/blender/pinball_field_dims.toml. The shape and the parts' textures are own work. The floor's picture (the Earth, clouds, city lights and stars) is an OpenAI generation: the approved concept sheet's own floor with the parts taken away (batches/2026-12-23-pinball-floor-plate.toml). No NASA data is left in it."
+tools = ["blender 5.2.2", "prime-game-art pinball_field_run.py", "glTF-Validator 2.0.0-dev.3.10", "Godot 4.7.2 (shots, check)", "gpt-image-2.5-sunburst (the floor's picture)"]
+licence = "owned-paid-output"
+licence_url = "https://openai.com/policies/services-agreement/"
 public_repo_ok = true
-ai_generated = false
+ai_generated = true
 approved_by = []
 approved_at = ""
 approval_pr = ""
 
 [source]
-service = "own"
-plan = "own-work"
-model_version = ""
-task_ids = []
-generated_at = 2026-12-22
+service = "openai-images"
+plan = "OpenAI API, prepaid balance (topped up by the engineer)"
+model_version = "gpt-image-2.5-sunburst"
+task_ids = ["req_494bc2bb40644fa9b1e14a4d421d8f06"]
+generated_at = 2026-12-23T00:36:46+00:00
 url = "https://github.com/xperiaroco2/prime-game-art/issues/412"
 
 [[raw]]
-file = "412-pinball-field/b14/pinball_table.glb"
-sha256 = "cb0aae099711b6911456cb3c9ef2a1540dab9e5ecc36dfbe139c7589731d422a"
+file = "412-pinball-field/e5/pinball_table.glb"
+sha256 = "80a5ebfcd85da13d0a4b6e7232632a1d5cc1aa6e83ff1ccafbdcd99285d9d924"
 
 [[raw]]
-file = "412-pinball-field/b14/field.blend"
-sha256 = "76cdcdfa7de6fe4bf120d43909d6f33db0d9d5f2a054ae73e8dbe729ddbffc44"
+file = "412-pinball-field/e5/field.blend"
+sha256 = "90d3bae06ac389b454d091af87ba37b859318ea2c0e091ca1c395b07b7652f26"
 
 [[raw]]
 file = "2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png"
@@ -44,16 +43,8 @@ file = "2026-12-22-pinball-field-sheet-l1/field_seat/image-0.png"
 sha256 = "d3af9e7a5d40d7a34c8d5d49ed5f14eb62cf35573bd1457ac0a518abcd8114eb"
 
 [[raw]]
-file = "lobby/hall/v11/earth/earth_night_cap.jpg"
-sha256 = "c5df3f320cbda1aa8c36cd6852a70d4e42d0b328d6b1b91c0c8126ffdf7b9894"
-
-[[raw]]
-file = "lobby/hall/v11/earth/earth_clouds_cap.jpg"
-sha256 = "4a5d89dc4bd390b2577c3c3fe0e005af8ee4a39feb76110ff31714d482376688"
-
-[[raw]]
-file = "lobby/hall/v11/earth/earth_day.jpg"
-sha256 = "3d77f2fd6980792aa8b1c5c2e772425aae0d01ea762ce0a47349bb248f9a6191"
+file = "2026-12-23-pinball-floor-plate/floor_top/image-0.png"
+sha256 = "d63eba8373b584d10e6a7c0479215d813d2159f07c2c166f2be8c8ee49e20825"
 
 [[raw]]
 file = "412-pinball-field/ref/pinball_table.tscn"
