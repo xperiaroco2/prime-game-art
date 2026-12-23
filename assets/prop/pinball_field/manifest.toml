@@ -1,0 +1,51 @@
+# The lobby pinball's playfield (art #412).
+# Built by tools/blender/pinball_field_run.py --tag h3 (bake, check, asset); a rebuild changes the hashes below.
+id = "pinball_field"
+kind = "prop"
+slot = ""
+title = "The lobby pinball's playfield"
+notes = "The lobby pinball's new playfield for prime-game's table scene levels/pinball/pinball_table.tscn (prime-game#1741, #1753): export/pinball_table.glb, one mesh per body and insert of the scene plus Playfield (41,795 triangles, two texture sets), in the table's frame. It replaces assets/prop/pinball/export/pinball_table.glb; the cabinet there stays. Built from code in headless Blender (tools/blender/pinball_field_*.py) from its numbers tools/blender/pinball_field_dims.toml. The shape and the parts' textures are own work. The floor's picture (the Earth, clouds, city lights and stars) is an OpenAI generation: the approved concept sheet's own floor with the parts taken away (batches/2026-12-23-pinball-floor-plate.toml). No NASA data is left in it."
+tools = ["blender 5.2.2", "prime-game-art pinball_field_run.py", "glTF-Validator 2.0.0-dev.3.10", "Godot 4.7.2 (shots, check)", "gpt-image-2.5-sunburst (the floor's picture)"]
+licence = "owned-paid-output"
+licence_url = "https://openai.com/policies/services-agreement/"
+public_repo_ok = true
+ai_generated = true
+approved_by = []
+approved_at = ""
+approval_pr = ""
+
+[source]
+service = "openai-images"
+plan = "OpenAI API, prepaid balance (topped up by the engineer)"
+model_version = "gpt-image-2.5-sunburst"
+task_ids = ["req_494bc2bb40644fa9b1e14a4d421d8f06"]
+generated_at = 2026-12-23T00:36:46+00:00
+url = "https://github.com/xperiaroco2/prime-game-art/issues/412"
+
+[[raw]]
+file = "412-pinball-field/h3/pinball_table.glb"
+sha256 = "fb39b267731e7f820afb3a83210407274a62cd7b720c5c9a2a3d4e0f3bc8958f"
+
+[[raw]]
+file = "412-pinball-field/h3/field.blend"
+sha256 = "05176d71059aedd78f296bb5f5225a7504a3fc28290f298f98244c5e115c138b"
+
+[[raw]]
+file = "2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png"
+sha256 = "ab6b9c873e140e9d99512b6444d6980ecf4ab719ebeb2d3259c470367fd2201a"
+
+[[raw]]
+file = "2026-12-22-pinball-field-sheet-l1/field_top/image-0.png"
+sha256 = "45035ee39e5be7dce59fd2c5ba509a1a706534870c75ec552433f46e7a1e2c58"
+
+[[raw]]
+file = "2026-12-22-pinball-field-sheet-l1/field_seat/image-0.png"
+sha256 = "d3af9e7a5d40d7a34c8d5d49ed5f14eb62cf35573bd1457ac0a518abcd8114eb"
+
+[[raw]]
+file = "2026-12-23-pinball-floor-plate/floor_top/image-0.png"
+sha256 = "d63eba8373b584d10e6a7c0479215d813d2159f07c2c166f2be8c8ee49e20825"
+
+[[raw]]
+file = "412-pinball-field/ref/pinball_table.tscn"
+sha256 = "d23aed321afbf70220430ed83fe04332e1dc68fa67c5385416490a307b50f238"

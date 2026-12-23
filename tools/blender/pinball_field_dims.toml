@@ -1,0 +1,399 @@
+# The lobby pinball's new playfield as numbers, in centimetres (art #412, Gate 1). Two sources, in this order:
+# 1. the game's scene, prime-game levels/pinball/pinball_table.tscn (main 096e61f4 and later; prime-game#1759): every
+#    body, insert and marker, its name, place and size. It is the engineer's approved blueprint (prime-game#1741, his
+#    yes: issuecomment-7306477333) and the host's collision, so it always wins. pinball_field_contract.py writes the
+#    tables at the end of this file from it and checks them;
+# 2. the approved concept L1 "Orbits" (<raw>/2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png) with L2's
+#    drop bank and dock and L4's ring of lights, for every form and finish. No outlanes, no copper, no text, no logos.
+#
+# Frame: the table's (TableMount's): the field's top at y 0, x right, z toward the player, y up. The cabinet
+# (pinball_dims.toml, art #374) is unchanged: its inside is 72 x 130 cm, its floor lies 2 cm under the field's top, its
+# glass at y 9.5-10, its top rails cover the field from |x| 30 outward at y 10-13.5.
+
+[scene]
+repo = "xperiaroco2/prime-game"
+path = "levels/pinball/pinball_table.tscn"
+ball_r = 2.0                     # pinball_table_spec.tres; its centre runs at y 2
+
+[field]                          # Playfield: drawn only, the board with its printed art and every fixed part that is no body
+size = [72.0, 130.0]             # nothing of the art lies outside x -36..36, z -65..65
+thick = 1.5
+glass = [9.5, 10.0]              # the cabinet's glass, y from and to: nothing stands up to it. Not drawn: at the seat it changed
+                                 # 3.6 % of the pixels by at most 11 of 255 and cost 0.8 ms, a third of the field
+liner = 0.25                     # the side and top walls' bodies lie outside the field, inside the cabinet's own
+                                 # walls: what is drawn of them is a liner this thick on the field's edge
+
+[tolerance]                      # what the checks allow (cm)
+reach = 0.2                      # a body's drawn part stands at most this far out of its collision, below ball_top
+ball_top = 4.0                   # over it a cap may overhang
+
+[rail]                           # every wall 0.8-1 cm thick (the concept: dark graphite-teal, steel lips, a thin teal line)
+h = 3.6                          # the top (the collision is 4 cm; lower, so the ball behind it stays in sight)
+line = 0.24                      # the teal line between them, sunk by line_sink
+line_sink = 0.06
+foot = [0.32, 0.35]              # the thin light along the floor: 0.15 under its height, how far it is set back
+bevel = 0.1
+bar_y = [4.02, 4.9]              # the two round steel bars on top (L1's double rails): over the ball's top, so they may
+bar_out = 0.55                   # overhang the body this much on each side
+bar_out_end = 0.24               # and where a rail runs into its post, over the last run_in
+run_in = 1.6
+bar_gap = 0.42                   # the dark gap between them
+arc_step_deg = 5.0               # a curved rail is smooth: one segment per this many degrees
+
+[lane_wall]                      # ShooterWall's drawn part: [rail]'s, 3 cm lower (the engineer's V1, 2026-12-23, art #412)
+bar_y = [1.25, 1.9]              # its bars lie beside the ball, so they stay within [tolerance] reach
+bar_out = 0.18
+bar_out_end = 0.05
+bar_gap = 0.26
+post = [0.5, 2.1]                # the round posts closing both ends: radius, top
+
+[outer]                          # the outer wall's drawn part: a taller liner with one steel lip and a teal line
+h = 4.6                          # the lip over it is a slim tube, 0.26 higher
+over = 0.55                      # over the ball's top the tube reaches this far in
+foot = 0.27                      # the thin light at its foot
+
+[corner]                         # the plates over the two top corners, outside the arc (part of Playfield)
+y = 4.4
+screw_r = 0.7
+boss = [31.6, -60.6]             # the round brushed boss in each corner (the concept's): its middle (x mirrored), radius
+boss_r = 2.6
+arc_from = 30.0                  # the light along the arc runs from this angle to 90 less it (the sheet: 29.9 to 60)
+arc = [[31.83, 33.00], [31.92, 32.91], [31.98, 32.86]]   # the light along the arc: its housing's, its slot's and its own radii
+
+[post]                           # round steel posts at the rails' free ends (the collision's ends are round too)
+r = 0.62
+h = 4.5
+ring = 0.12
+hex = 0.28
+hole = 0.30                      # its black socket
+cap = 0.13                       # the turned cap over the ball's top: this much wider than the post
+cap_top = 5.0
+
+[pop]                            # Pop1..3: collision r 3.2, h 5 (the concept: a dark drum, a ring of lit windows, a steel knob)
+skirt = [3.15, 0.5]              # the foot's radius and height
+skirt3 = 2.75                    # Pop3's, so the dock light beside it stays clear
+drum_in = 0.42                   # the drum stands this far in from the foot
+disc = [3.3, 3.1, 4.3]           # the disc's radius, from and to y
+windows = 14                     # the lit windows round it
+window = [2.05, 2.8, 0.68]       # from r, to r, their share of the ring
+knob = [1.62, 4.68]               # the brushed knob's radius and top
+
+[dock]                           # Dock: collision r 2.8 (the concept L2: a hatch in a segmented steel docking ring)
+cup = [2.45, 1.1]                # the cup's radius at the floor, its depth (the board is 1.5 thick)
+floor_r = 1.35
+ring = [2.45, 3.45, 0.39]        # the hatch ring: from r, to r, its height (the ball rolls over it: low; the game's flash
+                                 # plane lies at 0.35, so no top there)
+teeth = 12                       # its segments
+glow = [1.55, 1.75]              # the thin teal ring in the cup
+
+[drop]                           # Drop1..3: collision 4.4 x 1.2 x 4 (the concept: a steel-framed tablet with a lit window)
+h = 3.9
+frame = 0.42
+window = [2.5, 1.35]              # the window in its face
+front = 0.06                     # its frame stands this far out of the collision
+head_top = 4.24                  # its head, one closed steel block: the top's height at its front edge
+head_fall = 36.0                 # and how steeply it falls away from the player (degrees; the seat looks down at 48)
+head_side = 0.24                 # how far it reaches out across, toward the player and back
+head_front = 0.15
+head_back = 0.19
+head_bevel = 0.16
+head_slot = [1.78, -0.34, 0.26, 3.05]   # the slot of light in it: half its length, from and to z about the middle, its floor's height
+slot = 0.14                      # the slot in the field it sinks into, this much wider all round; it stays when it is down
+
+[sling]                          # SlingLeft/Right: the kicking face; the island behind it is InlaneInner's and Channel's
+band = [1.1, 2.7]                # the rubber band's y from and to
+cover = [4.02, 5.1]              # the solid body's cover: y from and to, over the ball's top
+cover_out = 1.15                 # and how far it reaches past the three walls' middle lines
+line = 0.24                      # the lit outline's width; the kicking side's is 1.7 times that
+
+[spinner]                        # Spinner: a sensor 7 x 1 on the floor; the plate hangs over the ball
+axle_y = 4.75
+plate = [5.2, 3.0, 0.16]         # across, along, thick
+tilt_deg = 14.0                  # so its low edge stays over the ball (4 cm)
+hub_r = 0.35
+
+[gate]                           # ShooterGate, OrbitLeftGate: one-way wire gates, their wires swept over the ball
+axle_y = 4.7
+wire_r = 0.11
+wire = 2.2                       # the wires' length
+sweep_deg = 78.0                 # from straight down, toward where the ball goes
+
+[lane]                           # LaneGuide1..4 and Lane1..3 (sensors 4 x 2 x 0.2)
+guide_h = 3.0
+guide_line = 0.44                # its teal line
+housing = [0.18, 1.9]            # the dark housing it stands in: this much wider all round, its height
+wire = [2.6, 0.13]               # a rollover's steel wire: its length along z, its radius; it lies in a slot
+[orbit]                          # OrbitLeft, OrbitRight (sensors): a rollover bar across the lane
+bar = [4.6, 0.5, 0.16]           # across, along, high
+
+[flipper]                        # FlipperLeft/Right: a tapered capsule, r 1.4 at the pivot, 0.7 at 10.5
+y = [0.35, 4.85]
+cover_out = 0.22                 # over the ball's top the steel reaches past the outline this far
+band = [0.9, 2.7]                # the dark rubber's y from and to
+plate_in = 0.1
+bevel = 0.24                     # the brushed steel top's
+line = 0.70                      # the teal line inlaid along the top
+pivot_r = 1.15
+
+[apron]                          # the plates under the inlanes, either side of the drain (part of Playfield)
+y = 4.7                          # over the ball: a drained ball rolls under them, as under a real apron
+drain = 6.4                      # the drain's half width between them, about x -2.5
+line = 0.26                      # the light in the step between the plates
+cut = [41.0, 52.5, 57.5]         # where the steel sheet starts, z: at the wall, at the break, at the drain
+cut_at = 0.62                    # the break's place across, from the wall
+gap = 1.0                        # the step
+border = 1.15                    # the sheet's raised border round its field
+bevel = 0.36                     # the sheet's bevelled edge
+sheet = 0.4                      # the sheet stands this high over the base
+screw_r = 0.58
+
+[plunger]                        # drawn on ShooterStop: the ball rests against it (BallStart z 56, the stop's face z 59)
+block = [33.22, 60.2, 1.74, 0.75, 3.4, 0.32]   # the steel block: middle x and z, half sizes, top, bevel (the sheet's)
+tip = [1.0, 1.1]
+spring = [0.95, 0.19, 6]         # radius, wire, turns
+
+[lens]                           # the inserts: flush lenses in thin steel bezels, each its own mesh; colours as the
+                                 # game's glow (PinballTableView.INSERT_LOOKS), dark when off
+y = 0.12                         # the lens's crown over the floor (the game's flash plane lies at 0.35)
+bezel = 0.36
+rim = 0.36                       # the share of the radius that is deep-coloured glass: Playfield's, never lit by the game
+InsertLane = 1.2
+InsertDrop = 1.0
+InsertDock = 0.75                # the blueprint's 0.5: larger, as far as Pop3's foot lets it
+InsertMultiplier = 1.25
+InsertSave = 1.45
+InsertOrbit = [3.4, 4.0]         # the arrows: across, along; pointing up the table
+arrow_round = 0.35
+
+[floor]                          # the floor's picture: the concept sheet's own, the parts taken away (batch 2026-12-23-pinball-floor-plate)
+shift = [0.09, -0.03]            # cm: where the picture lies against the sheet, measured on 15 places (all within 0.06 of this)
+heal = [[3.40, -2.05, 1.5, 0.2, 2.6]]    # marks of removed parts: middle x, z, radius, and how far off the patch is taken from
+crisp = 0.35                     # sharpened a little: 1728 px over the board's 2048
+gain = 0.92                      # the picture's light, set so its windows measure as the sheet's do in the lobby's tone
+cloud = 0.84                     # its brightest clouds, of that
+space = 0.80                     # the stars above the limb
+black = [0.024, 0.026, 0.030]    # and what the sheet's space has over black
+towns = [1.02, 0.92, 0.75]       # the golden lights: deeper than the picture's, for the lobby's tone pales them; as bright as the ball allows
+threads = 0.35                   # the web's threads: over 0 they are finer and dimmer beside their towns
+river = [[0.09, 0.24], 0.55, 0.22]   # the star river: the sky's light from and to which it is held, down to this share; the stars in it, less
+dim = [0.72, 0.25, 0.72]         # the share left behind the slings, of the towns there on the right, of the clouds by the flippers
+quiet = [[-4.2, 8.7, 4.6, 4.2, 0.74], [4.0, 18.0, 4.4, 2.4, 0.80]]   # Britain, northern Italy: middle, half sizes, the share left of their light
+limb = [2.0, 57.0, 77.0]         # the Earth's edge: middle x, z and radius
+lane_grey = 0.80                 # the graphite over it there
+lane_clear = [-22.0, -8.0]       # where down the lanes the picture comes clear
+lane_dark = 0.75                 # its share above that
+
+[look]                           # Gate 3: the bake and the paint (pinball_field_bake.py); colours linear
+floor = "2026-12-23-pinball-floor-plate/floor_top/image-0.png"
+board_px = [2048, 3696]
+plain_scale = 0.40               # the plain black faces' share of the atlas, by length
+long = [22.0, 14.0]              # a strip longer than this (cm) takes only this much of the atlas along its length
+margin = 0.0040                  # between the atlas's islands, of its width
+ao_reach = 3.0                   # cm
+ao = [0.16, 1.25]                # the darkest crevice's share of the colour, the curve's power
+sun = [-0.34, -0.28, 16.0]        # the soft light the floor's shadows fall from: toward it per cm of height (x, z), its width (degrees)
+sun_dark = [0.32, 0.62]          # what the shadow leaves of the floor's colour, and of a part's
+round_r = 0.065                  # cm: how round an edge shades
+wear_r = 0.09                    # cm: how far from an edge its wear reaches
+self_lit = 0.95                  # the table lights its own field: this share of a part's colour is its own light, whatever the hall does
+lit_base = 0.12                  # and this share answers the hall's lights
+emit_scale = 3.2                 # the emission texture's white
+light = 6.0                      # the baked light of the strips, scaled to about 1 beside one
+spill_floor = 0.11               # the light even black takes from a strip beside it
+step = 1.6                       # the light of the black step between the aprons' plates
+spill_most = 0.8                 # and never more than this
+halo = [0.07, 1.4]               # the soft light the strips lay on the floor round them: over black, the curve's power
+spill = 0.55                     # how much of it the emission texture carries
+board_base = 0.03                # the printed picture's share of the base colour
+board_glow = 1.08                # the picture lit from behind
+board_rough = [0.88, 0.90]       # the smoked glass over the picture, the bare graphite
+board_metal = 1.0               # its reflections held down, or the hall's cyan strip washes the lanes out
+seams = []                       # the aprons' panel seams, z: none, as on the sheet
+gloss = [[-17.8, -62.0, 3.0, 5.5, 0.055], [17.8, -62.0, 3.0, 5.5, 0.050]]   # the arch's soft reflections on the glass: x, z, half widths, gain
+
+tube = [[0.0, 0.0, 0.18, 0.26], [0.30, 0.0, 0.50, 0.70], [0.58, 0.0, 1.20, 1.60], [1.0, 0.10, 2.35, 2.95]]
+                                 # a light strip from its edge (0) to its middle (1): deep-coloured sides hold the colour
+                                 # through the lobby's tone, the thin hot core burns over its glow threshold
+foot_fade = [-40.0, -12.0, 0.25] # the foot lights fade down the field: from z, to z, to this share
+foot_line = [0.15, -42.0, -28.0] # the line they lay on the floor beside the arcs: its width, gone from z to z
+
+[look.chrome]                    # the studio the bright metal shows, painted by the way a surface faces
+toward = [-0.36, 0.88, -0.24]    # the strip light
+tilt = 24.0                      # how far off the upright its line lies (degrees)
+shine = [0.958, 0.990, 0.86]     # where its line starts and is full, its gain
+soft = [0.840, 0.965, 0.07]      # the glow either side of it
+body = [0.52, 0.16, 0.055]       # the dim room: its middle, width, gain; between it and the line the metal is black
+second = [0.62, 0.045, 0.26]     # a thin second line low on its side
+low = [0.10, 0.05, 0.03]         # the light thrown up from below
+black = 0.013
+upright = [[-34.0, 11.0, 0.55], [46.0, 8.0, 0.22], [-75.0, 14.0, 0.06]]   # an upright side's lines: the way they face (degrees, 0 to the player), width, gain
+edge = 0.02                      # what a thin steel edge shows from any side
+flat = 0.17                      # a turned flat top
+
+[look.lens_core]                 # an unlit lens's faint heart, under the glow the game adds: lit, it burns
+Lane = [0.0, 0.17, 0.23]
+Multiplier = [0.0, 0.17, 0.23]
+Orbit = [0.0, 0.17, 0.23]
+Drop = [0.22, 0.0, 0.0]
+Dock = [0.24, 0.10, 0.0]
+Save = [0.24, 0.10, 0.0]
+
+[look.lens_rim]                  # the deep glass round it: at its inner edge, at its outer edge
+Lane = [[0.0, 0.46, 0.60], [0.0, 0.13, 0.18]]
+Multiplier = [[0.0, 0.46, 0.60], [0.0, 0.13, 0.18]]
+Orbit = [[0.0, 0.46, 0.60], [0.0, 0.13, 0.18]]
+Drop = [[0.70, 0.075, 0.095], [0.22, 0.008, 0.014]]
+Dock = [[0.72, 0.330, 0.050], [0.22, 0.075, 0.004]]
+Save = [[0.72, 0.330, 0.050], [0.22, 0.075, 0.004]]
+
+[look.plain_steel]               # the target bank's and the plunger's shades, read off the sheet's seat view
+rough = 0.45
+face_hue = [1.05, 0.97, 0.94]    # the frames are a warmer steel than their tops
+face = [0.045, 0.060, 0.080]     # the frame's face: low, high, and the head's over it
+bevel = 0.27
+top = 0.165                       # the head's top and the back wall of its slot
+side = 0.012
+tray = 0.13
+block = 0.80
+block_bevels = [0.17, 0.045, 0.065, 0.20]   # left, right, toward the player, away
+coil = [0.85, 0.32, 0.06]       # the spring's line of light: gain, half width, and the rest of a coil
+tip = 0.06
+lane_bar = [0.10, 0.80]          # the low lane wall's bars: their dark sides, the line along their crowns
+lane_hue = [1.0, 0.97, 0.94]
+flipper_rim = [0.04, 0.36, 0.20]  # the flippers' rounded edges: low, their line of light, and where they meet the top
+
+[look.brush]                     # the aprons' brushing: lines per cm across and along the grain (coarse, fine), their gains, the bevels' light
+slant = 31.0                     # degrees
+rows = [[27.0, 0.9, 0.08], [39.0, 0.6, 0.09]]
+bevel = [0.06, 1.90]
+
+[look.sheen]                     # the light bands on the brushed aprons: offset (cm), width (cm), gain on the base
+lower = [[-1.7, 3.6, 2.7], [6.0, 3.2, 0.45], [-7.0, 4.0, 0.75]]
+upper = [[-4.4, 4.0, 2.5], [2.0, 3.0, 0.7], [-11.0, 4.0, 0.35]]
+
+[look.mat]
+dark = { base = [0.0045, 0.0055, 0.0066], chrome = 0.022, metal = 1.0, rough = 0.70, wear = 0.9 }
+panel = { base = [0.0075, 0.0078, 0.0080], metal = 1.0, rough = 0.70, wear = 0.5 }
+sheet = { base = [0.068, 0.0685, 0.0685], metal = 0.90, rough = 0.40, wear = 0.6 }
+steel = { base = [1.00, 0.99, 0.98], chrome = 0.95, metal = 0.85, rough = 0.30, wear = 0.10 }
+knob = { base = [0.34, 0.34, 0.335], metal = 0.90, rough = 0.32, wear = 0.2 }
+groove = { base = [0.0030, 0.0036, 0.0042], metal = 1.0, rough = 0.75 }
+rubber = { base = [0.0065, 0.0072, 0.0080], chrome = 0.040, metal = 1.0, rough = 0.62, wear = 0.1 }
+teal = { base = [0.0, 0.02, 0.03], metal = 1.0, rough = 0.5, emit = [0.0, 1.20, 1.56] }
+bar = { base = [1.00, 0.96, 0.92], chrome = 1.45, metal = 0.85, rough = 0.26, wear = 0.0 }
+lens_teal = { base = [0.004, 0.050, 0.058], metal = 1.0, rough = 0.40, emit = [0.0, 0.020, 0.028] }
+lens_amber = { base = [0.080, 0.036, 0.004], metal = 1.0, rough = 0.40, emit = [0.028, 0.010, 0.0] }
+lens_rose = { base = [0.075, 0.010, 0.014], metal = 1.0, rough = 0.40, emit = [0.026, 0.002, 0.003] }
+gun = { base = [1.00, 0.99, 0.97], chrome = 0.27, metal = 1.0, rough = 0.50, wear = 0.9 }
+blade = { base = [0.150, 0.152, 0.152], metal = 0.90, rough = 0.36, wear = 0.4 }
+rim = { base = [0.0, 0.0, 0.0], metal = 1.0, rough = 0.40, emit = [0.0, 0.0, 0.0] }
+foot = { base = [0.0, 0.01, 0.02], metal = 1.0, rough = 0.5, emit = [0.0, 0.34, 0.54] }
+
+[states]                         # what the game changes in play, and what each state needs of the art
+flippers = ["rest"]              # drawn at rest; the game turns the mesh about its node, 55 degrees up
+drops = ["up", "down"]           # each of the 3 apart: down the game hides the mesh, and Playfield's slot shows
+lights = ["off", "on"]           # each of the 20 apart: a dark lens; on, the game adds its colour over the lens's mesh
+hits = ["rest", "flash"]         # pop, sling, spinner, dock, rollover: 80 ms of white over that body's own mesh
+spinner = ["still"]              # the game does not turn it yet; its node stands on the axle, so it could
+
+[budget]
+triangles = 42000                # the whole table, about the cabinet's own 36.7k (one per lobby); the posts, pops and
+                                 # screws keep round outlines from the seat, 0.9 m away
+
+# --- from the game's scene, written by pinball_field_contract.py; never by hand ---
+
+[bodies]
+WallLeft = { kind = "wall", at = [-37, 2.5, 15], yaw = 0, box = [2, 5, 100] }
+WallRight = { kind = "wall", at = [37, 2.5, 15], yaw = 0, box = [2, 5, 100] }
+WallTop = { kind = "wall", at = [0, 2.5, -66], yaw = 0, box = [12, 5, 2] }
+CornerLeft1 = { kind = "wall", at = [-36.867, 2, -37.023], yaw = 86.25, box = [5.055, 4, 2] }
+CornerLeft2 = { kind = "wall", at = [-36.339, 2, -41.035], yaw = 78.75, box = [5.055, 4, 2] }
+CornerLeft3 = { kind = "wall", at = [-35.292, 2, -44.943], yaw = 71.25, box = [5.055, 4, 2] }
+CornerLeft4 = { kind = "wall", at = [-33.744, 2, -48.682], yaw = 63.75, box = [5.055, 4, 2] }
+CornerLeft5 = { kind = "wall", at = [-31.72, 2, -52.186], yaw = 56.25, box = [5.055, 4, 2] }
+CornerLeft6 = { kind = "wall", at = [-29.257, 2, -55.396], yaw = 48.75, box = [5.055, 4, 2] }
+CornerLeft7 = { kind = "wall", at = [-26.396, 2, -58.257], yaw = 41.25, box = [5.055, 4, 2] }
+CornerLeft8 = { kind = "wall", at = [-23.186, 2, -60.72], yaw = 33.75, box = [5.055, 4, 2] }
+CornerLeft9 = { kind = "wall", at = [-19.682, 2, -62.744], yaw = 26.25, box = [5.055, 4, 2] }
+CornerLeft10 = { kind = "wall", at = [-15.943, 2, -64.292], yaw = 18.75, box = [5.055, 4, 2] }
+CornerLeft11 = { kind = "wall", at = [-12.035, 2, -65.339], yaw = 11.25, box = [5.055, 4, 2] }
+CornerLeft12 = { kind = "wall", at = [-8.023, 2, -65.867], yaw = 3.75, box = [5.055, 4, 2] }
+CornerRight1 = { kind = "wall", at = [8.023, 2, -65.867], yaw = -3.75, box = [5.055, 4, 2] }
+CornerRight2 = { kind = "wall", at = [12.035, 2, -65.339], yaw = -11.25, box = [5.055, 4, 2] }
+CornerRight3 = { kind = "wall", at = [15.943, 2, -64.292], yaw = -18.75, box = [5.055, 4, 2] }
+CornerRight4 = { kind = "wall", at = [19.682, 2, -62.744], yaw = -26.25, box = [5.055, 4, 2] }
+CornerRight5 = { kind = "wall", at = [23.186, 2, -60.72], yaw = -33.75, box = [5.055, 4, 2] }
+CornerRight6 = { kind = "wall", at = [26.396, 2, -58.257], yaw = -41.25, box = [5.055, 4, 2] }
+CornerRight7 = { kind = "wall", at = [29.257, 2, -55.396], yaw = -48.75, box = [5.055, 4, 2] }
+CornerRight8 = { kind = "wall", at = [31.72, 2, -52.186], yaw = -56.25, box = [5.055, 4, 2] }
+CornerRight9 = { kind = "wall", at = [33.744, 2, -48.682], yaw = -63.75, box = [5.055, 4, 2] }
+CornerRight10 = { kind = "wall", at = [35.292, 2, -44.943], yaw = -71.25, box = [5.055, 4, 2] }
+CornerRight11 = { kind = "wall", at = [36.339, 2, -41.035], yaw = -78.75, box = [5.055, 4, 2] }
+CornerRight12 = { kind = "wall", at = [36.867, 2, -37.023], yaw = -86.25, box = [5.055, 4, 2] }
+ShooterWall = { kind = "wall", at = [30.5, 2, 14.5], yaw = 90, box = [95, 4, 0.8] }
+ShooterStop = { kind = "wall", at = [33.25, 2, 60], yaw = 0, box = [5.5, 4, 2] }
+ShooterGate = { kind = "gate", at = [33.25, 2, -36], yaw = 47.49, box = [8.139, 4, 0.6] }
+OrbitLeftWall = { kind = "wall", at = [-29, 2, -21.5], yaw = 90, box = [27, 4, 1] }
+OrbitLeftArc1 = { kind = "wall", at = [-28.825, 2, -36.997], yaw = 85, box = [4.509, 4, 1] }
+OrbitLeftArc2 = { kind = "wall", at = [-28.132, 2, -40.93], yaw = 75, box = [4.509, 4, 1] }
+OrbitLeftArc3 = { kind = "wall", at = [-26.766, 2, -44.683], yaw = 65, box = [4.509, 4, 1] }
+OrbitLeftArc4 = { kind = "wall", at = [-24.769, 2, -48.142], yaw = 55, box = [4.509, 4, 1] }
+OrbitLeftGate = { kind = "gate", at = [-26.3, 2, -52.05], yaw = -39.806, box = [7.029, 4, 0.6] }
+OrbitRightWall = { kind = "wall", at = [24, 2, -21.5], yaw = 90, box = [27, 4, 1] }
+OrbitRightArc1 = { kind = "wall", at = [20.689, 2, -45.285], yaw = -55, box = [3.638, 4, 1] }
+OrbitRightArc2 = { kind = "wall", at = [22.251, 2, -42.578], yaw = -65, box = [3.638, 4, 1] }
+OrbitRightArc3 = { kind = "wall", at = [23.321, 2, -39.641], yaw = -75, box = [3.638, 4, 1] }
+OrbitRightArc4 = { kind = "wall", at = [23.863, 2, -36.563], yaw = -85, box = [3.638, 4, 1] }
+OrbitLeft = { kind = "orbit", at = [-32.5, 0.1, -30], yaw = 0, box = [7, 0.2, 2] }
+OrbitRight = { kind = "orbit", at = [27.25, 0.1, -30], yaw = 0, box = [6.5, 0.2, 2] }
+Spinner = { kind = "spinner", at = [-32.5, 0.1, -20], yaw = 0, box = [7, 0.2, 1] }
+ChannelLeft = { kind = "wall", at = [-29, 2, 9.435], yaw = -90, box = [18.87, 4, 1] }
+InlaneInnerLeft = { kind = "wall", at = [-24.5, 2, 23.735], yaw = -47.232, box = [13.254, 4, 1] }
+InlaneOuterLeft = { kind = "wall", at = [-26.25, 2, 29.95], yaw = -47.257, box = [28.731, 4, 1] }
+SlingLeft = { kind = "sling", at = [-24.5, 2, 19.3], yaw = -64.179, box = [20.663, 4, 1] }
+ChannelRight = { kind = "wall", at = [24, 2, 9.435], yaw = -90, box = [18.87, 4, 1] }
+InlaneInnerRight = { kind = "wall", at = [19.5, 2, 23.735], yaw = -132.768, box = [13.254, 4, 1] }
+InlaneOuterRight = { kind = "wall", at = [21, 2, 30.22], yaw = -132.742, box = [27.995, 4, 1] }
+SlingRight = { kind = "sling", at = [19.5, 2, 19.3], yaw = -115.821, box = [20.663, 4, 1] }
+LaneGuide1 = { kind = "wall", at = [-14.5, 1.5, -47.25], yaw = 0, box = [0.8, 3, 6.5] }
+LaneGuide2 = { kind = "wall", at = [-6.5, 1.5, -47.25], yaw = 0, box = [0.8, 3, 6.5] }
+LaneGuide3 = { kind = "wall", at = [1.5, 1.5, -47.25], yaw = 0, box = [0.8, 3, 6.5] }
+LaneGuide4 = { kind = "wall", at = [9.5, 1.5, -47.25], yaw = 0, box = [0.8, 3, 6.5] }
+Lane1 = { kind = "lane", at = [-10.5, 0.1, -47], yaw = 0, box = [4, 0.2, 2] }
+Lane2 = { kind = "lane", at = [-2.5, 0.1, -47], yaw = 0, box = [4, 0.2, 2] }
+Lane3 = { kind = "lane", at = [5.5, 0.1, -47], yaw = 0, box = [4, 0.2, 2] }
+Pop1 = { kind = "pop", at = [-10.5, 2.5, -30], yaw = 0, cyl = [3.2, 5] }
+Pop2 = { kind = "pop", at = [5.5, 2.5, -30], yaw = 0, cyl = [3.2, 5] }
+Pop3 = { kind = "pop", at = [-2.5, 2.5, -18.5], yaw = 0, cyl = [3.2, 5] }
+Dock = { kind = "dock", at = [-2.5, 0.1, -10], yaw = 0, cyl = [2.8, 0.2] }
+Drop1 = { kind = "drop", at = [-7.5, 2, -2], yaw = 0, box = [4.4, 4, 1.2] }
+Drop2 = { kind = "drop", at = [-2.5, 2, -2], yaw = 0, box = [4.4, 4, 1.2] }
+Drop3 = { kind = "drop", at = [2.5, 2, -2], yaw = 0, box = [4.4, 4, 1.2] }
+FlipperLeft = { kind = "flipper", at = [-16, 2, 44], yaw = -30, tip_r = 0.7, box = [10.5, 4, 2.8], shape_at = [5.25, 0, 0] }
+FlipperRight = { kind = "flipper", at = [11, 2, 44], yaw = -150, tip_r = 0.7, box = [10.5, 4, 2.8], shape_at = [5.25, 0, 0] }
+
+[inserts]
+InsertLane1 = { at = [-10.5, 0, -47] }
+InsertLane2 = { at = [-2.5, 0, -47] }
+InsertLane3 = { at = [5.5, 0, -47] }
+InsertDrop1 = { at = [-7.5, 0, 2.5] }
+InsertDrop2 = { at = [-2.5, 0, 2.5] }
+InsertDrop3 = { at = [2.5, 0, 2.5] }
+InsertDock1 = { at = [-2.5, 0, -14.8] }
+InsertDock2 = { at = [0.9, 0, -13.4] }
+InsertDock3 = { at = [2.3, 0, -10] }
+InsertDock4 = { at = [0.9, 0, -6.6] }
+InsertDock5 = { at = [-5.9, 0, -6.6] }
+InsertDock6 = { at = [-7.3, 0, -10] }
+InsertDock7 = { at = [-5.9, 0, -13.4] }
+InsertMultiplier1 = { at = [-10, 0, 12] }
+InsertMultiplier2 = { at = [-5, 0, 13.5] }
+InsertMultiplier3 = { at = [0, 0, 13.5] }
+InsertMultiplier4 = { at = [5, 0, 12] }
+InsertOrbitLeft = { at = [-23.5, 0, -5.5] }
+InsertOrbitRight = { at = [20.5, 0, -5.5] }
+InsertSave = { at = [-2.5, 0, 56] }
+
+[markers]
+BallStart = { at = [33.25, 2, 56] }
+Drain = { at = [-2.5, 2, 60] }

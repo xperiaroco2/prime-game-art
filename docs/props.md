@@ -1017,6 +1017,38 @@ with a dark screen in a cyan line, the night Earth on the playfield; the hall's 
    sums, the front's V and, with the raw build present (the newest of v4, v3d, v3, v2, v1; v4 is the package's build), the GLBs' node names, the table
    nodes' transforms and the art's textures.
 
+## The lobby pinball's playfield (art #412)
+
+The new table inside the approved cabinet: the art over prime-game's `levels/pinball/pinball_table.tscn` (the engineer's
+blueprint, prime-game#1741, #1753). The scene is the truth for places and names; the package replaces `pinball_table.glb` of
+the section above. Concept (Gate 0): the engineer's pick `<raw>/2026-12-01-pinball-playfield-concepts/l1_orbits/image-0.png`,
+drawn again over the scene's real layout in two views (`batches/2026-12-22-pinball-field-sheet-l1.toml`,
+`<raw>/2026-12-22-pinball-field-sheet-l1/`; the first sheet, without `-l1`, was dropped: painted over a thin grey shape, it lost
+L1's thick double rails, solid slings, layered covers and heavy flippers). No outlanes, no copper or bronze, no text or logos.
+
+1. **The numbers (Gate 1)**: `tools/blender/pinball_field_dims.toml`, cm in the table's frame. `[bodies]` and `[inserts]` are
+   the scene's, read by `pinball_field_contract.py --scene <tscn>`; the driver reads the scene from the game's `origin/main`, as last
+   fetched, and stops on any difference, a tilted, scaled or mirrored body and a second shape among them. `[states]` lists what the
+   game changes in play.
+   One drawn part leaves its body on purpose: `[lane_wall]`, the launch lane's wall, 3 cm lower than the other rails so the ball
+   behind it shows from the seat (the engineer's V1, 2026-12-23).
+2. **The shape (Gate 2)**: `pinball_field_geom.py` (plain Python: every part from the numbers) and `pinball_field_build.py`
+   (headless Blender: one mesh per body and insert at its node, `Playfield`, checks, renders).
+3. **The look (Gate 3)**: `pinball_field_art.py` prints the floor: the concept sheet's own picture of the Earth with the
+   parts taken away (`batches/2026-12-23-pinball-floor-plate.toml`, the engineer's choice of 2026-12-23), its light set in `[floor]`;
+   `pinball_field_bake.py` unwraps all parts into one atlas, measures masks, worn edges, occlusion and the teal strips' light with
+   Cycles (`parts_maps.npz`, `board_maps.npz`), and paints both texture sets from them. `bake --maps <tag>` paints again over an
+   earlier tag's maps in about two minutes, for the same shape only.
+4. **The shots**: `godot/pinball/field_shots.gd`, in the lobby hall inside the approved cabinet: the seat, a bystander 2 m away,
+   straight down, the states, and the field alone on a plain card in the hall's own lights for the likeness gate; `turn` films the turntable.
+5. **The package check**: `check` puts the GLB on the game's own `PinballTableView`, headless, in a scratch project made from the
+   game's commit (`godot/pinball/package_check.gd`): every body and insert dressed at its place, height, turn and size, the flippers' pivots and swing, the drops,
+   the bounds; then glTF-Validator.
+
+The driver is `$PYTHON_BIN tools/blender/pinball_field_run.py <step> --tag <tag>`, steps `grey`, `bake`, `shots`, `cost`, `check`,
+`like`, `turn`, `asset`; output in `<raw>/412-pinball-field/<tag>/`. A full bake takes about 12 minutes, so run it in the
+background. `tools/tests/test_props_pinball_field.py` checks the numbers and the shapes.
+
 ## The lobby's bar, mirror and match console (art #389, #390, #391)
 
 The engineer picked these concepts on 2026-11-23 (`<raw>/2026-11-22-lobby-bar-mirror-console-concepts/`): bar 2

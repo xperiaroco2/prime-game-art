@@ -1,0 +1,25 @@
+# art#412: the floor's picture taken from the approved sheet instead of NASA's night map (the engineer, 2026-12-23,
+# https://github.com/xperiaroco2/prime-game-art/issues/412#issuecomment-7973582938). One edit of the sheet's straight-down view:
+# every part of the table taken away, the Earth, clouds, city lights and stars left as they are. The size is the field's
+# own ratio, 72 x 130 cm. n = 1, high: focused work on one piece. No game, film or character named.
+id = "2026-12-23-pinball-floor-plate"
+service = "openai-images"
+purpose = "art#412: a clean floor picture for the pinball playfield, cut out of the approved concept sheet's straight-down view."
+plan = "OpenAI API, prepaid balance (topped up by the engineer)"
+terms_url = "https://openai.com/policies/services-agreement/"
+licence = "owned by the customer: OpenAI assigns to the customer all its rights in the Output (OpenAI Services Agreement, section 4.1, read 2026-10-20); no attribution required"
+cost_cap_usd = 0.5
+approved_by = "xperiaroco2 (the engineer)"
+approved_at = "2026-10-20"
+approval_ref = "https://github.com/xperiaroco2/prime-game-art/issues/196#issuecomment-6291187194 (the standing permission of 2026-10-20: OpenAI images within a batch's cost_cap_usd); the plate is his answer of 2026-12-23 on art#412"
+model = "gpt-image-2.5-sunburst"
+quality = "high"
+
+[[items]]
+id = "floor_top"
+kind = "edit"
+size = "1728x3120"
+prompt = "The image is a pinball table seen straight down. Its floor is one large printed photograph: the Earth at night from orbit. Give me ONLY that photograph, as the flat print it was before anything was mounted on it, filling the whole frame edge to edge. REMOVE every object of the table: all rails, posts, the outer arch, the corner brackets and round bosses, the lane bars, the three bumpers, the round docking port and its ring of lights, the target bank, every round light and arrow, the two triangular kickers, the flippers, both big steel covers at the bottom, the launch lane and its spring at the right, the wire gates, every screw, every teal light line, and all their shadows, glows, reflections and lamp highlights. Where an object stood, continue the photograph under it naturally, so nothing shows that something was there: no outline, no ghost, no dark patch, no blur. KEEP THE PHOTOGRAPH ITSELF EXACTLY AS IT IS, at the same place, scale and rotation in the frame: the blue curved limb of the Earth runs from the left edge at about 42 percent of the height up to its top at about 34 percent and slightly down to the right edge; the same coastlines at the same spots (the British Isles just below the middle, the Iberian peninsula at the left centre, Italy and its islands right of the centre, the North African coast below them); the same golden city lights, fine web of roads and glinting large towns, equally dense and equally sharp; the same thin bluish-grey broken clouds along the limb, down the left side and at the bottom; the same deep navy sea; above the limb the same black-blue space with fine small stars and the faint blue river of stars rising from the limb to the upper right. Do not move, redraw, enlarge or straighten the continents, do not add land, towns or clouds in the open sea. At the outer sides and the bottom, which the covers and lanes hid, simply let the same Earth go on: dark sea and thin clouds at the left, dark land with sparse lights at the right, dark desert and thin clouds at the bottom. Crisp and finely detailed all over, evenly lit, no vignette, no frame, no border, no text, no letters, no numbers, no logos."
+images = [
+  { file = "raw:2026-12-22-pinball-field-sheet-l1/field_top/image-0.png", provenance = "batch 2026-12-22-pinball-field-sheet-l1 item field_top: the approved concept sheet, straight down", sha256 = "45035ee39e5be7dce59fd2c5ba509a1a706534870c75ec552433f46e7a1e2c58" },
+]
