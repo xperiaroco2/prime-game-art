@@ -13,6 +13,13 @@ passes the game's 1.8 m capsule by -7 cm. The game decides: its camera and capsu
 it scales the model by 1.072 at import (eyes at 1.60 m, the crest at 1.86 m; the sockets and the
 ragdoll are in the bones' frames and scale with it).
 
+## The eyes without the film (art #450)
+
+The same fault as the chameleon's: the look's mask had lost its eyes in the glTF export, so the dark eyes were drawn as
+skin, grey and milky. `export/look/alien_axolotl_mask.png` is restored from the GLB's clear coat map; the eyes are dark
+and wet again. The look's values are unchanged (the shader and the two scripts are the chameleon's new ones, whose new
+levers are off here); so are the GLB, the ragdoll and the clips.
+
 ## The four-digit hand (art #431)
 
 The engineer on 2026-12-04: the hand looked odd; he wants it very high quality, ideally with four digits. Made by
@@ -59,18 +66,18 @@ channel left STEP. **What the game takes:** only
 
 | From (this folder) | To (prime-game) | Bytes |
 |---|---|---|
-| `export/alien_axolotl.glb` | `assets/characters/alien_axolotl/alien_axolotl.glb` | 13,210,656 |
-| `export/alien_axolotl.ragdoll.json` | `assets/characters/alien_axolotl/alien_axolotl.ragdoll.json` | 10,603 |
+| `export/alien_axolotl.glb` | `assets/characters/alien_axolotl/alien_axolotl.glb` | 13,861,664 |
+| `export/alien_axolotl.ragdoll.json` | `assets/characters/alien_axolotl/alien_axolotl.ragdoll.json` | 10,600 |
 | `export/look/alien_axolotl_accent.png` | `assets/characters/alien_axolotl/look/alien_axolotl_accent.png` | 1,467,652 |
 | `export/look/alien_axolotl_accent.png.import` | `assets/characters/alien_axolotl/look/alien_axolotl_accent.png.import` | 254 |
 | `export/look/alien_axolotl_gill.png` | `assets/characters/alien_axolotl/look/alien_axolotl_gill.png` | 775,519 |
 | `export/look/alien_axolotl_gill.png.import` | `assets/characters/alien_axolotl/look/alien_axolotl_gill.png.import` | 254 |
 | `export/look/alien_axolotl_look.json` | `assets/characters/alien_axolotl/look/alien_axolotl_look.json` | 869 |
-| `export/look/alien_axolotl_mask.png` | `assets/characters/alien_axolotl/look/alien_axolotl_mask.png` | 951,711 |
+| `export/look/alien_axolotl_mask.png` | `assets/characters/alien_axolotl/look/alien_axolotl_mask.png` | 677,754 |
 | `export/look/alien_axolotl_mask.png.import` | `assets/characters/alien_axolotl/look/alien_axolotl_mask.png.import` | 254 |
-| `export/look/alien_dress.gd` | `assets/characters/alien_axolotl/look/alien_dress.gd` | 4,079 |
-| `export/look/alien_static.gd` | `assets/characters/alien_axolotl/look/alien_static.gd` | 15,727 |
-| `export/look/alien_static.gdshader` | `assets/characters/alien_axolotl/look/alien_static.gdshader` | 24,089 |
+| `export/look/alien_dress.gd` | `assets/characters/alien_axolotl/look/alien_dress.gd` | 4,438 |
+| `export/look/alien_static.gd` | `assets/characters/alien_axolotl/look/alien_static.gd` | 16,552 |
+| `export/look/alien_static.gdshader` | `assets/characters/alien_axolotl/look/alien_static.gdshader` | 30,973 |
 | `export/look/alien_static_288.gdshader` | `assets/characters/alien_axolotl/look/alien_static_288.gdshader` | 2,540 |
 
 The GLB through LFS with its `.import` committed (prime-game `docs/ARCHITECTURE.md` 11.1 and 11.2); the mask keeps

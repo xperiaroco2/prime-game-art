@@ -15,6 +15,8 @@ extends RefCounted
 ## "gill_whole"}), so AlienStatic.set_colours(mats, {"skin": .., "lips": .., "detail": ..}) recolours each slot:
 ##   AlienDress.AlienStatic.set_colours(mats, {"skin": Color("e39c8c"), "lips": Color("a2575a"),
 ##       "detail": Color("a2575a")})
+## The look's own skin (art #450; optional): "skin" (sRGB) is worn while no skin colour is picked, "light_gain" with it;
+## "base_skin" stays the paint's median, the recolour's base.
 
 const AlienStatic = preload("alien_static.gd")
 
@@ -61,6 +63,8 @@ static func dress(model: Node, look: Dictionary, mask: Texture2D, accent: Textur
 	for sm: ShaderMaterial in mats:
 		for k: String in params:
 			sm.set_shader_parameter(k, params[k])
+	if look.has("skin"):  # the look's own skin, darker than the build's paint (art #450)
+		AlienStatic.set_own_skin(mats, _col(look["skin"]), float(look.get("light_gain", 1.0)))
 	return mats
 
 
