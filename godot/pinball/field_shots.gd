@@ -6,7 +6,7 @@ extends "res://pinball/shots.gd"
 ## mode "shoot": seat.png and seat_off.png (the CloseUp marker's camera, lights on and off), bystander.png (a 1.6 m eye
 ##   2 m away), top.png (straight down, the field alone); like_top.png and like_seat.png (the concept sheet's two views on a
 ##   plain ground, for the likeness gate); states.png (the drops down, the flippers up); shots.json.
-## mode "video": <out>/frames/%05d.png, the turntable: the machine from a walk round it, then the seat.
+## mode "video": <out>/frames/%05d.png, the turntable: once round the field alone, on a plain card.
 
 const COLOURS: Dictionary = {"InsertLane": Color(0.16, 0.84, 0.93), "InsertDrop": Color(0.94, 0.48, 0.53),
 	"InsertDock": Color(0.95, 0.71, 0.36), "InsertMultiplier": Color(0.16, 0.84, 0.93),

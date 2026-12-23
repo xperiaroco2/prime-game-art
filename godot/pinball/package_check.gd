@@ -2,9 +2,9 @@ extends SceneTree
 ## The pinball table's package in the game's own code (art #412): PinballTableView of prime-game, untouched, reads the
 ## game's table scene and wears the packaged GLB. Runs headless inside a scratch copy of the game's scripts, set up by
 ## tools/blender/pinball_field_run.py check; never part of this project's own runs.
-## Checks: the art is taken (no greybox left but none), every body and insert has its mesh, the flippers turn about the
-## scene's pivots, a drop hides its mesh, nothing but Playfield and Glass is drawn without a body, nothing stands off the
-## 720 x 1300 field. Prints PACKAGE <json>; exits 1 on a problem.
+## Checks: the art is taken (no body keeps its greybox), every body and insert has its mesh at the scene's place and turn,
+## the flippers turn about the scene's pivots, a fallen drop's mesh hides, nothing but Playfield and Glass is drawn without
+## a body, nothing stands off the 720 x 1300 field. Prints PACKAGE <json>; exits 1 on a problem.
 
 const HX: float = 0.360 + 0.0005
 const HZ: float = 0.650 + 0.0005
@@ -45,6 +45,18 @@ func _initialize() -> void:
 		bodies += 1
 		if not names.has(w):
 			problems.append("no mesh for %s" % w)
+	var farthest: float = 0.0
+	for w: Variant in wanted:
+		var mine: Node3D = made.find_child(String(w), true, false) as Node3D
+		var theirs: Node3D = scene.find_child(String(w), true, false) as Node3D
+		if mine == null or theirs == null:
+			continue
+		var a: Transform3D = _in_root(mine)
+		var b: Transform3D = _in_root(theirs)
+		var off: float = Vector2(a.origin.x - b.origin.x, a.origin.z - b.origin.z).length()
+		farthest = maxf(farthest, off)
+		if off > 0.0002 or a.basis.x.normalized().distance_to(b.basis.x.normalized()) > 0.001:
+			problems.append("%s stands %.1f mm from its body, or turned" % [w, off * 1000.0])
 	for n: Variant in names:
 		if not wanted.has(n) and not String(n) in ["Playfield", "Glass"]:
 			problems.append("%s is no body of the scene" % n)
@@ -82,16 +94,30 @@ func _initialize() -> void:
 		var d: MeshInstance3D = _mesh(view, "Drop%d" % i)
 		var body: Node = scene.find_child("Drop%d" % i, true, false)
 		var id: StringName = StringName(str(body.get_meta(&"target_id")))
-		if ((view.get("_targets") as Dictionary)[id] as Array).has(d):
+		var down: Array[StringName] = [id]
+		view.call("show_drops", down)
+		var hidden: bool = d != null and not d.visible
+		view.call("show_drops", [] as Array[StringName])
+		if hidden and d.visible:
 			drops += 1
 		else:
-			problems.append("Drop%d's mesh does not answer to its target" % i)
+			problems.append("Drop%d's mesh does not hide when its target falls" % i)
 	var inserts: Dictionary = view.get("_inserts")
 	for i: Variant in inserts:
 		if not names.has((inserts[i] as Node).name) or (inserts[i] as MeshInstance3D).mesh is CylinderMesh:
 			problems.append("%s glows on the greybox disc" % i)
-	_done({"meshes": names.size(), "bodies_and_inserts": bodies, "inserts": inserts.size(), "drops": drops, "flippers": pivots,
+	_done({"farthest_mm": farthest * 1000.0, "meshes": names.size(), "bodies_and_inserts": bodies, "inserts": inserts.size(), "drops": drops, "flippers": pivots,
 		"bounds_mm": [box.position * 1000.0, box.end * 1000.0]}, problems)
+
+
+## A node's place in its own scene's frame, in or out of the tree.
+func _in_root(node: Node3D) -> Transform3D:
+	var at: Transform3D = node.transform
+	var up: Node3D = node.get_parent() as Node3D
+	while up != null and up != root:
+		at = up.transform * at
+		up = up.get_parent() as Node3D
+	return at
 
 
 ## The art's mesh of that name (a flipper's pivot node may bear it too).

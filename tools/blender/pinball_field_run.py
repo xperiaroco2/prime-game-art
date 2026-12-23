@@ -8,7 +8,7 @@ bake    the contract check, then the painted table (--mode bake); --maps <tag> p
 shots   the tag's pinball_table.glb in the approved cabinet in our lobby hall (godot/pinball/field_shots.gd, an off-screen
         window): the seat, the bystander, straight down, the states and the likeness gate's two views, in <tag>/shots
 cost    the seated frame's GPU and CPU ms and draw calls with and without the field, and what each saving would give
-check   the package in the game's own PinballTableView, headless (godot/pinball/package_check.gd in a scratch project of
+check   the contract check, then the package in the game's own PinballTableView, headless (godot/pinball/package_check.gd in a scratch project of
         the game's scripts under <raw>, read from its repository by `git archive`), then glTF-Validator
 like    the concept sheet's and the shots' two views on one plain ground, for the likeness gate, in <tag>/like
 asset   the tag's package into assets/prop/pinball_field (export, source, manifest, report)
@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,19 +33,25 @@ sys.path.insert(0, str(ROOT / "tools"))
 from runner import blender, common, lobby_layout, pins  # noqa: E402
 from runner.commands import _export, _godot, lobby as lobby_cmd  # noqa: E402
 
+import pinball_field_contract  # noqa: E402  (beside this file)
 import pinball_run  # noqa: E402  (beside this file: the cabinet in our hall)
 
 RAW = common.raw_dir()
 BASE = RAW / "412-pinball-field"
-SCENE = BASE / "ref" / "pinball_table.tscn"
 SHEET = RAW / "2026-12-22-pinball-field-sheet-l1"
 ASSET = ROOT / "assets" / "prop" / "pinball_field"
 VIDEO = {"size": [1280, 720], "fps": 30, "seconds": 10.0}
 CABINET = RAW / "lobby" / "pinball" / "v6" / "pinball.glb"      # the approved cabinet (art #374), unchanged
 
 
-def contract() -> int:
-    return subprocess.run([sys.executable, str(Path(__file__).with_name("pinball_field_contract.py")), "--scene", str(SCENE)],
+def contract(ref: str) -> int:
+    """The dims against the table scene of the game's commit `ref`, read afresh from its repository."""
+    path = tomllib.loads(pinball_field_contract.DIMS.read_text(encoding="utf-8"))["scene"]["path"]
+    text = subprocess.run(["git", "-C", str(GAME), "show", f"{ref}:{path}"], capture_output=True, check=True).stdout
+    now = common.OUT / "pinball" / "pinball_table.tscn"
+    now.parent.mkdir(parents=True, exist_ok=True)
+    now.write_bytes(text)
+    return subprocess.run([sys.executable, str(Path(__file__).with_name("pinball_field_contract.py")), "--scene", str(now)],
                           check=False).returncode
 
 
@@ -81,6 +88,8 @@ const THEME := preload("res://client/ui/theme/game_theme.tres")
 def check(glb: Path, ref: str) -> int:
     """The game's own view wears the GLB; `ref`: the game's commit."""
     sha = subprocess.run(["git", "-C", str(GAME), "rev-parse", ref], capture_output=True, text=True, check=True).stdout.strip()
+    if contract(sha):
+        return 1
     work = BASE / "pkg" / sha[:9]
     exe = os.environ[pins.GODOT_ENV]
     if not (work / "ready").is_file():
@@ -103,7 +112,7 @@ def check(glb: Path, ref: str) -> int:
     passed, text = _export.verdict(_export.validate(glb, glb.with_suffix(".validator.json")))
     print(f"validator: {text}", flush=True)
     if lines:
-        (glb.parent / "package.json").write_text(json.dumps({"game": sha, **json.loads(lines[0][8:])}, indent=1) + "\n", encoding="utf-8")
+        (glb.parent / "package.json").write_text(json.dumps({"game": sha, "glb_sha256": sha256(glb), **json.loads(lines[0][8:])}, indent=1) + "\n", encoding="utf-8")
     return 0 if lines and r.returncode == 0 and passed else 1
 
 
@@ -119,17 +128,20 @@ def sha256(path: Path) -> str:
 
 
 def asset(out: Path, tag: str) -> int:
-    """The package folder from a checked build: refuses one whose package.json is missing or names a problem."""
+    """The package folder from a checked build: refuses one whose package.json is missing, names a problem or is of another GLB."""
     package = json.loads((out / "package.json").read_text(encoding="utf-8"))
     build = json.loads((out / "build.json").read_text(encoding="utf-8"))
     if package["problems"] or build["problems"]:
         print("not packaged:", package["problems"], build["problems"])
         return 1
+    issues = json.loads((out / "pinball_table.validator.json").read_text(encoding="utf-8")).get("issues", {})
+    if package.get("glb_sha256") != sha256(out / "pinball_table.glb") or issues.get("numErrors", 1):
+        print("not packaged: the check is of another GLB, or glTF-Validator has errors; run check again")
+        return 1
     for sub in ("export", "source"):
         (ASSET / sub).mkdir(parents=True, exist_ok=True)
     shutil.copyfile(out / "pinball_table.glb", ASSET / "export" / "pinball_table.glb")
     shutil.copyfile(out / "field.blend", ASSET / "source" / "pinball_field.blend")
-    issues = json.loads((out / "pinball_table.validator.json").read_text(encoding="utf-8")).get("issues", {})
     report = {"asset": "pinball_field", "built_by": f"tools/blender/pinball_field_run.py bake, check, asset --tag {tag}",
               "triangles": build["triangles"], "nodes": {n: r["triangles"] for n, r in build["nodes"].items()},
               "package_check": package, "gltf_validator": {k: issues.get(k, 0) for k in ("numErrors", "numWarnings", "numInfos")},
@@ -171,7 +183,7 @@ def main() -> int:
     ap.add_argument("--maps", default="", help="bake: the tag whose measured maps to paint over (the same shape)")
     ap.add_argument("--res", default="3072")
     ap.add_argument("--samples", default="48")
-    ap.add_argument("--game", default="origin/main", help="check: the game's commit")
+    ap.add_argument("--game", default="origin/main", help="the game's commit whose table scene and view count")
     args = ap.parse_args()
     out = BASE / args.tag
     out.mkdir(parents=True, exist_ok=True)
@@ -183,16 +195,16 @@ def main() -> int:
         return asset(out, args.tag)
     if args.step == "cost":
         return godot("shoot", out, trials=True)
-    if args.step in ("shots", "check", "like", "asset", "turn"):
+    if args.step in ("shots", "turn"):
         code = godot("shoot" if args.step == "shots" else "video", out)
         if args.step == "turn" and code == 0:
             r = blender.run_script(lobby_cmd.VIDEO_SCRIPT, ["--frames", str(out / "turn" / "frames"), "--out", str(out / "turntable.mp4"),
                                                             "--fps", str(VIDEO["fps"]), "--max-mb", "15"], timeout=600)
             print(*[x for x in (r.stdout or "").splitlines() if x.startswith("ENCODED")], sep="\n")
         return code
-    if contract():
+    if contract(args.game):
         return 1
-    more = ["--cabinet", str(CABINET)] if args.step == "grey" else ["--res", args.res, "--samples", args.samples]
+    more = ["--cabinet", str(CABINET)] if args.step == "grey" else ["--res", args.res, "--samples", args.samples, "--raw", str(RAW)]
     if args.maps:
         more += ["--maps", str(BASE / args.maps)]
     r = blender.run_script("pinball_field_build.py", ["--out", str(out), "--mode", args.step, *more], timeout=3400)

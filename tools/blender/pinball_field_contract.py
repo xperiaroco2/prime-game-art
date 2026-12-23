@@ -60,6 +60,31 @@ def parse(text: str) -> tuple[dict, dict, dict]:
     return bodies, inserts, markers
 
 
+def strange(text: str) -> list[str]:
+    """What the scene holds that parse() does not read, so that no layout change passes unseen: a moved parent, a turned or
+    switched-off shape, another kind of node."""
+    found = []
+    for block in re.split(r"\n(?=\[)", text):
+        head = block.splitlines()[0]
+        if not head.startswith("[node"):
+            continue
+        props = dict(re.findall(r"^([\w/]+) = (.+)$", block, re.M))
+        name = re.search(r'name="([^"]+)"', head).group(1)
+        kind = re.search(r'type="(\w+)"', head)
+        kind = kind.group(1) if kind else "an instance"
+        if kind not in ("Node3D", "StaticBody3D", "AnimatableBody3D", "CollisionShape3D", "Marker3D"):
+            found.append(f"{name}: {kind} is no kind of node the art knows")
+        if kind == "Node3D" and "transform" in props:
+            found.append(f"{name}: a parent is moved, so all it holds is")
+        if kind == "CollisionShape3D":
+            t = [float(v) for v in re.findall(r"-?[\d.]+(?:e-?\d+)?", props.get("transform", "").partition("(")[2])]
+            if t and any(abs(v - w) > 1e-5 for v, w in zip(t, (1, 0, 0, 0, 1, 0, 0, 0, 1))):
+                found.append(f"{name} of {re.search(r'parent="([^"]+)"', head).group(1)}: a turned or scaled shape")
+            if props.get("disabled") == "true":
+                found.append(f"{name} of {re.search(r'parent="([^"]+)"', head).group(1)}: a shape switched off")
+    return found
+
+
 def fmt(v) -> str:
     if isinstance(v, str):
         return f'"{v}"'
@@ -102,11 +127,12 @@ def main() -> int:
     ap.add_argument("--scene", type=Path, required=True)
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
-    tables = parse(args.scene.read_text(encoding="utf-8"))
+    scene = args.scene.read_text(encoding="utf-8")
+    tables = parse(scene)
     if args.write:
         text = DIMS.read_text(encoding="utf-8")
         DIMS.write_text(text.split(MARK)[0].rstrip("\n") + "\n\n" + table(tables), encoding="utf-8", newline="\n")
-    found = differences(tomllib.loads(DIMS.read_text(encoding="utf-8")), tables)
+    found = strange(scene) + differences(tomllib.loads(DIMS.read_text(encoding="utf-8")), tables)
     print(*found, sep="\n")
     kinds: dict[str, int] = {}
     for b in tables[0].values():
