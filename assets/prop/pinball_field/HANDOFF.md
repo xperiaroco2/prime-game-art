@@ -51,7 +51,7 @@ between `ShooterWall` and the cabinet's right rail; a ball in the left orbit (x 
 the camera, not the field's art. The way out is still to be picked (art #412); this package assumes today's cabinet and camera.
 
 The floor's lights are about as bright as the concept sheet's, and the ball still leads. In the game's lobby light (the seat's
-camera) the ball's median brightness is 167 of 255. Round it, over Italy, 98 % of the floor lies below 162 and 1.7 % of it is
+camera) the ball's median brightness is 167 of 255. Round it, over Italy, 98 % of the floor lies below 158 and 1.1 % of it is
 brighter than the ball; over the sea 0.4 %.
 
 ## Cost
@@ -69,7 +69,7 @@ What a part adds to the frame from the seat in the art repo's lobby hall, 1920 x
 - The 110 calls are the contract's: one mesh per body and insert (88), the floor and its fixed parts (2), and the glow the
   shots lay over all 20 inserts, which the game lays only over the lit ones. Drawn as one mesh the field would take 2 calls and
   0.35 to 0.5 ms less CPU. That needs the view to accept walls without a mesh of their own.
-- The field is 41,653 triangles.
+- The field is 41,737 triangles.
 
 ## Provenance
 
