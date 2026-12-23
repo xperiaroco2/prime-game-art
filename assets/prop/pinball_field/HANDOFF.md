@@ -9,7 +9,7 @@ as it is (`assets/prop/pinball/export/pinball.glb`). The game import is prime-ga
 | File | What |
 |---|---|
 | `export/pinball_table.glb` | The whole table in the scene's frame: one mesh per body (68) and per insert (20), named as in the scene, plus the drawn-only `Playfield`, and the empties `BallStart` and `Drain`. It replaces `assets/environment/pinball/pinball_table.glb` in the game |
-| `source/pinball_field.blend` | The Blender build with its textures |
+| `source/pinball_field.blend` | The Blender build: the meshes, their materials and UVs. Its six textures are not inside: they are embedded in the GLB, and the `.blend` looks for them beside itself (`field_*.jpg`, `board_*.jpg`, kept in `<raw>/412-pinball-field/<tag>/`) |
 | `report.json` | Triangles per node, the package check in the game's own `PinballTableView`, glTF-Validator |
 
 Two materials with textures: `field` (every part: emission 3072 x 3072, base colour and occlusion-roughness-metallic
@@ -20,8 +20,8 @@ Two materials with textures: `field` (every part: emission 3072 x 3072, base col
 - **Swap:** put the GLB at `PinballTableView.ART`. The view takes it as it is: no code change is needed. The old
   `pinball_table.glb` and its three textures can go; the cabinet's own files stay.
 - **Names:** the view keeps its greybox if the art has any mesh that is no body or insert of the scene. A layout change
-  therefore needs a rebuild here first: `pinball_field_run.py` compares its numbers with the scene of the game's `origin/main` and stops on a
-  difference.
+  therefore needs a rebuild here first: `pinball_field_run.py` compares its numbers with the scene of the game's `origin/main`, as
+  last fetched in `C:\prime-game`, and stops on a difference.
 - **Flippers:** each mesh's origin is the scene's pivot, drawn at rest. The view turns it 55 degrees.
 - **Drops:** the view hides a fallen target's mesh; `Playfield` holds the slot that shows then.
 - **Inserts:** each insert's mesh is the heart of its lens only, dark when off. The deep-coloured glass rim round it and the
@@ -39,9 +39,10 @@ Two materials with textures: `field` (every part: emission 3072 x 3072, base col
   `"PATH:<node>": {"mesh_instance/cast_shadow": 0}` per mesh under `_subresources`' `nodes`; the second was tried in a copy of
   the game and held through `_dress()`. Leave the ball's own shadow on.
 - **The launch lane's wall is drawn low:** `ShooterWall`'s mesh is 1.9 cm high (its end posts 2.1) over a body of 4 cm, so the ball
-  behind it shows from the seat. It is the engineer's choice (V1, 2026-12-23, art #412,
-  issuecomment-7988527001). Its bars are slimmer than the other rails', 1.16 cm across, because at that height they stand beside
-  the ball and must stay within 0.2 cm of the collision. The body, the contract and the ball's motion are unchanged: a ball that
+  behind it shows from the seat. The lower wall is the engineer's choice (V1, 2026-12-23,
+  art #412, issuecomment-7988527001). Its bars are also slimmer than the other rails', 1.16 cm across against 1.9. That is our
+  technical choice, not the engineer's: at that height the bars stand beside the ball, where a drawing may reach at most 0.2 cm
+  out of its collision. The body, the contract and the ball's motion are unchanged: a ball that
   seems to clear the wall still bounces off it.
 - **No glass:** the old table drew a `Glass` pane. It cost a third of the field's GPU time and could not be told from none at the
   seat (3.6 % of the pixels, by at most 11 of 255), so this one has none. The view does not need it.
@@ -70,10 +71,12 @@ brighter than the ball; over the sea 0.4 %.
 ## Known differences from the approved sheet
 
 The engineer saw the build before this one (`g6`) beside the sheet and accepts it if its official likeness score is 7 of 10
-(art #412, 2026-12-23, issuecomment-7988273983). This build adds his low lane wall, the unbroken foot light and nothing else to
-see. What still differs from the sheet:
+(art #412, 2026-12-23, issuecomment-7988273983). This build changes the lane wall, what joins it (below) and the thin light
+at the arcs' feet, which no longer breaks into dots. What still differs from the sheet:
 
-- **The launch lane's wall is lower and its bars slimmer** than the sheet's: his choice, see "In the game".
+- **The launch lane's wall is lower** than the sheet's, the engineer's choice, **and its bars are slimmer**, our technical choice
+  ("In the game"). Because it is lower, the shooter gate's inner post now stands on the wall's end by itself, and the right inlane
+  rail ends in a closed cut over the wall.
 - **The metal is more matte.** The rails, aprons and caps have a softer, more even sheen than the sheet's polished steel.
 - **The cyan lights are paler**, on the inserts and in the thin strips. The deeper lens colour above is the untested way to
   bring the inserts nearer in the game (#1762).
